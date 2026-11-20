@@ -17,7 +17,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   // 模型上方那块透明留白自然就在屏幕外）。
   // 按窗口判会把它当成「显示器被拔掉了」，悄悄挪回右下角。
   visibleRect: null,
-  modelId: 'miya',
+  modelId: 'haru',
   scale: 1.0,
   opacity: 1.0,
   visible: true,
