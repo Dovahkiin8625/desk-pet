@@ -54,14 +54,12 @@ export function resetDraft(base) {
   return makeDraft(base);
 }
 
-/** 草稿与生效值的差异：只列不一样的。 */
+/** 草稿与生效值的差异：只列草稿里**给了**的键里不一样的那些。 */
 export function diffDraft(base, draft) {
-  const keys = [...new Set([...Object.keys(base || {}), ...Object.keys(draft || {})])];
   const diff = [];
-  for (const key of keys) {
+  for (const [key, to] of Object.entries(draft || {})) {
     if (!ALL_KEYS.includes(key)) continue;
     const from = base?.[key];
-    const to = draft?.[key];
     if (String(from ?? '') === String(to ?? '')) continue;
     diff.push({ key, label: LABELS[key] || key, from, to });
   }
