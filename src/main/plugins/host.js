@@ -476,6 +476,12 @@ export async function createPluginHost({
         getConfig: () => getConfig(record.manifest.id),
         /** 改插件自己的配置值。 */
         setConfig: (patch) => setConfig(record.manifest.id, patch),
+        /** 读**别的**插件的配置值（只读）。 */
+        getPluginConfig: (id) => getConfig(id),
+        /** 读**别的**插件的技能正文。 */
+        readPluginSkill: (id) => readPluginSkill(id),
+        /** 开/关「这个插件接不接给 agent」。 */
+        setAgentEnabled: (id, enabled) => setAgentEnabled(id, enabled),
         /**
          * 面板输入框里当前那段文字。
          *
@@ -1027,6 +1033,36 @@ export async function createPluginHost({
   }
 
   /**
+   * 读插件的技能说明（skill.md）。
+   *
+   * 设置窗口与调试台都要看它：模型读的是同一份文件，界面展示也该是同一份。
+   */
+  async function readPluginSkill(id) {
+    const record = records.get(String(id || ''));
+    const skill = record?.manifest?.skill;
+    if (!record || !skill) return null;
+    try {
+      const content = await readSkillFile(record, skill, '');
+      return {
+        ok: true,
+        name: skill.name,
+        description: skill.description || '',
+        file: skill.file,
+        content: String(content ?? ''),
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        name: skill.name,
+        description: skill.description || '',
+        file: skill.file,
+        content: '',
+        error: String(err?.message || err),
+      };
+    }
+  }
+
+  /**
    * 发现并加载全部插件。
    *
    * 一个插件加载失败（清单坏了、入口抛错）只影响它自己：
@@ -1192,30 +1228,7 @@ export async function createPluginHost({
      *
      * 设置窗口要把它显示出来：模型读的是同一份文件，界面展示也该是同一份。
      */
-    async readPluginSkill(id) {
-      const record = records.get(String(id || ''));
-      const skill = record?.manifest?.skill;
-      if (!record || !skill) return null;
-      try {
-        const content = await readSkillFile(record, skill, '');
-        return {
-          ok: true,
-          name: skill.name,
-          description: skill.description || '',
-          file: skill.file,
-          content: String(content ?? ''),
-        };
-      } catch (err) {
-        return {
-          ok: false,
-          name: skill.name,
-          description: skill.description || '',
-          file: skill.file,
-          content: '',
-          error: String(err?.message || err),
-        };
-      }
-    },
+    readPluginSkill,
     /** 用户拖过的窗口尺寸（没有就 null）。 */
     getWindowSize,
     /** 记住一个插件的窗口尺寸，并落盘。 */

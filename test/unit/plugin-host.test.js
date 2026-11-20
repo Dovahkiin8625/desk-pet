@@ -946,3 +946,113 @@ test('宿主：插件被关掉了，status() 也不列进「此刻」', async ()
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('宿主：插件能通过 ctx.host 读别的插件的配置值（只读）', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'desk-pet-plugins-'));
+  const userData = join(root, 'userdata');
+  await mkdir(userData, { recursive: true });
+  await makePlugin(
+    root,
+    'todo',
+    {
+      id: 'todo',
+      name: '待办',
+      settings: [{ key: 'volume', type: 'number', default: 5 }],
+    },
+    `export default (ctx) => ({
+       page: () => null,
+       getConfig: (id) => ctx.host.getPluginConfig(id),
+       hasSetPluginConfig: () => typeof ctx.host.setPluginConfig,
+     });`
+  );
+  const host = await createPluginHost({
+    rootDir: root,
+    userDataDir: userData,
+    assistant: fakeAssistant(),
+    openSettings: () => {},
+  });
+  await host.load();
+  try {
+    const instance = host.get('todo').instance;
+    assert.deepEqual(instance.getConfig('todo'), { volume: 5 });
+    // 调试台只读别人的配置：写配置的接口不该出现在 ctx.host 上。
+    assert.equal(instance.hasSetPluginConfig(), 'undefined');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('宿主：插件能通过 ctx.host 开关某个插件是否接给 agent', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'desk-pet-plugins-'));
+  const userData = join(root, 'userdata');
+  await mkdir(userData, { recursive: true });
+  await makePlugin(
+    root,
+    'todo',
+    { id: 'todo', name: '待办' },
+    `export default (ctx) => ({
+       page: () => null,
+       setAgent: (id, on) => ctx.host.setAgentEnabled(id, on),
+     });`
+  );
+  const host = await createPluginHost({
+    rootDir: root,
+    userDataDir: userData,
+    assistant: fakeAssistant(),
+    openSettings: () => {},
+  });
+  await host.load();
+  try {
+    const instance = host.get('todo').instance;
+    assert.equal(host.listAll()[0].agentEnabled, true);
+    await instance.setAgent('todo', false);
+    assert.equal(host.listAll()[0].agentEnabled, false);
+    await instance.setAgent('todo', true);
+    assert.equal(host.listAll()[0].agentEnabled, true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('宿主：插件能通过 ctx.host 读别的插件的技能正文', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'desk-pet-plugins-'));
+  const userData = join(root, 'userdata');
+  await mkdir(userData, { recursive: true });
+  const dir = await makePlugin(
+    root,
+    'todo',
+    {
+      id: 'todo',
+      name: '待办',
+      skill: { name: 'todo', description: '管待办', file: 'skill.md' },
+    },
+    `export default (ctx) => ({
+       page: () => null,
+       readSkill: (id) => ctx.host.readPluginSkill(id),
+     });`
+  );
+  await writeFile(join(dir, 'skill.md'), '技能正文', 'utf8');
+  await makePlugin(
+    root,
+    'plain',
+    { id: 'plain', name: '普通' },
+    'export default () => ({ page: () => null });'
+  );
+  const host = await createPluginHost({
+    rootDir: root,
+    userDataDir: userData,
+    assistant: fakeAssistant(),
+    openSettings: () => {},
+  });
+  await host.load();
+  try {
+    const instance = host.get('todo').instance;
+    const skill = await instance.readSkill('todo');
+    assert.equal(skill.ok, true);
+    assert.equal(skill.content, '技能正文');
+    // 没有技能的插件：读不到，不是抛异常。
+    assert.equal(await instance.readSkill('plain'), null);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
