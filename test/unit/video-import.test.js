@@ -74,28 +74,31 @@ test('normalizeClipList：情绪类的 semantic 键（应用不认）被丢弃�
   assert.equal(clips[3].semantic, undefined);
 });
 
-test('normalizeClipList：idle 允许多条（待机池），其余语义键只绑第一个', () => {
+test('normalizeClipList：四个交互语义键都允许绑定多条组成池', () => {
   const { clips } = normalizeClipList([
     { id: 'idle-1', file: 'a.webm', semantic: 'idle' },
     { id: 'idle-2', file: 'b.webm', semantic: 'idle' },
-    { id: 'idle-3', file: 'c.webm', semantic: 'idle' },
-    { id: 'other-1', file: 'd.webm', semantic: 'tapHead' },
-    { id: 'other-2', file: 'e.webm', semantic: 'tapHead' },
+    { id: 'head-1', file: 'c.webm', semantic: 'tapHead' },
+    { id: 'head-2', file: 'd.webm', semantic: 'tapHead' },
+    { id: 'body-1', file: 'e.webm', semantic: 'tapBody' },
+    { id: 'body-2', file: 'f.webm', semantic: 'tapBody' },
+    { id: 'drag-1', file: 'g.webm', semantic: 'drag' },
+    { id: 'drag-2', file: 'h.webm', semantic: 'drag' },
   ]);
-  assert.deepEqual(clips.filter((c) => c.semantic === 'idle').map((c) => c.id), ['idle-1', 'idle-2', 'idle-3']);
-  assert.equal(clips[3].semantic, 'tapHead');
-  assert.equal(clips[4].semantic, undefined);
+  assert.deepEqual(clips.filter((c) => c.semantic === 'idle').map((c) => c.id), ['idle-1', 'idle-2']);
+  assert.deepEqual(clips.filter((c) => c.semantic === 'tapHead').map((c) => c.id), ['head-1', 'head-2']);
+  assert.deepEqual(clips.filter((c) => c.semantic === 'tapBody').map((c) => c.id), ['body-1', 'body-2']);
+  assert.deepEqual(clips.filter((c) => c.semantic === 'drag').map((c) => c.id), ['drag-1', 'drag-2']);
 });
 
-test('normalizeClipList：同一语义只绑第一个，其余退回待机池外可见', () => {
+test('normalizeClipList：应用不认的语义键被丢弃，条目退回菜单/点播可见', () => {
   const { clips } = normalizeClipList([
     { id: 'a', file: 'a.webm', semantic: 'tapHead' },
     { id: 'b', file: 'b.webm', semantic: 'tapHead' },
     { id: 'c', file: 'c.webm', semantic: 'swing' },
   ]);
   assert.equal(clips[0].semantic, 'tapHead');
-  assert.equal(clips[1].semantic, undefined);
-  // 应用不认的语义键直接丢弃（菜单仍可见）。
+  assert.equal(clips[1].semantic, 'tapHead');
   assert.equal(clips[2].semantic, undefined);
 });
 
@@ -111,13 +114,13 @@ test('normalizeClipList：分类保留非空字符串（支持文件夹分类）
   assert.deepEqual(clips.map((c) => c.category), ['待机与呼吸', '开心与喜悦', 'action', 'special', 'bogus', '']);
 });
 
-test('deriveVideoMotions：语义键映射到 group，菜单组名用 id；idle 多条时第一个赢', () => {
+test('deriveVideoMotions：语义键映射到 group，菜单组名用 id；多条同语义组成池', () => {
   const { motions, motionGroups, motionNames } = deriveVideoMotions([
     { id: 'idle-1', file: 'a.webm', label: '待机', semantic: 'idle' },
     { id: 'idle-2', file: 'b.webm', label: '待机2', semantic: 'idle' },
     { id: 'laugh', file: 'c.webm', label: '大笑' },
   ]);
-  assert.deepEqual(motions, { idle: { group: 'idle-1', index: 0 } });
+  assert.deepEqual(motions, { idle: { group: 'idle-1', index: 0, pool: ['idle-1', 'idle-2'] } });
   assert.deepEqual(motionGroups, { 'idle-1': 1, 'idle-2': 1, laugh: 1 });
   assert.deepEqual(motionNames.laugh, ['大笑']);
 });

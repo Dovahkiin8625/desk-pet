@@ -205,6 +205,7 @@ export function createAgentBackend({
         clips: getClips(),
         criteria,
         canEscalate,
+        readOnly: trigger === 'proactive' || trigger === 'ambient',
         now: getNow(),
       });
 

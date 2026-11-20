@@ -1024,12 +1024,14 @@ function updateToolBatchBar() {
   toolBatchApproval.disabled = !has;
 }
 
-/** 风险等级给人看的说法。 */
+/** 风险等级给人看的说法（工具抽屉里的详细说明）。 */
 const RISK_TEXT = {
   read: '只读——它只是看，不会动你的东西。',
   write: '写入——它会改东西，改之前要你点头。',
   exec: '执行——它会跑命令或启动程序，动手之前要你点头。',
 };
+/** 插件「给 agent 的」区域里只显示短标签。 */
+const RISK_SHORT = { read: '只读', write: '写入', exec: '执行' };
 
 /**
  * 抽屉里「审批等级」那一栏底下的话。
@@ -1072,10 +1074,9 @@ function openToolDrawer(t) {
   toolDrawer.hidden = false;
 }
 
-/** 抽屉里的入参表：从 JSON Schema 里读出参数名、类型与说明。 */
-function renderToolParams(t) {
-  toolDrawerParams.textContent = '';
-  const schema = t.parameters && typeof t.parameters === 'object' ? t.parameters : null;
+/** 把 JSON Schema 的参数表渲染进一个容器里。 */
+function renderParamSchema(container, schema) {
+  container.textContent = '';
   const props = schema?.properties && typeof schema.properties === 'object' ? schema.properties : {};
   const required = new Set(Array.isArray(schema?.required) ? schema.required : []);
   const entries = Object.entries(props);
@@ -1083,8 +1084,8 @@ function renderToolParams(t) {
   if (!entries.length) {
     const li = document.createElement('li');
     li.className = 'drawer-empty';
-    li.textContent = '这个工具不用参数。';
-    toolDrawerParams.appendChild(li);
+    li.textContent = '无';
+    container.appendChild(li);
     return;
   }
 
@@ -1116,6 +1117,19 @@ function renderToolParams(t) {
       li.appendChild(desc);
     }
 
+    container.appendChild(li);
+  }
+}
+
+/** 抽屉里的入参表：从 JSON Schema 里读出参数名、类型与说明。 */
+function renderToolParams(t) {
+  const schema = t.parameters && typeof t.parameters === 'object' ? t.parameters : null;
+  renderParamSchema(toolDrawerParams, schema);
+  if (!Object.keys(schema?.properties || {}).length) {
+    toolDrawerParams.textContent = '';
+    const li = document.createElement('li');
+    li.className = 'drawer-empty';
+    li.textContent = '这个工具不用参数。';
     toolDrawerParams.appendChild(li);
   }
 }
@@ -1879,7 +1893,7 @@ function fillPluginDrawer(p) {
     : '插件关着时不接给 agent。';
 
   renderPluginCaps(p);
-  renderPluginAgentBits(p);
+  void renderPluginAgentBits(p);
 }
 
 /** 抽屉里的「能力」表：这个插件能变成什么形态。 */
@@ -1907,63 +1921,124 @@ function renderPluginCaps(p) {
 }
 
 /** 抽屉里「给 agent 的」那一段：它给了哪些工具、有没有技能说明。 */
-function renderPluginAgentBits(p) {
+async function renderPluginAgentBits(p) {
   pluginDrawerTools.textContent = '';
   const tools = Array.isArray(p.tools) ? p.tools : [];
-  for (const t of tools) {
-    const li = document.createElement('li');
-    li.className = 'param-item';
-    const name = document.createElement('span');
-    name.className = 'param-name';
-    name.textContent = t.name;
-    li.appendChild(name);
-    if (t.label && t.label !== t.name) {
-      const label = document.createElement('span');
-      label.className = 'param-type';
-      label.textContent = t.label;
-      li.appendChild(label);
-    }
-    const desc = document.createElement('span');
-    desc.className = 'param-desc';
-    desc.textContent = RISK_TEXT[t.risk] || '';
-    li.appendChild(desc);
-    pluginDrawerTools.appendChild(li);
-  }
   if (!tools.length) {
     const li = document.createElement('li');
     li.className = 'drawer-empty';
     li.textContent = '它没有给 agent 提供工具。';
     pluginDrawerTools.appendChild(li);
+  } else {
+    for (const t of tools) {
+      const li = document.createElement('li');
+      li.className = 'plugin-tool';
+
+      const head = document.createElement('div');
+      head.className = 'plugin-tool-head';
+      const name = document.createElement('span');
+      name.className = 'param-name';
+      name.textContent = t.name;
+      head.appendChild(name);
+      if (t.label && t.label !== t.name) {
+        const label = document.createElement('span');
+        label.className = 'plugin-tool-label';
+        label.textContent = t.label;
+        head.appendChild(label);
+      }
+      const risk = document.createElement('span');
+      risk.className = 'plugin-tool-risk';
+      risk.textContent = RISK_SHORT[t.risk] || (t.risk ? String(t.risk) : '未知');
+      head.appendChild(risk);
+      li.appendChild(head);
+
+      if (t.description) {
+        const desc = document.createElement('p');
+        desc.className = 'plugin-tool-desc';
+        desc.textContent = String(t.description);
+        li.appendChild(desc);
+      }
+
+      const inBlock = document.createElement('div');
+      inBlock.className = 'plugin-tool-block';
+      const inTitle = document.createElement('p');
+      inTitle.className = 'plugin-tool-block-title';
+      inTitle.textContent = '入参变量';
+      inBlock.appendChild(inTitle);
+      const inList = document.createElement('ul');
+      inList.className = 'param-list';
+      renderParamSchema(inList, t.parameters && typeof t.parameters === 'object' ? t.parameters : null);
+      inBlock.appendChild(inList);
+      li.appendChild(inBlock);
+
+      const outBlock = document.createElement('div');
+      outBlock.className = 'plugin-tool-block';
+      const outTitle = document.createElement('p');
+      outTitle.className = 'plugin-tool-block-title';
+      outTitle.textContent = '出参说明';
+      outBlock.appendChild(outTitle);
+      const outText = document.createElement('p');
+      outText.className = 'plugin-tool-output';
+      const returns = String(t.returns || '').trim();
+      outText.textContent = returns || '无';
+      outBlock.appendChild(outText);
+      li.appendChild(outBlock);
+
+      pluginDrawerTools.appendChild(li);
+    }
   }
 
+  // 技能内容：读插件目录里的 skill.md 并显示。
   pluginDrawerSkill.textContent = '';
-  const skill = p.skill;
-  const box = document.createElement('div');
-  if (skill) {
-    const line = document.createElement('p');
-    line.className = 'drawer-desc';
-    const code = document.createElement('code');
-    code.textContent = skill.name;
-    line.appendChild(code);
-    if (skill.description) {
-      line.appendChild(document.createTextNode(`：${skill.description}`));
-    }
-    box.appendChild(line);
-  } else {
-    const line = document.createElement('p');
-    line.className = 'drawer-empty';
-    line.textContent = '它没有技能说明。';
-    box.appendChild(line);
+  const loading = document.createElement('p');
+  loading.className = 'drawer-empty';
+  loading.textContent = p.skill ? '正在读取 skill.md…' : '它没有技能说明。';
+  pluginDrawerSkill.appendChild(loading);
+
+  if (!p.skill) return;
+  const currentId = p.id;
+  let result = null;
+  try {
+    result = await window.pet.readPluginSkill?.(currentId);
+  } catch (err) {
+    result = { ok: false, error: String(err?.message || err) };
   }
-  pluginDrawerSkill.appendChild(box);
+  // 异步回来后如果抽屉已经切到别的插件了，就别覆盖。
+  if (pluginDrawer.dataset.pluginId !== currentId) return;
+
+  pluginDrawerSkill.textContent = '';
+  const meta = document.createElement('p');
+  meta.className = 'plugin-skill-meta';
+  const name = result?.name || p.skill.name || '';
+  const file = result?.file || p.skill.file || 'skill.md';
+  meta.textContent = name ? `${name}（${file}）` : file;
+  pluginDrawerSkill.appendChild(meta);
+
+  if (p.skill.description) {
+    const desc = document.createElement('p');
+    desc.className = 'drawer-desc';
+    desc.textContent = String(p.skill.description);
+    pluginDrawerSkill.appendChild(desc);
+  }
+
+  const pre = document.createElement('pre');
+  pre.className = 'plugin-skill-content';
+  if (result?.ok) {
+    pre.textContent = String(result.content || '');
+  } else if (result?.error) {
+    pre.textContent = `读取失败：${result.error}`;
+  } else {
+    pre.textContent = '没有可显示的内容。';
+  }
+  pluginDrawerSkill.appendChild(pre);
 }
 
 /** 打开插件抽屉：右边滑出来的那一张卡。 */
 function openPluginDrawer(p) {
   // 两个抽屉不同时开着。
   closeToolDrawer();
-  fillPluginDrawer(p);
   pluginDrawer.dataset.pluginId = p.id;
+  fillPluginDrawer(p);
   pluginDrawerBackdrop.hidden = false;
   pluginDrawer.hidden = false;
 }

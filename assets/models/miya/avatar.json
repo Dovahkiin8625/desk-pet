@@ -187,7 +187,8 @@
       "id": "happy-beam",
       "file": "webm/3. 开心与喜悦/07_眉开眼笑.webm",
       "label": "眉开眼笑",
-      "category": "开心与喜悦"
+      "category": "开心与喜悦",
+      "semantic": "tapHead"
     },
     {
       "id": "hair",
@@ -200,13 +201,15 @@
       "id": "heart-1",
       "file": "webm/4. 害羞与心动/02_比心双手.webm",
       "label": "比心（双手）",
-      "category": "害羞与心动"
+      "category": "害羞与心动",
+      "semantic": "tapBody"
     },
     {
       "id": "heart-wink",
       "file": "webm/4. 害羞与心动/03_眨眼比心.webm",
       "label": "眨眼比心",
-      "category": "害羞与心动"
+      "category": "害羞与心动",
+      "semantic": "tapBody"
     },
     {
       "id": "shy-cover-face",
@@ -230,7 +233,8 @@
       "id": "shy-sideways",
       "file": "webm/4. 害羞与心动/07_羞赧侧头.webm",
       "label": "羞赧侧头",
-      "category": "害羞与心动"
+      "category": "害羞与心动",
+      "semantic": "tapHead"
     },
     {
       "id": "shy-turn-away",
@@ -338,20 +342,21 @@
       "id": "look-around",
       "file": "webm/7. 惊讶与疑惑/01_环顾四周.webm",
       "label": "环顾四周",
-      "category": "惊讶与疑惑",
-      "semantic": "idle"
+      "category": "惊讶与疑惑"
     },
     {
       "id": "surprise-startled",
       "file": "webm/7. 惊讶与疑惑/02_吓一跳.webm",
       "label": "吓一跳",
-      "category": "惊讶与疑惑"
+      "category": "惊讶与疑惑",
+      "semantic": "drag"
     },
     {
       "id": "surprise-hands-mouth",
       "file": "webm/7. 惊讶与疑惑/03_惊讶捂嘴.webm",
       "label": "惊讶捂嘴",
-      "category": "惊讶与疑惑"
+      "category": "惊讶与疑惑",
+      "semantic": "drag"
     },
     {
       "id": "curious-head-tilt",
@@ -381,7 +386,8 @@
       "id": "curious-freeze",
       "file": "webm/7. 惊讶与疑惑/08_愣住发懵.webm",
       "label": "愣住发懵",
-      "category": "惊讶与疑惑"
+      "category": "惊讶与疑惑",
+      "semantic": "drag"
     },
     {
       "id": "playful-face",
@@ -417,7 +423,8 @@
       "id": "cute-cheek-poke",
       "file": "webm/8. 卖萌与搞怪/06_戳脸卖萌.webm",
       "label": "戳脸卖萌",
-      "category": "卖萌与搞怪"
+      "category": "卖萌与搞怪",
+      "semantic": "tapBody"
     },
     {
       "id": "greet",
@@ -430,7 +437,8 @@
       "id": "thank",
       "file": "webm/9. 问候与礼仪/02_点头致谢.webm",
       "label": "点头致谢",
-      "category": "问候与礼仪"
+      "category": "问候与礼仪",
+      "semantic": "tapHead"
     },
     {
       "id": "greet-bye",

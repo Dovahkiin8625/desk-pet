@@ -39,6 +39,7 @@ export function registerIpc({
   cancelHotkeyRecording,
   clearHotkey,
   listPlugins,
+  readPluginSkill,
   setPluginEnabled,
   setPluginAgentEnabled,
   getPersonaName,
@@ -137,6 +138,7 @@ export function registerIpc({
   // 设置窗口的「插件」分区用它列出插件、开关插件。
   // 插件的启用状态存在 userData/plugins.json，宿主负责落盘。
   ipcMain.handle('pet:listPlugins', () => listPlugins());
+  ipcMain.handle('pet:readPluginSkill', (_e, id) => readPluginSkill?.(id));
   ipcMain.handle('pet:setPluginEnabled', (_e, id, enabled) => setPluginEnabled(id, enabled));
   // 这个插件接不接给 agent（它的工具与技能挂不挂进 agent 的表）。
   ipcMain.handle('pet:setPluginAgentEnabled', (_e, id, enabled) => setPluginAgentEnabled(id, enabled));

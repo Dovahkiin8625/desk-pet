@@ -589,6 +589,9 @@ export async function createPluginHost({
       tools: (r.manifest.tools || []).map((t) => ({
         name: t.name,
         label: t.label,
+        description: t.description || '',
+        parameters: t.parameters || { type: 'object', properties: {} },
+        returns: t.returns || '',
         risk: t.risk,
       })),
       skill: r.manifest.skill
@@ -1164,6 +1167,35 @@ export async function createPluginHost({
      * 带缓存：查盘一次就够，别在清单刷新的热路径上 statSync。
      */
     pageUrl: (id) => pageUrlOf(id),
+    /**
+     * 读插件的技能说明（skill.md）。
+     *
+     * 设置窗口要把它显示出来：模型读的是同一份文件，界面展示也该是同一份。
+     */
+    async readPluginSkill(id) {
+      const record = records.get(String(id || ''));
+      const skill = record?.manifest?.skill;
+      if (!record || !skill) return null;
+      try {
+        const content = await readSkillFile(record, skill, '');
+        return {
+          ok: true,
+          name: skill.name,
+          description: skill.description || '',
+          file: skill.file,
+          content: String(content ?? ''),
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          name: skill.name,
+          description: skill.description || '',
+          file: skill.file,
+          content: '',
+          error: String(err?.message || err),
+        };
+      }
+    },
     /** 用户拖过的窗口尺寸（没有就 null）。 */
     getWindowSize,
     /** 记住一个插件的窗口尺寸，并落盘。 */

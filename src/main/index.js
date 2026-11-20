@@ -1392,6 +1392,7 @@ app.whenReady().then(async () => {
     // 插件宿主是**后**建的（它要扫盘），所以这里取的是实时变量：
     // 调用发生在宿主就绪之后，那时 plugins 已经不是 null 了。
     listPlugins: () => plugins?.listAll() || [],
+    readPluginSkill: (id) => plugins?.readPluginSkill?.(String(id || '')) ?? null,
     setPluginEnabled: (id, enabled) => {
       const result = plugins?.setEnabled(String(id || ''), Boolean(enabled));
       // 关掉音乐插件时引擎被停掉、却不再报任何状态：

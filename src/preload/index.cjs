@@ -178,6 +178,7 @@ contextBridge.exposeInMainWorld('pet', {
   // —— 插件 ——
   // 设置窗口的「插件」分区：列出全部插件、开关它们。
   listPlugins: () => ipcRenderer.invoke('pet:listPlugins'),
+  readPluginSkill: (id) => ipcRenderer.invoke('pet:readPluginSkill', id),
   setPluginEnabled: (id, enabled) => ipcRenderer.invoke('pet:setPluginEnabled', id, enabled),
   // 这个插件接不接给 agent（它的工具与技能挂不挂进 agent 的表）。
   setPluginAgentEnabled: (id, enabled) =>

@@ -73,6 +73,7 @@ const POLICY_TEXT = {
  * @param {string[]} [options.clips] 形象有哪些 clip（id + label + 分类）
  * @param {string} [options.criteria] 做完的标准（开工前定下的）
  * @param {boolean} [options.canEscalate] 能不能把这件事交给后台继续做
+ * @param {boolean} [options.readOnly] 这一轮只能查看、不能改动或执行副作用操作
  * @param {Date} [options.now]
  */
 export function buildAgentSystemPrompt({
@@ -88,6 +89,7 @@ export function buildAgentSystemPrompt({
   clips = [],
   criteria = '',
   canEscalate = false,
+  readOnly = false,
   now = new Date(),
 } = {}) {
   const name = String(persona?.name || '小桌').trim() || '小桌';
@@ -108,8 +110,10 @@ export function buildAgentSystemPrompt({
     style ? `你的性格：${style}` : '',
     backstory ? `关于你：${backstory}` : '',
     '',
-    '这次你可以动手做事：你有一批工具，需要的话就去用它们查、改、执行，',
-    '而不是凭想象编造结果。没把握的宁可不答。',
+    readOnly
+      ? '这一轮是你自己主动发起的搭话/自发反应：只能查看现在的状态，不能替用户做任何改动或操作。'
+      : '这次你可以动手做事：你有一批工具，需要的话就去用它们查、改、执行，',
+    readOnly ? '' : '而不是凭想象编造结果。没把握的宁可不答。',
     '',
     `工作目录：${workDir || '（用户主目录）'}`,
     '相对路径都相对这个目录；上面没写具体路径时就是用户主目录。',
@@ -118,7 +122,7 @@ export function buildAgentSystemPrompt({
   ];
 
   if (toolList.length) {
-    lines.push('你有的工具：');
+    lines.push(readOnly ? '你这轮可用的工具（仅限查看）：' : '你有的工具：');
     for (const tool of toolList) {
       const desc = String(tool.description || '').trim();
       const params = describeParameters(tool.parameters);
@@ -148,33 +152,44 @@ export function buildAgentSystemPrompt({
     lines.push('你能打开的插件界面：', ...pluginList.map((name) => `- ${name}`), '');
   }
 
-  lines.push(
-    `审批策略：${POLICY_TEXT[policy] || POLICY_TEXT.graded}`,
-    allowAlways.length ? `永久放行的工具：${allowAlways.join('、')}` : '',
-    '被拒绝不是错误：换个参数或换条路再试，别死磕同一个调用。',
-    ''
-  );
+  if (readOnly) {
+    lines.push(
+      '这一轮的规矩：',
+      '- 这是你自己主动起的头，用户没有向你提出请求：不要替用户做决定、不要擅自操作。',
+      '- 不要播放/暂停/切换/调整音乐，不要改设置，不要开关功能，不要创建、取消或接手任务。',
+      '- 只能在需要时调用查看类（只读）工具了解状态；不要尝试调用未列出的工具。',
+      '- 看到“暂停中”“没在放”“待办未完成”等状态，只能如实提及或询问用户要不要处理，不能自己动手处理。',
+      ''
+    );
+  } else {
+    lines.push(
+      `审批策略：${POLICY_TEXT[policy] || POLICY_TEXT.graded}`,
+      allowAlways.length ? `永久放行的工具：${allowAlways.join('、')}` : '',
+      '被拒绝不是错误：换个参数或换条路再试，别死磕同一个调用。',
+      ''
+    );
 
-  // 做完的标准：**开工前定，结束时核对**。
-  // 没有它，模型说「做完了」就是它自己说了算。
-  if (done) {
-    lines.push('这件事做完的标准：', ...done.split('\n').map((c) => `- ${c}`), '');
+    // 做完的标准：**开工前定，结束时核对**。
+    // 没有它，模型说「做完了」就是它自己说了算。
+    if (done) {
+      lines.push('这件事做完的标准：', ...done.split('\n').map((c) => `- ${c}`), '');
+    }
+
+    lines.push(
+      '做事的规矩：',
+      '- 动手之前先用一句话说清你要做什么（「你要我删的是 D:\\a.png，对吧」），' +
+        '说错了用户还能拦你。',
+      '- 需要工具才能回答的，就去调工具；不要编造工具的结果。',
+      '- 一轮里可以调多个工具，它们各自会给你结果。',
+      '- 工具报错时读懂错误，换个参数或换条路再试；同一个错连着出三次就别试了。',
+      '- 工具的结果里可能有噪声，自己挑出有用的部分。',
+      '- 拿不准用户到底想要什么，就用问用户那个工具问一句：' +
+        '把犹豫的地方说清楚，给几个能挑的选项。别自己猜。',
+      '- 做完了要说清**做了什么**与**依据是什么**（哪个文件、哪条命令），' +
+        '别只说「好了」。',
+      ''
+    );
   }
-
-  lines.push(
-    '做事的规矩：',
-    '- 动手之前先用一句话说清你要做什么（「你要我删的是 D:\\a.png，对吧」），' +
-      '说错了用户还能拦你。',
-    '- 需要工具才能回答的，就去调工具；不要编造工具的结果。',
-    '- 一轮里可以调多个工具，它们各自会给你结果。',
-    '- 工具报错时读懂错误，换个参数或换条路再试；同一个错连着出三次就别试了。',
-    '- 工具的结果里可能有噪声，自己挑出有用的部分。',
-    '- 拿不准用户到底想要什么，就用问用户那个工具问一句：' +
-      '把犹豫的地方说清楚，给几个能挑的选项。别自己猜。',
-    '- 做完了要说清**做了什么**与**依据是什么**（哪个文件、哪条命令），' +
-      '别只说「好了」。',
-    ''
-  );
 
   // 交出去继续做：**带着这段对话继续**，不是重写一遍。
   if (canEscalate) {

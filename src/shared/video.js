@@ -9,6 +9,7 @@
  *
  * - **语义绑定（仅交互键）**：clips[].semantic 只接受 `idle` / `tapHead` / `tapBody` / `drag`——
  *   给待机池与摸头/点身体/拖拽这些不经过模型的反应接线。
+ *   同一语义键可绑定**多条** clip 组成池，触发时随机选一条播放（`idle` 仍按 `idleStrategy` 轮换）。
  *   情绪事件**不再自动播 clip**：视频形象没有脸，情绪只调心情值；
  *   「笑/拍手/跳舞」全由模型按 id=label 在 `<<META>>` 里点播。
  * - **显式点播**：clips[].id 是给模型点名的编号——
@@ -35,6 +36,7 @@ export function isVideoManifest(manifest) {
 
 // 应用会自动接线的语义键：只有交互类（idle/tapHead/tapBody/drag）——
 // 待机池与摸头/点身体/拖拽不经过模型，必须有确定性接线。
+// 同一语义可绑定多条 clip（池），触发时随机播放。
 // 情绪事件不接线：视频形象没有脸，情绪只调心情值，
 // 播不播「笑/拍手」由模型自己按 id=label 点名。
 // 与 live2d / spine 的降级规则一致：语义缺失 → 不播动作，不报错。
@@ -98,15 +100,15 @@ export function orderClipCategories(categories) {
  *   category 分类/分组名（推荐为文件夹分类，如“待机与呼吸”）；缺省 → 空串
  *   loop     true = 循环播放（待机类）；false/缺省 = 一次性
  *   sound    true = 播放原声（默认静音）
- *   semantic 语义绑定（见 VIDEO_SEMANTIC_KEYS）。idle 可以绑**多条**
- *            （待机池）；其余语义键只取第一个。缺省 = 仅供显式点播。
+ *   semantic 语义绑定（见 VIDEO_SEMANTIC_KEYS）。同一语义可绑**多条**
+ *            组成池，触发时随机选一条；`idle` 池仍按 `idleStrategy` 轮换。
+ *            缺省 = 仅供显式点播。
  *
  * 规整只做**形状**校正，不替用户猜缺失的语义。
  */
 export function normalizeClipList(input) {
   const out = [];
   const seen = new Set();
-  const seenSemantic = new Set();
   let dropped = 0;
   if (!Array.isArray(input)) return { clips: out, dropped: 0, invalid: true };
   for (const raw of input) {
@@ -131,30 +133,36 @@ export function normalizeClipList(input) {
       loop: raw.loop === true,
       sound: raw.sound === true,
     };
-    // semantic 只认交互键（idle/tapHead/tapBody/drag）。idle 允许多条（待机池）；
-    // 其余键一个语义只绑第一个，后面的退回「仅菜单/点播」，不覆盖前面那条。
+    // semantic 只认交互键（idle/tapHead/tapBody/drag）。同一语义可绑多条组成池，
+    // 触发时随机选一条（idle 池仍按 idleStrategy 轮换）。
     const semantic = typeof raw.semantic === 'string' ? raw.semantic.trim() : '';
-    if (VIDEO_SEMANTIC_KEYS.has(semantic) && (semantic === 'idle' || !seenSemantic.has(semantic))) {
+    if (VIDEO_SEMANTIC_KEYS.has(semantic)) {
       entry.semantic = semantic;
-      seenSemantic.add(semantic);
     }
     out.push(entry);
   }
   return { clips: out, dropped, invalid: false };
 }
 
-/** 由规整后的 clip 列表推导：语义键 → { group, index }。 */
+/** 由规整后的 clip 列表推导：语义键 → { group, index, pool? }。 */
 export function deriveVideoMotions(clips) {
   const motions = {};
   const motionGroups = {};
   const motionNames = {};
+  const semanticPool = {};
   for (const v of clips) {
     if (!v.file) continue;
     motionGroups[v.id] = 1;
     motionNames[v.id] = [v.label];
-    // 语义绑定**第一个**赢：idle 可能绑多条（待机池），
-    // 其余键在 normalizeClipList 里已经去过重，这里只是兜底。
-    if (v.semantic && !motions[v.semantic]) motions[v.semantic] = { group: v.id, index: 0 };
+    if (v.semantic) {
+      if (!semanticPool[v.semantic]) semanticPool[v.semantic] = [];
+      semanticPool[v.semantic].push(v.id);
+    }
+  }
+  for (const [semantic, pool] of Object.entries(semanticPool)) {
+    const spec = { group: pool[0], index: 0 };
+    if (pool.length > 1) spec.pool = [...pool];
+    motions[semantic] = spec;
   }
   return { motions, motionGroups, motionNames };
 }

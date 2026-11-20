@@ -400,6 +400,29 @@
     .cap-label { flex: none; width: 76px; color: var(--muted-2); }
     .cap-value { flex: 1 1 auto; min-width: 0; word-break: break-word; }
 
+    /* 插件抽屉：「给 agent 的」工具卡片与技能内容。 */
+    .plugin-tool-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .plugin-tool { border: 1px solid var(--border-hair); border-radius: var(--radius-sm); padding: 10px; background: var(--surface-raised, var(--surface)); }
+    .plugin-tool-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    .plugin-tool-label { font-size: 12px; color: var(--muted-2); }
+    .plugin-tool-risk {
+      margin-left: auto; font-size: 11px; padding: 1px 8px; border-radius: 999px;
+      border: 1px solid var(--border-hair); color: var(--text-2); background: var(--surface-sunken);
+      white-space: nowrap;
+    }
+    .plugin-tool-desc { margin: 0 0 8px; font-size: 12px; color: var(--text-2); white-space: pre-wrap; }
+    .plugin-tool-block { margin-top: 8px; }
+    .plugin-tool-block-title { font-size: 12px; color: var(--muted-2); margin: 0 0 4px; }
+    .plugin-tool-block .param-list { gap: 6px; }
+    .plugin-tool-output { margin: 0; font-size: 12px; color: var(--text-2); white-space: pre-wrap; }
+    .plugin-skill-meta { margin: 0 0 8px; font-size: 12px; color: var(--muted-2); }
+    .plugin-skill-content {
+      margin: 0; padding: 10px; border: 1px solid var(--border-hair); border-radius: var(--radius-sm);
+      background: var(--surface-sunken); color: var(--text-2); font-size: 12px; line-height: 1.55;
+      white-space: pre-wrap; word-break: break-word; overflow: auto; max-height: 360px;
+      font-family: Consolas, "Courier New", monospace;
+    }
+
     /* ---------- 控件 ---------- */
     select, input[type="text"], input[type="password"], input[type="number"], textarea {
       width: 100%;
@@ -1197,8 +1220,11 @@
       </section>
       <section class="drawer-section">
         <h3>给 agent 的</h3>
-        <ul class="param-list" id="pluginDrawerTools"></ul>
-        <div id="pluginDrawerSkill"></div>
+        <ul class="plugin-tool-list" id="pluginDrawerTools"></ul>
+      </section>
+      <section class="drawer-section" id="pluginDrawerSkillSection">
+        <h3>【技能】</h3>
+        <div id="pluginDrawerSkill" class="plugin-skill"></div>
       </section>
     </div>
   </aside>

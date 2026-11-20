@@ -12,6 +12,7 @@ import {
   APPROVAL_DECISION,
   chatKindOf,
   DEFAULT_AMBIENT_INTERVAL_MS,
+  TOOL_RISK,
 } from '../../shared/assistant.js';
 import { loadAssistant, saveAssistant, mergeAssistantPatch, sanitizeAssistant } from './state.js';
 import { loadApiKey, loadLlmApiKey } from '../credentials.js';
@@ -1400,6 +1401,15 @@ export function createAssistant({  userDataDir,
     // 答案气泡：应答让位之后才开（见 chat/stream.js）。
     const reply = petVisible ? createReplyBubble({ bubble }) : null;
 
+    // 桌宠自己起的头（主动搭话/自发反应）：**只许看，不许动手**。
+    //
+    // 这些轮次没有用户明确要求，模型要是看见「暂停中」就自作主张调用
+    // `music.play` 之类的写操作，用户会觉得音乐莫名其妙自己响了。
+    // 所以只给只读工具，也不允许交给后台继续做。
+    const petInitiated = trigger === 'proactive' || trigger === 'ambient';
+    const allowTools = dispatchEnabled();
+    const readOnlyTools = () => toolRegistry.list().filter((t) => t.risk === TOOL_RISK.READ);
+
     let result;
     try {
       result = await runForeground({
@@ -1430,10 +1440,12 @@ export function createAssistant({  userDataDir,
           // **工具带回的话就是这一轮的答复**（交出去时模型写的那句）。
           answerFromTool: true,
           // 能不能把这件事交出去继续做。
-          canEscalate: dispatchEnabled(),
+          // 桌宠自己起的头不交后台：没有用户明确要求，不该自作主张开工。
+          canEscalate: petInitiated ? false : allowTools,
           // **「只聊天」模式**：前台一个工具都不给——
           // 不查本机、不翻文件、不跑命令，什么都不替用户做。
-          includeRegistryTools: dispatchEnabled(),
+          // **桌宠自己起的头**：只给只读工具，只能查看不能操作。
+          includeRegistryTools: petInitiated ? false : allowTools,
 
           // **审批闸门是这一轮一个**：用户点「自动放行」只管这一轮，
           // 不会顺手动到下一轮的事上去。
@@ -1462,19 +1474,23 @@ export function createAssistant({  userDataDir,
           //
           // **「只聊天」模式一个都不给**：那时候没有后台任务可管
           // （切过去的时候活儿都停掉了）。
-          tools: (getConvo) =>
-            dispatchEnabled()
-              ? createTaskTools({
-                  tasks: agentTasks,
-                  getConvo,
-                  config,
-                  canEscalate: true,
-                  appendRecord: appendChatRecord,
-                })
-              : [],
+          // **桌宠自己起的头**：不给任务/交接工具，只给只读的查看工具。
+          tools: (getConvo) => {
+            if (!allowTools) return [];
+            if (petInitiated) return readOnlyTools();
+            return createTaskTools({
+              tasks: agentTasks,
+              getConvo,
+              config,
+              canEscalate: true,
+              appendRecord: appendChatRecord,
+            });
+          },
 
           // **交出去**：带着这段对话进后台。
-          escalate: async ({ convo }) => {
+          escalate: petInitiated
+            ? undefined
+            : async ({ convo }) => {
             // **交底用用户那句原话**：模型自己没写目标（它连工具都没调），
             // 用户那句就是唯一说清「要什么」的东西。
             const goal = content || '把刚才那件事做完';
@@ -1498,7 +1514,7 @@ export function createAssistant({  userDataDir,
               })
             );
             return { ok: true, taskId: task.taskId, answer: '' };
-          },
+              },
 
           // **这一回合的过程写进记录**（聊天历史页要显示）。
           onRound: (round) => {

@@ -150,12 +150,19 @@ export function resolveExpressionName(manifest, semantic) {
  */
 export function resolveMotionSpec(manifest, key) {
   const spec = manifest?.motions?.[key];
-  if (!spec || typeof spec.group !== 'string' || spec.group === '') return null;
+  if (!spec) return null;
   const groups = manifest?.motionGroups || {};
-  const count = groups[spec.group];
+  const pool = Array.isArray(spec.pool) && spec.pool.length > 0 ? spec.pool : null;
+  let group = typeof spec.group === 'string' ? spec.group : '';
+  if (pool) {
+    const candidates = pool.filter((id) => typeof id === 'string' && (groups[id] | 0) > 0);
+    if (candidates.length > 0) group = candidates[Math.floor(Math.random() * candidates.length)];
+  }
+  if (!group) return null;
+  const count = groups[group];
   if (typeof count !== 'number' || count <= 0) return null;
   const index = Math.min(Math.max(0, spec.index | 0), count - 1);
-  return { group: spec.group, index };
+  return { group, index };
 }
 
 /** 内置模型的 URL 前缀（相对 app:// 根）。 */

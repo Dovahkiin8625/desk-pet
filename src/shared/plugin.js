@@ -189,6 +189,8 @@ function normalizeToolDeclaration(raw) {
       parameters: isPlainObject(raw.parameters)
         ? raw.parameters
         : { type: 'object', properties: {} },
+      // 出参说明：给设置页看（模型主要看 description；这里单独记一份便于展示）。
+      returns: str(raw.returns || raw.output || raw.outputDescription).trim().slice(0, 2000),
       risk,
     },
   };
