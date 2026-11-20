@@ -55,17 +55,22 @@ export function decodeAudioBytes(base64) {
   return bytes;
 }
 
+/** 错误有两种形状：动作失败给的是一句话，试跑失败给的是一个对象。 */
+function errorView(error) {
+  if (!error) return null;
+  if (typeof error === 'string') return { message: error, code: '', status: 0, body: '' };
+  return {
+    message: String(error.message || ''),
+    code: String(error.code || ''),
+    status: Number(error.status || 0),
+    body: String(error.body || ''),
+  };
+}
+
 /** LLM 试跑结果的形状，页面照着画。 */
 export function llmResultView(result) {
   const res = result || {};
-  const error = res.error
-    ? {
-        message: String(res.error.message || ''),
-        code: String(res.error.code || ''),
-        status: Number(res.error.status || 0),
-        body: String(res.error.body || ''),
-      }
-    : null;
+  const error = errorView(res.error);
   return {
     ok: Boolean(res.ok),
     error,
@@ -81,7 +86,7 @@ export function ttsResultView(result) {
   const res = result || {};
   return {
     ok: Boolean(res.ok),
-    error: res.error ? { message: String(res.error.message || '') } : null,
+    error: errorView(res.error),
     durationMs: Number(res.durationMs || 0),
     elapsedMs: Number(res.elapsedMs || 0),
     traceId: String(res.traceId || ''),

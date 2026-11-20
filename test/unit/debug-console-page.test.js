@@ -56,6 +56,11 @@ test('llmResultView 挑出错误信息', () => {
   assert.equal(llmResultView({ ok: true, text: 'hi' }).error, null);
 });
 
+test('llmResultView 挑出错误信息', () => {
+  const view = llmResultView({ ok: false, error: '未就绪' });
+  assert.equal(view.error.message, '未就绪');
+});
+
 test('ttsResultView 挑出播放信息', () => {
   const view = ttsResultView({ ok: true, audioBase64: 'AAA', mime: 'audio/mpeg', durationMs: 1200, traceId: 't1', elapsedMs: 300, host: 'h' });
   assert.equal(view.audioBase64, 'AAA');
