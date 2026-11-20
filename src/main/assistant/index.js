@@ -15,7 +15,7 @@ import {
   TOOL_RISK,
 } from '../../shared/assistant.js';
 import { loadAssistant, saveAssistant, mergeAssistantPatch, sanitizeAssistant } from './state.js';
-import { loadApiKey, loadLlmApiKey } from '../credentials.js';
+import { loadApiKey, loadLlmApiKey, apiKeyStatus, llmKeyStatus } from '../credentials.js';
 import * as clock from './clock.js';
 import * as todos from './todos.js';
 import * as reminders from './reminders.js';
@@ -60,6 +60,8 @@ import { buildSystemPrompt, buildChatMessages } from './chat/prompt.js';
 import { mergeFacts, pickMemories } from './chat/memory.js';
 import { createRecordSink } from './chat/recordSink.js';
 import { createDebugRecorder } from '../debug/recorder.js';
+import { debugChat } from './debug/llm.js';
+import { debugTts } from './debug/tts.js';
 
 /**
  * 桌面助理的总控。
@@ -1938,6 +1940,51 @@ export function createAssistant({  userDataDir,
       listEvents: (query = {}) => debugRecorder.list(query || {}),
       clearEvents: () => debugRecorder.clear(),
       onEvent: (cb) => debugRecorder.subscribe(cb),
+      /**
+       * 调试台的一次性模型调用：参数由调用方给，请求与响应一并回传。
+       *
+       * 不进聊天记录、不弹气泡、不出声。
+       */
+      async chat(params = {}) {
+        return debugChat({
+          prompt: params.prompt,
+          system: params.system,
+          model: params.model || state?.llm?.model,
+          baseUrl: params.baseUrl || '',
+          baseUrls: llmBaseUrls(),
+          temperature: Number.isFinite(Number(params.temperature))
+            ? Number(params.temperature)
+            : state?.llm?.temperature,
+          maxTokens: Number(params.maxTokens) || state?.llm?.maxTokens,
+          maxTokensField: state?.llm?.maxTokensField,
+          apiKey: await loadLlmApiKey(userDataDir, rootDir),
+          fetchImpl,
+        });
+      },
+      /**
+       * 调试台的一次性语音合成：草稿参数，不碰 `state.tts`。
+       */
+      async previewTts(params = {}) {
+        return debugTts({
+          text: params.text,
+          voiceId: params.voiceId || state?.tts?.voiceId,
+          model: params.model || state?.tts?.model,
+          speed: Number.isFinite(Number(params.speed)) ? Number(params.speed) : state?.tts?.speed,
+          vol: Number.isFinite(Number(params.vol)) ? Number(params.vol) : state?.tts?.vol,
+          pitch: Number.isFinite(Number(params.pitch)) ? Number(params.pitch) : state?.tts?.pitch,
+          apiKey: await loadApiKey(userDataDir, rootDir),
+          fetchImpl,
+          hosts: resolveHosts(state?.tts),
+        });
+      },
+      /** Key 的配置状态：只回掩码，绝不回明文。 */
+      async keyStatus() {
+        const [llm, tts] = await Promise.all([
+          llmKeyStatus(userDataDir, rootDir).catch(() => ({ configured: false, mask: '' })),
+          apiKeyStatus(userDataDir, rootDir).catch(() => ({ configured: false, mask: '' })),
+        ]);
+        return { llm, tts };
+      },
       async runTool({ name = '', args = {} } = {}) {
         const toolName = String(name || '').trim();
         if (!toolName) return { ok: false, error: '缺少工具名' };
