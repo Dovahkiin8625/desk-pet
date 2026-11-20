@@ -93,6 +93,8 @@ export function createAgentBackend({
   getNow = () => new Date(),
   /** 日志器（工具出错时留一行）。 */
   logger = null,
+  /** 调试 trace 回调（每次模型调用的输入输出）。 */
+  onTrace = null,
 } = {}) {
   return {
     id: 'agent',
@@ -216,6 +218,15 @@ export function createAgentBackend({
       const callModel = createModelCaller({
         fetchImpl,
         minMaxTokens: AGENT_MIN_MAX_TOKENS,
+        onTrace: onTrace
+          ? (event) =>
+              onTrace({
+                ...event,
+                source: 'agent',
+                taskId,
+                trigger,
+              })
+          : null,
       });
 
       const loop = createAgentLoop({

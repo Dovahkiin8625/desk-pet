@@ -59,6 +59,7 @@ import { runForeground, FALLBACK_NOTICE } from './layer/foreground.js';
 import { buildSystemPrompt, buildChatMessages } from './chat/prompt.js';
 import { mergeFacts, pickMemories } from './chat/memory.js';
 import { createRecordSink } from './chat/recordSink.js';
+import { createDebugRecorder } from '../debug/recorder.js';
 
 /**
  * 桌面助理的总控。
@@ -176,6 +177,8 @@ export function createAssistant({  userDataDir,
    * 合并进「此刻正在发生的事」。同样是取值函数。
    */
   getPluginStatus = null,
+  /** 调试模式是否开启（用于控制调试记录采集）。 */
+  getDebugMode = null,
 }) {
   let state = null;
   // 桌宠被隐藏时排队的消息（最多 5 条）。
@@ -228,13 +231,21 @@ export function createAssistant({  userDataDir,
   // 选择卡的序号：每一次问用户都要有自己的 id（同一个道理）。
   let askSeq = 0;
 
+  // 调试记录：仅调试模式开启时采集，供调试控制台查看（不影响正常运行）。
+  const debugRecorder = createDebugRecorder({
+    userDataDir,
+    isEnabled: () => Boolean(getDebugMode?.()),
+  });
+  const debugEvent = (event, opts) => debugRecorder.record(event, opts);
+  const debugTrace = (event, opts) => debugRecorder.record(event, opts);
+
   // 对话后端注册表。
   //
   // **前台恒定走 agent 后端**（下面注册）：
   // 普通对话（'chat'）不再是一个「前台后端」，它只是
   // 「模型不支持工具调用」时的退路（见 layer/foreground.js）。
   const backends = createBackendRegistry();
-  backends.register('chat', createPlainBackend({ fetchImpl }));
+  backends.register('chat', createPlainBackend({ fetchImpl, onTrace: debugTrace }));
 
   const clipboardWatcher = createClipboardWatcher({
     onText: (text) => {
@@ -324,6 +335,7 @@ export function createAssistant({  userDataDir,
   // ------------------------------------------------------------------
   const agentBackend = createAgentBackend({
     fetchImpl,
+    onTrace: debugTrace,
     getTools: () => toolRegistry,
     // 技能清单进系统提示词（只有名字与说明，正文按需读）。
     //
@@ -1623,8 +1635,21 @@ export function createAssistant({  userDataDir,
    * 失败时把原因说清楚——用户要看得懂「没配 key」「模型没开通」这类错误。
    */
   async function chat(text) {
+    const content = String(text || '').trim();
+    void debugEvent({
+      type: 'user.input',
+      trigger: 'user',
+      summary: content.slice(0, 120),
+      text: content,
+    });
     try {
       const result = await runChat({ text, trigger: 'user' });
+      void debugEvent({
+        type: 'chat.result',
+        trigger: 'user',
+        ok: Boolean(result?.ok),
+        message: String(result?.message || ''),
+      });
       if (!result.ok) {
         // 没做成要说清楚：用户发了一句话却毫无反应，会以为程序坏了。
         say(result.message, { emotion: 'sad', speak: false, interrupt: true });
@@ -1632,6 +1657,13 @@ export function createAssistant({  userDataDir,
       return result;
     } catch (err) {
       const message = chatErrorText(err);
+      void debugEvent({
+        type: 'chat.result',
+        trigger: 'user',
+        ok: false,
+        error: String(err?.message || err),
+        message,
+      });
       console.warn('[desk-pet] 对话失败：', err?.message || err);
       say(message, { emotion: 'sad', speak: false, interrupt: true });
       return { ok: false, message };
@@ -1737,12 +1769,26 @@ export function createAssistant({  userDataDir,
 
   /** 真的去搭一句话。失败只写日志，不弹错误气泡（失败的搭话不该在桌面上留提示）。 */
   async function proactiveChat(now) {
+    void debugEvent({
+      type: 'chat.trigger',
+      trigger: 'proactive',
+      summary: '主动搭话触发',
+      at: now,
+      snapshot: snapshotLines(now),
+    });
     try {
       await runChat({ trigger: 'proactive' });
+      void debugEvent({ type: 'chat.trigger.result', trigger: 'proactive', ok: true });
       state.llm.proactive.consecutiveFailures = 0;
       state.llm.proactive.nextAttemptAt = 0;
       scheduleSave();
     } catch (err) {
+      void debugEvent({
+        type: 'chat.trigger.result',
+        trigger: 'proactive',
+        ok: false,
+        error: String(err?.message || err),
+      });
       const p = state.llm.proactive;
       p.consecutiveFailures += 1;
       // 指数退避：间隔 × 2^失败次数，封顶 6 小时。
@@ -1787,9 +1833,22 @@ export function createAssistant({  userDataDir,
 
   /** 真的看一眼。失败只写日志，不打扰用户。 */
   async function ambientChat() {
+    void debugEvent({
+      type: 'chat.trigger',
+      trigger: 'ambient',
+      summary: '自发反应触发',
+      snapshot: snapshotLines(),
+    });
     try {
       await runChat({ trigger: 'ambient' });
+      void debugEvent({ type: 'chat.trigger.result', trigger: 'ambient', ok: true });
     } catch (err) {
+      void debugEvent({
+        type: 'chat.trigger.result',
+        trigger: 'ambient',
+        ok: false,
+        error: String(err?.message || err),
+      });
       console.warn('[desk-pet] 自发反应失败：', err?.message || err);
     }
   }
@@ -1872,6 +1931,44 @@ export function createAssistant({  userDataDir,
   // ------------------------------------------------------------------
 
   return {
+    /** 调试接口（仅调试模式 UI/插件使用；不提供给 agent）。 */
+    debug: {
+      enabled: () => Boolean(getDebugMode?.()),
+      record: (event, opts) => debugRecorder.record(event, opts),
+      listEvents: (query = {}) => debugRecorder.list(query || {}),
+      clearEvents: () => debugRecorder.clear(),
+      onEvent: (cb) => debugRecorder.subscribe(cb),
+      async runTool({ name = '', args = {} } = {}) {
+        const toolName = String(name || '').trim();
+        if (!toolName) return { ok: false, error: '缺少工具名' };
+        const tool = toolRegistry.get(toolName);
+        if (!tool) return { ok: false, error: `没有这个工具：${toolName}` };
+        const startedAt = Date.now();
+        try {
+          const result = await tool.run(args && typeof args === 'object' ? args : {}, {
+            source: 'debug-console',
+            dryRun: false,
+          });
+          const out = {
+            ok: true,
+            tool: toolName,
+            durationMs: Date.now() - startedAt,
+            result,
+          };
+          void debugEvent({ type: 'debug.tool', ...out, args });
+          return out;
+        } catch (err) {
+          const out = {
+            ok: false,
+            tool: toolName,
+            durationMs: Date.now() - startedAt,
+            error: String(err?.message || err),
+          };
+          void debugEvent({ type: 'debug.tool', ...out, args });
+          return out;
+        }
+      },
+    },
     /** 启动：读状态、起定时器。 */
     async start() {
       state = await loadAssistant(userDataDir);

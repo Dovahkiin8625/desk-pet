@@ -17,7 +17,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   // 模型上方那块透明留白自然就在屏幕外）。
   // 按窗口判会把它当成「显示器被拔掉了」，悄悄挪回右下角。
   visibleRect: null,
-  modelId: 'haru',
+  modelId: 'miya',
   scale: 1.0,
   opacity: 1.0,
   visible: true,
@@ -41,6 +41,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   dockEnabled: false,
   // 当前停靠在哪条边（状态，不是开关）。
   dock: null,
+  // 调试模式：默认关。开启后才显示内置调试插件的页面与调试能力。
+  debugMode: false,
 });
 
 const OPACITY_RANGE = { min: 0.2, max: 1.0 };
@@ -110,6 +112,7 @@ export function sanitizeSettings(raw) {
   // dock：只认四个合法边名，其余一律 null。
   // 边名清单在 edgeDock.js（DOCK_SIDES）——那是唯一的一份。
   if (DOCK_SIDES.includes(raw.dock)) out.dock = raw.dock;
+  if (typeof raw.debugMode === 'boolean') out.debugMode = raw.debugMode;
   if (typeof raw.version === 'number') out.version = raw.version;
 
   return out;

@@ -11,7 +11,7 @@ import { chatCompletionStreamWithProbe } from '../llm/openai.js';
  *
  * 差别只有一处，由参数控制：token 下限（agent 要 2048，普通对话按 800）。
  */
-export function createModelCaller({ fetchImpl = fetch, minMaxTokens = 0 } = {}) {
+export function createModelCaller({ fetchImpl = fetch, minMaxTokens = 0, onTrace = null } = {}) {
   return async function callModel(
     { system = '', messages = [], tools = [], onDelta = null, signal = null } = {},
     config = {}
@@ -21,20 +21,65 @@ export function createModelCaller({ fetchImpl = fetch, minMaxTokens = 0 } = {}) 
     // 于是真的发出去 max_tokens: 0，服务端会当成「一个字也不许说」。
     const wanted = Number(config.maxTokens);
     const base = Number.isFinite(wanted) && wanted > 0 ? wanted : 800;
-    const result = await chatCompletionStreamWithProbe(
-      {
-        apiKey: config.apiKey,
-        model: config.model,
-        messages: [{ role: 'system', content: system }, ...messages],
-        temperature: config.temperature,
-        maxTokens: Math.max(base, minMaxTokens),
-        maxTokensField: config.maxTokensField,
-        // think 模式：模型先思考再回答（关着时只是一个「不要思考」）。
-        think: config.think,
-        tools,
-      },
-      { fetchImpl, baseUrls: config.baseUrls, signal, onDelta }
-    );
-    return { text: result.text, toolCalls: result.toolCalls, baseUrl: result.baseUrl };
+    const reqMessages = [{ role: 'system', content: system }, ...messages];
+    const request = {
+      model: config.model,
+      temperature: config.temperature,
+      maxTokens: Math.max(base, minMaxTokens),
+      maxTokensField: config.maxTokensField,
+      think: config.think,
+      toolsCount: Array.isArray(tools) ? tools.length : 0,
+      messages: reqMessages,
+      tools,
+      baseUrls: config.baseUrls,
+    };
+    const startedAt = Date.now();
+    try {
+      const result = await chatCompletionStreamWithProbe(
+        {
+          apiKey: config.apiKey,
+          model: config.model,
+          messages: reqMessages,
+          temperature: config.temperature,
+          maxTokens: Math.max(base, minMaxTokens),
+          maxTokensField: config.maxTokensField,
+          // think 模式：模型先思考再回答（关着时只是一个「不要思考」）。
+          think: config.think,
+          tools,
+        },
+        { fetchImpl, baseUrls: config.baseUrls, signal, onDelta }
+      );
+      try {
+        await onTrace?.({
+          type: 'llm.call',
+          ok: true,
+          durationMs: Date.now() - startedAt,
+          request,
+          response: {
+            text: result.text,
+            toolCalls: result.toolCalls,
+            baseUrl: result.baseUrl,
+            thinkUnsupported: Boolean(result.thinkUnsupported),
+          },
+        });
+      } catch {}
+      return { text: result.text, toolCalls: result.toolCalls, baseUrl: result.baseUrl };
+    } catch (err) {
+      try {
+        await onTrace?.({
+          type: 'llm.call',
+          ok: false,
+          durationMs: Date.now() - startedAt,
+          request,
+          error: {
+            message: String(err?.message || err),
+            code: err?.code || '',
+            status: err?.status || null,
+            body: err?.body || '',
+          },
+        });
+      } catch {}
+      throw err;
+    }
   };
 }

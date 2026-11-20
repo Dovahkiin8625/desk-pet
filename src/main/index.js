@@ -196,6 +196,7 @@ function persist(patch) {
   const prevScale = settings.scale;
   const prevTheme = settings.theme;
   const prevMode = settings.mode;
+  const prevDebugMode = Boolean(settings?.debugMode);
   settings = sanitizeSettings({ ...settings, ...patch });
   // 缩放变了：窗口尺寸必须跟着变。
   //
@@ -221,6 +222,19 @@ function persist(patch) {
   system?.applySettings?.(settings);
   // 主题变了：所有窗口都要跟着换（面板、插件窗口、气泡……）。
   if (settings.theme !== prevTheme || settings.mode !== prevMode) applyTheme();
+  if (settings.debugMode !== prevDebugMode) {
+    plugins?.visibilityChanged?.();
+    // 调试模式关了时，别把调试页留在面板当前视图里。
+    if (!settings.debugMode) panel?.hide?.();
+    void assistant?.debug?.record?.(
+      {
+        type: 'settings.debugMode',
+        summary: settings.debugMode ? '调试模式已开启' : '调试模式已关闭',
+        enabled: Boolean(settings.debugMode),
+      },
+      { force: true }
+    ).catch?.(() => {});
+  }
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
@@ -1550,6 +1564,7 @@ app.whenReady().then(async () => {
     // 插件上报的状态行（例如「正在播放《…》」）：并进「此刻正在发生的事」，
     // 模型据此自发反应，而不是去猜用户在干什么。
     getPluginStatus: () => plugins?.statusLines?.() || [],
+    getDebugMode: () => Boolean(settings?.debugMode),
   });
   await assistant.start();
 
@@ -1575,6 +1590,8 @@ app.whenReady().then(async () => {
     // 插件要「吃」面板输入框里的字时，从这儿取（面板还没建好也没关系：
     // 取值是等到插件真的去问的时候才发生的）。
     getInputText: () => panel?.getInputText?.() || '',
+    // 调试模式关着时，内置调试插件不出现在面板/页面里。
+    isDebugMode: () => Boolean(settings?.debugMode),
   });
   await plugins.load();
   // 渲染层可能比插件宿主更早 ready（页面加载就报，这边还在扫盘），

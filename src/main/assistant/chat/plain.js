@@ -12,7 +12,7 @@ import { createStreamSplitter, parseReply } from './prompt.js';
  * 1. 把「正文 + 元数据」的整段回复拆开（见 prompt.js 的说明）；
  * 2. 把正文**逐段**交给 `ctx.onDelta`，气泡那边就能逐字显示。
  */
-export function createPlainBackend({ fetchImpl = fetch } = {}) {
+export function createPlainBackend({ fetchImpl = fetch, onTrace = null } = {}) {
   return {
     id: 'chat',
     label: '普通对话',
@@ -20,34 +20,72 @@ export function createPlainBackend({ fetchImpl = fetch } = {}) {
     async chat(ctx) {
       const { system, messages, config = {}, onDelta } = ctx;
       const splitter = createStreamSplitter();
+      const reqMessages = [{ role: 'system', content: system }, ...(messages || [])];
+      const request = {
+        model: config.model,
+        temperature: config.temperature,
+        maxTokens: config.maxTokens,
+        maxTokensField: config.maxTokensField,
+        think: config.think,
+        messages: reqMessages,
+        baseUrls: config.baseUrls,
+      };
+      const startedAt = Date.now();
 
-      const result = await chatCompletionStreamWithProbe(
-        {
-          apiKey: config.apiKey,
-          model: config.model,
-          messages: [{ role: 'system', content: system }, ...(messages || [])],
-          temperature: config.temperature,
-          maxTokens: config.maxTokens,
-          maxTokensField: config.maxTokensField,
-          // think 模式：模型先思考再回答（关着时只是一个「不要思考」）。
-          think: config.think,
-        },
-        {
-          fetchImpl,
-          baseUrls: config.baseUrls,
-          onDelta: (delta) => {
-            // 只有「该显示的那部分」才往外送：元数据不能漏进气泡。
-            const out = splitter.push(delta);
-            if (out) onDelta?.(out);
+      try {
+        const result = await chatCompletionStreamWithProbe(
+          {
+            apiKey: config.apiKey,
+            model: config.model,
+            messages: reqMessages,
+            temperature: config.temperature,
+            maxTokens: config.maxTokens,
+            maxTokensField: config.maxTokensField,
+            // think 模式：模型先思考再回答（关着时只是一个「不要思考」）。
+            think: config.think,
           },
-        }
-      );
+          {
+            fetchImpl,
+            baseUrls: config.baseUrls,
+            onDelta: (delta) => {
+              // 只有「该显示的那部分」才往外送：元数据不能漏进气泡。
+              const out = splitter.push(delta);
+              if (out) onDelta?.(out);
+            },
+          }
+        );
 
-      // 流结束了：把尾巴也吐出来（短回复常常全在尾巴里）。
-      const tail = splitter.finish();
-      if (tail) onDelta?.(tail);
+        // 流结束了：把尾巴也吐出来（短回复常常全在尾巴里）。
+        const tail = splitter.finish();
+        if (tail) onDelta?.(tail);
 
-      return { ...parseReply(result.text), baseUrl: result.baseUrl };
+        try {
+          await onTrace?.({
+            type: 'llm.call',
+            ok: true,
+            durationMs: Date.now() - startedAt,
+            request,
+            response: { text: result.text, baseUrl: result.baseUrl },
+          });
+        } catch {}
+        return { ...parseReply(result.text), baseUrl: result.baseUrl };
+      } catch (err) {
+        try {
+          await onTrace?.({
+            type: 'llm.call',
+            ok: false,
+            durationMs: Date.now() - startedAt,
+            request,
+            error: {
+              message: String(err?.message || err),
+              code: err?.code || '',
+              status: err?.status || null,
+              body: err?.body || '',
+            },
+          });
+        } catch {}
+        throw err;
+      }
     },
   };
 }

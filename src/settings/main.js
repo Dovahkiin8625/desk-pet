@@ -156,6 +156,7 @@ const autoLaunchBox = document.getElementById('autoLaunch');
 const clickThroughBox = document.getElementById('clickThrough');
 const edgeSnapBox = document.getElementById('edgeSnap');
 const dockEnabledBox = document.getElementById('dockEnabled');
+const debugModeBox = document.getElementById('debugMode');
 const systemError = document.getElementById('systemError');
 
 /**
@@ -456,6 +457,7 @@ function refreshNavSummaries() {
     clickThroughBox.checked,
     edgeSnapBox.checked,
     dockEnabledBox.checked,
+    Boolean(debugModeBox?.checked),
   ];
   setSummary('system', `${systemFlags.filter(Boolean).length}/${systemFlags.length}`);
 }
@@ -2297,7 +2299,8 @@ const SYSTEM_TOGGLES = [
   [clickThroughBox, 'clickThrough'],
   [edgeSnapBox, 'edgeSnap'],
   [dockEnabledBox, 'dockEnabled'],
-];
+  [debugModeBox, 'debugMode'],
+].filter(([box]) => box);
 
 for (const [box, key] of SYSTEM_TOGGLES) {
   box.addEventListener('change', async () => {
@@ -2331,6 +2334,7 @@ async function init() {
     // 主题：只认**不是自己刚改的那次**广播——否则用户点完就被弹回去。
     if (typeof s.theme === 'string' && s.theme !== themeSent) setTheme(s.theme);
     if (typeof s.mode === 'string' && s.mode !== modeSent) setMode(s.mode);
+    if (typeof s.debugMode === 'boolean' && debugModeBox) debugModeBox.checked = s.debugMode;
     // 系统状态可能变了（比如开机自启写注册表失败、开关被回退）：
     // 广播里带的是**设置**，不是系统状态——重新拉一次才能拿到 lastError。
     //
@@ -2427,6 +2431,7 @@ async function init() {
   onScreenModelId = latest.modelId;
   updateScale(latest.scale);
   updateOpacity(latest.opacity);
+  if (debugModeBox) debugModeBox.checked = Boolean(latest.debugMode);
   // 主题清单要先到，下拉框才知道有哪些可选。
   themeList = (await window.pet.themes?.()) || [];
   fillThemeSelect();

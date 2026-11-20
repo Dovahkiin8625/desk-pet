@@ -123,7 +123,18 @@ export async function createPluginHost({
    * 省略就是没有：插件拿到的是空串。
    */
   getInputText = null,
+  /**
+   * 调试模式是否开启：开启后才显示/允许使用仅调试可见的内置插件。
+   *
+   * 省略时视为关闭。
+   */
+  isDebugMode = null,
 }) {
+  const debugModeOn = () => Boolean(typeof isDebugMode === 'function' ? isDebugMode() : isDebugMode);
+  /** 仅在调试模式开启时才可见的内置插件。 */
+  const DEBUG_ONLY_PLUGIN_IDS = new Set(['debug-console']);
+  const isDebugOnly = (id) => DEBUG_ONLY_PLUGIN_IDS.has(String(id || ''));
+  const isVisible = (id) => records.has(String(id || '')) && (!isDebugOnly(id) || debugModeOn());
   /** id → 插件记录。 */
   const records = new Map();
   /** 插件启用状态的变化（有人把某个插件关了/开了）。 */
@@ -447,6 +458,7 @@ export async function createPluginHost({
         isEnabled: (id) => isEnabled(id),
         /** 把插件分离成独立窗口 / 小部件。 */
         openWindow: (id, mode) => {
+          if (!isVisible(id) || !isEnabled(id)) return { ok: false, message: '这个插件当前不可用' };
           const result = windowOpener?.open(id, mode) || { ok: false };
           if (result && result.ok !== false) void recordUse(id);
           return result;
@@ -538,9 +550,11 @@ export async function createPluginHost({
     };
   }
 
-  /** 面板搜索用的清单：**只含启用的**插件。 */
+  /** 面板搜索用的清单：**只含启用且当前可见的**插件。 */
   function list() {
-    return [...records.values()].filter((r) => isEnabled(r.manifest.id)).map(toMeta);
+    return [...records.values()]
+      .filter((r) => isEnabled(r.manifest.id) && isVisible(r.manifest.id))
+      .map(toMeta);
   }
 
   /**
@@ -576,28 +590,30 @@ export async function createPluginHost({
 
   /** 全部插件与启用状态（设置窗口的「插件」分区用）。 */
   function listAll() {
-    return [...records.values()].map((r) => ({
-      ...toMeta(r),
-      enabled: isEnabled(r.manifest.id),
-      // 这个插件接不接给 agent（它的工具与技能挂不挂进 agent 的表）。
-      agentEnabled: isAgentEnabled(r.manifest.id),
-      // 有没有东西可以接给 agent（工具或技能）——没有就不必给开关。
-      hasAgent: Boolean(r.manifest.tools?.length || r.manifest.skill),
-      // 它**声明**了什么：设置窗口的插件抽屉要给用户看这个
-      //（与「现在注册在 agent 表里的那些」不是一回事：
-      //  插件关了或不接给 agent 时，它的工具并不在表里）。
-      tools: (r.manifest.tools || []).map((t) => ({
-        name: t.name,
-        label: t.label,
-        description: t.description || '',
-        parameters: t.parameters || { type: 'object', properties: {} },
-        returns: t.returns || '',
-        risk: t.risk,
-      })),
-      skill: r.manifest.skill
-        ? { name: r.manifest.skill.name, description: r.manifest.skill.description }
-        : null,
-    }));
+    return [...records.values()]
+      .filter((r) => isVisible(r.manifest.id))
+      .map((r) => ({
+        ...toMeta(r),
+        enabled: isEnabled(r.manifest.id),
+        // 这个插件接不接给 agent（它的工具与技能挂不挂进 agent 的表）。
+        agentEnabled: isAgentEnabled(r.manifest.id),
+        // 有没有东西可以接给 agent（工具或技能）——没有就不必给开关。
+        hasAgent: Boolean(r.manifest.tools?.length || r.manifest.skill),
+        // 它**声明**了什么：设置窗口的插件抽屉要给用户看这个
+        //（与「现在注册在 agent 表里的那些」不是一回事：
+        //  插件关了或不接给 agent 时，它的工具并不在表里）。
+        tools: (r.manifest.tools || []).map((t) => ({
+          name: t.name,
+          label: t.label,
+          description: t.description || '',
+          parameters: t.parameters || { type: 'object', properties: {} },
+          returns: t.returns || '',
+          risk: t.risk,
+        })),
+        skill: r.manifest.skill
+          ? { name: r.manifest.skill.name, description: r.manifest.skill.description }
+          : null,
+      }));
   }
 
   /**
@@ -668,7 +684,7 @@ export async function createPluginHost({
    */
   async function open(id, update) {
     const record = records.get(id);
-    if (!record || !isEnabled(id)) return null;
+    if (!record || !isEnabled(id) || !isVisible(id)) return null;
     const ctx = makeContext(record, update);
     try {
       const instance = record.instance;
@@ -711,7 +727,7 @@ export async function createPluginHost({
    */
   async function refresh(id, mode = PLUGIN_WINDOW_MODE.WINDOW) {
     const record = records.get(id);
-    if (!record) return null;
+    if (!record || !isEnabled(id) || !isVisible(id)) return null;
     // 自带页面的插件：界面是插件自己画的，宿主只负责喂数据。
     // 小部件的页面也是插件自己的（widget 段），它按 widget 段算。
     const spec = resolveWindowSpec(record.manifest, mode);
@@ -736,7 +752,7 @@ export async function createPluginHost({
    */
   async function action(id, actionId, value, update) {
     const record = records.get(id);
-    if (!record || !isEnabled(id)) return null;
+    if (!record || !isEnabled(id) || !isVisible(id)) return null;
     const ctx = makeContext(record, update);
     try {
       // 改插件自己的配置：宿主自己写，不用插件写一遍。
@@ -759,7 +775,7 @@ export async function createPluginHost({
   /** 插件的窗口/小部件要用的数据（自定义页面用）。 */
   async function data(id) {
     const record = records.get(id);
-    if (!record) return null;
+    if (!record || !isEnabled(id) || !isVisible(id)) return null;
     const ctx = makeContext(record, null);
     try {
       return (await record.instance.data?.(ctx)) ?? null;
@@ -772,7 +788,9 @@ export async function createPluginHost({
   /** 插件的窗口/小部件的周期刷新（自定义页面用）。 */
   async function tick(id) {
     const record = records.get(id);
-    if (!record || typeof record.instance.tick !== 'function') return undefined;
+    if (!record || !isEnabled(id) || !isVisible(id) || typeof record.instance.tick !== 'function') {
+      return undefined;
+    }
     const ctx = makeContext(record, null);
     try {
       return await record.instance.tick(ctx);
@@ -785,7 +803,7 @@ export async function createPluginHost({
   /** 自定义页面里的一个动作。 */
   async function act(id, actionId, payload) {
     const record = records.get(id);
-    if (!record) return null;
+    if (!record || !isEnabled(id) || !isVisible(id)) return null;
     const ctx = makeContext(record, null);
     try {
       return (await record.instance.act?.(ctx, actionId, payload)) ?? null;
@@ -838,6 +856,7 @@ export async function createPluginHost({
    * 插件清单变了（加载了插件、开关了插件）就整个丢掉。
    */
   function pageUrlOf(id) {
+    if (!isVisible(id)) return '';
     if (pageUrlCache.has(id)) return pageUrlCache.get(id);
     const record = records.get(id);
     if (!record) return '';
@@ -1104,6 +1123,7 @@ export async function createPluginHost({
      * 从面板点开、从 agent 打开都走这条：算一次「使用」。
      */
     openWindow: (id, mode) => {
+      if (!isVisible(id) || !isEnabled(id)) return { ok: false, message: '这个插件当前不可用' };
       const result =
         windowOpener?.open(id, mode) || { ok: false, message: '窗口还没准备好' };
       if (result && result.ok !== false) void recordUse(id);
@@ -1155,7 +1175,7 @@ export async function createPluginHost({
      */
     spec: (id, mode) => {
       const record = records.get(id);
-      if (!record) return null;
+      if (!record || !isVisible(id)) return null;
       return resolveWindowSpec(record.manifest, mode);
     },
     /**
@@ -1200,5 +1220,15 @@ export async function createPluginHost({
     getWindowSize,
     /** 记住一个插件的窗口尺寸，并落盘。 */
     setWindowSize,
+    /**
+     * 调试模式等因素导致插件可见性变化时，刷新可见插件清单与窗口状态。
+     */
+    visibilityChanged: () => {
+      if (!debugModeOn()) {
+        for (const id of DEBUG_ONLY_PLUGIN_IDS) windowOpener?.close(id);
+      }
+      invalidatePageUrls();
+      notifyChange();
+    },
   };
 }
