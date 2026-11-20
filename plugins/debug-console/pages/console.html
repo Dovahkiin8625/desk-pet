@@ -52,10 +52,103 @@
 
           <section id="sec-llm" class="section" hidden>
             <h2 class="dp-section-title">LLM</h2>
+            <div class="split">
+              <div class="params">
+                <label class="field">
+                  <span>模型</span>
+                  <input id="llm-model" class="dp-input" type="text" spellcheck="false" />
+                </label>
+                <button id="llm-use-current" class="dp-button" type="button">当前生效模型</button>
+                <label class="field">
+                  <span>接口地址</span>
+                  <input id="llm-baseurl" class="dp-input" type="text" spellcheck="false" />
+                </label>
+                <label class="field">
+                  <span>温度</span>
+                  <input id="llm-temperature" class="dp-input" type="number" min="0" max="2" step="0.05" />
+                </label>
+                <label class="field">
+                  <span>最大长度</span>
+                  <input id="llm-maxtokens" class="dp-input" type="number" min="1" step="1" />
+                </label>
+                <label class="field">
+                  <span>system prompt</span>
+                  <textarea id="llm-system" class="dp-input" rows="4" spellcheck="false"></textarea>
+                </label>
+                <label class="field">
+                  <span>试跑输入</span>
+                  <textarea id="llm-prompt" class="dp-input" rows="5" spellcheck="false"></textarea>
+                </label>
+                <div class="toolbar">
+                  <button id="llm-run" class="dp-button primary" type="button">试一次</button>
+                  <button id="llm-reset" class="dp-button" type="button">还原</button>
+                  <button id="llm-save" class="dp-button" type="button">保存到桌宠设置</button>
+                </div>
+                <div id="llm-diff" class="diff" hidden></div>
+                <button id="llm-save-confirm" class="dp-button primary" type="button" hidden>
+                  确认写入桌宠设置
+                </button>
+              </div>
+              <div class="detail">
+                <h3 class="dp-section-title">本次试跑</h3>
+                <div id="llm-result" class="out"></div>
+                <h3 class="dp-section-title">真实对话记录</h3>
+                <div id="llm-history" class="out"></div>
+              </div>
+            </div>
           </section>
 
           <section id="sec-voice" class="section" hidden>
             <h2 class="dp-section-title">语音</h2>
+            <div class="split">
+              <div class="params">
+                <label class="field">
+                  <span>试听文本</span>
+                  <textarea id="tts-text" class="dp-input" rows="4" spellcheck="false"></textarea>
+                </label>
+                <label class="field">
+                  <span>音色</span>
+                  <select id="tts-voice" class="dp-input"></select>
+                </label>
+                <label class="field">
+                  <span>音色 id</span>
+                  <input id="tts-voice-custom" class="dp-input" type="text" spellcheck="false" />
+                </label>
+                <label class="field">
+                  <span>语速</span>
+                  <input id="tts-speed" class="dp-input" type="number" min="0.5" max="2" step="0.1" />
+                </label>
+                <label class="field">
+                  <span>音量</span>
+                  <input id="tts-vol" class="dp-input" type="number" min="0.1" max="2" step="0.1" />
+                </label>
+                <label class="field">
+                  <span>音高</span>
+                  <input id="tts-pitch" class="dp-input" type="number" min="-12" max="12" step="1" />
+                </label>
+                <label class="field">
+                  <span>模型</span>
+                  <span id="tts-model" class="readonly"></span>
+                </label>
+                <div class="toolbar">
+                  <button id="tts-preview" class="dp-button primary" type="button">试听</button>
+                  <button id="tts-reset" class="dp-button" type="button">还原</button>
+                  <button id="tts-save" class="dp-button" type="button">保存到桌宠设置</button>
+                  <button id="tts-say" class="dp-button" type="button">让桌宠念一次</button>
+                </div>
+                <div id="tts-diff" class="diff" hidden></div>
+                <button id="tts-save-confirm" class="dp-button primary" type="button" hidden>
+                  确认写入桌宠设置
+                </button>
+              </div>
+              <div class="detail">
+                <h3 class="dp-section-title">试听</h3>
+                <audio id="tts-audio" controls></audio>
+                <div id="tts-meta" class="meta"></div>
+                <h3 class="dp-section-title">A/B 对比</h3>
+                <div id="tts-compare" class="out"></div>
+              </div>
+            </div>
           </section>
 
           <section id="sec-agent" class="section" hidden>
