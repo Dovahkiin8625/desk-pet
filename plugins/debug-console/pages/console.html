@@ -58,7 +58,7 @@
                   <span>模型</span>
                   <input id="llm-model" class="dp-input" type="text" spellcheck="false" />
                 </label>
-                <button id="llm-use-current" class="dp-button" type="button">当前生效模型</button>
+                <button id="llm-use-current" class="dp-button small" type="button">当前生效模型</button>
                 <label class="field">
                   <span>接口地址</span>
                   <input id="llm-baseurl" class="dp-input" type="text" spellcheck="false" />
@@ -153,19 +153,61 @@
 
           <section id="sec-agent" class="section" hidden>
             <h2 class="dp-section-title">Agent</h2>
+            <div class="split">
+              <div class="params">
+                <label class="field">
+                  <span>调试任务</span>
+                  <textarea id="agent-prompt" class="dp-input" rows="4" spellcheck="false"></textarea>
+                </label>
+                <div class="toolbar">
+                  <button id="agent-run" class="dp-button primary" type="button">派任务</button>
+                </div>
+              </div>
+              <div class="detail">
+                <h3 class="dp-section-title">任务看板</h3>
+                <div id="agent-tasks" class="out"></div>
+                <h3 class="dp-section-title">审批队列</h3>
+                <div id="agent-approvals" class="out"></div>
+                <h3 class="dp-section-title">聊天历史</h3>
+                <div id="agent-history" class="out"></div>
+              </div>
+            </div>
+            <h3 class="dp-section-title">工具与技能</h3>
+            <div class="split">
+              <div class="detail">
+                <div id="agent-tools" class="out"></div>
+              </div>
+              <div class="detail">
+                <h3 class="dp-section-title">直接调用</h3>
+                <div id="tool-args" class="out"></div>
+                <h3 class="dp-section-title">技能</h3>
+                <div id="agent-skills" class="out"></div>
+              </div>
+            </div>
           </section>
 
           <section id="sec-plugins" class="section" hidden>
             <h2 class="dp-section-title">插件</h2>
+            <table id="plugins-table" class="dp-table"></table>
+            <h3 class="dp-section-title">详情</h3>
+            <div id="plugin-detail" class="out"></div>
           </section>
 
           <section id="sec-events" class="section" hidden>
             <h2 class="dp-section-title">事件</h2>
+            <div class="toolbar">
+              <input id="event-search" class="dp-input" type="search" placeholder="搜索事件" />
+              <button id="event-export" class="dp-button" type="button">导出</button>
+              <button id="event-clear" class="dp-button danger" type="button">清空</button>
+            </div>
+            <div id="event-types" class="toolbar"></div>
+            <div id="event-list" class="out"></div>
+            <div id="event-detail" class="out"></div>
           </section>
         </main>
       </div>
     </div>
 
     <script type="module" src="./console.js"></script>
-  </body>
+  <script type=module src=./sections.js></script></body>
 </html>
