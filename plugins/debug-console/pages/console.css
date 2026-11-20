@@ -1,0 +1,171 @@
+/*
+ * 调试控制台的排版。
+ *
+ * 颜色、控件走 theme.css 的变量（页面里链着那份），
+ * 这里只管**排版**：导航怎么排、两栏怎么分、条目怎么摆。
+ */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body.dp-page {
+  background: var(--dp-bg);
+  overflow: hidden;
+}
+
+/* 面板形态：只显示一句提示。 */
+.panel-hint {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.panel-hint-text {
+  margin: 0;
+  color: var(--dp-text-soft);
+}
+
+.shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+/* 顶部状态条 */
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--dp-border-soft);
+  background: var(--dp-surface);
+  font-size: 12px;
+  color: var(--dp-text-soft);
+  flex: none;
+}
+
+.status-title {
+  font-size: 14px;
+  color: var(--dp-text);
+}
+
+.status-item {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 左导航 + 右主区 */
+.body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 168px 1fr;
+}
+
+.nav {
+  border-right: 1px solid var(--dp-border-soft);
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+  border-color: transparent;
+  background: transparent;
+}
+
+.nav-item:hover {
+  background: var(--dp-surface-hover);
+}
+
+.nav-item.active {
+  border-color: var(--dp-accent-strong);
+  color: var(--dp-accent-strong);
+  background: var(--dp-surface);
+}
+
+.main {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px 24px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 总览 */
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ov-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.ov-card {
+  border: 1px solid var(--dp-border-soft);
+  border-radius: var(--dp-radius-lg);
+  background: var(--dp-surface);
+  padding: 10px 12px;
+}
+
+.ov-card.wide {
+  grid-column: 1 / -1;
+}
+
+.ov-title {
+  font-size: 12px;
+  color: var(--dp-text-faint);
+  margin: 0 0 6px;
+}
+
+.ov-value {
+  font-size: 14px;
+  color: var(--dp-text);
+  word-break: break-all;
+}
+
+.ov-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--dp-text-soft);
+  padding: 2px 0;
+}
+
+.ov-line span:last-child {
+  color: var(--dp-text);
+  word-break: break-all;
+  text-align: right;
+}
+
+.not-ready {
+  color: var(--dp-text-faint);
+}

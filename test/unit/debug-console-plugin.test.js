@@ -349,3 +349,12 @@ test('宿主接口全缺时不抛异常，只说未就绪', async () => {
     assert.match(result.error, /未就绪/, `${actionId} 该说未就绪`);
   }
 });
+
+test('清单：窗口要够宽（导航列吃宽度）', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const manifest = JSON.parse(
+    await readFile(new URL('../../plugins/debug-console/plugin.json', import.meta.url), 'utf8')
+  );
+  assert.ok(manifest.window.width >= 1100, `窗口太窄：${manifest.window.width}`);
+  assert.ok(manifest.window.height >= 780, `窗口太矮：${manifest.window.height}`);
+});

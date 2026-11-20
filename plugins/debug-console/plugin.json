@@ -1,0 +1,15 @@
+{
+  "id": "debug-console",
+  "name": "调试控制台",
+  "icon": "wrench",
+  "description": "查看调用与事件记录，并调试工具与配置（仅调试模式可见）",
+  "keywords": ["debug", "调试", "日志", "trace", "控制台", "llm", "工具"],
+  "entry": "main.js",
+  "window": {
+    "page": "pages/console.html",
+    "title": "调试控制台",
+    "width": 1200,
+    "height": 820,
+    "refreshMs": 0
+  }
+}
