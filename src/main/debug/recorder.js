@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile, rename, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-const MAX_EVENTS = 500;
+const MAX_EVENTS = 2000;
 const SAVE_DELAY_MS = 400;
 
 function now() {
@@ -15,15 +15,15 @@ function safeString(value, max = 4000) {
 }
 
 function cloneJson(value, depth = 0) {
-  if (depth > 6) return '[MaxDepth]';
+  if (depth > 12) return '[MaxDepth]';
   if (value == null) return value;
   const t = typeof value;
-  if (t === 'string') return value.length > 20000 ? `${value.slice(0, 20000)}…` : value;
+  if (t === 'string') return value.length > 200000 ? `${value.slice(0, 200000)}…` : value;
   if (t === 'number' || t === 'boolean') return value;
-  if (Array.isArray(value)) return value.slice(0, 50).map((v) => cloneJson(v, depth + 1));
+  if (Array.isArray(value)) return value.slice(0, 500).map((v) => cloneJson(v, depth + 1));
   if (t === 'object') {
     const out = {};
-    for (const [k, v] of Object.entries(value).slice(0, 80)) {
+    for (const [k, v] of Object.entries(value).slice(0, 200)) {
       // 粗略脱敏：明显的密钥字段不落盘明文
       if (/key|token|authorization|secret|password/i.test(k) && typeof v === 'string' && v) {
         out[k] = '[REDACTED]';
@@ -139,7 +139,7 @@ export function createDebugRecorder({ userDataDir, isEnabled = () => false } = {
     let items = events.slice();
     if (type) items = items.filter((e) => String(e?.type || '').startsWith(String(type)));
     if (Number.isFinite(beforeTs)) items = items.filter((e) => Number(e?.ts || 0) < beforeTs);
-    const lim = Math.min(500, Math.max(1, Number(limit) || 200));
+    const lim = Math.min(2000, Math.max(1, Number(limit) || 200));
     items = items.slice(-lim);
     return { items, total: events.length };
   }
