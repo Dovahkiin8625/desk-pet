@@ -27,3 +27,39 @@ export function fieldsFromSchema(parameters) {
     };
   });
 }
+
+/**
+ * 表单控件的当前值 → 工具参数。
+ *
+ * 每个参数都留在自己的键下；空值不出现在参数里（工具才拿得到默认值）。
+ */
+export function argsFromInputs(inputs) {
+  const args = {};
+  for (const input of Array.isArray(inputs) ? inputs : []) {
+    const key = String(input?.key || '');
+    if (!key) continue;
+    const type = String(input?.type || 'string');
+    if (type === 'boolean') {
+      args[key] = Boolean(input.checked);
+      continue;
+    }
+    const value = input?.value ?? '';
+    const text = typeof value === 'string' ? value.trim() : value;
+    if (text === '' || text === undefined || text === null) continue;
+    if (type === 'number') {
+      const n = Number(text);
+      args[key] = Number.isFinite(n) ? n : text;
+      continue;
+    }
+    if (type === 'json') {
+      try {
+        args[key] = JSON.parse(text);
+      } catch {
+        args[key] = text;
+      }
+      continue;
+    }
+    args[key] = value;
+  }
+  return args;
+}

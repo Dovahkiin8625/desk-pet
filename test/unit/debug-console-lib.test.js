@@ -15,7 +15,8 @@ import {
   collectTypes,
   toExportJson,
 } from '../../plugins/debug-console/lib/events.js';
-import { fieldsFromSchema } from '../../plugins/debug-console/lib/schema.js';
+import { fieldsFromSchema, argsFromInputs } from '../../plugins/debug-console/lib/schema.js';
+import { searchText, makeSearchIndex } from '../../plugins/debug-console/lib/events.js';
 
 /**
  * 调试台的纯函数层。
@@ -146,6 +147,19 @@ test('导出是能重新解析的 JSON', () => {
   assert.equal(parsed.items.length, 3);
 });
 
+test('导出不缩进时还是能重新解析', () => {
+  const text = toExportJson(EVENTS, { pretty: false });
+  assert.equal(text.includes('\n'), false);
+  assert.equal(JSON.parse(text).items.length, 3);
+});
+
+test('导出两千条不截断', () => {
+  const many = Array.from({ length: 2000 }, (_, i) => ({ id: String(i), ts: i }));
+  const parsed = JSON.parse(toExportJson(many, { pretty: false }));
+  assert.equal(parsed.count, 2000);
+  assert.equal(parsed.items.length, 2000);
+});
+
 test('schema 转成表单字段', () => {
   const fields = fieldsFromSchema({
     type: 'object',
@@ -175,4 +189,48 @@ test('schema 不认识时退化成 JSON 文本框', () => {
 test('没有 schema 时没有字段', () => {
   assert.deepEqual(fieldsFromSchema(null), []);
   assert.deepEqual(fieldsFromSchema({ type: 'object' }), []);
+});
+
+test('json 参数留在自己的键下', () => {
+  const args = argsFromInputs([
+    { key: 'filter', type: 'json', value: '{"tag":"x"}' },
+  ]);
+  assert.deepEqual(args, { filter: { tag: 'x' } });
+});
+
+test('json 参数解析不了就当字符串原样送出去', () => {
+  const args = argsFromInputs([{ key: 'filter', type: 'json', value: '{坏' }]);
+  assert.deepEqual(args, { filter: '{坏' });
+});
+
+test('空的数字参数不带进参数里', () => {
+  const args = argsFromInputs([
+    { key: 'limit', type: 'number', value: '' },
+    { key: 'timeout', type: 'number', value: '  ' },
+    { key: 'count', type: 'number', value: '5' },
+  ]);
+  assert.deepEqual(args, { count: 5 });
+});
+
+test('布尔参数按勾选状态送出去', () => {
+  const args = argsFromInputs([
+    { key: 'dry', type: 'boolean', value: 'on', checked: false },
+    { key: 'force', type: 'boolean', value: 'on', checked: true },
+  ]);
+  assert.deepEqual(args, { dry: false, force: true });
+});
+
+test('空字符串参数也省略', () => {
+  const args = argsFromInputs([{ key: 'path', type: 'string', value: '' }]);
+  assert.deepEqual(args, {});
+});
+
+test('搜索索引把事件变成小写文本', () => {
+  assert.equal(searchText({ id: '1', type: 'LLM.Call' }), '{"id":"1","type":"llm.call"}');
+});
+
+test('搜索索引按 id 取文本', () => {
+  const index = makeSearchIndex(EVENTS);
+  assert.equal(index.get('2').includes('beta'), true);
+  assert.equal(index.get('9'), undefined);
 });

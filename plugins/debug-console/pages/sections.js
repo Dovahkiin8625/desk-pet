@@ -1,6 +1,6 @@
 import { bindSurface } from '/src/renderer/ui/pluginPage.js';
-import { filterEvents, sortEventsDesc, collectTypes, toExportJson } from '../lib/events.js';
-import { fieldsFromSchema } from '../lib/schema.js';
+import { filterEvents, sortEventsDesc, collectTypes, toExportJson, makeSearchIndex, searchText } from '../lib/events.js';
+import { fieldsFromSchema, argsFromInputs } from '../lib/schema.js';
 
 /**
  * Agent、插件、事件三个域的页面逻辑。
@@ -54,9 +54,6 @@ export function createAgentSection({ act, refresh }) {
   const toolsEl = document.getElementById('agent-tools');
   const skillsEl = document.getElementById('agent-skills');
   const argsEl = document.getElementById('tool-args');
-
-  /** 参数表单是对哪个工具的。 */
-  let formTool = '';
 
   /** 画任务看板。 */
   function renderTasks(tasks) {
@@ -187,11 +184,10 @@ export function createAgentSection({ act, refresh }) {
         box.appendChild(details);
       }
       const bar = el('div', 'toolbar');
-      const run = button('直接调用（会产生副作用）', 'dp-button danger', async () => {
+      const run = button('准备调用', 'dp-button danger', () => {
         buildForm(tool);
-        await runTool(tool);
       });
-      run.id = 'tool-run';
+      run.classList.add('tool-run');
       run.dataset.tool = String(tool.name || '');
       bar.appendChild(run);
       box.appendChild(bar);
@@ -202,7 +198,6 @@ export function createAgentSection({ act, refresh }) {
   /** 按 schema 生成参数表单。 */
   function buildForm(tool) {
     argsEl.replaceChildren();
-    formTool = String(tool?.name || '');
     const fields = fieldsFromSchema(tool?.parameters);
     for (const field of fields) {
       const wrap = el('label', 'field');
@@ -243,30 +238,25 @@ export function createAgentSection({ act, refresh }) {
     extraInput.dataset.argkey = '__extra';
     extra.appendChild(extraInput);
     argsEl.appendChild(extra);
-    argsEl.appendChild(button('执行', 'dp-button primary', async () => {
+    argsEl.appendChild(button(`执行 ${tool?.name || ''}（会产生副作用）`, 'dp-button primary', async () => {
       await runTool(tool);
     }));
   }
 
   /** 收参数表单里的值。 */
   function collectArgs() {
-    const args = {};
+    const inputs = [];
     for (const input of argsEl.querySelectorAll('[data-argkey]')) {
       const key = input.dataset.argkey;
       if (key === '__extra') continue;
-      if (input.dataset.argtype === 'boolean') args[key] = input.checked;
-      else if (input.dataset.argtype === 'number') {
-        const n = Number(input.value);
-        args[key] = Number.isFinite(n) ? n : input.value;
-      } else if (input.dataset.argtype === 'json') {
-        if (!input.value.trim()) continue;
-        try {
-          Object.assign(args, JSON.parse(input.value));
-        } catch {
-          args[key] = input.value;
-        }
-      } else args[key] = input.value;
+      inputs.push({
+        key,
+        type: input.dataset.argtype,
+        value: input.value,
+        checked: input.checked,
+      });
     }
+    const args = argsFromInputs(inputs);
     const extra = argsEl.querySelector('[data-argkey="__extra"]');
     if (extra?.value.trim()) {
       try {
@@ -293,10 +283,6 @@ export function createAgentSection({ act, refresh }) {
     renderHistory(snap.agentHistory || []);
     renderTools(snap.tools || []);
     renderSkills(snap.skills || []);
-    if (formTool) {
-      const tool = (snap.tools || []).find((t) => t.name === formTool);
-      if (tool) buildForm(tool);
-    }
   }
 
   document.getElementById('agent-run')?.addEventListener('click', async () => {
@@ -406,14 +392,27 @@ export function createEventSection({ act, refresh }) {
   const listEl = document.getElementById('event-list');
   const detailEl = document.getElementById('event-detail');
 
+  /** 页面侧最多留这么多条。 */
+  const MAX_ITEMS = 2000;
+  /** 列表最多画这么多行。 */
+  const MAX_ROWS = 300;
+
   /** 全部事件。 */
   let items = [];
+  /** 搜索索引：id → 小写文本。 */
+  let texts = new Map();
+  /** 缓冲里一共多少条。 */
+  let total = 0;
   /** 选中的类型前缀。 */
   let picked = [];
+  /** 全量已经拉过了。 */
+  let loaded = false;
 
   /** 过滤后的结果。 */
   function filtered() {
-    return sortEventsDesc(filterEvents(items, { types: picked, search: searchEl?.value || '' }));
+    return sortEventsDesc(
+      filterEvents(items, { types: picked, search: searchEl?.value || '', texts })
+    );
   }
 
   /** 画类型过滤器。 */
@@ -454,11 +453,19 @@ export function createEventSection({ act, refresh }) {
   function renderList() {
     listEl.replaceChildren();
     const rows = filtered();
+    const shown = rows.slice(0, MAX_ROWS);
+    listEl.appendChild(
+      el(
+        'div',
+        'ov-line',
+        `符合 ${rows.length} 条，缓冲里共 ${total} 条${rows.length > shown.length ? `，显示最新 ${shown.length} 条` : ''}`
+      )
+    );
     if (!rows.length) {
       listEl.appendChild(el('div', 'not-ready', '没有符合条件的事件'));
       return;
     }
-    for (const event of rows) {
+    for (const event of shown) {
       const row = el('button', 'event-row');
       row.type = 'button';
       row.dataset.ts = String(event?.ts || '');
@@ -473,30 +480,59 @@ export function createEventSection({ act, refresh }) {
     }
   }
 
+  /** 拉一次全量事件。 */
+  async function loadAll() {
+    const result = await act('events:list', { limit: MAX_ITEMS });
+    if (!result?.ok) return;
+    const list = Array.isArray(result.events?.items) ? result.events.items : [];
+    items = sortEventsDesc(list);
+    total = Number(result.events?.total || items.length);
+    texts = makeSearchIndex(items);
+    loaded = true;
+    renderTypes();
+    renderList();
+  }
+
   /** 画一遍事件域。 */
   function render(snap) {
     if (!snap?.ok) return;
-    items = Array.isArray(snap.events?.items) ? snap.events.items : [];
-    renderTypes();
-    renderList();
+    if (!loaded) {
+      const list = Array.isArray(snap.events?.items) ? snap.events.items : [];
+      items = sortEventsDesc(list);
+      texts = makeSearchIndex(items);
+      total = Number(snap.events?.total || items.length);
+      renderTypes();
+      renderList();
+      void loadAll();
+      return;
+    }
+    total = Number(snap.events?.total || total);
   }
 
   searchEl?.addEventListener('input', () => renderList());
 
   document.getElementById('event-export')?.addEventListener('click', () => {
-    const text = toExportJson(filtered());
+    const rows = filtered();
+    const text = toExportJson(rows, { pretty: rows.length <= 200 });
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = 'debug-events.json';
+    document.body.appendChild(link);
     link.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => {
+      link.remove();
+      URL.revokeObjectURL(url);
+    }, 1000);
   });
 
   document.getElementById('event-clear')?.addEventListener('click', async () => {
     await act('events:clear', {});
     items = [];
+    texts = new Map();
+    total = 0;
     picked = [];
+    loaded = false;
     renderTypes();
     renderList();
     await refresh();
@@ -506,6 +542,9 @@ export function createEventSection({ act, refresh }) {
   function pushEvent(event) {
     if (!event) return;
     items = [event, ...items];
+    if (items.length > MAX_ITEMS) items = items.slice(0, MAX_ITEMS);
+    texts.set(String(event?.id ?? ''), searchText(event));
+    total += 1;
     renderTypes();
     renderList();
   }

@@ -23,6 +23,27 @@ async function prepareUserData() {
   );
 }
 
+/** 往调试缓冲里塞一批事件（模拟攒了一整轮调试记录）。 */
+async function seedEvents(count) {
+  const events = [];
+  for (let i = 0; i < count; i += 1) {
+    events.push({
+      id: `seed-${i}`,
+      ts: 1700000000000 + i,
+      type: 'llm.call',
+      ok: true,
+      durationMs: 10,
+      text: i === count - 1 ? 'zzz-needle 只在最老的一条里' : `第 ${i} 条`,
+    });
+  }
+  await mkdir(join(USER_DATA, 'debug'), { recursive: true });
+  await writeFile(
+    join(USER_DATA, 'debug', 'events.json'),
+    JSON.stringify({ version: 1, events }),
+    'utf8'
+  );
+}
+
 async function launch() {
   const app = await electron.launch({
     args: [ROOT],
@@ -160,6 +181,57 @@ test.describe('调试控制台', () => {
 
       await winFrame.locator('#nav .nav-item[data-nav=events]').click();
       await expect(winFrame.locator('#event-list')).toBeVisible();
+      // 事件域要报出缓冲里一共有多少条，别让人以为看到的就是全部。
+      await expect(winFrame.locator('#event-list')).toContainText('缓冲里共');
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('事件域拿的是缓冲里的全部，不只是最近的两百条', async () => {
+    await seedEvents(300);
+    const { app, pet } = await launch();
+    try {
+      const panel = await openPanel(app, pet);
+      const frame = await openDebugConsole(panel);
+      await frame.locator('#open-window').click();
+      const win = await findWindow(app, '/renderer/plugin-window/index.html');
+      expect(win, '调试台的独立窗口没有出现').toBeTruthy();
+      await win.waitForLoadState('domcontentloaded');
+      const winFrame = win.frameLocator('#plugin-frame');
+      await expect(winFrame.locator('#shell')).toBeVisible({ timeout: 15000 });
+
+      await winFrame.locator('#nav .nav-item[data-nav=events]').click();
+      await expect(winFrame.locator('#event-list')).toContainText('缓冲里共 300 条', { timeout: 15000 });
+
+      // 最老的那一条也在搜索范围内。
+      await winFrame.locator('#event-search').fill('zzz-needle');
+      await expect(winFrame.locator('#event-list')).toContainText('符合 1 条', { timeout: 15000 });
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('「准备调用」只开参数表单，不直接执行工具', async () => {
+    const { app, pet } = await launch();
+    try {
+      const panel = await openPanel(app, pet);
+      const frame = await openDebugConsole(panel);
+      await frame.locator('#open-window').click();
+      const win = await findWindow(app, '/renderer/plugin-window/index.html');
+      expect(win, '调试台的独立窗口没有出现').toBeTruthy();
+      await win.waitForLoadState('domcontentloaded');
+      const winFrame = win.frameLocator('#plugin-frame');
+      await expect(winFrame.locator('#shell')).toBeVisible({ timeout: 15000 });
+
+      await winFrame.locator('#nav .nav-item[data-nav=agent]').click();
+      const prepare = winFrame.locator('#agent-tools .tool-run').first();
+      await expect(prepare).toBeVisible({ timeout: 15000 });
+      await prepare.click();
+
+      // 参数表单出来了，但工具还没跑。
+      await expect(winFrame.locator('#tool-args .dp-button.primary')).toBeVisible();
+      await expect(winFrame.locator('#tool-args')).not.toContainText('结果');
     } finally {
       await app.close();
     }

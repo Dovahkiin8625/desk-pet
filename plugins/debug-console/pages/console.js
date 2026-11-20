@@ -10,6 +10,7 @@ import {
   decodeAudioBytes,
   llmResultView,
   ttsResultView,
+  errorText,
 } from '../lib/page.js';
 
 /**
@@ -450,9 +451,12 @@ $('llm-save')?.addEventListener('click', () => {
     if (result?.ok) {
       bases.llm = { ...(bases.llm || {}), ...saveDraft };
       fillLlmForm(bases.llm);
+      box.replaceChildren();
+      box.appendChild(el('div', 'not-ready', '已写入桌宠设置'));
+    } else {
+      box.appendChild(el('div', 'err-title', errorText(result?.error) || '写入失败'));
     }
-    box.hidden = true;
-    $('llm-save-confirm').hidden = true;
+    $('llm-save-confirm').hidden = result?.ok === true;
     await refresh();
   };
 });
@@ -522,9 +526,12 @@ $('tts-save')?.addEventListener('click', () => {
     if (result?.ok) {
       bases.tts = { ...(bases.tts || {}), ...saveDraft };
       fillTtsForm(bases.tts, snapshot?.voices);
+      box.replaceChildren();
+      box.appendChild(el('div', 'not-ready', '已写入桌宠设置'));
+    } else {
+      box.appendChild(el('div', 'err-title', errorText(result?.error) || '写入失败'));
     }
-    box.hidden = true;
-    $('tts-save-confirm').hidden = true;
+    $('tts-save-confirm').hidden = result?.ok === true;
     await refresh();
   };
 });

@@ -9,6 +9,7 @@ import {
   decodeAudioBytes,
   llmResultView,
   ttsResultView,
+  errorText,
 } from '../../plugins/debug-console/lib/page.js';
 
 test('llmBase 取快照里的当前生效值', () => {
@@ -68,4 +69,10 @@ test('ttsResultView 挑出播放信息', () => {
   assert.equal(view.durationMs, 1200);
   assert.equal(view.traceId, 't1');
   assert.equal(ttsResultView({ ok: false, error: { message: '没配 Key' } }).error.message, '没配 Key');
+});
+
+test('errorText 两种形状都能读出一句话', () => {
+  assert.equal(errorText('未就绪'), '未就绪');
+  assert.equal(errorText({ message: '没配 Key' }), '没配 Key');
+  assert.equal(errorText(null), '');
 });

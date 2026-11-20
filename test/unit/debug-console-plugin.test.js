@@ -319,6 +319,19 @@ test('事件：列表与清空', async () => {
   assert.equal((await plugin.act(ctx, 'events:clear', {})).ok, true);
 });
 
+test('事件：要全量就按给的条数给（快照只带两百条，全量走这条）', async () => {
+  const { ctx, calls } = fakeCtx();
+  ctx.assistant.debug.listEvents = async (query) => {
+    calls.listEvents = query;
+    const items = Array.from({ length: query.limit }, (_, i) => ({ id: String(i), ts: i }));
+    return { items, total: items.length };
+  };
+  const plugin = createDebugConsolePlugin(ctx);
+  const list = await plugin.act(ctx, 'events:list', { limit: 2000 });
+  assert.equal(calls.listEvents.limit, 2000);
+  assert.equal(list.events.items.length, 2000);
+});
+
 test('未知动作要说清楚', async () => {
   const { ctx } = fakeCtx();
   const plugin = createDebugConsolePlugin(ctx);

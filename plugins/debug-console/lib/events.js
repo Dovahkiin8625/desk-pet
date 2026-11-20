@@ -6,7 +6,7 @@
  */
 
 /** 按 type 前缀与搜索词过滤。 */
-export function filterEvents(items, { types = [], search = '' } = {}) {
+export function filterEvents(items, { types = [], search = '', texts = null } = {}) {
   const list = Array.isArray(items) ? items : [];
   const wanted = (Array.isArray(types) ? types : []).filter(Boolean);
   const needle = String(search || '').trim().toLowerCase();
@@ -16,12 +16,34 @@ export function filterEvents(items, { types = [], search = '' } = {}) {
       if (!wanted.some((t) => type.startsWith(String(t)))) return false;
     }
     if (!needle) return true;
+    if (texts) {
+      const text = texts.get(String(item?.id ?? ''));
+      return text ? text.includes(needle) : false;
+    }
     try {
       return JSON.stringify(item).toLowerCase().includes(needle);
     } catch {
       return false;
     }
   });
+}
+
+/** 事件的搜索文本（小写）。 */
+export function searchText(item) {
+  try {
+    return JSON.stringify(item).toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+/** 给一批事件建搜索索引：id → 小写文本。 */
+export function makeSearchIndex(items) {
+  const map = new Map();
+  for (const item of Array.isArray(items) ? items : []) {
+    map.set(String(item?.id ?? ''), searchText(item));
+  }
+  return map;
 }
 
 /** 倒序：最新的在前。 */
@@ -42,7 +64,11 @@ export function collectTypes(items) {
 }
 
 /** 导出成 JSON 文本。 */
-export function toExportJson(items) {
+export function toExportJson(items, { pretty = true } = {}) {
   const list = Array.isArray(items) ? items : [];
-  return JSON.stringify({ exportedAt: Date.now(), count: list.length, items: list }, null, 2);
+  return JSON.stringify(
+    { exportedAt: Date.now(), count: list.length, items: list },
+    null,
+    pretty ? 2 : 0
+  );
 }

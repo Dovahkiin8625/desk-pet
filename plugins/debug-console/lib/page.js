@@ -67,6 +67,12 @@ function errorView(error) {
   };
 }
 
+/** 错误的一句话。 */
+export function errorText(error) {
+  const view = errorView(error);
+  return view ? view.message : '';
+}
+
 /** LLM 试跑结果的形状，页面照着画。 */
 export function llmResultView(result) {
   const res = result || {};
