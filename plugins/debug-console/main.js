@@ -7,14 +7,10 @@
  * 调优参数是草稿：只跟着调试请求发出去，桌宠的生效设置一个字段都不动。
  */
 
-import { SUGGESTED_VOICES, voiceLabel } from '../../src/main/assistant/tts/voices.js';
 import { diffDraft } from './lib/drafts.js';
 
 /** 能落盘的 LLM 字段。 */
 const LLM_SAVE_KEYS = ['model', 'baseUrl', 'temperature', 'maxTokens'];
-
-/** 能落盘的语音字段。 */
-const TTS_SAVE_KEYS = ['voiceId', 'speed', 'vol', 'pitch'];
 
 /** 接口不在时统一这么回。 */
 function notReady() {
@@ -26,19 +22,19 @@ function capabilities(ctx) {
   const debug = ctx?.assistant?.debug;
   return {
     chat: typeof debug?.chat === 'function',
-    previewTts: typeof debug?.previewTts === 'function',
     keyStatus: typeof debug?.keyStatus === 'function',
     runTool: typeof debug?.runTool === 'function',
     listEvents: typeof debug?.listEvents === 'function',
     clearEvents: typeof debug?.clearEvents === 'function',
     readPluginSkill: typeof ctx?.host?.readPluginSkill === 'function',
+    writePluginSkill: typeof ctx?.host?.writePluginSkill === 'function',
     setAgentEnabled: typeof ctx?.host?.setAgentEnabled === 'function',
     getPluginConfig: typeof ctx?.host?.getPluginConfig === 'function',
     setEnabled: typeof ctx?.host?.setEnabled === 'function',
     openWindow: typeof ctx?.host?.openWindow === 'function',
+    prompts: typeof debug?.listPrompts === 'function',
     agent: Boolean(ctx?.agent),
     update: typeof ctx?.assistant?.update === 'function',
-    say: typeof ctx?.assistant?.say === 'function',
   };
 }
 
@@ -65,20 +61,22 @@ function pluginsOf(ctx) {
   return list.map((plugin) => ({
     id: String(plugin?.id || ''),
     name: String(plugin?.name || plugin?.id || ''),
+    description: String(plugin?.description || ''),
     enabled: Boolean(plugin?.enabled),
     agentEnabled: Boolean(plugin?.agentEnabled),
     hasAgent: Boolean(plugin?.hasAgent),
-    tools: Array.isArray(plugin?.tools) ? plugin.tools.map((t) => String(t?.name || '')) : [],
+    tools: Array.isArray(plugin?.tools)
+      ? plugin.tools.map((t) => ({
+          name: String(t?.name || ''),
+          label: String(t?.label || t?.name || ''),
+          description: String(t?.description || ''),
+          parameters: t?.parameters || null,
+          returns: String(t?.returns || ''),
+          risk: String(t?.risk || ''),
+        }))
+      : [],
     skill: plugin?.skill || null,
     source: String(plugin?.source || ''),
-  }));
-}
-
-/** 音色建议表。 */
-function voicesOf() {
-  return SUGGESTED_VOICES.map((voice) => ({
-    id: String(voice?.id || ''),
-    label: String(voice?.label || voiceLabel(voice?.id || '')),
   }));
 }
 
@@ -93,11 +91,12 @@ async function snapshot(ctx) {
   } catch {
     events = { items: [], total: 0 };
   }
-  let keys = { llm: { configured: false, mask: '' }, tts: { configured: false, mask: '' } };
+  let keys = { llm: { configured: false, mask: '' } };
   try {
-    keys = (await debug?.keyStatus?.()) || keys;
+    const next = await debug?.keyStatus?.();
+    if (next?.llm) keys = { llm: next.llm };
   } catch {
-    keys = { llm: { configured: false, mask: '' }, tts: { configured: false, mask: '' } };
+    keys = { llm: { configured: false, mask: '' } };
   }
   const agent = ctx.agent;
   return {
@@ -112,19 +111,10 @@ async function snapshot(ctx) {
       maxTokens: Number(state?.llm?.maxTokens ?? 0),
       maxTokensField: String(state?.llm?.maxTokensField || ''),
     },
-    tts: {
-      enabled: Boolean(state?.tts?.enabled),
-      model: String(state?.tts?.model || ''),
-      voiceId: String(state?.tts?.voiceId || ''),
-      speed: Number(state?.tts?.speed ?? 1),
-      vol: Number(state?.tts?.vol ?? 1),
-      pitch: Number(state?.tts?.pitch ?? 0),
-    },
     agent: {
       dispatch: String(state?.agent?.dispatch || ''),
       approvalPolicy: String(state?.agent?.approval?.policy || ''),
     },
-    voices: voicesOf(),
     tools: toolsOf(ctx),
     skills: (ctx.assistant.agentSkills?.list?.() || []).map((skill) => ({
       name: String(skill?.name || ''),
@@ -190,28 +180,6 @@ async function act(ctx, actionId, payload = {}) {
       return { ok: true, diff, state: { ...base, ...patch } };
     }
 
-    case 'tts:preview': {
-      if (typeof debug?.previewTts !== 'function') return notReady();
-      return debug.previewTts(
-        pickDefined(payload, ['text', 'voiceId', 'speed', 'vol', 'pitch', 'model'])
-      );
-    }
-
-    case 'tts:save': {
-      if (typeof ctx?.assistant?.update !== 'function') return notReady();
-      const patch = pick(payload, TTS_SAVE_KEYS);
-      const base = ctx.assistant.getState?.()?.tts || {};
-      const diff = diffDraft(base, patch);
-      await ctx.assistant.update({ tts: patch });
-      return { ok: true, diff, state: { ...base, ...patch } };
-    }
-
-    case 'tts:say': {
-      if (typeof ctx?.assistant?.say !== 'function') return notReady();
-      ctx.assistant.say(String(payload?.text || ''), { speak: true });
-      return { ok: true };
-    }
-
     case 'agent:run': {
       if (typeof ctx?.agent?.run !== 'function') return notReady();
       return ctx.agent.run(String(payload?.prompt || ''));
@@ -266,6 +234,11 @@ async function act(ctx, actionId, payload = {}) {
       return skill ? { ok: true, skill } : { ok: false, error: '没有这个技能' };
     }
 
+    case 'plugin:writeSkill': {
+      if (typeof ctx?.host?.writePluginSkill !== 'function') return notReady();
+      return ctx.host.writePluginSkill(String(payload?.id || ''), String(payload?.content ?? ''));
+    }
+
     case 'plugin:openWindow': {
       if (typeof ctx?.host?.openWindow !== 'function') return notReady();
       return ctx.host.openWindow('debug-console', 'window');
@@ -284,6 +257,21 @@ async function act(ctx, actionId, payload = {}) {
       if (typeof debug?.clearEvents !== 'function') return notReady();
       await debug.clearEvents();
       return { ok: true };
+    }
+
+    case 'prompt:list': {
+      if (typeof debug?.listPrompts !== 'function') return notReady();
+      return { ok: true, prompts: debug.listPrompts() };
+    }
+
+    case 'prompt:save': {
+      if (typeof debug?.savePrompt !== 'function') return notReady();
+      return debug.savePrompt(String(payload?.key || ''), String(payload?.text ?? ''));
+    }
+
+    case 'prompt:reset': {
+      if (typeof debug?.resetPrompt !== 'function') return notReady();
+      return debug.resetPrompt(String(payload?.key || ''));
     }
 
     default:
@@ -312,7 +300,7 @@ export default function createDebugConsolePlugin(ctx) {
   return {
     meta: () => ({
       title: '调试控制台',
-      subtitle: 'LLM/语音/Agent/插件（仅调试模式）',
+      subtitle: 'LLM/Agent/插件（仅调试模式）',
       status: 'debug',
     }),
     data: () => snapshot(ctx),

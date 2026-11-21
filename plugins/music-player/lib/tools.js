@@ -1,6 +1,71 @@
 // plugins/music-player/lib/tools.js
 import { formatTime } from './format.js';
 
+/** 一次给模型看多少字：宿主截断是 1500 字，留点余量。 */
+const MAX_PAGE_CHARS = 1200;
+
+/** 一行最多这么长（歌名、歌手名再长也得截）。 */
+const MAX_LINE_CHARS = 160;
+
+/** 一行：`序号. 歌名 — 歌手｜歌单`。 */
+function lineOf(row) {
+  const line = `${row.index}. ${row.title}${row.artist ? ` — ${row.artist}` : ''}｜${row.playlist}`;
+  return line.length > MAX_LINE_CHARS ? `${line.slice(0, MAX_LINE_CHARS)}…` : line;
+}
+
+/** 歌单概览：`默认列表 12 首、通勤 8 首`（歌单多了就只报前几个）。 */
+function summarizePlaylists(playlists) {
+  const head = playlists.slice(0, 3).map((p) => `${p.name} ${p.count} 首`).join('、');
+  return playlists.length > 3 ? `${head}…等 ${playlists.length} 个歌单` : head;
+}
+
+/**
+ * 把一页歌写成给模型看的一段话。
+ *
+ * **歌多的时候只给一页**：几千首全倒出来，要么撑爆上下文，
+ * 要么被宿主从中间砍断——模型看见半截列表还以为就这么多。
+ * 所以宁可少给几首，也要在结尾留下「还有 N 首，offset=xxx 接着看」。
+ *
+ * 字数超预算时提前收尾（收尾那句本身就是下一页的线索），
+ * 保证任何一页都进得去 1500 字的截断线。
+ *
+ * @param {object} res `player.listSongs()` 的结果
+ * @returns {string}
+ */
+function describePage(res) {
+  const summary = summarizePlaylists(res.playlists);
+  let head;
+  if (res.filtered && res.playlists.length === 1) {
+    head = `歌单「${res.playlists[0].name}」里一共 ${res.total} 首。`;
+  } else if (res.filtered) {
+    head = `对得上的歌单有 ${res.playlists.length} 个（${summary}），一共 ${res.total} 首。`;
+  } else {
+    head = `一共 ${res.total} 首${summary ? `（${summary}）` : ''}。`;
+  }
+  // 歌单名可能很长：头一行也得留个上限，不然一行都挤不下，
+  // 模型就会在同一个 offset 上原地打转。
+  if (head.length > 300) head = `${head.slice(0, 300)}…`;
+  if (!res.total) return `${head}列表里还没有歌。`;
+
+  const lines = [head];
+  let used = head.length;
+  let shown = 0;
+  for (const row of res.rows) {
+    const line = lineOf(row);
+    if (used + line.length + 1 > MAX_PAGE_CHARS) break;
+    lines.push(line);
+    used += line.length + 1;
+    shown += 1;
+  }
+  const nextAt = res.offset + shown;
+  if (shown < res.rows.length || nextAt < res.total) {
+    lines.push(`还有 ${Math.max(0, res.total - nextAt)} 首没列，offset=${nextAt} 接着看。`);
+  } else if (res.offset >= res.total) {
+    lines.push(`offset=${res.offset} 起已经没有歌了（一共 ${res.total} 首），从 offset=0 重新看。`);
+  }
+  return lines.join('\n');
+}
+
 /**
  * 给 agent 用的工具。
  *
@@ -95,6 +160,20 @@ export function createTools(player) {
           text: `一共 ${s.totalCount} 首。${what}的歌有：${names}`,
           data: { found },
         };
+      },
+    },
+    {
+      name: 'music.list',
+      async run(args) {
+        await ready();
+        const res = player.listSongs({
+          playlist: String(args?.playlist || '').trim(),
+          offset: args?.offset,
+          limit: args?.limit,
+        });
+        // 歌单名对不上：把有的歌单名报回去，模型换个名字再试。
+        if (!res?.ok) throw new Error(res?.message || '列不出歌来');
+        return { text: describePage(res), data: res };
       },
     },
     {

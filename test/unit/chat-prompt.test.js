@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 import {
   buildSystemPrompt,
+  buildPetSystemPrompt,
   createStreamSplitter,
   nowLine,
   parseReply,
@@ -91,7 +92,43 @@ test('buildSystemPrompt：clip 清单带进提示词', () => {
 test('buildChatMessages：ambient 触发用自发反应的话术', () => {
   const messages = buildChatMessages({ history: [], trigger: 'ambient', now: AFTERNOON });
   assert.match(messages.at(-1).content, /自发反应/);
-  assert.match(messages.at(-1).content, /正文留空/);
+});
+
+test('桌宠自己起头：用的是自己的系统提示词，不提工具', () => {
+  const system = buildPetSystemPrompt({
+    trigger: 'ambient',
+    now: AFTERNOON,
+    snapshot: ['在专注，还剩 12:00'],
+  });
+  assert.match(system, /此刻正在发生的事/);
+  assert.match(system, /在专注，还剩 12:00/);
+  assert.match(system, /一个字都不说/, '自发反应要允许整轮沉默');
+  assert.doesNotMatch(system, /工具/);
+});
+
+test('桌宠自己起头：提示词比普通对话短', () => {
+  const snapshot = ['在专注，还剩 12:00'];
+  const chat = buildSystemPrompt({ now: AFTERNOON, snapshot });
+  const pet = buildPetSystemPrompt({ trigger: 'proactive', now: AFTERNOON, snapshot });
+  assert.ok(pet.length < chat.length, `搭话提示词 ${pet.length} 应短于普通对话 ${chat.length}`);
+});
+
+test('桌宠自己起头：历史只留最近几条', () => {
+  const history = Array.from({ length: 10 }, (_, i) => ({
+    id: String(i),
+    role: 'user',
+    kind: 'user',
+    text: `第${i}句`,
+  }));
+  const messages = buildChatMessages({
+    history,
+    trigger: 'proactive',
+    now: AFTERNOON,
+    historyLimit: 4,
+  });
+  // 4 条历史 + 1 条触发语。
+  assert.equal(messages.length, 5);
+  assert.match(messages[0].content, /第6句/);
 });
 
 test('createStreamSplitter：标记跨 chunk 也能认出来', () => {

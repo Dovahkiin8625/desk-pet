@@ -395,6 +395,17 @@ export const MAX_MEMORY_LENGTH = 200;
 /** 每次发给模型的上下文最多带多少条消息。 */
 export const PROMPT_HISTORY_MESSAGES = 12;
 
+/**
+ * 桌宠自己起头（搭话 / 自发反应）时带多少条历史。
+ *
+ * **比普通对话少**：这两轮一天要跑几十上百次，历史是最大的开销之一。
+ * 只留最近的几条——它们的作用是「刚才在聊什么」，不是「都聊过什么」。
+ */
+export const PET_HISTORY_MESSAGES = 4;
+
+/** 桌宠自己起头时带几条长期记忆（取最近的几条）。 */
+export const PET_MAX_FACTS = 5;
+
 /** 番茄钟的两种时长（毫秒）。 */
 export const POMODORO_PRESETS = Object.freeze({
   focus: 25 * 60 * 1000,

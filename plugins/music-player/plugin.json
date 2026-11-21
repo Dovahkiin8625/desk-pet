@@ -57,6 +57,20 @@
       "risk": "read"
     },
     {
+      "name": "music.list",
+      "label": "列歌曲",
+      "description": "一页一页列出歌曲：歌名、歌手、歌单。歌多时一次只给一页——返回里说「还有 N 首」就把 offset 加上调下一页；想只看某个歌单就给 playlist。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "playlist": { "type": "string", "description": "只列这个歌单里的歌（歌单名，对上一部分也算）；不给就列全部" },
+          "offset": { "type": "integer", "description": "从第几首开始（从 0 数），默认 0" },
+          "limit": { "type": "integer", "description": "一页最多几首，默认 20，最多 50" }
+        }
+      },
+      "risk": "read"
+    },
+    {
       "name": "music.status",
       "label": "看播放状态",
       "description": "看现在在放哪一首、放到哪里了、音量多少、列表里有多少歌。",

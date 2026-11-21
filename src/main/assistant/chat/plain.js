@@ -64,17 +64,23 @@ export function createPlainBackend({ fetchImpl = fetch, onTrace = null } = {}) {
             type: 'llm.call',
             ok: true,
             durationMs: Date.now() - startedAt,
+            trigger: ctx.trigger || '',
+            source: 'plain',
+            callGroupId: String(ctx.callGroupId || ''),
             request,
-            response: { text: result.text, baseUrl: result.baseUrl },
+            response: { text: result.text, baseUrl: result.baseUrl, usage: result.usage || null },
           });
         } catch {}
-        return { ...parseReply(result.text), baseUrl: result.baseUrl };
+        return { ...parseReply(result.text), baseUrl: result.baseUrl, steps: 1 };
       } catch (err) {
         try {
           await onTrace?.({
             type: 'llm.call',
             ok: false,
             durationMs: Date.now() - startedAt,
+            trigger: ctx.trigger || '',
+            source: 'plain',
+            callGroupId: String(ctx.callGroupId || ''),
             request,
             error: {
               message: String(err?.message || err),

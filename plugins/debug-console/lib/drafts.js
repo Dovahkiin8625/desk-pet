@@ -9,11 +9,8 @@
 /** LLM 域能调的键。 */
 export const LLM_KEYS = ['model', 'baseUrl', 'temperature', 'maxTokens', 'system', 'prompt'];
 
-/** 语音域能调的键。 */
-export const TTS_KEYS = ['text', 'voiceId', 'speed', 'vol', 'pitch', 'model'];
-
-/** 两个域合起来的白名单：只有这些键能被草稿收下。 */
-const ALL_KEYS = [...new Set([...LLM_KEYS, ...TTS_KEYS])];
+/** 能被草稿收下的键。 */
+const ALL_KEYS = [...LLM_KEYS];
 
 /** 键的中文名：保存前列出差异时用。 */
 const LABELS = {
@@ -23,11 +20,6 @@ const LABELS = {
   maxTokens: '最大长度',
   system: 'system prompt',
   prompt: '试跑输入',
-  text: '试听文本',
-  voiceId: '音色',
-  speed: '语速',
-  vol: '音量',
-  pitch: '音高',
 };
 
 /** 复制一份底稿。 */

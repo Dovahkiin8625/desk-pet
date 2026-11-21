@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 import {
   LLM_KEYS,
-  TTS_KEYS,
   makeDraft,
   mergeDraft,
   resetDraft,
@@ -32,15 +31,6 @@ const LLM_BASE = {
   maxTokens: 800,
   system: '',
   prompt: '',
-};
-
-const TTS_BASE = {
-  text: '',
-  voiceId: 'female-shaonv',
-  speed: 1,
-  vol: 1,
-  pitch: 0,
-  model: 'speech-02-hd',
 };
 
 test('makeDraft 复制一份，不与底稿共享引用', () => {
@@ -81,19 +71,10 @@ test('diffDraft 只列有差异的字段', () => {
   assert.equal(diff[0].to, 0.2);
 });
 
-test('diffDraft 对语音草稿列出变了的两项', () => {
-  const base = makeDraft(TTS_BASE);
-  const draft = mergeDraft(base, { voiceId: 'other', speed: 1.2 });
-  const diff = diffDraft(base, draft);
-  assert.equal(diff.length, 2);
-  assert.deepEqual(diff.map((d) => d.key).sort(), ['speed', 'voiceId']);
-});
-
-test('LLM 与语音的键互不串味', () => {
+test('LLM 的键只包含 LLM 字段', () => {
   assert.ok(LLM_KEYS.includes('temperature'));
   assert.ok(!LLM_KEYS.includes('voiceId'));
-  assert.ok(TTS_KEYS.includes('voiceId'));
-  assert.ok(!TTS_KEYS.includes('temperature'));
+  assert.ok(!LLM_KEYS.includes('speed'));
 });
 
 const EVENTS = [

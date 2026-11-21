@@ -2,6 +2,8 @@ import {
   EMOTIONS,
   MAX_NEW_MEMORIES,
   MEMORY_KINDS,
+  PET_HISTORY_MESSAGES,
+  PET_MAX_FACTS,
   PROMPT_HISTORY_MESSAGES,
   CHAT_KIND_FOR_LAYER,
   LAYER,
@@ -11,6 +13,7 @@ import { normalizeMemory } from './memory.js';
 import { snapshotSection } from '../snapshot.js';
 import { dayPeriod, weekdayText } from '../clock.js';
 import { buildClipSection } from '../../../shared/video.js';
+import { renderPrompt } from '../prompts.js';
 
 /**
  * 人设、系统提示词与回复解析。
@@ -56,33 +59,6 @@ export function nowLine(when) {
 /** 正文与元数据之间的标记符。 */
 export const META_MARKER = '<<META>>';
 
-/**
- * 主动搭话时替用户发的那句话。
- *
- * **它要立住一条规矩**：历史是过去，「此刻」才是现在。
- * 没有这一条，模型会从历史里挖一件早就结束的事当成现状——
- * 用户早就手动停掉的音乐，被说成「还在播放」。
- */
-export const PROACTIVE_TRIGGER =
-  '（主动搭话：用户此刻没有说话。说一句现在能说的话。' +
-  '你可以看一眼现在的状态，但不要主动替用户做事：不要播放/暂停/切换音乐，不要改设置，不要开关功能，不要创建或取消任务。' +
-  '这一轮如果要用工具，只能用查看类（只读）的工具；拿不准用户要不要，就只说一句问问，别自己动手。' +
-  '历史里出现过、但「此刻正在发生的事」里没写的事，就当它已经过去了——别提它现在还在怎样。）';
-
-/**
- * 自发反应（ambient）时替用户发的那句话。
- *
- * **允许整轮没有正文**：这一轮是给桌宠「看了看四周」的机会——
- * 没什么值得说的就只输出 <<META>> 一行，正文留空；
- * 有值得说的才像主动搭话一样说一句。
- */
-export const AMBULATORY_TRIGGER =
-  '（自发反应：用户此刻没有说话，也没有等你做事。看看「此刻正在发生的事」：' +
-  '如果有什么值得说的，就说一句；如果没什么值得说的，就一句话都不要说——只输出 <<META>> 那一行，正文留空。' +
-  '不要主动替用户做事：不要播放/暂停/切换音乐，不要改设置，不要开关功能，不要创建或取消任务。' +
-  '这一轮如果要用工具，只能用查看类（只读）的工具。' +
-  '历史里出现过、但「此刻正在发生的事」里没写的事，就当它已经过去了——别提它现在还在怎样。）';
-
 /** 心情增量的上下限。 */
 const MAX_MOOD = 10;
 
@@ -110,6 +86,8 @@ export function metaContractLines() {
 
 /**
  * 组装系统提示词：人设 + 记忆 + 输出契约。
+ *
+ * 骨架在提示词模板里（可在调试台改），这里只负责把动态的部分填进去。
  */
 export function buildSystemPrompt({ persona = {}, facts = [], now = new Date(), snapshot = [], clips = [] } = {}) {
   const name = String(persona.name || '小桌').trim() || '小桌';
@@ -118,23 +96,64 @@ export function buildSystemPrompt({ persona = {}, facts = [], now = new Date(), 
   const list = Array.isArray(facts) ? facts.filter(Boolean) : [];
   const when = now instanceof Date ? now : new Date(now);
 
-  return [
-    `你是「${name}」，一只住在用户桌面上的 Live2D 桌宠。`,
-    style ? `你的性格：${style}` : '',
-    backstory ? `关于你：${backstory}` : '',
-    '',
-    '说话规则：',
-    '- 用中文口语回答，1~3 句，不超过 80 字。',
-    '- 只说给桌宠听的话：不要复述用户的问题，不要 Markdown，不要表情符号。',
-    '- 历史消息开头的「[…前]」是时间标记不是正文，别照抄进回复；时间说法以「现在是…」那一行为准。',
-    ...metaContractLines(),
-    list.length ? `\n你记住的事：\n${list.map((f) => `- ${f}`).join('\n')}` : '',
-    nowLine(when),
-    snapshotSection(snapshot),
-    buildClipSection(clips),
-  ]
-    .filter(Boolean)
-    .join('\n');
+  return renderPrompt('chat.system', {
+    name,
+    styleBlock: style ? `你的性格：${style}` : '',
+    backstoryBlock: backstory ? `关于你：${backstory}` : '',
+    meta: metaContractLines().join('\n'),
+    facts: list.length ? `你记住的事：\n${list.map((f) => `- ${f}`).join('\n')}` : '',
+    now: nowLine(when),
+    snapshot: snapshotSection(snapshot),
+    clips: buildClipSection(clips),
+  });
+}
+
+/**
+ * 桌宠自己起头时的输出契约：**压成一行**。
+ *
+ * 与普通对话那份不是同一套字段：桌宠自己起头时不记新记忆
+ * （它没听到什么新事实，记下来的多半是废话），只报情绪、心情与可选动作。
+ */
+export function petMetaContract() {
+  return (
+    `- 说完另起一行输出 ${META_MARKER} 紧跟一个 JSON（不要围栏）：` +
+    `{"emotion":"<情绪>","mood":<-${MAX_MOOD}~${MAX_MOOD} 的整数>,"action":"<动作编号，可选>"}；` +
+    `emotion 只能是 ${EMOTIONS.join('/')}。`
+  );
+}
+
+/**
+ * 组装桌宠自己起头时的系统提示词（搭话 / 自发反应）。
+ *
+ * **它比普通对话短得多**，因为这两轮一天要跑几十上百次：
+ * - 输出契约压成一行；
+ * - 长期记忆只带最近几条；
+ * - 动作表由调用方裁好（整套动作表一千多 token，它这一轮顶多做一件事）。
+ */
+export function buildPetSystemPrompt({
+  trigger = 'proactive',
+  persona = {},
+  facts = [],
+  now = new Date(),
+  snapshot = [],
+  clips = [],
+} = {}) {
+  const name = String(persona.name || '小桌').trim() || '小桌';
+  const style = String(persona.style || '').trim();
+  const backstory = String(persona.backstory || '').trim();
+  const list = (Array.isArray(facts) ? facts.filter(Boolean) : []).slice(-PET_MAX_FACTS);
+  const when = now instanceof Date ? now : new Date(now);
+
+  return renderPrompt(trigger === 'ambient' ? 'chat.ambient.system' : 'chat.proactive.system', {
+    name,
+    styleBlock: style ? `你的性格：${style}` : '',
+    backstoryBlock: backstory ? `关于你：${backstory}` : '',
+    meta: petMetaContract(),
+    facts: list.length ? `你记住的事：\n${list.map((f) => `- ${f}`).join('\n')}` : '',
+    now: nowLine(when),
+    snapshot: snapshotSection(snapshot),
+    clips: buildClipSection(clips),
+  });
 }
 
 /** 早于这个时刻的时间戳是坏数据（多半是 0 或 1），算不出相对时间。 */
@@ -171,12 +190,13 @@ export function buildHistoryMessages({
   history = [],
   layer = LAYER.INTERACTION,
   now = Date.now(),
+  limit = PROMPT_HISTORY_MESSAGES,
 } = {}) {
   const kinds = CHAT_KIND_FOR_LAYER[layer] || CHAT_KIND_FOR_LAYER[LAYER.INTERACTION];
   const list = Array.isArray(history) ? history : [];
   return list
     .filter((item) => item && item.text && kinds.includes(chatKindOf(item)))
-    .slice(-PROMPT_HISTORY_MESSAGES)
+    .slice(-Math.max(1, Number(limit) || PROMPT_HISTORY_MESSAGES))
     .map((item) => {
       const when = relativeTime(item.at, now);
       return {
@@ -187,10 +207,21 @@ export function buildHistoryMessages({
 }
 
 /**
+ * 桌宠自己起头时替用户发的那句话。
+ *
+ * **只是两个标记**：规矩全在系统提示词里（`chat.proactive.system` /
+ * `chat.ambient.system`），所以它们不值得占一个可编辑的模板位。
+ */
+const PET_TRIGGER_MARK = { proactive: '（搭话）', ambient: '（自发反应）' };
+
+/**
  * 组装要发给接口的消息数组：历史 + 当前这一句。
  *
  * 历史里**不带**当前这句（调用方拿的是还没追加这句话的历史），
  * 否则模型会看到同一句话出现两次。
+ *
+ * `historyLimit`：带几条历史。桌宠自己起头时传小的——
+ * 那两轮跑得勤，历史是最大的开销。
  */
 export function buildChatMessages({
   history = [],
@@ -198,16 +229,12 @@ export function buildChatMessages({
   trigger = 'user',
   layer = LAYER.INTERACTION,
   now = Date.now(),
+  historyLimit = PROMPT_HISTORY_MESSAGES,
 } = {}) {
-  const messages = buildHistoryMessages({ history, layer, now });
+  const messages = buildHistoryMessages({ history, layer, now, limit: historyLimit });
   messages.push({
     role: 'user',
-    content:
-      trigger === 'proactive'
-        ? PROACTIVE_TRIGGER
-        : trigger === 'ambient'
-          ? AMBULATORY_TRIGGER
-          : String(userText ?? ''),
+    content: PET_TRIGGER_MARK[trigger] ?? String(userText ?? ''),
   });
   return messages;
 }

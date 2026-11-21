@@ -6,7 +6,7 @@
 //   1. 渲染层能不能通过 app:// 的虚拟根把模型加载出来；
 //   2. 设置窗口的下拉框里有没有它、能不能删。
 //
-// 模型文件用的是 Haru 的真 moc3 与纹理——这样测的是**真的**加载路径，
+// 模型文件用的是 Haru 的真 moc3 与纹理（测试夹具）——这样测的是**真的**加载路径，
 // 而不是一份空壳清单。
 import { test, expect, _electron as electron } from '@playwright/test';
 import { mkdir, writeFile, rm, cp } from 'node:fs/promises';
@@ -14,7 +14,7 @@ import { join } from 'node:path';
 
 const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-userdata');
-const HARU = join(ROOT, 'assets', 'models', 'haru');
+const HARU = join(ROOT, 'test', 'fixtures', 'haru');
 
 /** 在 userData 里摆一份「导入好的」模型与用户注册表。 */
 async function seedImportedModel() {
@@ -89,7 +89,7 @@ async function seedImportedModel() {
       ],
     }),
   );
-  // 选中导入的形象：默认是内置的 haru，不改的话桌宠启动时跑的是它。
+  // 选中导入的形象：默认是内置的 miya，不改的话桌宠启动时跑的是它。
   await writeFile(
     join(USER_DATA, 'settings.json'),
     JSON.stringify({
@@ -126,7 +126,7 @@ test.describe('导入的 Live2D 模型', () => {
       const pet = await app.firstWindow();
       await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
 
-      // 加载的是**导入的**那个形象，不是内置的 Haru。
+      // 加载的是**导入的**那个形象，不是内置的 miya。
       const modelId = await pet.evaluate(() => window.__pet.modelId);
       expect(modelId).toBe('testchar');
 
@@ -156,7 +156,7 @@ test.describe('导入的 Live2D 模型', () => {
       expect(options.map((o) => o.value)).toContain('testchar');
       expect(options.find((o) => o.value === 'testchar').text).toContain('导入');
       // 内置形象也还在。
-      expect(options.map((o) => o.value)).toContain('haru');
+      expect(options.map((o) => o.value)).toContain('miya');
 
       // 导入的与预制的**都能删**（预制的语义是「从列表里移除」，
       // 模型文件仍留在程序目录里——确认框里会说明区别）。
@@ -164,7 +164,7 @@ test.describe('导入的 Live2D 模型', () => {
       await settings.waitForFunction(() => document.getElementById('deleteModel')?.disabled === false, null, {
         timeout: 10000,
       });
-      await settings.selectOption('#model', 'haru');
+      await settings.selectOption('#model', 'miya');
       await settings.waitForFunction(() => document.getElementById('deleteModel')?.disabled === false, null, {
         timeout: 10000,
       });

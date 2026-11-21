@@ -3,6 +3,7 @@ import { snapshotSection } from '../snapshot.js';
 import { TASK_STATUS } from '../../../shared/assistant.js';
 import { TASK_STATUS_TEXT } from './record.js';
 import { buildClipSection } from '../../../shared/video.js';
+import { renderPrompt } from '../prompts.js';
 
 /**
  * agent 的系统提示词与上下文管理。
@@ -73,7 +74,6 @@ const POLICY_TEXT = {
  * @param {string[]} [options.clips] 形象有哪些 clip（id + label + 分类）
  * @param {string} [options.criteria] 做完的标准（开工前定下的）
  * @param {boolean} [options.canEscalate] 能不能把这件事交给后台继续做
- * @param {boolean} [options.readOnly] 这一轮只能查看、不能改动或执行副作用操作
  * @param {Date} [options.now]
  */
 export function buildAgentSystemPrompt({
@@ -89,7 +89,6 @@ export function buildAgentSystemPrompt({
   clips = [],
   criteria = '',
   canEscalate = false,
-  readOnly = false,
   now = new Date(),
 } = {}) {
   const name = String(persona?.name || '小桌').trim() || '小桌';
@@ -105,119 +104,108 @@ export function buildAgentSystemPrompt({
   const workDir = String(workspace || '').trim();
   const done = String(criteria || '').trim();
 
-  const lines = [
-    `你是「${name}」，一只住在用户桌面上的 Live2D 桌宠。`,
-    style ? `你的性格：${style}` : '',
-    backstory ? `关于你：${backstory}` : '',
-    '',
-    readOnly
-      ? '这一轮是你自己主动发起的搭话/自发反应：只能查看现在的状态，不能替用户做任何改动或操作。'
-      : '这次你可以动手做事：你有一批工具，需要的话就去用它们查、改、执行，',
-    readOnly ? '' : '而不是凭想象编造结果。没把握的宁可不答。',
-    '',
-    `工作目录：${workDir || '（用户主目录）'}`,
-    '相对路径都相对这个目录；上面没写具体路径时就是用户主目录。',
-    '需要的话可以用绝对路径访问本机任何位置，比如别的盘符上的素材目录。',
-    '',
-  ];
-
+  // 工具表：模型看不见没列出来的工具，就不会去调它。
+  let toolsSection = '你现在没有可用的工具，只能用聊天回答。';
   if (toolList.length) {
-    lines.push(readOnly ? '你这轮可用的工具（仅限查看）：' : '你有的工具：');
-    for (const tool of toolList) {
+    const rows = toolList.map((tool) => {
       const desc = String(tool.description || '').trim();
       const params = describeParameters(tool.parameters);
-      lines.push(`- ${tool.name}：${desc}${params ? `（参数：${params}）` : ''}`);
-    }
-    lines.push('');
-  } else {
-    lines.push('你现在没有可用的工具，只能用聊天回答。', '');
+      return `- ${tool.name}：${desc}${params ? `（参数：${params}）` : ''}`;
+    });
+    toolsSection = ['你有的工具：', ...rows].join('\n');
   }
 
   // 技能：**只列名字与说明**，正文不进提示词。
   // 模型觉得某个技能可能有用时，自己调 skill.read 去读。
+  let skillsSection = '';
   if (skillList.length) {
-    lines.push('你会用的技能（每个技能是一份怎么用某个插件的说明书）：');
-    for (const skill of skillList) {
+    const rows = skillList.map((skill) => {
       const desc = String(skill.description || '').trim();
-      lines.push(`- ${skill.name}${desc ? `：${desc}` : ''}`);
-    }
-    lines.push(
+      return `- ${skill.name}${desc ? `：${desc}` : ''}`;
+    });
+    skillsSection = [
+      '你会用的技能（每个技能是一份怎么用某个插件的说明书）：',
+      ...rows,
       '要用某个技能时，先读它的说明书（用 skill.read），再动手——没读过就不许调这个插件的工具。',
-      ''
-    );
+    ].join('\n');
   }
 
   // 能打开的插件界面：用户说「打开某某插件」时，模型得知道开哪个。
-  if (pluginList.length) {
-    lines.push('你能打开的插件界面：', ...pluginList.map((name) => `- ${name}`), '');
-  }
+  const pluginsSection = pluginList.length
+    ? ['你能打开的插件界面：', ...pluginList.map((item) => `- ${item}`)].join('\n')
+    : '';
 
-  if (readOnly) {
-    lines.push(
-      '这一轮的规矩：',
-      '- 这是你自己主动起的头，用户没有向你提出请求：不要替用户做决定、不要擅自操作。',
-      '- 不要播放/暂停/切换/调整音乐，不要改设置，不要开关功能，不要创建、取消或接手任务。',
-      '- 只能在需要时调用查看类（只读）工具了解状态；不要尝试调用未列出的工具。',
-      '- 看到“暂停中”“没在放”“待办未完成”等状态，只能如实提及或询问用户要不要处理，不能自己动手处理。',
-      ''
-    );
-  } else {
-    lines.push(
-      `审批策略：${POLICY_TEXT[policy] || POLICY_TEXT.graded}`,
-      allowAlways.length ? `永久放行的工具：${allowAlways.join('、')}` : '',
-      '被拒绝不是错误：换个参数或换条路再试，别死磕同一个调用。',
-      ''
-    );
+  const approvalSection = [
+    `审批策略：${POLICY_TEXT[policy] || POLICY_TEXT.graded}`,
+    allowAlways.length ? `永久放行的工具：${allowAlways.join('、')}` : '',
+    '被拒绝不是错误：换个参数或换条路再试，别死磕同一个调用。',
+  ]
+    .filter(Boolean)
+    .join('\n');
 
-    // 做完的标准：**开工前定，结束时核对**。
-    // 没有它，模型说「做完了」就是它自己说了算。
-    if (done) {
-      lines.push('这件事做完的标准：', ...done.split('\n').map((c) => `- ${c}`), '');
-    }
+  // 做完的标准：**开工前定，结束时核对**。
+  // 没有它，模型说「做完了」就是它自己说了算。
+  const criteriaSection = done
+    ? ['这件事做完的标准：', ...done.split('\n').map((c) => `- ${c}`)].join('\n')
+    : '';
 
-    lines.push(
-      '做事的规矩：',
-      '- 动手之前先用一句话说清你要做什么（「你要我删的是 D:\\a.png，对吧」），' +
-        '说错了用户还能拦你。',
-      '- 需要工具才能回答的，就去调工具；不要编造工具的结果。',
-      '- 一轮里可以调多个工具，它们各自会给你结果。',
-      '- 工具报错时读懂错误，换个参数或换条路再试；同一个错连着出三次就别试了。',
-      '- 工具的结果里可能有噪声，自己挑出有用的部分。',
-      '- 拿不准用户到底想要什么，就用问用户那个工具问一句：' +
-        '把犹豫的地方说清楚，给几个能挑的选项。别自己猜。',
-      '- 做完了要说清**做了什么**与**依据是什么**（哪个文件、哪条命令），' +
-        '别只说「好了」。',
-      ''
-    );
-  }
+  const rulesSection = [
+    '做事的规矩：',
+    '- 动手之前先用一句话说清你要做什么（「你要我删的是 D:\\a.png，对吧」），说错了用户还能拦你。',
+    '- 需要工具才能回答的，就去调工具；不要编造工具的结果。',
+    '- 一轮里可以调多个工具，它们各自会给你结果。',
+    '- 工具报错时读懂错误，换个参数或换条路再试；同一个错连着出三次就别试了。',
+    '- 工具的结果里可能有噪声，自己挑出有用的部分。',
+    '- 拿不准用户到底想要什么，就用问用户那个工具问一句：把犹豫的地方说清楚，给几个能挑的选项。别自己猜。',
+    '- 做完了要说清**做了什么**与**依据是什么**（哪个文件、哪条命令），别只说「好了」。',
+  ].join('\n');
 
   // 交出去继续做：**带着这段对话继续**，不是重写一遍。
-  if (canEscalate) {
-    lines.push(
-      '这件事要跑很久（要跑很久、要试很多次、用户等不了）的时候，' +
-        '调用「把这件事交出去继续做」那个工具：把目标与做完的标准写清楚。' +
-        '它会带着你现在的对话继续做，你跟用户说一句「我接着做」就行。',
-      '别为了省事就说「我去查一下」然后什么也不做——要么动手，要么交出去。',
-      ''
-    );
-  }
+  const escalateSection = canEscalate
+    ? [
+        '这件事要跑很久（要跑很久、要试很多次、用户等不了）的时候，' +
+          '调用「把这件事交出去继续做」那个工具：把目标与做完的标准写清楚。' +
+          '它会带着你现在的对话继续做，你跟用户说一句「我接着做」就行。',
+        '别为了省事就说「我去查一下」然后什么也不做——要么动手，要么交出去。',
+      ].join('\n')
+    : '';
 
-  lines.push(
+  const answerRulesSection = [
     '回答规则：',
     '- 这是桌宠回给用户的一句话：中文口语，1~3 句，不超过 80 字（要报清单或进展时最多 300 字）。',
     '- 只说结果和要点（「找到了，F 盘里有 3 个视频」），不要复述过程。',
     '- 不要提任何工具名、函数名、插件名，也不要说「后台任务」「派单」「派发」这类词。',
     '- 拿不准就照实说，别编。',
     '- 历史消息开头的「[…前]」是时间标记不是正文，别照抄进回复；时间说法以「现在是…」那一行为准。',
-    ...metaContractLines(),
-    list.length ? `\n你记住的事：\n${list.map((f) => `- ${f}`).join('\n')}` : '',
-    nowLine(when),
-    snapshotSection(snapshot),
-    buildClipSection(clips),
-    taskStatesSection(taskStates),
-  );
+  ].join('\n');
 
-  return lines.filter((line) => line !== '').join('\n');
+  // 骨架在提示词模板里（可在调试台改），这里只负责把动态的部分填进去。
+  return renderPrompt('agent.system', {
+    name,
+    styleBlock: style ? `你的性格：${style}` : '',
+    backstoryBlock: backstory ? `关于你：${backstory}` : '',
+    modeIntro:
+      '这次你可以动手做事：你有一批工具，需要的话就去用它们查、改、执行，而不是凭想象编造结果。没把握的宁可不答。',
+    workDir: [
+      `工作目录：${workDir || '（用户主目录）'}`,
+      '相对路径都相对这个目录；上面没写具体路径时就是用户主目录。',
+      '需要的话可以用绝对路径访问本机任何位置，比如别的盘符上的素材目录。',
+    ].join('\n'),
+    tools: toolsSection,
+    skills: skillsSection,
+    plugins: pluginsSection,
+    approval: approvalSection,
+    criteria: criteriaSection,
+    rules: rulesSection,
+    escalate: escalateSection,
+    answerRules: answerRulesSection,
+    meta: metaContractLines().join('\n'),
+    facts: list.length ? `你记住的事：\n${list.map((f) => `- ${f}`).join('\n')}` : '',
+    now: nowLine(when),
+    snapshot: snapshotSection(snapshot),
+    clips: buildClipSection(clips),
+    taskStates: taskStatesSection(taskStates),
+  });
 }
 
 /**

@@ -110,7 +110,7 @@ export function createAgentBackend({
         signal,
         steer,
         taskId = '',
-        /** 这一轮是谁发起的（'user' | 'proactive' | 'ambient' | 'task'…）：自发反应整轮可以不说话。 */
+        /** 这一轮是谁发起的（'user' | 'task'…）。 */
         trigger = '',
         /**
          * 这一轮**多带**的工具（前台的任务工具）。
@@ -207,7 +207,6 @@ export function createAgentBackend({
         clips: getClips(),
         criteria,
         canEscalate,
-        readOnly: trigger === 'proactive' || trigger === 'ambient',
         now: getNow(),
       });
 
@@ -225,6 +224,7 @@ export function createAgentBackend({
                 source: 'agent',
                 taskId,
                 trigger,
+                callGroupId: String(ctx.callGroupId || ''),
               })
           : null,
       });
@@ -341,10 +341,7 @@ export function createAgentBackend({
           JSON.stringify({ emotion: parsed.emotion, mood: parsed.mood, action: parsed.action, memories: parsed.memories.length })
         );
       }
-      // 自发反应整轮没说一句话：模型是**故意**留空的（提示词里允许），
-      // 不是失败——回退文案（「我没能完成这件事。」）在这条路上会乱说话。
-      const intentionallySilent = trigger === 'ambient' && run.outcome === AGENT_OUTCOME.DONE;
-      const text = parsed.text || (intentionallySilent ? '' : fallbackText(run));
+      const text = parsed.text || fallbackText(run);
 
       return {
         // 内部术语只靠提示词约束（人设规矩），这里不再过滤。

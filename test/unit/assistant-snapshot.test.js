@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 
 import { buildSnapshotLines, snapshotSection } from '../../src/main/assistant/snapshot.js';
 import {
-  PROACTIVE_TRIGGER,
   buildHistoryMessages,
   buildChatMessages,
+  buildPetSystemPrompt,
 } from '../../src/main/assistant/chat/prompt.js';
 import { buildAgentSystemPrompt } from '../../src/main/assistant/agent/prompt.js';
 import { LAYER } from '../../src/shared/assistant.js';
@@ -160,14 +160,15 @@ test('历史：没有时间戳就不加前缀', () => {
   assert.equal(messages[0].content, '放首歌');
 });
 
-test('主动搭话：触发语要立住「历史是过去」这条规矩', () => {
-  assert.match(PROACTIVE_TRIGGER, /此刻正在发生的事/);
-  assert.match(PROACTIVE_TRIGGER, /已经过去了/);
+test('主动搭话：系统提示词要立住「历史是过去」这条规矩', () => {
+  const system = buildPetSystemPrompt({ trigger: 'proactive', now: NOW });
+  assert.match(system, /此刻正在发生的事/);
+  assert.match(system, /已经过去了/);
   // 旧的话术是在**邀请**模型从历史里挖由头。
-  assert.doesNotMatch(PROACTIVE_TRIGGER, /找个由头/);
+  assert.doesNotMatch(system, /找个由头/);
 
   const messages = buildChatMessages({ history: [], trigger: 'proactive', now: NOW });
-  assert.equal(messages.at(-1).content, PROACTIVE_TRIGGER);
+  assert.match(messages.at(-1).content, /搭话/);
 });
 
 test('agent 提示词：「此刻」那一段要进提示词', () => {

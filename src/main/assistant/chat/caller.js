@@ -60,6 +60,7 @@ export function createModelCaller({ fetchImpl = fetch, minMaxTokens = 0, onTrace
             toolCalls: result.toolCalls,
             baseUrl: result.baseUrl,
             thinkUnsupported: Boolean(result.thinkUnsupported),
+            usage: result.usage || null,
           },
         });
       } catch {}

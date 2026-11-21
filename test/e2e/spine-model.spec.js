@@ -6,12 +6,13 @@
 // 要验的是整条链路：
 //   注册表 → app:// 虚拟根 → 渲染层加载 → 画到**第二块画布**上。
 import { test, expect, _electron as electron } from '@playwright/test';
-import { mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdir, writeFile, rm, cp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 
 const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-userdata-spine');
+const HARU = join(ROOT, 'test', 'fixtures', 'haru');
 
 // ---------------------------------------------------------------------------
 // 一张纯色 PNG（测试用的角色贴图）
@@ -142,6 +143,12 @@ async function seedSpineModel() {
       fit: { scale: 1.0, anchor: [0.5, 1.0], offset: [0, 0] },
     }),
   );
+
+  // 额外种一个 Live2D 形象，用于验证「切回 Live2D」的画布显隐。
+  const haruDir = join(USER_DATA, 'models', 'haru');
+  await rm(haruDir, { recursive: true, force: true });
+  await cp(HARU, haruDir, { recursive: true });
+
   await writeFile(
     join(USER_DATA, 'models', 'registry.json'),
     JSON.stringify({
@@ -152,6 +159,12 @@ async function seedSpineModel() {
           name: 'SpineChar',
           type: 'spine',
           manifest: 'spinechar/pet.json',
+        },
+        {
+          id: 'haru',
+          name: 'Haru',
+          manifest: 'haru/pet.json',
+          model3: 'Haru.model3.json',
         },
       ],
     }),
@@ -232,7 +245,7 @@ test.describe('Spine 骨骼动画模型', () => {
       await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
       expect(await pet.evaluate(() => window.__pet.modelId)).toBe('spinechar');
 
-      // 切到内置的 Live2D 形象。
+      // 切到一个 Live2D 形象。
       const ok = await pet.evaluate(() => window.__pet.switchModel('haru'));
       expect(ok).toBe(true);
       await pet.waitForFunction(() => window.__pet?.modelId === 'haru', null, { timeout: 30000 });

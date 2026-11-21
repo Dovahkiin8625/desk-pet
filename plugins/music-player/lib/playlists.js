@@ -103,6 +103,87 @@ export function ensureDefaultPlaylist(playlists) {
   return [head, ...list.filter((p) => p.id !== DEFAULT_PLAYLIST_ID)];
 }
 
+/** 一页默认给几首（给 agent 看的清单，不是界面）。 */
+export const SONG_PAGE_SIZE = 20;
+
+/** 一页最多几首：再多也塞不进模型的上下文。 */
+export const SONG_PAGE_MAX = 50;
+
+/**
+ * 把歌单里的歌摊平成**一页**清单，给 agent 的列歌工具用。
+ *
+ * 同一首歌在几个歌单里就只出一行，`playlist` 是它所在的那些歌单名。
+ *
+ * **一定要分页**：曲库大到几千首时整份倒给模型，
+ * 要么撑爆上下文、要么被宿主从中间砍断，模型看见半截还以为就这么多。
+ * 所以这里只给一页，`remaining` 告诉调用方还剩几首、接着用 `offset` 要下一页。
+ *
+ * @param {Array} playlists 全部歌单
+ * @param {{playlist?: string, offset?: number, limit?: number}} [query]
+ *   `playlist` 按歌单名筛（认得下一部分就算，也认 id），不给就列全部；
+ *   `offset` 从第几首开始（从 0 数），`limit` 一页几首。
+ * @returns {{ok: true, total: number, offset: number, limit: number, rows: Array,
+ *   remaining: number, playlists: Array, filtered: boolean}
+ *   | {ok: false, message: string}} 歌单名对不上时是 `ok: false`
+ */
+export function listSongs(playlists, query) {
+  const list = Array.isArray(playlists) ? playlists : [];
+  const want = String(query?.playlist || '').trim();
+  let picked = list;
+  if (want) {
+    const key = want.toLowerCase();
+    picked = list.filter(
+      (p) => p.id === want || String(p.name || '').toLowerCase().includes(key)
+    );
+    if (!picked.length) {
+      const names = list.map((p) => p.name).join('、');
+      return {
+        ok: false,
+        message: `没有叫「${want}」的歌单${names ? `，有的是：${names}` : ''}`,
+      };
+    }
+  }
+
+  /** 文件路径 → 这首歌（歌名、歌手、在哪几个歌单里）。 */
+  const byFile = new Map();
+  for (const item of picked) {
+    for (const track of Array.isArray(item.tracks) ? item.tracks : []) {
+      let row = byFile.get(track.file);
+      if (!row) {
+        row = { title: track.title, artist: track.artist || '', playlists: [] };
+        byFile.set(track.file, row);
+      }
+      if (!row.playlists.includes(item.name)) row.playlists.push(item.name);
+    }
+  }
+
+  const all = [...byFile.values()];
+  const offsetAt = Math.max(0, Math.trunc(Number(query?.offset)) || 0);
+  let size = Math.trunc(Number(query?.limit));
+  // 没给、给成 0 或者给个读不懂的值：都按默认来（负数同理，别切出空页来）。
+  if (!Number.isFinite(size) || size <= 0) size = SONG_PAGE_SIZE;
+  size = Math.max(1, Math.min(SONG_PAGE_MAX, size));
+
+  const rows = all.slice(offsetAt, offsetAt + size).map((row, i) => ({
+    // 序号是**全局**的第几首：翻到第几页，序号接着往下走。
+    index: offsetAt + i + 1,
+    title: row.title,
+    artist: row.artist,
+    playlist: row.playlists.join('、'),
+  }));
+
+  return {
+    ok: true,
+    total: all.length,
+    offset: offsetAt,
+    limit: size,
+    rows,
+    remaining: Math.max(0, all.length - offsetAt - rows.length),
+    playlists: picked.map((p) => ({ name: p.name, count: (p.tracks || []).length })),
+    filtered: Boolean(want),
+  };
+}
+
 /** 换个封面（空字符串 = 用第一首歌的图）。 */
 export function setPlaylistCover(playlists, id, cover) {
   const want = String(cover || '').trim();

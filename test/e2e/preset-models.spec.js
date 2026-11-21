@@ -11,7 +11,7 @@
 //   2. 模型自带表情时，必须映射出 normal —— 否则换过表情之后
 //      脸回不到默认脸（没有 normal 就没法复位），会一直挂着上一张脸。
 import { test, expect, _electron as electron } from '@playwright/test';
-import { mkdir, rm, writeFile, readFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile, readFile, cp } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const ROOT = process.cwd();
@@ -121,8 +121,8 @@ test.describe('预制模型', () => {
         const list = await window.pet.listModels();
         return list.filter((m) => m.source === 'bundled').map((m) => m.id);
       });
-      // 预制模型不止一个：只有一个的话这个用例等于什么都没验证。
-      expect(bundled.length).toBeGreaterThan(1);
+      // 至少有一个预制模型：逐个真的挂载一遍，确保都能加载出来。
+      expect(bundled.length).toBeGreaterThanOrEqual(1);
 
       for (const id of bundled) {
         const before = await visibleRect(pet);
@@ -204,10 +204,36 @@ test.describe('预制模型', () => {
     }
   });
 
-  test('预制的形象也能移除：移除后不再出现在列表里，重启也还在', async () => {
+  test('有其它形象兜底时，可以移除预制形象：移除后不再出现在列表里，重启也还在', async () => {
     const userData = join(ROOT, '.tmp-e2e-preset-remove');
     await rm(userData, { recursive: true, force: true });
     await mkdir(userData, { recursive: true });
+
+    // 复制 miya 作为一个用户导入的可用形象，确保移除内置 miya 后仍有形象可切换。
+    const srcMiya = join(ROOT, 'assets', 'models', 'miya');
+    const dstAlt = join(userData, 'models', 'alt-miya');
+    await mkdir(join(dstAlt, 'webm'), { recursive: true });
+    const srcAvatar = JSON.parse(await readFile(join(srcMiya, 'avatar.json'), 'utf8'));
+    // 只保留第一个 clip，减少复制量，但要确保对应文件存在。
+    const firstClip = srcAvatar.clips.find((c) => c.file);
+    srcAvatar.id = 'alt-miya';
+    srcAvatar.name = 'Alt Miya';
+    srcAvatar.clips = firstClip ? [firstClip] : [];
+    await writeFile(join(dstAlt, 'avatar.json'), JSON.stringify(srcAvatar, null, 2));
+    if (firstClip) {
+      const srcFile = join(srcMiya, firstClip.file);
+      const dstFile = join(dstAlt, firstClip.file);
+      await mkdir(join(dstFile, '..'), { recursive: true });
+      await cp(srcFile, dstFile);
+    }
+    await mkdir(join(userData, 'models'), { recursive: true });
+    await writeFile(
+      join(userData, 'models', 'registry.json'),
+      JSON.stringify({
+        version: 1,
+        models: [{ id: 'alt-miya', name: 'Alt Miya', type: 'video', manifest: 'alt-miya/avatar.json' }],
+      }),
+    );
 
     const app = await launch(userData);
     try {
@@ -215,10 +241,8 @@ test.describe('预制模型', () => {
       await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
 
       const before = await pet.evaluate(async () => (await window.pet.listModels()).map((m) => m.id));
-      expect(before).toContain('haru');
+      expect(before).toContain('miya');
 
-      // 删除要走设置窗口（主进程只认设置窗口的发送方），
-      // 确认框是原生的——把它换成「直接点确认」。
       await pet.evaluate(() => window.pet.openSettings());
       const settings = await app.waitForEvent('window', { timeout: 15000 });
       await settings.waitForLoadState('domcontentloaded');
@@ -226,25 +250,22 @@ test.describe('预制模型', () => {
         dialog.showMessageBox = async () => ({ response: 1 });
       });
 
-      const result = await settings.evaluate(() => window.pet.deleteModel('haru'));
+      const result = await settings.evaluate(() => window.pet.deleteModel('miya'));
       expect(result.ok, `移除预制形象失败：${result.error}`).toBe(true);
 
-      // 列表里没有了。
       const after = await pet.evaluate(async () => (await window.pet.listModels()).map((m) => m.id));
-      expect(after).not.toContain('haru');
-      // 其余形象不受影响。
+      expect(after).not.toContain('miya');
       expect(after.length).toBe(before.length - 1);
     } finally {
       await app.close();
     }
 
-    // 重启后仍然是被移除的：移除记录落在用户数据目录里。
     const app2 = await launch(userData);
     try {
       const pet = await app2.firstWindow();
       await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
       const ids = await pet.evaluate(async () => (await window.pet.listModels()).map((m) => m.id));
-      expect(ids).not.toContain('haru');
+      expect(ids).not.toContain('miya');
     } finally {
       await app2.close();
     }

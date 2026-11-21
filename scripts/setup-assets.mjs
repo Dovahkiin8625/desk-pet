@@ -9,16 +9,11 @@ const OUT_ROOT = join(ROOT, 'assets', 'models');
 const API = 'https://api.github.com/repos/Live2D/CubismWebSamples/git/trees/develop?recursive=1';
 const RAW = 'https://raw.githubusercontent.com/Live2D/CubismWebSamples/develop';
 
-// 要下载的官方样例模型。
+// 要下载的官方样例模型（内置 Live2D 样例已移除，当前无需要下载的模型资源）。
 //
 // id 是**本地目录名**（必须与 assets/models/index.json 里的注册表 id 一致——
 // 加载模型时拼的路径是 `models/<id>/<model3>`），dir 是上游仓库里的目录名。
-// 本地目录用小写：注册表 id 统一小写，用户导入同名模型时才会正确去重。
-const MODELS = [
-  { id: 'haru', dir: 'Haru' },
-  { id: 'hiyori', dir: 'Hiyori' },
-  { id: 'mao', dir: 'Mao' },
-];
+const MODELS = [];
 
 async function fetchWithRetry(url, tries = 4, timeoutMs = 60000) {
   let lastErr;
@@ -65,22 +60,24 @@ async function downloadTree(tree, prefix, destRoot) {
   return { downloaded, skipped };
 }
 
-const treeRes = await fetchWithRetry(API);
-const treeJson = await treeRes.json();
-if (!Array.isArray(treeJson.tree)) throw new Error('无法解析 GitHub tree 响应');
-if (treeJson.truncated) {
-  throw new Error('GitHub tree 响应被截断，资源列表不完整；请重试或改用非递归查询');
-}
-const tree = treeJson.tree;
-
 let totalDownloaded = 0;
 let totalSkipped = 0;
-for (const m of MODELS) {
-  const destRoot = join(OUT_ROOT, m.id);
-  await mkdir(destRoot, { recursive: true });
-  const r = await downloadTree(tree, `Samples/Resources/${m.dir}/`, destRoot);
-  totalDownloaded += r.downloaded;
-  totalSkipped += r.skipped;
-  console.log(`${m.id}: 下载 ${r.downloaded} 个, 跳过 ${r.skipped} 个`);
+if (MODELS.length > 0) {
+  const treeRes = await fetchWithRetry(API);
+  const treeJson = await treeRes.json();
+  if (!Array.isArray(treeJson.tree)) throw new Error('无法解析 GitHub tree 响应');
+  if (treeJson.truncated) {
+    throw new Error('GitHub tree 响应被截断，资源列表不完整；请重试或改用非递归查询');
+  }
+  const tree = treeJson.tree;
+
+  for (const m of MODELS) {
+    const destRoot = join(OUT_ROOT, m.id);
+    await mkdir(destRoot, { recursive: true });
+    const r = await downloadTree(tree, `Samples/Resources/${m.dir}/`, destRoot);
+    totalDownloaded += r.downloaded;
+    totalSkipped += r.skipped;
+    console.log(`${m.id}: 下载 ${r.downloaded} 个, 跳过 ${r.skipped} 个`);
+  }
 }
 console.log(`完成：新增 ${totalDownloaded} 个文件, 复用 ${totalSkipped} 个文件`);

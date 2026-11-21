@@ -12,10 +12,10 @@ import {
   APPROVAL_DECISION,
   chatKindOf,
   DEFAULT_AMBIENT_INTERVAL_MS,
-  TOOL_RISK,
+  PET_HISTORY_MESSAGES,
 } from '../../shared/assistant.js';
 import { loadAssistant, saveAssistant, mergeAssistantPatch, sanitizeAssistant } from './state.js';
-import { loadApiKey, loadLlmApiKey, apiKeyStatus, llmKeyStatus } from '../credentials.js';
+import { loadApiKey, loadLlmApiKey, llmKeyStatus } from '../credentials.js';
 import * as clock from './clock.js';
 import * as todos from './todos.js';
 import * as reminders from './reminders.js';
@@ -31,7 +31,7 @@ import { createClipboardWatcher, truncateClipboard } from './clipboard.js';
 import { synthesizeCached } from './tts/minimax.js';
 import { createTapTalk } from './tapTalk.js';
 import { tapTalkNeedsPrewarm } from '../../shared/tapVoice.js';
-import { createBackendRegistry } from './chat/backend.js';
+import { createBackendRegistry, pickBackend } from './chat/backend.js';
 import { createPlainBackend } from './chat/plain.js';
 import { createAgentBackend, FOREGROUND_MAX_STEPS } from './chat/agent.js';
 import { createAck, ACK_HOLD_MS } from './chat/ack.js';
@@ -56,12 +56,12 @@ import {
   taskRecord,
 } from './agent/record.js';
 import { runForeground, FALLBACK_NOTICE } from './layer/foreground.js';
-import { buildSystemPrompt, buildChatMessages } from './chat/prompt.js';
+import { buildSystemPrompt, buildPetSystemPrompt, buildChatMessages } from './chat/prompt.js';
 import { mergeFacts, pickMemories } from './chat/memory.js';
 import { createRecordSink } from './chat/recordSink.js';
 import { createDebugRecorder } from '../debug/recorder.js';
 import { debugChat } from './debug/llm.js';
-import { debugTts } from './debug/tts.js';
+import { listPrompts, loadPrompts, resetPrompt, savePrompt } from './prompts.js';
 
 /**
  * 桌面助理的总控。
@@ -107,6 +107,9 @@ const PREWARM_DEBOUNCE_MS = 800;
 
 /** 深夜不搭话：[开始小时, 结束小时)。 */
 const QUIET_HOURS = [23, 8];
+
+/** 桌宠自己起头时，动作表给哪一类。 */
+const PET_CLIP_CATEGORY = { proactive: '问候与礼仪', ambient: '卖萌与搞怪' };
 
 /**
  * 语音播完的最长等待（毫秒）。
@@ -183,6 +186,14 @@ export function createAssistant({  userDataDir,
   getDebugMode = null,
 }) {
   let state = null;
+  /**
+   * 本次启动的标记：调试台按它给「同一次触发」的调用分组。
+   *
+   * **必须每次启动都不同**：只用一个递增的序号的话，
+   * 重启之后又是 1、2、3，不同会话的调用会被并进同一组——
+   * 页面上就显示成「调用 5 次」，看着像一句话调了五次。
+   */
+  const sessionId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   // 桌宠被隐藏时排队的消息（最多 5 条）。
   const pendingMessages = [];
   let tickTimer = null;
@@ -243,8 +254,8 @@ export function createAssistant({  userDataDir,
 
   // 对话后端注册表。
   //
-  // **前台恒定走 agent 后端**（下面注册）：
-  // 普通对话（'chat'）不再是一个「前台后端」，它只是
+  // **「能派活」时前台走 agent 后端**（下面注册）：
+  // 普通对话（'chat'）是「只聊天」模式的前台后端，也是
   // 「模型不支持工具调用」时的退路（见 layer/foreground.js）。
   const backends = createBackendRegistry();
   backends.register('chat', createPlainBackend({ fetchImpl, onTrace: debugTrace }));
@@ -1236,6 +1247,21 @@ export function createAssistant({  userDataDir,
     });
   }
 
+  /**
+   * 桌宠自己起头时能做的动作：**只给一小撮**。
+   *
+   * 整套动作表有上百条，光它就一千多 token——而这一轮顶多做一个动作。
+   * 搭话给「问候与礼仪」，自发反应给「卖萌与搞怪」；
+   * 没有这两个分类就退而求其次，给几条非待机的动作。
+   */
+  function petActionClips(trigger) {
+    const all = (getClips?.() || []).filter((c) => c && c.id);
+    const category = PET_CLIP_CATEGORY[trigger] || '';
+    const picked = all.filter((c) => c.category === category);
+    if (picked.length) return picked;
+    return all.filter((c) => c.category !== '待机与呼吸').slice(0, 3);
+  }
+
   /** 过热提醒的开关。 */
   function setHotAlertEnabled(on) {
     const next = Boolean(on);
@@ -1339,9 +1365,17 @@ export function createAssistant({  userDataDir,
     if (trigger === 'user' && !content) return { ok: false, message: '没说要什么' };
     if (!state.llm.enabled) return { ok: false, message: '对话还没打开（去设置里启用）' };
 
-    // 前台走**同一个 agent**（规格 §3）：
-    // 它能调工具、能交出去继续做，而且模型不支持工具调用时会自动退回普通对话。
-    const backend = backends.get('agent');
+    // 「只聊天」模式：走**普通对话**后端——一次调用、没有工具，
+    // 提示词里也不该有技能与工具的说明。
+    // 「能派活」模式：走 agent 后端（它能调工具、能交出去继续做，
+    // 模型不支持工具调用时会自动退回普通对话）。
+    //
+    // **桌宠自己起头（搭话 / 自发反应）永远走普通对话**：
+    // 它要的是「看一眼此刻，说一句」，用不上工具，也用不上多步思考；
+    // 而这两轮一天要跑几十上百次，agent 的系统提示词与工具表都是白花的钱。
+    const petInitiated = trigger === 'proactive' || trigger === 'ambient';
+    const chatOnly = !dispatchEnabled();
+    const backend = pickBackend(backends, { chatOnly, petInitiated });
     if (!backend) return { ok: false, message: '没有可用的对话后端' };
 
     const token = ++chatSeq;
@@ -1354,11 +1388,23 @@ export function createAssistant({  userDataDir,
     // **这一轮的「此刻」**：搭话时全靠它，
     // 历史里的旧事不再被当成正在发生。
     const now = Date.now();
-    const system = buildSystemPrompt({
-      persona: state.llm.persona,
-      facts: state.chat.facts,
-      snapshot: snapshotLines(now),
-    });
+    const system = petInitiated
+      ? buildPetSystemPrompt({
+          trigger,
+          persona: state.llm.persona,
+          facts: state.chat.facts,
+          snapshot: snapshotLines(now),
+          // **只给一小撮动作**：整套动作表一千多 token，
+          // 而它这一轮顶多做一件事。
+          clips: petActionClips(trigger),
+        })
+      : buildSystemPrompt({
+          persona: state.llm.persona,
+          facts: state.chat.facts,
+          snapshot: snapshotLines(now),
+          // 动作表：模型想做一个动作就在 <<META>> 里点名编号。
+          clips: getClips?.() || [],
+        });
     const messages = buildChatMessages({
       history,
       userText: content,
@@ -1367,6 +1413,8 @@ export function createAssistant({  userDataDir,
       // 看不见任务与步骤那些「给人看的」记录（规格 §6）。
       layer: LAYER.INTERACTION,
       now,
+      // 桌宠自己起头：历史只留最近几条（那两轮跑得勤）。
+      historyLimit: petInitiated ? PET_HISTORY_MESSAGES : undefined,
     });
 
     // 把用户说的话记下来：说过就是说过，
@@ -1391,6 +1439,7 @@ export function createAssistant({  userDataDir,
       maxTokensField: state.llm.maxTokensField,
       think: buildThinkConfig(),
     };
+    const callGroupId = `${sessionId}:${token}`;
 
     // 桌宠不在屏幕上时不要凭空浮一个气泡（没有角色在说话）。
     const petVisible = !isPetVisible || isPetVisible();
@@ -1415,14 +1464,9 @@ export function createAssistant({  userDataDir,
     // 答案气泡：应答让位之后才开（见 chat/stream.js）。
     const reply = petVisible ? createReplyBubble({ bubble }) : null;
 
-    // 桌宠自己起的头（主动搭话/自发反应）：**只许看，不许动手**。
-    //
-    // 这些轮次没有用户明确要求，模型要是看见「暂停中」就自作主张调用
-    // `music.play` 之类的写操作，用户会觉得音乐莫名其妙自己响了。
-    // 所以只给只读工具，也不允许交给后台继续做。
-    const petInitiated = trigger === 'proactive' || trigger === 'ambient';
+    // 桌宠自己起头（搭话/自发反应）走的是普通对话后端：
+    // 它没有工具，也交不出去——那一轮只有「看一眼此刻，说一句」。
     const allowTools = dispatchEnabled();
-    const readOnlyTools = () => toolRegistry.list().filter((t) => t.risk === TOOL_RISK.READ);
 
     let result;
     try {
@@ -1435,6 +1479,7 @@ export function createAssistant({  userDataDir,
           // 这一句的原话：交出去的时候后台要拿到「那一刻的对话」。
           prompt: content,
           trigger,
+          callGroupId,
           config,
           onDelta: (delta) => {
             if (!delta) return;
@@ -1454,12 +1499,10 @@ export function createAssistant({  userDataDir,
           // **工具带回的话就是这一轮的答复**（交出去时模型写的那句）。
           answerFromTool: true,
           // 能不能把这件事交出去继续做。
-          // 桌宠自己起的头不交后台：没有用户明确要求，不该自作主张开工。
-          canEscalate: petInitiated ? false : allowTools,
+          canEscalate: allowTools,
           // **「只聊天」模式**：前台一个工具都不给——
           // 不查本机、不翻文件、不跑命令，什么都不替用户做。
-          // **桌宠自己起的头**：只给只读工具，只能查看不能操作。
-          includeRegistryTools: petInitiated ? false : allowTools,
+          includeRegistryTools: allowTools,
 
           // **审批闸门是这一轮一个**：用户点「自动放行」只管这一轮，
           // 不会顺手动到下一轮的事上去。
@@ -1488,10 +1531,8 @@ export function createAssistant({  userDataDir,
           //
           // **「只聊天」模式一个都不给**：那时候没有后台任务可管
           // （切过去的时候活儿都停掉了）。
-          // **桌宠自己起的头**：不给任务/交接工具，只给只读的查看工具。
           tools: (getConvo) => {
             if (!allowTools) return [];
-            if (petInitiated) return readOnlyTools();
             return createTaskTools({
               tasks: agentTasks,
               getConvo,
@@ -1502,9 +1543,7 @@ export function createAssistant({  userDataDir,
           },
 
           // **交出去**：带着这段对话进后台。
-          escalate: petInitiated
-            ? undefined
-            : async ({ convo }) => {
+          escalate: async ({ convo }) => {
             // **交底用用户那句原话**：模型自己没写目标（它连工具都没调），
             // 用户那句就是唯一说清「要什么」的东西。
             const goal = content || '把刚才那件事做完';
@@ -1528,7 +1567,7 @@ export function createAssistant({  userDataDir,
               })
             );
             return { ok: true, taskId: task.taskId, answer: '' };
-              },
+          },
 
           // **这一回合的过程写进记录**（聊天历史页要显示）。
           onRound: (round) => {
@@ -1611,9 +1650,13 @@ export function createAssistant({  userDataDir,
         },
       });
       // 只记「重要的事」：临时的一律不记，用户明确要求记住的必须记上。
-      const memories = pickMemories(result.memories, { userText: content });
-      if (memories.length) {
-        state.chat.facts = mergeFacts(state.chat.facts, memories);
+      // **桌宠自己起头的那两轮不记**：它没听到什么新事实，
+      // 记下来的多半是废话，还挤掉真正要紧的。
+      if (!petInitiated) {
+        const memories = pickMemories(result.memories, { userText: content });
+        if (memories.length) {
+          state.chat.facts = mergeFacts(state.chat.facts, memories);
+        }
       }
     }
     // 探测出来的可用地址记下来：下次先用它（照 tts.host 的做法）。
@@ -1940,6 +1983,10 @@ export function createAssistant({  userDataDir,
       listEvents: (query = {}) => debugRecorder.list(query || {}),
       clearEvents: () => debugRecorder.clear(),
       onEvent: (cb) => debugRecorder.subscribe(cb),
+      /** 系统提示词（可在调试台里改）。 */
+      listPrompts: () => listPrompts(),
+      savePrompt: (key, text) => savePrompt(key, text),
+      resetPrompt: (key) => resetPrompt(key),
       /**
        * 调试台的一次性模型调用：参数由调用方给，请求与响应一并回传。
        *
@@ -1961,29 +2008,10 @@ export function createAssistant({  userDataDir,
           fetchImpl,
         });
       },
-      /**
-       * 调试台的一次性语音合成：草稿参数，不碰 `state.tts`。
-       */
-      async previewTts(params = {}) {
-        return debugTts({
-          text: params.text,
-          voiceId: params.voiceId || state?.tts?.voiceId,
-          model: params.model || state?.tts?.model,
-          speed: Number.isFinite(Number(params.speed)) ? Number(params.speed) : state?.tts?.speed,
-          vol: Number.isFinite(Number(params.vol)) ? Number(params.vol) : state?.tts?.vol,
-          pitch: Number.isFinite(Number(params.pitch)) ? Number(params.pitch) : state?.tts?.pitch,
-          apiKey: await loadApiKey(userDataDir, rootDir),
-          fetchImpl,
-          hosts: resolveHosts(state?.tts),
-        });
-      },
       /** Key 的配置状态：只回掩码，绝不回明文。 */
       async keyStatus() {
-        const [llm, tts] = await Promise.all([
-          llmKeyStatus(userDataDir, rootDir).catch(() => ({ configured: false, mask: '' })),
-          apiKeyStatus(userDataDir, rootDir).catch(() => ({ configured: false, mask: '' })),
-        ]);
-        return { llm, tts };
+        const llm = await llmKeyStatus(userDataDir, rootDir).catch(() => ({ configured: false, mask: '' }));
+        return { llm };
       },
       async runTool({ name = '', args = {} } = {}) {
         const toolName = String(name || '').trim();
@@ -2019,6 +2047,7 @@ export function createAssistant({  userDataDir,
     /** 启动：读状态、起定时器。 */
     async start() {
       state = await loadAssistant(userDataDir);
+      await loadPrompts(userDataDir);
       // 上次退出时还在跑的任务：在记录里标一句「已中断」。
       //
       // **不尝试恢复**：跑着的 shell 子进程早就死了，

@@ -39,7 +39,7 @@ async function seedSettings() {
     join(USER_DATA, 'settings.json'),
     JSON.stringify({
       version: 1,
-      modelId: 'haru',
+      modelId: 'miya',
       hotkey: 'Control+Shift+D',
       panelHotkey: 'Control+Shift+F',
     }),

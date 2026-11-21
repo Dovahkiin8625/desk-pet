@@ -2,76 +2,88 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  llmBase,
-  ttsBase,
-  toNumber,
-  effectiveVoiceId,
-  decodeAudioBytes,
-  llmResultView,
-  ttsResultView,
+  callSourceLabel,
   errorText,
+  extractDetail,
+  isLongText,
+  messageText,
+  parseTriggeredActions,
+  stringifyJson,
+  tokenText,
 } from '../../plugins/debug-console/lib/page.js';
 
-test('llmBase 取快照里的当前生效值', () => {
-  const base = llmBase({ llm: { model: 'm1', baseUrl: 'u1', temperature: 0.3, maxTokens: 900 } });
-  assert.equal(base.model, 'm1');
-  assert.equal(base.baseUrl, 'u1');
-  assert.equal(base.temperature, 0.3);
-  assert.equal(base.maxTokens, 900);
-  assert.equal(base.system, '');
+test('调用来源文案', () => {
+  assert.equal(callSourceLabel({ trigger: 'user' }), '用户触发');
+  assert.equal(callSourceLabel({ trigger: 'proactive' }), '搭话触发');
+  assert.equal(callSourceLabel({ trigger: 'ambient' }), '自发反应');
+  assert.equal(callSourceLabel({ trigger: 'task' }), '任务触发');
+  assert.equal(callSourceLabel({ source: 'plain' }), '系统调用');
+  assert.equal(callSourceLabel({}), '—');
 });
 
-test('ttsBase 取快照里的当前生效值', () => {
-  const base = ttsBase({ tts: { voiceId: 'v1', speed: 1.2, vol: 0.8, pitch: -2, model: 'speech-02-hd' } });
-  assert.equal(base.voiceId, 'v1');
-  assert.equal(base.speed, 1.2);
-  assert.equal(base.vol, 0.8);
-  assert.equal(base.pitch, -2);
-  assert.equal(base.model, 'speech-02-hd');
+test('token 文案支持常见 usage 字段', () => {
+  assert.equal(tokenText({ response: { usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } } }), '输入 10 / 输出 5 / 共 15');
+  assert.equal(tokenText({ usage: { input_tokens: 7, output_tokens: 3, total_tokens: 10 } }), '输入 7 / 输出 3 / 共 10');
+  assert.equal(tokenText({ response: { usage: { total_tokens: 9 } } }), '共 9');
+  assert.equal(tokenText({}), '—');
 });
 
-test('toNumber 空值退回兜底', () => {
-  assert.equal(toNumber('0.7', 1), 0.7);
-  assert.equal(toNumber('', 1), 1);
-  assert.equal(toNumber('abc', 1), 1);
+test('messageText 兼容字符串与结构化内容', () => {
+  assert.equal(messageText({ content: 'hi' }), 'hi');
+  assert.equal(messageText({ content: [{ type: 'text', text: 'a' }, { type: 'text', text: 'b' }] }), 'ab');
+  assert.equal(messageText({ content: { text: 'obj' } }), 'obj');
 });
 
-test('effectiveVoiceId 自定义 id 优先', () => {
-  assert.equal(effectiveVoiceId({ voiceCustom: ' custom-id ', voiceId: 'pick' }), 'custom-id');
-  assert.equal(effectiveVoiceId({ voiceCustom: '', voiceId: 'pick' }), 'pick');
+test('parseTriggeredActions 提取 META 动作信息', () => {
+  const actions = parseTriggeredActions('你好\n\n<<META>>{"emotion":"happy","mood":3,"action":"wave","memories":[{"text":"x"}]}');
+  assert.deepEqual(actions, { action: 'wave', emotion: 'happy', mood: 3, memories: [{ text: 'x' }] });
+  assert.equal(parseTriggeredActions('没有 meta'), null);
 });
 
-test('decodeAudioBytes 把 base64 还原成字节', () => {
-  const bytes = decodeAudioBytes(btoa('abc'));
-  assert.equal(bytes.length, 3);
-  assert.deepEqual([...bytes], [97, 98, 99]);
-  assert.equal(decodeAudioBytes('').length, 0);
+test('extractDetail 拆分系统提示词、messages、工具与回复信息', () => {
+  const detail = extractDetail({
+    id: '1',
+    ts: 1700000000000,
+    ok: true,
+    durationMs: 1234,
+    trigger: 'user',
+    request: {
+      model: 'm1',
+      temperature: 0.7,
+      maxTokens: 800,
+      messages: [
+        { role: 'system', content: 'sys' },
+        { role: 'user', content: 'u1' },
+        { role: 'assistant', content: 'a1' },
+      ],
+      tools: [{ type: 'function', function: { name: 'weather.get' } }],
+    },
+    response: {
+      text: 'reply\n<<META>>{"action":"nod"}',
+      toolCalls: [{ id: 'c1', function: { name: 'clock.now', arguments: '{}' } }],
+      usage: { total_tokens: 20 },
+    },
+  });
+  assert.equal(detail.source, '用户触发');
+  assert.equal(detail.systemPrompt, 'sys');
+  assert.equal(detail.messages.length, 2);
+  assert.equal(detail.messages[0].role, 'user');
+  assert.equal(detail.tools.length, 1);
+  assert.equal(detail.calledTools.length, 1);
+  assert.equal(detail.otherParams.model, 'm1');
+  assert.equal(detail.triggeredActions.action, 'nod');
+  assert.equal(detail.reply.includes('reply'), true);
+  assert.equal(detail.tokens, '共 20');
 });
 
-test('llmResultView 挑出错误信息', () => {
-  const view = llmResultView({ ok: false, error: { message: '没配 Key', code: 'nokey', status: 401, body: 'x' } });
-  assert.equal(view.ok, false);
-  assert.equal(view.error.message, '没配 Key');
-  assert.equal(view.error.code, 'nokey');
-  assert.equal(view.error.status, 401);
-  assert.equal(llmResultView({ ok: true, text: 'hi' }).error, null);
+test('isLongText 对长文本与多行文本返回 true', () => {
+  assert.equal(isLongText('short'), false);
+  assert.equal(isLongText('x'.repeat(300)), true);
+  assert.equal(isLongText(Array.from({ length: 9 }, () => 'line').join('\n')), true);
 });
 
-test('llmResultView 挑出错误信息', () => {
-  const view = llmResultView({ ok: false, error: '未就绪' });
-  assert.equal(view.error.message, '未就绪');
-});
-
-test('ttsResultView 挑出播放信息', () => {
-  const view = ttsResultView({ ok: true, audioBase64: 'AAA', mime: 'audio/mpeg', durationMs: 1200, traceId: 't1', elapsedMs: 300, host: 'h' });
-  assert.equal(view.audioBase64, 'AAA');
-  assert.equal(view.mime, 'audio/mpeg');
-  assert.equal(view.durationMs, 1200);
-  assert.equal(view.traceId, 't1');
-  assert.equal(ttsResultView({ ok: false, error: { message: '没配 Key' } }).error.message, '没配 Key');
-});
-
-test('errorText 两种形状都能读出一句话', () => {
+test('stringifyJson 与 errorText', () => {
+  assert.equal(stringifyJson({ a: 1 }), '{\n  "a": 1\n}');
   assert.equal(errorText('未就绪'), '未就绪');
   assert.equal(errorText({ message: '没配 Key' }), '没配 Key');
   assert.equal(errorText(null), '');

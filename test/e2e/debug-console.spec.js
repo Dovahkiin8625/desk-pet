@@ -1,10 +1,4 @@
 // 调试控制台的端到端验证。
-//
-// 验的是**用户在界面上真能办的事**：
-// - 面板形态只给一句「请在独立窗口中打开」，点按钮真能开出独立窗口；
-// - 独立窗口里六个域都能进，Agent 的工具列表不是空的，
-//   插件的「看技能」能读出正文（这两个都出过「列表为空」的 bug）；
-// - 没配 API Key 时试跑要给出说人话的错，而不是空白。
 import { test, expect, _electron as electron } from '@playwright/test';
 import { rm, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -12,7 +6,6 @@ import { join } from 'node:path';
 const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-debug-console');
 
-/** 调试台是「仅调试模式可见」的插件，测试要先把它打开。 */
 async function prepareUserData() {
   await rm(USER_DATA, { recursive: true, force: true });
   await mkdir(USER_DATA, { recursive: true });
@@ -23,7 +16,6 @@ async function prepareUserData() {
   );
 }
 
-/** 往调试缓冲里塞一批事件（模拟攒了一整轮调试记录）。 */
 async function seedEvents(count) {
   const events = [];
   for (let i = 0; i < count; i += 1) {
@@ -81,7 +73,6 @@ async function openPanel(app, pet) {
   return panel;
 }
 
-/** 在面板里搜到「调试控制台」并打开它，返回装着插件页面的 iframe。 */
 async function openDebugConsole(panel) {
   await panel.fill('#query', '调试');
   await panel.waitForFunction(() => window.__panel?.resultIds?.includes('debug-console'), null, {
@@ -94,6 +85,18 @@ async function openDebugConsole(panel) {
   return panel.frameLocator('#plugin-frame');
 }
 
+async function openConsoleWindow(app, pet) {
+  const panel = await openPanel(app, pet);
+  const frame = await openDebugConsole(panel);
+  await frame.locator('#open-window').click();
+  const win = await findWindow(app, '/renderer/plugin-window/index.html');
+  expect(win, '调试台的独立窗口没有出现').toBeTruthy();
+  await win.waitForLoadState('domcontentloaded');
+  const winFrame = win.frameLocator('#plugin-frame');
+  await expect(winFrame.locator('#shell')).toBeVisible({ timeout: 15000 });
+  return winFrame;
+}
+
 test.describe('调试控制台', () => {
   test.beforeEach(async () => {
     await prepareUserData();
@@ -104,12 +107,10 @@ test.describe('调试控制台', () => {
     try {
       const panel = await openPanel(app, pet);
       const frame = await openDebugConsole(panel);
-
-      // 面板形态：一句提示 + 一个按钮，没有那套界面。
       await expect(frame.locator('#panel-hint')).toBeVisible({ timeout: 10000 });
+      await expect(frame.locator('#open-window')).toBeVisible();
       await expect(frame.locator('#shell')).toBeHidden();
 
-      // 点了真能开出独立窗口。
       await frame.locator('#open-window').click();
       const win = await findWindow(app, '/renderer/plugin-window/index.html');
       expect(win, '调试台的独立窗口没有出现').toBeTruthy();
@@ -122,67 +123,138 @@ test.describe('调试控制台', () => {
     }
   });
 
-  test('六个域都能进；工具列表非空，「看技能」读得出正文', async () => {
+  test('六个域都能进；Agent 只保留任务输入与执行过程', async () => {
     const { app, pet } = await launch();
     try {
-      const panel = await openPanel(app, pet);
-      const frame = await openDebugConsole(panel);
-      await frame.locator('#open-window').click();
-      const win = await findWindow(app, '/renderer/plugin-window/index.html');
-      expect(win, '调试台的独立窗口没有出现').toBeTruthy();
-      await win.waitForLoadState('domcontentloaded');
-      const winFrame = win.frameLocator('#plugin-frame');
-      await expect(winFrame.locator('#shell')).toBeVisible({ timeout: 15000 });
+      const winFrame = await openConsoleWindow(app, pet);
 
       const nav = winFrame.locator('#nav .nav-item');
       await expect(nav).toHaveCount(6);
-      for (const key of ['overview', 'llm', 'voice', 'agent', 'plugins', 'events']) {
+      for (const key of ['overview', 'llm', 'agent', 'plugins', 'prompts', 'events']) {
         await expect(winFrame.locator(`#nav .nav-item[data-nav=${key}]`)).toBeVisible();
         await winFrame.locator(`#nav .nav-item[data-nav=${key}]`).click();
         await expect(winFrame.locator(`#sec-${key}`)).toBeVisible();
       }
 
-      // Agent 域：工具列表以前是空的（registry.describe 的 bug）。
       await winFrame.locator('#nav .nav-item[data-nav=agent]').click();
-      await expect
-        .poll(async () => await winFrame.locator('#agent-tools .item').count(), { timeout: 15000 })
-        .toBeGreaterThan(0);
-
-      // 插件域：点「看技能」，正文要读得出来。
-      await winFrame.locator('#nav .nav-item[data-nav=plugins]').click();
-      const skillBtn = winFrame.locator('#plugins-table .dp-button', { hasText: '看技能' }).first();
-      await skillBtn.click();
-      await expect
-        .poll(async () => (await winFrame.locator('#plugin-detail').textContent())?.trim().length ?? 0, {
-          timeout: 15000,
-        })
-        .toBeGreaterThan(0);
+      await expect(winFrame.locator('#agent-prompt')).toBeVisible();
+      await expect(winFrame.locator('#agent-run')).toBeVisible();
+      await expect(winFrame.locator('#agent-process')).toBeVisible();
+      await expect(winFrame.locator('#agent-tools')).toHaveCount(0);
+      await expect(winFrame.locator('#agent-approvals')).toHaveCount(0);
+      await expect(winFrame.locator('#agent-history')).toHaveCount(0);
     } finally {
       await app.close();
     }
   });
 
-  test('没配 API Key 时试跑给出错误，事件列表在', async () => {
+  test('插件页可选择插件并调试技能与工具', async () => {
     const { app, pet } = await launch();
     try {
-      const panel = await openPanel(app, pet);
-      const frame = await openDebugConsole(panel);
-      await frame.locator('#open-window').click();
-      const win = await findWindow(app, '/renderer/plugin-window/index.html');
-      expect(win, '调试台的独立窗口没有出现').toBeTruthy();
-      await win.waitForLoadState('domcontentloaded');
-      const winFrame = win.frameLocator('#plugin-frame');
-      await expect(winFrame.locator('#shell')).toBeVisible({ timeout: 15000 });
+      const winFrame = await openConsoleWindow(app, pet);
+      await winFrame.locator('#nav .nav-item[data-nav=plugins]').click();
+
+      const select = winFrame.locator('#plugin-select');
+      await expect(select).toBeVisible({ timeout: 15000 });
+      await expect.poll(async () => await select.locator('option').count(), { timeout: 15000 }).toBeGreaterThan(0);
+      await expect(winFrame.locator('#plugin-info')).toBeVisible();
+
+      // 先挑一个带可调试工具的插件：工具列表只在这个插件下才画得出来。
+      const toolOptionValue = await select.evaluate((el) => {
+        const want = ['scheduler', 'tasks', 'todos', 'reminders'];
+        for (const id of want) {
+          if ([...el.options].some((o) => o.value === id)) return id;
+        }
+        return el.options[0]?.value || '';
+      });
+      if (toolOptionValue) {
+        await select.selectOption(toolOptionValue);
+      }
+      await expect(winFrame.locator('#plugin-tools')).toBeVisible();
+
+      // 选择一个有技能的插件（若存在），验证编辑/预览与保存
+      const skillOptionValue = await select.evaluate((el) => {
+        const want = ['scheduler', 'tasks', 'system'];
+        for (const id of want) {
+          if ([...el.options].some((o) => o.value === id)) return id;
+        }
+        return '';
+      });
+      if (skillOptionValue) {
+        await select.selectOption(skillOptionValue);
+        await expect(winFrame.locator('#plugin-skill-body')).toBeVisible({ timeout: 15000 });
+        const editor = winFrame.locator('#skill-editor');
+        await expect(editor).toBeVisible();
+        const original = await editor.inputValue();
+        await editor.fill(original + '\n\n<!-- debug-console-e2e -->');
+        await winFrame.locator('#skill-tab-preview').click();
+        await expect(winFrame.locator('#skill-preview')).toBeVisible();
+        await expect(winFrame.locator('#skill-preview')).toContainText('debug-console-e2e');
+        await winFrame.locator('#skill-tab-edit').click();
+        await winFrame.locator('#skill-save').click();
+        await expect(winFrame.locator('#skill-status')).toContainText('已保存', { timeout: 15000 });
+        // 还原内容
+        await editor.fill(original);
+        await winFrame.locator('#skill-save').click();
+        await expect(winFrame.locator('#skill-status')).toContainText('已保存', { timeout: 15000 });
+      }
+
+      // 打开一个工具的调试抽屉
+      if (toolOptionValue) {
+        await select.selectOption(toolOptionValue);
+        const tools = winFrame.locator('#plugin-tools .tool-row');
+        const count = await tools.count();
+        if (count > 0) {
+          await tools.first().click();
+          const drawer = winFrame.locator('.dp-drawer');
+          await expect(drawer).toBeVisible({ timeout: 10000 });
+          await expect(drawer).toContainText('调用');
+        }
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('LLM调用记录页可用，事件列表在', async () => {
+    const { app, pet } = await launch();
+    try {
+      const winFrame = await openConsoleWindow(app, pet);
 
       await winFrame.locator('#nav .nav-item[data-nav=llm]').click();
-      await winFrame.locator('#llm-prompt').fill('你好');
-      await winFrame.locator('#llm-run').click();
-      await expect(winFrame.locator('#llm-result')).toContainText('API Key', { timeout: 20000 });
+      await expect(winFrame.locator('#sec-llm')).toContainText('LLM调用记录', { timeout: 15000 });
+      await expect(winFrame.locator('#llm-records')).toContainText('还没有 LLM 调用记录', { timeout: 15000 });
+      await expect(winFrame.locator('#llm-detail')).toContainText('暂无可展示的调用信息');
+      await expect(winFrame.locator('#llm-refresh')).toBeVisible();
 
       await winFrame.locator('#nav .nav-item[data-nav=events]').click();
       await expect(winFrame.locator('#event-list')).toBeVisible();
-      // 事件域要报出缓冲里一共有多少条，别让人以为看到的就是全部。
       await expect(winFrame.locator('#event-list')).toContainText('缓冲里共');
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('提示词页能列出提示词并保存改动', async () => {
+    const { app, pet } = await launch();
+    try {
+      const winFrame = await openConsoleWindow(app, pet);
+      await winFrame.locator('#nav .nav-item[data-nav=prompts]').click();
+
+      const select = winFrame.locator('#prompt-select');
+      await expect(select).toBeVisible({ timeout: 15000 });
+      await expect.poll(async () => await select.locator('option').count(), { timeout: 15000 }).toBeGreaterThan(0);
+
+      const editor = winFrame.locator('#prompt-editor');
+      await expect(editor).toBeVisible();
+      const original = await editor.inputValue();
+      await editor.fill(`${original}\n<!-- debug-console-e2e -->`);
+      await winFrame.locator('#prompt-save').click();
+      await expect(winFrame.locator('#prompt-status')).toContainText('已保存', { timeout: 15000 });
+
+      await winFrame.locator('#prompt-reset').click();
+      await expect(winFrame.locator('#prompt-status')).toContainText('已恢复默认', { timeout: 15000 });
+      await expect(editor).toHaveValue(original);
     } finally {
       await app.close();
     }
@@ -192,46 +264,16 @@ test.describe('调试控制台', () => {
     await seedEvents(300);
     const { app, pet } = await launch();
     try {
-      const panel = await openPanel(app, pet);
-      const frame = await openDebugConsole(panel);
-      await frame.locator('#open-window').click();
-      const win = await findWindow(app, '/renderer/plugin-window/index.html');
-      expect(win, '调试台的独立窗口没有出现').toBeTruthy();
-      await win.waitForLoadState('domcontentloaded');
-      const winFrame = win.frameLocator('#plugin-frame');
-      await expect(winFrame.locator('#shell')).toBeVisible({ timeout: 15000 });
+      const winFrame = await openConsoleWindow(app, pet);
+
+      await winFrame.locator('#nav .nav-item[data-nav=llm]').click();
+      await expect(winFrame.locator('#llm-records .llm-record')).toHaveCount(300, { timeout: 15000 });
 
       await winFrame.locator('#nav .nav-item[data-nav=events]').click();
       await expect(winFrame.locator('#event-list')).toContainText('缓冲里共 300 条', { timeout: 15000 });
 
-      // 最老的那一条也在搜索范围内。
       await winFrame.locator('#event-search').fill('zzz-needle');
       await expect(winFrame.locator('#event-list')).toContainText('符合 1 条', { timeout: 15000 });
-    } finally {
-      await app.close();
-    }
-  });
-
-  test('「准备调用」只开参数表单，不直接执行工具', async () => {
-    const { app, pet } = await launch();
-    try {
-      const panel = await openPanel(app, pet);
-      const frame = await openDebugConsole(panel);
-      await frame.locator('#open-window').click();
-      const win = await findWindow(app, '/renderer/plugin-window/index.html');
-      expect(win, '调试台的独立窗口没有出现').toBeTruthy();
-      await win.waitForLoadState('domcontentloaded');
-      const winFrame = win.frameLocator('#plugin-frame');
-      await expect(winFrame.locator('#shell')).toBeVisible({ timeout: 15000 });
-
-      await winFrame.locator('#nav .nav-item[data-nav=agent]').click();
-      const prepare = winFrame.locator('#agent-tools .tool-run').first();
-      await expect(prepare).toBeVisible({ timeout: 15000 });
-      await prepare.click();
-
-      // 参数表单出来了，但工具还没跑。
-      await expect(winFrame.locator('#tool-args .dp-button.primary')).toBeVisible();
-      await expect(winFrame.locator('#tool-args')).not.toContainText('结果');
     } finally {
       await app.close();
     }

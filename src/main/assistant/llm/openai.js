@@ -328,7 +328,7 @@ export function splitSseFrames(buffer) {
  */
 export function parseFrame(frame) {
   const text = String(frame ?? '').trim();
-  if (!text || text === '[DONE]') return { content: '', toolCalls: [] };
+  if (!text || text === '[DONE]') return { content: '', toolCalls: [], usage: null };
   let data;
   try {
     data = JSON.parse(text);
@@ -340,12 +340,14 @@ export function parseFrame(frame) {
     throw new LlmError(message, { code: classifyErrorCode(data.error?.code ?? data.error?.type) });
   }
   const choice = data?.choices?.[0];
-  if (!choice) return { content: '', toolCalls: [] };
+  const usage = data?.usage && typeof data.usage === 'object' ? data.usage : null;
+  if (!choice) return { content: '', toolCalls: [], usage };
   const content = choice.delta?.content ?? choice.message?.content ?? choice.text ?? '';
   const toolCalls = choice.delta?.tool_calls ?? choice.message?.tool_calls ?? [];
   return {
     content: typeof content === 'string' ? content : '',
     toolCalls: Array.isArray(toolCalls) ? toolCalls : [],
+    usage,
   };
 }
 
@@ -526,7 +528,8 @@ export async function chatCompletion(params, fetchImpl = fetch) {
   // 思考内容不能带出去：它只是模型心里的想法。
   const stripper = createReasoningStripper();
   const content = stripper.push(parsed.content) + stripper.finish();
-  return { text: content, raw: parsed.raw, toolCalls };
+  const usage = parsed.raw?.usage && typeof parsed.raw.usage === 'object' ? parsed.raw.usage : null;
+  return { text: content, raw: parsed.raw, toolCalls, usage };
 }
 
 /**
@@ -597,7 +600,8 @@ export async function chatCompletionStream(params, { fetchImpl = fetch, onDelta,
       // 整段 JSON 里的 tool_calls 同样是完整的：按数组顺序映射，不塞进按 index 的堆。
       const toolCalls = normalizeToolCalls(whole.toolCalls);
       if (toolCalls.length) onToolCall?.(toolCalls);
-      return { text: out, toolCalls };
+      const usage = whole.raw?.usage && typeof whole.raw.usage === 'object' ? whole.raw.usage : null;
+      return { text: out, toolCalls, usage };
     }
     throw new LlmError('接口返回的不是 SSE 也不是 JSON', {
       code: LLM_ERRORS.MALFORMED,
@@ -611,6 +615,7 @@ export async function chatCompletionStream(params, { fetchImpl = fetch, onDelta,
   let buffer = '';
   let full = '';
   let done = false;
+  let usage = null;
   const toolAccumulator = createToolCallAccumulator();
 
   try {
@@ -623,7 +628,8 @@ export async function chatCompletionStream(params, { fetchImpl = fetch, onDelta,
           done = true;
           break;
         }
-        const { content, toolCalls } = parseFrame(frame);
+        const { content, toolCalls, usage: frameUsage } = parseFrame(frame);
+        if (frameUsage) usage = frameUsage;
         if (toolCalls.length) {
           toolAccumulator.push(toolCalls);
           onToolCall?.(toolCalls);
@@ -652,7 +658,8 @@ export async function chatCompletionStream(params, { fetchImpl = fetch, onDelta,
     const { frames } = splitSseFrames(`${buffer}\n\n`);
     for (const frame of frames) {
       if (frame === '[DONE]') break;
-      const { content, toolCalls } = parseFrame(frame);
+      const { content, toolCalls, usage: frameUsage } = parseFrame(frame);
+      if (frameUsage) usage = frameUsage;
       if (toolCalls.length) {
         toolAccumulator.push(toolCalls);
         onToolCall?.(toolCalls);
@@ -673,7 +680,7 @@ export async function chatCompletionStream(params, { fetchImpl = fetch, onDelta,
     onDelta?.(tail);
   }
 
-  return { text: full, toolCalls: toolAccumulator.calls() };
+  return { text: full, toolCalls: toolAccumulator.calls(), usage };
 }
 
 /**

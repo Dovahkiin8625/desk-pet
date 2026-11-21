@@ -480,6 +480,8 @@ export async function createPluginHost({
         getPluginConfig: (id) => getConfig(id),
         /** 读**别的**插件的技能正文。 */
         readPluginSkill: (id) => readPluginSkill(id),
+        /** 写**别的**插件的技能正文。 */
+        writePluginSkill: (id, content) => writePluginSkill(id, content),
         /** 开/关「这个插件接不接给 agent」。 */
         setAgentEnabled: (id, enabled) => setAgentEnabled(id, enabled),
         /**
@@ -1063,6 +1065,38 @@ export async function createPluginHost({
   }
 
   /**
+   * 写插件的技能说明（skill.md）。
+   */
+  async function writePluginSkill(id, content) {
+    const record = records.get(String(id || ''));
+    const skill = record?.manifest?.skill;
+    if (!record || !skill) return { ok: false, error: '没有这个技能' };
+    const rel = String(skill.file || '');
+    if (!isSafeRelativePath(rel)) return { ok: false, error: '这个路径不在插件目录里' };
+    const full = join(record.dir, rel);
+    try {
+      const text = String(content ?? '');
+      await writeFile(full, text, 'utf8');
+      return {
+        ok: true,
+        name: skill.name,
+        description: skill.description || '',
+        file: skill.file,
+        content: text,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        name: skill.name,
+        description: skill.description || '',
+        file: skill.file,
+        content: '',
+        error: String(err?.message || err),
+      };
+    }
+  }
+
+  /**
    * 发现并加载全部插件。
    *
    * 一个插件加载失败（清单坏了、入口抛错）只影响它自己：
@@ -1229,6 +1263,8 @@ export async function createPluginHost({
      * 设置窗口要把它显示出来：模型读的是同一份文件，界面展示也该是同一份。
      */
     readPluginSkill,
+    /** 写插件的技能说明（skill.md）。 */
+    writePluginSkill,
     /** 用户拖过的窗口尺寸（没有就 null）。 */
     getWindowSize,
     /** 记住一个插件的窗口尺寸，并落盘。 */

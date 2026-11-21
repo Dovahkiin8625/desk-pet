@@ -13,6 +13,7 @@ import {
   addPlaylist,
   addTracksToPlaylist,
   ensureDefaultPlaylist,
+  listSongs,
   readPlaylists,
   removePlaylist,
   removeTrackFromPlaylist,
@@ -832,6 +833,18 @@ export function createPlayer({ ctx, pluginDir }) {
     return list.slice(0, 20).map((t) => ({ title: t.title, artist: t.artist, file: t.file }));
   }
 
+  /**
+   * 一页一页地列歌（给 agent 用）：歌名、歌手、歌单。
+   *
+   * 分页在 `playlists.js` 里做，这里只是把当前的歌单表递过去——
+   * 曲库大时整份给出去会把模型的上下文撑爆。
+   *
+   * @param {{playlist?: string, offset?: number, limit?: number}} query
+   */
+  function listSongsPage(query) {
+    return listSongs(state.playlists, query);
+  }
+
   /** 放一首歌：给了名字就在列表里找，找不到就放第一首。 */
   async function playMatch(query) {
     const q = String(query || '').trim();
@@ -895,6 +908,7 @@ export function createPlayer({ ctx, pluginDir }) {
     setMode,
     setLyrics,
     search,
+    listSongs: listSongsPage,
     playMatch,
     selectPlaylist,
     createPlaylist,
