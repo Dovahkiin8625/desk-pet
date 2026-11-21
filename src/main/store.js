@@ -35,20 +35,26 @@ export async function readJson(dir, fileName, fallback, label = fileName) {
 const RENAME_RETRY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY', 'EEXIST']);
 const RENAME_RETRY_DELAYS_MS = [0, 30, 60, 120, 240];
 
-/** 原子写一个 JSON 文件（先写临时文件，再 rename）。 */
-export async function writeJson(dir, fileName, value) {
+/** 原子写一个文件（先写临时文件，再 rename）。 */
+async function writeAtomic(dir, fileName, data) {
   await mkdir(dir, { recursive: true });
   const target = join(dir, fileName);
   const tmp = join(dir, `${fileName}.tmp`);
-  await writeFile(tmp, JSON.stringify(value, null, 2), 'utf8');
+  await writeFile(tmp, data);
   try {
     await renameWithRetry(tmp, target);
-    return value;
   } catch (err) {
     // 改名失败：临时文件留在那儿，下次启动前先清掉。
     await unlink(tmp).catch(() => {});
     throw err;
   }
+  return target;
+}
+
+/** 原子写一个 JSON 文件（先写临时文件，再 rename）。 */
+export async function writeJson(dir, fileName, value) {
+  await writeAtomic(dir, fileName, JSON.stringify(value, null, 2));
+  return value;
 }
 
 /**
@@ -78,15 +84,5 @@ async function renameWithRetry(tmp, target) {
 }
 
 export async function writeFileAtomic(dir, fileName, data) {
-  await mkdir(dir, { recursive: true });
-  const target = join(dir, fileName);
-  const tmp = join(dir, `${fileName}.tmp`);
-  await writeFile(tmp, data);
-  try {
-    await renameWithRetry(tmp, target);
-  } catch (err) {
-    await unlink(tmp).catch(() => {});
-    throw err;
-  }
-  return target;
+  return writeAtomic(dir, fileName, data);
 }

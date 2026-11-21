@@ -171,3 +171,65 @@ test('哪条通道都找不到时：各项都是空操作，不抛错', async ()
   surface.onData(() => {});
   surface.onTick(() => {});
 });
+
+test('主题：跟着通道走，换主题时能收到', async () => {
+  let themeCb = null;
+  stubGlobals({
+    self: {
+      plugin: fakeChannel({
+        theme: async () => ({ theme: 'cat', scheme: 'dark' }),
+        onTheme: (cb) => {
+          themeCb = cb;
+          return () => {};
+        },
+      }),
+    },
+    search: '?plugin=todos',
+  });
+  const surface = bindSurface();
+  assert.deepEqual(await surface.theme(), { theme: 'cat', scheme: 'dark' });
+  const seen = [];
+  surface.onTheme((t) => seen.push(t));
+  themeCb({ theme: 'cat', scheme: 'light' });
+  assert.deepEqual(seen, [{ theme: 'cat', scheme: 'light' }]);
+});
+
+test('窗口控制：转给通道上的那套；没有就空操作', async () => {
+  const calls = [];
+  stubGlobals({
+    self: {
+      plugin: fakeChannel({
+        window: {
+          state: async () => ({ mode: 'widget' }),
+          setAlwaysOnTop: async (v) => v,
+          setMode: async (m) => m,
+          resetSize: async () => true,
+          close: async () => {
+            calls.push('close');
+            return true;
+          },
+        },
+      }),
+    },
+    search: '?plugin=todos',
+  });
+  const surface = bindSurface();
+  assert.deepEqual(await surface.window.state(), { mode: 'widget' });
+  assert.equal(await surface.window.setAlwaysOnTop(true), true);
+  assert.equal(await surface.window.setMode('window'), 'window');
+  assert.equal(await surface.window.resetSize(), true);
+  assert.equal(await surface.window.close(), true);
+  assert.deepEqual(calls, ['close']);
+});
+
+test('窗口控制：面板里没有这一层——空操作，不抛错', async () => {
+  stubGlobals({
+    self: {},
+    parent: { panel: { surface: fakeChannel() } },
+    search: '?plugin=todos',
+  });
+  const surface = bindSurface();
+  assert.equal(await surface.window.state(), null);
+  assert.equal(await surface.window.setAlwaysOnTop(true), false);
+  assert.equal(await surface.window.close(), false);
+});

@@ -56,6 +56,7 @@ const MAX_STEP_ARG_CHARS = 60;
  * @param {Function} [options.getMaxConcurrent] 同时跑几个任务
  * @param {Function} [options.getPolicy] 审批策略
  * @param {Function} [options.getAllowAlways] 永久放行的工具名
+ * @param {Function} [options.getConfig] 此刻的大模型配置（没有它就用提交时带来的那份）
  */
 export function createAgentTasks({
   backend = null,
@@ -67,6 +68,7 @@ export function createAgentTasks({
   getMaxConcurrent = () => 1,
   getPolicy = () => 'graded',
   getAllowAlways = () => [],
+  getConfig = null,
   logger = console,
   now = () => Date.now(),
 } = {}) {
@@ -206,7 +208,7 @@ export function createAgentTasks({
       prompt = '',
       title = '',
       messages = null,
-      config = {},
+      config = null,
       criteria = '',
       onDelta = null,
     } = {}) {
@@ -215,6 +217,15 @@ export function createAgentTasks({
         title: title || shortTitle(text),
         prompt: text,
         run: async (scope) => {
+          // 大模型配置：**没带就用此刻的那份**。
+          //
+          // 插件通过 `ctx.agent.run()` 提交任务时不会带配置——
+          // 空配置交到后端就是「没有 API Key」，任务一开工就失败。
+          // 前台那条路（escalate）是自己带配置的，两条路要一致。
+          const useConfig =
+            config && Object.keys(config).length
+              ? config
+              : ((await getConfig?.()) || {});
           // 闸门是**每个任务一个**：「自动」是任务级的。
           //
           // **没有问用户的渠道就不给闸门**：闸门的作用是去问用户，
@@ -256,7 +267,7 @@ export function createAgentTasks({
               : [{ role: 'user', content: text }];
           return backend.chat({
             messages: convo,
-            config,
+            config: useConfig,
             criteria,
             onDelta,
             onEvent: (event) => publish({ ...event, taskId: scope.taskId, at: now() }),
@@ -403,7 +414,11 @@ export function createAgentTasks({
       let running = 0;
       let queued = 0;
       for (const task of runtime.list()) {
-        if (task.status === TASK_STATUS.RUNNING || task.status === TASK_STATUS.WAITING_APPROVAL) {
+        if (
+          task.status === TASK_STATUS.RUNNING ||
+          task.status === TASK_STATUS.WAITING_APPROVAL ||
+          task.status === TASK_STATUS.WAITING_ANSWER
+        ) {
           running += 1;
         } else if (task.status === TASK_STATUS.QUEUED) {
           queued += 1;

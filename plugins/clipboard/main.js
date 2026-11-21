@@ -48,7 +48,6 @@ import {
 } from './lib/history.js';
 import { isValidAccel } from './lib/accelerator.js';
 import { pasteToTarget, disposePasteHelper, warmPasteHelper } from './lib/paste.js';
-import { setHotkeys, clearHotkeys } from './lib/hotkey.js';
 
 /** 界面上显示时，一条内容最多显示多少字（贴出去时还是全文）。 */
 const DISPLAY_CHARS = 500;
@@ -243,7 +242,7 @@ export default function createClipboardPlugin(ctx) {
     const want = ctx.host.isEnabled('clipboard');
     if (!want) {
       if (hotkeyState.active) {
-        clearHotkeys();
+        ctx.hotkey.clear();
         hotkeyState = { active: false, show: '', paste: '' };
       }
       hotkeyError = '';
@@ -273,7 +272,7 @@ export default function createClipboardPlugin(ctx) {
       }
     }
 
-    const result = setHotkeys(wanted);
+    const result = ctx.hotkey.register(wanted);
     const failed = [...invalid, ...result.failed];
     hotkeyError = failed.length
       ? `快捷键 ${failed.join('、')} 用不了——要么写法不对，要么已经被别的程序占着了`
@@ -390,7 +389,7 @@ export default function createClipboardPlugin(ctx) {
 
   app.on('before-quit', () => {
     recorder.stop();
-    clearHotkeys();
+    ctx.hotkey.clear();
     clearInterval(watchTimer);
     void disposePasteHelper();
   });

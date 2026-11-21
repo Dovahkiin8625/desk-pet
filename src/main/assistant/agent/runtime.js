@@ -179,13 +179,17 @@ export function createAgentRuntime({
        * 安静返回的话，任务会接着往下跑该做的事：
        * 用户明明取消了，它还在动他的机器。
        *
-       * @param {string} [reason] 'approval' 表示在等审批
+       * @param {string} [reason] 'approval' 表示在等审批，'question' 表示在等用户回话
        */
       async wait(reason = 'approval') {
         if (task.finished) throw abortError();
         task.waitReason = reason;
         task.status =
-          reason === 'approval' ? TASK_STATUS.WAITING_APPROVAL : TASK_STATUS.QUEUED;
+          reason === 'approval'
+            ? TASK_STATUS.WAITING_APPROVAL
+            : reason === 'question'
+              ? TASK_STATUS.WAITING_ANSWER
+              : TASK_STATUS.QUEUED;
         if (task.holdsSlot) {
           task.holdsSlot = false;
           active -= 1;
@@ -207,7 +211,15 @@ export function createAgentRuntime({
         // 而且用户刚答完审批，让它接着走最省事。
         queue.unshift(task.id);
         pump();
-        await granted;
+        // **等槽位的时候也可能被取消**：取消发生在这两行之间的话，
+        // 任务已经被踢出队列，`pump()` 不会再给它槽位——
+        // 光 `await granted` 会永远挂着（这条协程连同它持有的上下文都漏了）。
+        // 所以槽位与「任务结束」赛跑：谁先来算谁的。
+        const outcome = await Promise.race([
+          granted.then(() => ({ granted: true })),
+          task.done.then(() => ({ cancelled: true })),
+        ]);
+        if (outcome.cancelled) throw abortError();
         if (task.finished) throw abortError();
         task.status = TASK_STATUS.RUNNING;
         task.waitReason = '';

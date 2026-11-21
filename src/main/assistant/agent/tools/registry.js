@@ -185,7 +185,11 @@ export function createToolRegistry({
       return entries.get(key) || null;
     },
     has(name) {
-      return entries.has(String(name || ''));
+      // 与 `get()` 同一判定：被关掉的工具等于不存在。
+      // 两套语义会让「这个工具能不能用」得到相反的答案。
+      const key = String(name || '');
+      if (isDisabled(key)) return false;
+      return entries.has(key);
     },
     /** 交给模型的工具表：**只有开着的**。 */
     list() {

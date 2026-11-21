@@ -101,8 +101,11 @@ export async function loadSpineModel(manifest, stage) {
     instance.state.setAnimation(0, name, false);
     // 播完回到待机：一次性动作播完就停在最后一帧，角色看着像卡住了。
     const restore = (entry) => {
-      if (entry?.animation?.name !== name) return;
+      // 监听器**无条件**摘掉：动作被另一个动作打断时（entry 已经是新动画），
+      // 不摘的话这个监听器会一直留着——每播一次动作就多挂一个，越积越多，
+      // 而且被打断的动作永远回不到待机。
       instance.state.removeListener(restore);
+      if (entry?.animation?.name !== name) return;
       if (instance.__idle && instance.__idle !== name) {
         instance.state.setAnimation(0, instance.__idle, true);
       }

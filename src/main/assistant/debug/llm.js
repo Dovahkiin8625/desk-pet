@@ -21,6 +21,7 @@ export async function debugChat({
   maxTokensField = 'max_tokens',
   apiKey = '',
   fetchImpl = fetch,
+  signal = null,
 } = {}) {
   const content = String(prompt || '').trim();
   if (!content) return fail('没内容');
@@ -35,7 +36,7 @@ export async function debugChat({
   try {
     const result = await chatCompletionWithProbe(
       { apiKey, model, messages, temperature, maxTokens, maxTokensField },
-      { fetchImpl, baseUrls: list }
+      { fetchImpl, baseUrls: list, signal }
     );
     return {
       ok: true,

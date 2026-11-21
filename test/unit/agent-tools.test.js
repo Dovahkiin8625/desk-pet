@@ -198,3 +198,12 @@ test('注册表：listAll 给出全部工具并标出开关', () => {
   assert.equal(all.find((t) => t.name === 'fs.write').enabled, false);
   assert.equal(all.find((t) => t.name === 'fs.read').enabled, true);
 });
+
+/** `has()` 与 `get()` 必须是同一判定：不然「这个工具能不能用」有两个答案。 */
+test('注册表：关掉的工具 has() 也是 false', () => {
+  const reg = createToolRegistry({ getDisabled: () => ['fs.write'] });
+  reg.register(tool('fs.read'));
+  reg.register(tool('fs.write'));
+  assert.equal(reg.has('fs.write'), false, '关掉的工具等于不存在');
+  assert.equal(reg.has('fs.read'), true);
+});

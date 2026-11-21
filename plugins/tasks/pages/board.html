@@ -126,6 +126,9 @@
       .dot[data-status='waiting_approval'] {
         background: var(--dp-danger);
       }
+      .dot[data-status='waiting_answer'] {
+        background: var(--dp-accent);
+      }
       .dot[data-status='done'] {
         background: var(--dp-text-soft);
       }
@@ -148,6 +151,7 @@
         background: var(--dp-accent);
       }
       .tag[data-status='waiting_approval'],
+      .tag[data-status='waiting_answer'],
       .tag[data-status='failed'] {
         color: var(--dp-danger);
         border-color: var(--dp-danger);

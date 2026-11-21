@@ -167,7 +167,14 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
     });
     if (streamSide) streamSide = chosen.placement;
     // 窗口要往桌宠那边挪一圈留白，气泡本体的边才真的离桌宠 GAP 这么远。
-    win.setPosition(chosen.x - content.paddingLeft, chosen.y - content.paddingTop);
+    //
+    // **必须取整**：Electron 的 setPosition 只吃整数，
+    // 留白是渲染层量出来的（可能是小数），不减一下就抛
+    // "conversion failure"——气泡一挪位置就崩。
+    win.setPosition(
+      Math.round(chosen.x - content.paddingLeft),
+      Math.round(chosen.y - content.paddingTop)
+    );
     return chosen.placement;
   }
 
@@ -551,9 +558,15 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
    * @param {object} [options]
    * @param {boolean} [options.hide] 要不要顺手把气泡收起来。
    *   `hide()` 自己会调用它那时不能收（会又把计时器装上）。
+   * @param {number} [options.id] 只作废这一条流。
+   *   不给就是「作废现在的流」。
+   *   **给了它才安全**：调用方取消的是自己那条流，
+   *   而现在的流可能已经是别人的了（新一轮对话、提醒气泡）。
    */
-  function cancelStream({ hide = true } = {}) {
+  function cancelStream({ hide = true, id: only = 0 } = {}) {
     if (!streamId) return;
+    // 不是这一条：别碰现在的流。
+    if (only && streamId !== only) return;
     const id = streamId;
     streamId = 0;
     streamBuffer = '';
@@ -743,6 +756,8 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
       send('pet:bubblePlacement', placement);
     },
     isOpen: () => Boolean(win && !win.isDestroyed() && win.isVisible()),
+    /** 现在有流正在往气泡里写字吗。 */
+    isStreaming: () => Boolean(streamId),
     /**
      * 给气泡窗口发一条频道消息（人设名之类的系统通道用）。
      *

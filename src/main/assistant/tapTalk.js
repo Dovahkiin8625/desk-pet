@@ -101,14 +101,29 @@ export function createTapTalk({
   fetchImpl = fetch,
   onError,
 } = {}) {
+  /** 正在跑的预热（同时只跑一遍）。 */
+  let prewarming = null;
+
   /**
    * 预先把台词合成好（后台，不阻塞启动）。
    *
    * 台词音频是**事先**备好的：点桌宠时要立刻出声，
    * 不能等一次网络往返。缓存键是内容哈希（台词+音色+语速+音量+音高），
    * 所以换了音色会自动重生成——旧文件自然作废。
+   *
+   * **同时只跑一遍**：预热被多处触发（启动、设置改动、模型切换），
+   * 并发跑会重复请求、重复写缓存。
    */
   async function prewarm() {
+    // 已经在跑：等它跑完就好。
+    if (prewarming) return prewarming;
+    prewarming = doPrewarm().finally(() => {
+      prewarming = null;
+    });
+    return prewarming;
+  }
+
+  async function doPrewarm() {
     const state = getState?.();
     const tapTalk = state?.tapTalk;
     if (!tapTalk?.enabled || !state?.tts?.enabled) return;

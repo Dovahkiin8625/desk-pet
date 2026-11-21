@@ -117,7 +117,11 @@ export function createApprovalGate({
       // 顺序不能反：先挂起的话，气泡还没弹出来用户就点不到。
       const pending = Promise.resolve(
         ask({ taskId, tool, args, risk: level })
-      ).catch(() => APPROVAL_DECISION.DENY);
+      ).catch(() => {
+        // **问不出去不等于用户拒绝**：气泡没弹出来是系统的事，
+        // 记成「用户拒绝」会冤枉人，模型也会据此换路重试。
+        return APPROVAL_DECISION.SUPERSEDE;
+      });
       if (hooks?.wait) {
         const waiting = hooks.wait('approval');
         pending.then(() => hooks.wake?.());

@@ -1,7 +1,6 @@
 ﻿const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 // 白名单 API：只暴露渲染层真正需要的能力，其余一律不开放。
-// Task 8 会追加 moveWindowBy，Task 9 会追加 onSettingsChanged。
 contextBridge.exposeInMainWorld('pet', {
   // 人设名：界面凡是指代「它」的地方都用它。
   personaName: () => ipcRenderer.invoke('pet:personaName'),

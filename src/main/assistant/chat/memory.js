@@ -268,11 +268,16 @@ export function pickMemories(candidates, { userText = '', max = MAX_NEW_MEMORIES
 
   // 显式要求优先占位：模型自己抽出来的那条可能不如用户原话准，
   // 但它也在场，两者都要留。
+  //
+  // **不能排序后一刀切**：那样显式要求会被挤出上限——
+  // 用户明确说了「记住…」，结果这条反而没被记住。
+  const limit = Math.max(0, max);
   const explicit = entries.filter((e) => e.kind === 'explicit');
   const others = entries.filter((e) => e.kind !== 'explicit');
-  const chosen = [...explicit, ...others]
-    .sort((a, b) => a.index - b.index)
-    .slice(0, Math.max(0, max));
+  const chosen = [
+    ...explicit.slice(0, limit),
+    ...others.slice(0, Math.max(0, limit - explicit.length)),
+  ];
   const texts = chosen.map((e) => e.text);
 
   // 兜底：用户明确说了「记住…」，而模型这一轮没报——
@@ -281,8 +286,8 @@ export function pickMemories(candidates, { userText = '', max = MAX_NEW_MEMORIES
     const derived = deriveExplicitMemory(userText);
     if (derived) {
       // 用户明确要求的占一个位子：模型自己抽的那条让位。
-      const others = chosen.filter((e) => e.kind !== 'explicit').slice(0, Math.max(0, max - 1));
-      return [...others.map((e) => e.text), derived];
+      const rest = others.slice(0, Math.max(0, limit - 1));
+      return [...rest.map((e) => e.text), derived];
     }
   }
   return texts;

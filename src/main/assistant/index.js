@@ -40,13 +40,12 @@ import { createToolRegistry } from './agent/tools/registry.js';
 import { createBuiltinTools, killProcessTree } from './agent/tools/builtin.js';
 import { createAskTools } from './agent/tools/ask.js';
 import { createTaskTools } from './agent/tools/tasks.js';
-import { safeConvo } from './agent/loop.js';
 import { createSkillRegistry, createSkillTools } from './agent/skills.js';
 import { createHarnessRunner } from './agent/harness.js';
 import { createAgentFacade } from './agent/facade.js';
 import { createAgentTasks } from './agent/tasks.js';
-import { createApprovalGate, describeToolCall } from './agent/approval.js';
-import { buildResult, isNotable, resultLine, userReason } from './agent/result.js';
+import { createApprovalGate, decideApproval, describeToolCall } from './agent/approval.js';
+import { buildResult, isNotable, resultLine } from './agent/result.js';
 import {
   approvalRecord,
   dispatchRecord,
@@ -123,6 +122,29 @@ const SPEECH_WAIT_TIMEOUT_MS = 10000;
 function sleep(ms) {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
+  });
+}
+
+/**
+ * 弹一张审批卡，等用户点。
+ *
+ * **有上限**：气泡没弹出来（桌宠不在屏幕上）的话没人会点，
+ * 调用方会一直挂着——所以超时就当「没获准」。
+ */
+function askApprovalWithTimeout({ bubble, id, tool, args, timeoutMs = 60_000 }) {
+  const asked = bubble.showApproval({
+    id,
+    taskId: 'debug-console',
+    title: '需要你点头',
+    text: describeToolCall(tool, args),
+    risk: tool?.risk,
+  });
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(''), timeoutMs);
+    asked.then((decision) => {
+      clearTimeout(timer);
+      resolve(String(decision || ''));
+    });
   });
 }
 
@@ -225,6 +247,8 @@ export function createAssistant({  userDataDir,
   let chatSeq = 0;
   // 有对话正在进行吗：主动搭话要避开。
   let chatBusy = false;
+  /** 上一轮的答案气泡（新一轮要收掉它）。 */
+  let lastReply = null;
   // **等着说的完成通知**：前台这一轮还没说完时，后台任务做完了，
   // 通知先攒在这儿（见 notify 的注释）。
   const pendingNotices = [];
@@ -511,6 +535,22 @@ export function createAssistant({  userDataDir,
     getMaxConcurrent: () => state?.agent?.maxConcurrent || DEFAULT_AGENT.maxConcurrent,
     getPolicy: () => state?.agent?.approval?.policy || DEFAULT_AGENT.approval.policy,
     getAllowAlways: () => state?.agent?.approval?.allowAlways || [],
+    /**
+     * 此刻的大模型配置。
+     *
+     * 插件通过 `ctx.agent.run()` 提交的任务**不会**带配置，
+     * 空配置交到后端就是「没有 API Key」——任务一开工就失败。
+     * 这里给的是与前台那条路同一份配置（同一个 key、同一个模型）。
+     */
+    getConfig: async () => ({
+      apiKey: await loadLlmApiKey(userDataDir, rootDir),
+      baseUrls: llmBaseUrls(),
+      model: state?.llm?.model,
+      temperature: state?.llm?.temperature,
+      maxTokens: state?.llm?.maxTokens,
+      maxTokensField: state?.llm?.maxTokensField,
+      think: buildThinkConfig(),
+    }),
     logger: console,
   });
 
@@ -1365,6 +1405,26 @@ export function createAssistant({  userDataDir,
     if (trigger === 'user' && !content) return { ok: false, message: '没说要什么' };
     if (!state.llm.enabled) return { ok: false, message: '对话还没打开（去设置里启用）' };
 
+    const token = ++chatSeq;
+    chatBusy = true;
+    // **不打断上一轮**：上一轮可能正在替用户办事（派出去了、正在回话），
+    // 把它掐掉就等于把那句答复吞了——用户会看到「我先看看」之后什么都没有。
+    try {
+      return await runChatTurn({ content, trigger, token });
+    } catch (err) {
+      // 这一轮炸了：标记得清。
+      // 不清的话 chatBusy 一直是 true——桌宠从此不再主动搭话，
+      // 攒着的完成通知也永远发不出去（只能重启应用）。
+      if (token === chatSeq) {
+        chatBusy = false;
+        flushPendingNotices();
+      }
+      throw err;
+    }
+  }
+
+  /** 跑一轮对话的正文（出错的清理统一在 runChat 里做）。 */
+  async function runChatTurn({ content, trigger, token }) {
     // 「只聊天」模式：走**普通对话**后端——一次调用、没有工具，
     // 提示词里也不该有技能与工具的说明。
     // 「能派活」模式：走 agent 后端（它能调工具、能交出去继续做，
@@ -1378,8 +1438,8 @@ export function createAssistant({  userDataDir,
     const backend = pickBackend(backends, { chatOnly, petInitiated });
     if (!backend) return { ok: false, message: '没有可用的对话后端' };
 
-    const token = ++chatSeq;
-    chatBusy = true;
+    // 这一轮的取消开关：用户在审批气泡上点「取消」就走它。
+    const controller = new AbortController();
 
     // 上下文要用**还没加上这句话**的历史：
     // buildChatMessages 自己会把当前这句话放到最后，
@@ -1447,7 +1507,11 @@ export function createAssistant({  userDataDir,
     // 上一轮的气泡先收掉：新一轮要重新开流。
     // 不收的话旧流还占着气泡，「先应一声」那句话会排进队里
     // （气泡控制器不打断正在进行的流），等旧流结束才显示——那就白应了。
-    bubble.cancelStream();
+    //
+    // **只收自己那条**：现在占着气泡的可能是别人的流（提醒气泡、插话），
+    // 一刀切会把不相干的那条也掐掉。
+    lastReply?.cancel();
+    lastReply = null;
 
     // 「先应一声」：模型还在忙的时候，先给用户一个回应。
     // 这一轮的开头：先假设「还没告诉过用户 think 不支持」。
@@ -1463,6 +1527,8 @@ export function createAssistant({  userDataDir,
 
     // 答案气泡：应答让位之后才开（见 chat/stream.js）。
     const reply = petVisible ? createReplyBubble({ bubble }) : null;
+    // 记下这一轮的气泡：下一轮要收掉它（收自己的那条，不是别人的）。
+    lastReply = reply;
 
     // 桌宠自己起头（搭话/自发反应）走的是普通对话后端：
     // 它没有工具，也交不出去——那一轮只有「看一眼此刻，说一句」。
@@ -1481,6 +1547,8 @@ export function createAssistant({  userDataDir,
           trigger,
           callGroupId,
           config,
+          // 取消信号：新一轮来了会 abort 它。
+          signal: controller.signal,
           onDelta: (delta) => {
             if (!delta) return;
             // 有可见正文了：不必再应一声。
@@ -1522,6 +1590,8 @@ export function createAssistant({  userDataDir,
             onRequest: (info) =>
               appendChatRecord(approvalRecord({ ...info, decision: APPROVAL_DECISION.PENDING })),
             onDecision: (decision) => appendChatRecord(approvalRecord(decision)),
+            // 用户在审批气泡上点「取消」：真的把这一轮停掉。
+            cancelTask: () => controller.abort(),
           }),
 
           // **这一轮多带的工具**：管后台那些事（交出去、取消、追加要求）。
@@ -1609,21 +1679,48 @@ export function createAssistant({  userDataDir,
       }
       throw err;
     }
-    // 被后一轮对话取代了：这一轮不写进历史，也不动气泡。
-    if (token !== chatSeq) {
-      ack.cancel();
-      reply?.cancel();
-      return { ok: false, message: '这一轮被新的对话取代了' };
-    }
-
     // 自发反应整轮没说一句（模型决定沉默）：不开气泡、不进历史、不记记忆——
     // 只把情绪/动作施加出去。历史里不该有空答复。
     const spoke = Boolean(result.text);
 
+    // **这一轮的答案怎么送到用户眼前**。
+    //
+    // 被后一轮取代了也要送：用户问的那件事模型明明答了，
+    // 丢掉它，用户看到的就是「我先看看」然后什么都没有——
+    // 像是他这句话压根没被听见。
+    //
+    // 取代的那一轮不能走「开流」那条路：开流会作废现在的流，
+    // 那是新一轮的答复——把它作废了，新答案也没了。
+    // 所以走「一条完整消息」：没人写字就顶上去，还在写就排队。
+    const deliverSuperseded = () => {
+      if (!spoke || !reply) return;
+      bubble.show({
+        kind: MESSAGE_KIND.CHAT,
+        text: result.text,
+        emotion: result.emotion,
+        interrupt: !bubble.isStreaming(),
+      });
+      // 语音也照说：答案既然送到了，就得让用户听见。
+      say(result.text, { speak: true, showBubble: false });
+    };
+
+    // 被后一轮对话取代了：这一轮不写进历史。
+    if (token !== chatSeq) {
+      ack.cancel();
+      reply?.cancel();
+      deliverSuperseded();
+      // 答案已经送出去了，就别再补一句「被取代了」：
+      // 那句话会顶掉气泡上的答案，用户等于白等一场。
+      return { ok: false, message: '这一轮被新的对话取代了', silent: Boolean(spoke), note: true };
+    }
+
     // 答案好了：应答要么还没轮到（那就不必应了），要么正在念（那就等它念完）。
     ack.release();
     await ack.whenReady();
-    if (token !== chatSeq) return { ok: false, message: '这一轮被新的对话取代了' };
+    if (token !== chatSeq) {
+      deliverSuperseded();
+      return { ok: false, message: '这一轮被新的对话取代了', silent: Boolean(spoke), note: true };
+    }
     if (spoke) {
       reply?.open();
       reply?.finish({ text: result.text, emotion: result.emotion });
@@ -1695,9 +1792,17 @@ export function createAssistant({  userDataDir,
         ok: Boolean(result?.ok),
         message: String(result?.message || ''),
       });
-      if (!result.ok) {
+      if (!result.ok && !result.silent) {
         // 没做成要说清楚：用户发了一句话却毫无反应，会以为程序坏了。
-        say(result.message, { emotion: 'sad', speak: false, interrupt: true });
+        // （`silent` 的那几种是「答复已经送到气泡上了」，别再补一句。）
+        //
+        // `note` 的那几种只是**说明一句**（「被取代了」），
+        // 不是出错：别打断新一轮正在写的答复，也不用摆一张苦瓜脸。
+        say(result.message, {
+          emotion: result.note ? 'neutral' : 'sad',
+          speak: false,
+          interrupt: !result.note,
+        });
       }
       return result;
     } catch (err) {
@@ -2018,6 +2123,25 @@ export function createAssistant({  userDataDir,
         if (!toolName) return { ok: false, error: '缺少工具名' };
         const tool = toolRegistry.get(toolName);
         if (!tool) return { ok: false, error: `没有这个工具：${toolName}` };
+        // **写与执行类的工具要点头**：调试台也是插件能调到的接口，
+        // 不能在这里绕开审批——那等于给所有人开了一个后门。
+        const verdict = decideApproval({
+          policy: state?.agent?.approval?.policy || DEFAULT_AGENT.approval.policy,
+          allowAlways: state?.agent?.approval?.allowAlways || [],
+          tool,
+        });
+        if (verdict === 'ask') {
+          const decision = await askApprovalWithTimeout({
+            bubble,
+            id: `dbg-${++approvalSeq}`,
+            tool,
+            args,
+            timeoutMs: 60_000,
+          });
+          if (decision !== APPROVAL_DECISION.ALLOW && decision !== APPROVAL_DECISION.ALWAYS) {
+            return { ok: false, tool: toolName, error: '这次调用没有获准' };
+          }
+        }
         const startedAt = Date.now();
         try {
           const result = await tool.run(args && typeof args === 'object' ? args : {}, {

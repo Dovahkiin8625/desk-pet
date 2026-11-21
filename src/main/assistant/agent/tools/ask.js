@@ -87,7 +87,9 @@ export function createAskTools({ ask = null } = {}) {
           ask({ question, options, taskId: String(ctx?.taskId || '') })
         ).catch(() => '');
         if (ctx?.hooks?.wait) {
-          const waiting = ctx.hooks.wait('approval');
+          // 理由是「question」不是「approval」：
+          // 这是在等用户回话，不是在等点头——任务状态要分得开。
+          const waiting = ctx.hooks.wait('question');
           pending.then(() => ctx.hooks.wake?.());
           try {
             await waiting;

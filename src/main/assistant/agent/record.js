@@ -23,6 +23,7 @@ export const TASK_STATUS_TEXT = Object.freeze({
   [TASK_STATUS.QUEUED]: '排队中',
   [TASK_STATUS.RUNNING]: '进行中',
   [TASK_STATUS.WAITING_APPROVAL]: '等你点头',
+  [TASK_STATUS.WAITING_ANSWER]: '等你回答',
   [TASK_STATUS.DONE]: '完成',
   [TASK_STATUS.FAILED]: '失败',
   [TASK_STATUS.CANCELLED]: '已取消',

@@ -150,6 +150,14 @@ function sanitizeName(name) {
 }
 
 /**
+ * 观察器装过了吗。
+ *
+ * 观察器看着的是整个 document.body，**一个页面装一个就够**：
+ * 装第二个的话，每次 DOM 变动都会被处理两遍。
+ */
+let observerInstalled = false;
+
+/**
  * 初始化：先按当前人设名过一遍静态文案，再订阅换名广播。
  *
  * @param {ParentNode} [root] 要替换的根（默认整个 document）
@@ -160,7 +168,13 @@ export function initPersonaName(root) {
   // 窗口是 ready-to-show 之后才亮的，闪不出来。
   applyPersonaName(root);
   // 动态加进 DOM 的文字也一并换掉。
-  if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.body) {
+  if (
+    !observerInstalled &&
+    typeof MutationObserver === 'function' &&
+    typeof document !== 'undefined' &&
+    document.body
+  ) {
+    observerInstalled = true;
     const observer = new MutationObserver((records) => {
       if (applying) return;
       applying = true;

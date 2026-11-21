@@ -77,3 +77,17 @@ test('合并记忆时去重', () => {
   const facts = mergeFacts(['用户喜欢美式'], ['用户喜欢美式', '用户喜欢拿铁']);
   assert.deepEqual(facts, ['用户喜欢美式', '用户喜欢拿铁']);
 });
+
+test('显式要求不会被挤出上限', () => {
+  // 模型抽出一堆事实，用户明确说的那条排在最后。
+  const kept = pickMemories(
+    [
+      { text: '事实一', kind: 'fact' },
+      { text: '事实二', kind: 'fact' },
+      { text: '用户明确要求记住的', kind: 'explicit' },
+    ],
+    { max: 2 }
+  );
+  assert.ok(kept.includes('用户明确要求记住的'), '显式要求不能被挤掉');
+  assert.equal(kept.length, 2);
+});

@@ -1,11 +1,12 @@
 /**
  * 插件页面的助手。
  *
- * 插件自带的页面**同一份**要能在两个地方跑：
+ * 插件自带的页面**同一份**要能在好几个地方跑：
  *
  * - 独立窗口里（壳的 iframe）：能力在壳上 → `parent.plugin`；
  * - 面板工作台里（面板的 iframe）：能力在面板上 → `parent.panel.surface`；
- * - 小部件里（页面被原样加载）：preload 就在自己身上 → `window.plugin`。
+ * - 小部件里（页面被原样加载）：preload 就在自己身上 → `window.plugin`；
+ * - 插件自己开的附加窗口里（页面也是原样加载）：还是 `window.plugin`。
  *
  * 插件页面分不出自己身处哪种情况，也**不该**分——所以这里统一认一次，
  * 插件只管 `import { bindSurface } from '/src/renderer/ui/pluginPage.js'`。
@@ -49,6 +50,9 @@ function postToParent(type, payload) {
 
 /**
  * 绑上界面。
+ *
+ * 返回的这套接口**与插件 preload 上那套同名同形**，
+ * 所以 `bindTheme(surface)` 这样的通用接法直接能用。
  *
  * @returns {object} 一套统一的界面 API；通道找不到时各项都是空操作。
  */
@@ -111,7 +115,15 @@ export function bindSurface() {
 
     /** 换名广播（设置里改了人设名之后推过来）。 */
     onPersonaName(cb) {
-      api?.onPersonaName?.(cb);
+      return api?.onPersonaName?.(cb) || (() => {});
+    },
+
+    /** 当前主题：刚打开的窗口靠它知道自己该是浅色还是深色。 */
+    theme: () => (api?.theme ? api.theme() : Promise.resolve(null)),
+
+    /** 主题变了（用户在设置里换了配色）。 */
+    onTheme(cb) {
+      return api?.onTheme?.(cb) || (() => {});
     },
 
     /** 打开时的第一份数据。 */
@@ -119,20 +131,24 @@ export function bindSurface() {
 
     /** 首份数据到了（宿主推过来的）。 */
     onData(cb) {
-      api?.onData?.((payload) => {
-        const item = unwrap(payload);
-        if (!item.mine) return;
-        cb(item.data);
-      });
+      return (
+        api?.onData?.((payload) => {
+          const item = unwrap(payload);
+          if (!item.mine) return;
+          cb(item.data);
+        }) || (() => {})
+      );
     },
 
     /** 周期数据到了。 */
     onTick(cb) {
-      api?.onTick?.((payload) => {
-        const item = unwrap(payload);
-        if (!item.mine) return;
-        cb(item.data);
-      });
+      return (
+        api?.onTick?.((payload) => {
+          const item = unwrap(payload);
+          if (!item.mine) return;
+          cb(item.data);
+        }) || (() => {})
+      );
     },
 
     /** 自带页面里的一个动作。 */
@@ -143,6 +159,20 @@ export function bindSurface() {
     // 但万一某个通道是 send（没有回执），页面那边 .then() 会炸。
     action: (actionId, value) =>
       api ? Promise.resolve(api.action(actionId, value)) : Promise.resolve(null),
+
+    /**
+     * 窗口控制：置顶、切形态、恢复尺寸、关闭。
+     *
+     * 面板里没有这一层（页面不在窗口里），各项都是空操作。
+     */
+    window: {
+      state: () => (api?.window?.state ? api.window.state() : Promise.resolve(null)),
+      setAlwaysOnTop: (enabled) =>
+        api?.window?.setAlwaysOnTop ? api.window.setAlwaysOnTop(enabled) : Promise.resolve(false),
+      setMode: (mode) => (api?.window?.setMode ? api.window.setMode(mode) : Promise.resolve(null)),
+      resetSize: () => (api?.window?.resetSize ? api.window.resetSize() : Promise.resolve(false)),
+      close: () => (api?.window?.close ? api.window.close() : Promise.resolve(false)),
+    },
 
     /** 底部那行字。 */
     setStatus(text) {

@@ -28,6 +28,7 @@ const STATUS_TEXT = {
   queued: '排队中',
   running: '进行中',
   waiting_approval: '等你点头',
+  waiting_answer: '等你回答',
   done: '完成',
   failed: '失败',
   cancelled: '已取消',

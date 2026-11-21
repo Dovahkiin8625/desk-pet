@@ -398,6 +398,9 @@ test.describe('统一 agent', () => {
       },
       // 后台慢一点：留出用户插话的时间。
       background: () => say('查完了。'),
+      // **前台也要慢**：第一轮得还没答完，用户就说了第二句——
+      // 上一轮的答复这时才回来（它不能被这一轮顶掉）。
+      delayMs: 600,
       backgroundDelayMs: 1500,
     });
     await writeAssistantState(USER_DATA);

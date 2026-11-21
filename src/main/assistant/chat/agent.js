@@ -212,7 +212,10 @@ export function createAgentBackend({
 
       // **流式正文与元数据要分开**：模型会在正文后面接一段 <<META>> 的 JSON，
       // 那段不能显示在气泡里。
-      const splitter = createStreamSplitter();
+      //
+      // 重来一轮时**换一个新的**：上一轮可能留下了半截元数据，
+      // 接着往下解析就会把元数据当成正文（漏进气泡）。
+      let splitter = createStreamSplitter();
 
       const callModel = createModelCaller({
         fetchImpl,
@@ -280,6 +283,8 @@ export function createAgentBackend({
         promisesAction(run.text)
       ) {
         try {
+          // 新一轮从干净的缓冲开始（见 splitter 那句说明）。
+          splitter = createStreamSplitter();
           const again = await runOnce(`${system}${NUDGE}`);
           if (again.text) run = again;
         } catch {

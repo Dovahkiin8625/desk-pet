@@ -166,3 +166,43 @@ test('运行时：stop() 取消所有任务', async () => {
   const dones = await Promise.all(tasks.map((t) => t.done));
   assert.ok(dones.every((d) => d.status === TASK_STATUS.CANCELLED));
 });
+
+test('运行时：等槽位的时候被取消——不会永远挂着', async () => {
+  const runtime = createAgentRuntime({ getMaxConcurrent: () => 1 });
+  let waiterDone = false;
+  // 第一个任务占着槽位，第二个在等审批（挂起，把槽位让出来了）。
+  let release = null;
+  const gate = new Promise((r) => { release = r; });
+  const first = runtime.submit({ title: 'A', run: async () => { await gate; } });
+  const second = runtime.submit({
+    title: 'B',
+    run: async (scope) => {
+      await scope.hooks.wait('approval');
+      waiterDone = true;
+    },
+  });
+  await tick();
+  // 取消第二个：它正挂着等审批。
+  runtime.cancel(second.taskId);
+  const res = await second.done;
+  assert.equal(res.status, TASK_STATUS.CANCELLED);
+  release();
+  await first.done;
+  // 挂起的那条协程必须醒来（不能永远 await 槽位）。
+  await tick();
+  assert.equal(waiterDone, false, '取消之后不该再往下走');
+});
+
+test('运行时：等回答（question）与等点头（approval）是两种状态', async () => {
+  const runtime = createAgentRuntime({ getMaxConcurrent: () => 1 });
+  const task = runtime.submit({
+    title: '问一句',
+    run: async (scope) => {
+      await scope.hooks.wait('question');
+    },
+  });
+  await tick();
+  assert.equal(runtime.get(task.taskId).status, TASK_STATUS.WAITING_ANSWER);
+  runtime.cancel(task.taskId);
+  await task.done;
+});

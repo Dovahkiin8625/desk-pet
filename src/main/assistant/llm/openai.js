@@ -475,7 +475,7 @@ function normalizeToolCalls(list) {
  *
  * @returns {Promise<{text: string, raw: object, toolCalls: object[]}>}
  */
-export async function chatCompletion(params, fetchImpl = fetch) {
+export async function chatCompletion(params, fetchImpl = fetch, { signal = null, timeoutMs = 60000 } = {}) {
   const { apiKey, baseUrl, model, messages, temperature, maxTokens, maxTokensField, tools, think } = params;
   if (!apiKey) throw new LlmError('没有配置 API Key', { code: LLM_ERRORS.CONFIG });
   const url = buildUrl(baseUrl);
@@ -494,7 +494,8 @@ export async function chatCompletion(params, fetchImpl = fetch) {
       body: JSON.stringify(
         buildRequestBody({ model, messages, temperature, maxTokens, maxTokensField, stream: false, tools, think })
       ),
-      signal: AbortSignal.timeout(60000),
+      // 取消信号与超时合在一起：调用方要能停，超时也要有。
+      signal: mergeSignals(signal, timeoutMs),
     });
   } catch (err) {
     throw networkError(err);
@@ -538,14 +539,23 @@ export async function chatCompletion(params, fetchImpl = fetch) {
  * **不能二选一**：只留取消信号的话，一个挂死的请求会永远挂着；
  * 只留超时信号的话，用户点了取消也没用（超时是 120 秒，太久）。
  *
- * 老环境没有 `AbortSignal.any` 时至少保住超时——
- * 挂死比取消不生效更糟。
+ * 老环境没有 `AbortSignal.any` 时**自己合**：
+ * 直接只留超时的话，取消就静默失效了（调用方以为已经停了）。
  */
 export function mergeSignals(signal, timeoutMs = 120000) {
   const timeout = AbortSignal.timeout(timeoutMs);
   if (!signal) return timeout;
   if (typeof AbortSignal.any === 'function') return AbortSignal.any([signal, timeout]);
-  return timeout;
+  // 手搓一个：两个信号谁先来就按谁中止。
+  const controller = new AbortController();
+  const abort = (reason) => {
+    if (!controller.signal.aborted) controller.abort(reason);
+  };
+  const onAbort = () => abort(signal.reason);
+  if (signal.aborted) abort(signal.reason);
+  else signal.addEventListener('abort', onAbort, { once: true });
+  timeout.addEventListener('abort', () => abort(timeout.reason), { once: true });
+  return controller.signal;
 }
 
 /**
@@ -617,6 +627,23 @@ export async function chatCompletionStream(params, { fetchImpl = fetch, onDelta,
   let done = false;
   let usage = null;
   const toolAccumulator = createToolCallAccumulator();
+  // **坏帧计数**：有的服务端会混进心跳帧、注释帧。
+  // 一帧坏了就让整条流失败的话，用户已经看到的半句话会变成一个错误。
+  let frameCount = 0;
+  let badFrames = 0;
+  /** 解析一帧：坏的跳过，只有一帧都解析不出来才算格式错误。 */
+  const parseOne = (frame) => {
+    frameCount += 1;
+    try {
+      return parseFrame(frame);
+    } catch (err) {
+      if (err instanceof LlmError && err.code === LLM_ERRORS.MALFORMED) {
+        badFrames += 1;
+        return null;
+      }
+      throw err;
+    }
+  };
 
   try {
     for await (const bytes of readChunks(res)) {
@@ -628,7 +655,9 @@ export async function chatCompletionStream(params, { fetchImpl = fetch, onDelta,
           done = true;
           break;
         }
-        const { content, toolCalls, usage: frameUsage } = parseFrame(frame);
+        const parsed = parseOne(frame);
+        if (!parsed) continue;
+        const { content, toolCalls, usage: frameUsage } = parsed;
         if (frameUsage) usage = frameUsage;
         if (toolCalls.length) {
           toolAccumulator.push(toolCalls);
@@ -658,7 +687,9 @@ export async function chatCompletionStream(params, { fetchImpl = fetch, onDelta,
     const { frames } = splitSseFrames(`${buffer}\n\n`);
     for (const frame of frames) {
       if (frame === '[DONE]') break;
-      const { content, toolCalls, usage: frameUsage } = parseFrame(frame);
+      const parsed = parseOne(frame);
+      if (!parsed) continue;
+      const { content, toolCalls, usage: frameUsage } = parsed;
       if (frameUsage) usage = frameUsage;
       if (toolCalls.length) {
         toolAccumulator.push(toolCalls);
@@ -672,6 +703,11 @@ export async function chatCompletionStream(params, { fetchImpl = fetch, onDelta,
         }
       }
     }
+  }
+
+  // 一帧都读不出来：那是真的格式不对，不是「混进了一个坏帧」。
+  if (frameCount > 0 && badFrames === frameCount) {
+    throw new LlmError('接口返回的不是合法的 JSON', { code: LLM_ERRORS.MALFORMED });
   }
   // 尾巴：冲掉解码器残留，也把没闭合的思考内容收干净。
   const tail = stripper.finish();
@@ -784,13 +820,13 @@ function isThinkUnsupported(err) {
  */
 export async function chatCompletionWithProbe(
   params,
-  { fetchImpl = fetch, baseUrls = LLM_BASE_URLS } = {},
+  { fetchImpl = fetch, baseUrls = LLM_BASE_URLS, signal = null, timeoutMs = 60000 } = {},
 ) {
   const tried = [];
   const list = (Array.isArray(baseUrls) ? baseUrls : []).filter(Boolean);
   for (const baseUrl of list) {
     try {
-      const result = await chatCompletion({ ...params, baseUrl }, fetchImpl);
+      const result = await chatCompletion({ ...params, baseUrl }, fetchImpl, { signal, timeoutMs });
       return { ...result, baseUrl };
     } catch (err) {
       tried.push(`${redactUrl(baseUrl)}（${err?.message || err}）`);

@@ -282,6 +282,13 @@ window.bubble?.onHide?.(() => {
   streamNode = null;
   cardId = null;
   clearActions();
+  // 攒着的那一档尺寸要扔掉：气泡已经收起来了，再把它报出去
+  // 会把窗口撑回收起前的大小（窗口比内容大一块）。
+  pendingSize = null;
+  if (reportTimer) {
+    clearTimeout(reportTimer);
+    reportTimer = null;
+  }
 });
 
 // 气泡摆在桌宠的哪一侧：小尾巴要朝那边指。

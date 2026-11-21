@@ -12,6 +12,7 @@ export const STATUS_TEXT = Object.freeze({
   queued: '排队中',
   running: '进行中',
   waiting_approval: '等你点头',
+  waiting_answer: '等你回答',
   done: '已完成',
   failed: '失败',
   cancelled: '已取消',
@@ -19,7 +20,7 @@ export const STATUS_TEXT = Object.freeze({
 });
 
 /** 还没结束的状态（等着点头的也算：它还占着任务的位置）。 */
-const ACTIVE = new Set(['queued', 'running', 'waiting_approval']);
+const ACTIVE = new Set(['queued', 'running', 'waiting_approval', 'waiting_answer']);
 
 /** 状态的中文说法。 */
 export function statusText(status) {

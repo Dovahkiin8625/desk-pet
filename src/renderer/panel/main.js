@@ -267,7 +267,13 @@ function reportHeight() {
     if (!pluginFrameEl.hidden) {
       // 页面还没报过高度：先别动窗口（它多半正在加载）。
       // 一报告就把窗口压扁，接着又撑回去，看着闪。
-      if (pluginContentHeight > 0) void layoutPluginFrame(pluginContentHeight).catch(() => {});
+      if (pluginContentHeight > 0) {
+        void layoutPluginFrame(pluginContentHeight).catch(() => {});
+        return;
+      }
+      // 一直没人报高度（页面没实现上报）：iframe 别留成 0 高——
+      // 那就是一片空白，插件看着像坏了。先让它撑满窗口，等它报了再收。
+      pluginFrameEl.style.height = `${Math.max(0, window.innerHeight - measureChrome())}px`;
       return;
     }
     // 积木界面：卡片按内容收缩，窗口跟着变矮。
@@ -534,9 +540,15 @@ async function refreshIcons() {
     map = await window.panel?.icons?.(wanted);
   } catch (err) {
     console.warn('[desk-pet] 取图标失败：', err?.message || err);
+    // 问过的记号要撤回来：这次没要到，下一次渲染还得再问一遍，
+    // 否则这个路径的图标就永远缺着了。
+    for (const path of wanted) iconAsked.delete(path);
     return;
   }
-  if (!map) return;
+  if (!map) {
+    for (const path of wanted) iconAsked.delete(path);
+    return;
+  }
   let changed = false;
   for (const [path, url] of Object.entries(map)) {
     if (!url || iconCache.get(path) === url) continue;
@@ -639,13 +651,16 @@ function renderPlugin(page) {
     pluginFrameEl.hidden = false;
     // 自己的页面有自己的抽屉（剪贴板、录屏就是这样）：宿主这个收起来。
     drawer.setAvailable(false);
+    // 面板的 surface 请求要带着插件 id（宿主才知道该把数据送给谁）。
+    //
+    // **必须先换插件再换 src**：页面一装上就开始订阅、开始要数据，
+    // 那时当前插件还是上一个的话，首份数据就发给了错的插件。
+    window.panel?.setCurrentPlugin?.(currentPluginId);
     if (pluginFrameEl.getAttribute('src') !== meta.pageUrl) {
+      // 页面装好了：把当前主题给它（iframe 是另一个文档，主题不会自己穿过去）。
+      pluginFrameEl.addEventListener('load', () => applyThemeToFrame(pluginFrameEl), { once: true });
       pluginFrameEl.setAttribute('src', meta.pageUrl);
     }
-    // 页面装好了：把当前主题给它（iframe 是另一个文档，主题不会自己穿过去）。
-    pluginFrameEl.addEventListener('load', () => applyThemeToFrame(pluginFrameEl), { once: true });
-    // 面板的 surface 请求要带着插件 id（宿主才知道该把数据送给谁）。
-    window.panel?.setCurrentPlugin?.(currentPluginId);
   } else {
     pluginFrameEl.hidden = true;
     pluginFrameEl.removeAttribute('src');
@@ -780,6 +795,9 @@ function scheduleFileSearch(query) {
   if (fileSearchTimer) clearTimeout(fileSearchTimer);
   const q = String(query || '').trim();
   if (!q) {
+    // 查询作废：在途的那次请求序号也就过期了，否则它回来时
+    // 序号还对得上，空查询下会冒出一批旧结果。
+    fileSearchSeq += 1;
     files = [];
     return;
   }

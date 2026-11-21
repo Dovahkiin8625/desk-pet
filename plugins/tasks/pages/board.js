@@ -42,7 +42,7 @@ const surface = bindSurface();
 hydrateIcons();
 
 // 主题：跟着主进程推来的那一套变（小部件是独立窗口，得自己接）。
-bindTheme(window.plugin);
+bindTheme(surface);
 
 const isWidget = surface.mode === 'widget';
 document.body.classList.toggle('dp-panel', Boolean(surface.inPanel));
@@ -474,10 +474,10 @@ wrapEl.addEventListener('keydown', (event) => {
 // 小部件的两个按钮：变回独立窗口、收起来。
 // （面板与独立窗口里这两个按钮不显示，壳已经有一份了。）
 document.getElementById('widget-expand').addEventListener('click', () => {
-  window.plugin?.window?.setMode?.('window');
+  surface.window.setMode('window');
 });
 document.getElementById('widget-close').addEventListener('click', () => {
-  window.plugin?.window?.close?.();
+  surface.window.close();
 });
 
 // 小部件里没有任务列表可点：空的时候说的是另一句话。

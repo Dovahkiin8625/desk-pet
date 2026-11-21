@@ -21,6 +21,27 @@ import { readJson, writeJson } from './store.js';
 
 const FILE_NAME = 'credentials.json';
 
+/**
+ * 写盘的串行链。
+ *
+ * 保存是「读整份 → 改一个字段 → 写回」：两次保存并发时，
+ * 后写的那次会拿**旧快照**写回，把先写的那一个 key 悄悄抹掉
+ * （用户表现为「刚填的 key 又没了」）。
+ *
+ * 串起来就对了：后一次一定读到前一次写完的那份。
+ */
+let writeChain = Promise.resolve();
+
+/** 排队做一件事：前一个做完了才轮到这个。 */
+function serialize(fn) {
+  const run = writeChain.then(fn, fn);
+  writeChain = run.then(
+    () => {},
+    () => {}
+  );
+  return run;
+}
+
 /** key 的掩码：只露出末尾 4 个字符。 */
 export function maskKey(key) {
   const text = String(key || '');
@@ -55,10 +76,12 @@ export async function loadApiKey(userDataDir, rootDir = null) {
 /** 保存 key（设置窗口里填的）。 */
 export async function saveApiKey(userDataDir, key) {
   const value = String(key ?? '').trim();
-  const existing = await readJson(userDataDir, FILE_NAME, {}, FILE_NAME).catch(() => ({}));
-  const next = { ...(existing || {}), minimaxApiKey: value };
-  await writeJson(userDataDir, FILE_NAME, next);
-  return maskKey(value);
+  return serialize(async () => {
+    const existing = await readJson(userDataDir, FILE_NAME, {}, FILE_NAME).catch(() => ({}));
+    const next = { ...(existing || {}), minimaxApiKey: value };
+    await writeJson(userDataDir, FILE_NAME, next);
+    return maskKey(value);
+  });
 }
 
 /** 当前 key 的状态：给设置窗口显示（只回掩码，绝不回明文）。 */
@@ -108,10 +131,12 @@ export async function loadLlmApiKey(userDataDir, rootDir = null) {
 /** 保存对话用的 key（设置窗口里填的）。 */
 export async function saveLlmApiKey(userDataDir, key) {
   const value = String(key ?? '').trim();
-  const existing = await readJson(userDataDir, FILE_NAME, {}, FILE_NAME).catch(() => ({}));
-  const next = { ...(existing || {}), llmApiKey: value };
-  await writeJson(userDataDir, FILE_NAME, next);
-  return maskKey(value);
+  return serialize(async () => {
+    const existing = await readJson(userDataDir, FILE_NAME, {}, FILE_NAME).catch(() => ({}));
+    const next = { ...(existing || {}), llmApiKey: value };
+    await writeJson(userDataDir, FILE_NAME, next);
+    return maskKey(value);
+  });
 }
 
 /**

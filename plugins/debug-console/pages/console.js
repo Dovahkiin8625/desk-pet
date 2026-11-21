@@ -639,7 +639,12 @@ function renderAgent(snap) {
         stepsBox.appendChild(s);
       }
       cardEl.appendChild(stepsBox);
-    } else if (task.status === 'running' || task.status === 'queued' || task.status === 'waiting_approval') {
+    } else if (
+      task.status === 'running' ||
+      task.status === 'queued' ||
+      task.status === 'waiting_approval' ||
+      task.status === 'waiting_answer'
+    ) {
       cardEl.appendChild(el('div', 'muted-text', '等待步骤...'));
     }
 

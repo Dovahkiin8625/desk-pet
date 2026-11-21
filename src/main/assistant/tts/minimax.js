@@ -220,7 +220,9 @@ export async function synthesizeCached(params, { cacheDir, fetchImpl = fetch, ho
     try {
       const data = await readFile(file);
       if (data.length > 0) {
-        return { audio: data, mime: 'mp3', cached: true, host: params.host || '' };
+        // **命中也要报出域名**：调用方靠它记住「哪个域名能用」。
+        // 域名记在旁边的文件里（跟音频一起写）。
+        return { audio: data, mime: 'mp3', cached: true, host: await readCachedHost(cacheDir, key) };
       }
     } catch {
       /* 没有缓存，继续合成 */
@@ -234,6 +236,7 @@ export async function synthesizeCached(params, { cacheDir, fetchImpl = fetch, ho
       // 台词音频是**后台预生成**的，写的时候用户随时可能点桌宠：
       // 那一次点击读到的正是正在写的那个文件。
       await writeFileAtomic(cacheDir, `${key}.mp3`, result.audio);
+      await writeFileAtomic(cacheDir, `${key}.host`, String(result.host || ''));
       await pruneCache(cacheDir);
     } catch {
       // 缓存写不进去不影响合成结果——只是下次还要再合成一次。
@@ -241,4 +244,14 @@ export async function synthesizeCached(params, { cacheDir, fetchImpl = fetch, ho
     return { ...result, cached: false };
   }
   return synthesizeWithProbe(params, { fetchImpl, hosts });
+}
+
+/** 读缓存里记着的域名（没有就空串）。 */
+async function readCachedHost(cacheDir, key) {
+  try {
+    const text = await readFile(join(cacheDir, `${key}.host`), 'utf8');
+    return String(text || '').trim();
+  } catch {
+    return '';
+  }
 }

@@ -126,19 +126,23 @@ async function syncState() {
 }
 
 pinEl.addEventListener('click', async () => {
-  const on = await window.plugin?.window?.setAlwaysOnTop?.(!pinEl.classList.contains('on'));
+  // 窗口已经关掉时 invoke 会拒绝：这里的拒绝没人接就成了未处理的异常。
+  const on = await window.plugin?.window
+    ?.setAlwaysOnTop?.(!pinEl.classList.contains('on'))
+    ?.catch(() => null);
   pinEl.classList.toggle('on', Boolean(on));
 });
 
 modeEl.addEventListener('click', async () => {
   const next = winEl.dataset.mode === 'widget' ? 'window' : 'widget';
   // 切形态会重建窗口：这一页马上就死了，后面的事交给新窗口。
-  await window.plugin?.window?.setMode?.(next);
+  await window.plugin?.window?.setMode?.(next)?.catch(() => {});
 });
 
 // 恢复默认尺寸：回到清单里写的那个大小。
 resetSizeEl.addEventListener('click', () => {
-  void window.plugin?.window?.resetSize?.();
+  // 窗口正在关掉时 invoke 会拒绝：没人接就成了未处理的异常。
+  void window.plugin?.window?.resetSize?.()?.catch(() => {});
 });
 
 closeEl.addEventListener('click', () => {
@@ -202,4 +206,4 @@ if (src) {
   reportReady();
 }
 
-void syncState();
+void syncState().catch(() => {});

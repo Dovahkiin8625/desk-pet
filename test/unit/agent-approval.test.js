@@ -191,3 +191,17 @@ test('闸门：请求一发出就留一笔「等你点头」', async () => {
   assert.equal(seen.length, 1);
   assert.equal(seen[0].tool, 'shell.exec');
 });
+
+test('闸门：问不出去不算用户拒绝', async () => {
+  const seen = [];
+  const gate = createApprovalGate({
+    getPolicy: () => 'graded',
+    // 气泡没弹出来：问用户这件事本身出了错。
+    ask: async () => { throw new Error('气泡没出来'); },
+    onDecision: (e) => seen.push(e),
+  });
+  const v = await gate.request({ tool: EXEC_TOOL, args: {}, risk: 'exec' });
+  assert.equal(v.allowed, false);
+  assert.equal(v.decision, APPROVAL_DECISION.SUPERSEDE, '不能记成用户拒绝');
+  assert.equal(seen[0].decision, APPROVAL_DECISION.SUPERSEDE);
+});

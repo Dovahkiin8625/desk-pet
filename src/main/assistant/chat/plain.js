@@ -47,6 +47,10 @@ export function createPlainBackend({ fetchImpl = fetch, onTrace = null } = {}) {
           {
             fetchImpl,
             baseUrls: config.baseUrls,
+            // 取消信号：**要传**。
+            // 不传的话这一轮没法停——新一轮对话取代旧的时，
+            // 旧的请求还在烧 token 直到超时。
+            signal: ctx.signal,
             onDelta: (delta) => {
               // 只有「该显示的那部分」才往外送：元数据不能漏进气泡。
               const out = splitter.push(delta);

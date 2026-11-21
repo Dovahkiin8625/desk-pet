@@ -77,6 +77,9 @@ export function createPanelController({
   let pendingView = null;
   // 当前打开的是哪个插件（null = 搜索视图）。
   let currentPluginId = null;
+  // **正在打开**的插件：open 是异步的，那期间推来的数据也算数——
+  // 不然插件的首屏会被整段丢掉（要用户再点一次才出内容）。
+  let openingPluginId = null;
   // 请求序号：只有最后一次请求允许提交页面。
   //
   // 插件的 open/action 是**异步**的（读剪贴板、查天气都要等）：
@@ -395,7 +398,8 @@ export function createPanelController({
    */
   function update(page) {
     if (!page) return;
-    if (currentPluginId !== page.pluginId) return;
+    // 面板上正在显示它，**或者**它正在打开：两种都要收。
+    if (currentPluginId !== page.pluginId && openingPluginId !== page.pluginId) return;
     sendView(makePluginView(page));
   }
 
@@ -407,8 +411,11 @@ export function createPanelController({
       openBuiltin(pluginId);
       return;
     }
+    // 打开期间推来的数据也要收（首屏不能空着等用户再点一次）。
+    openingPluginId = pluginId;
     const page = await plugins.open(pluginId, update);
     // 期间用户又点了别的：这一次的结果作废。
+    if (openingPluginId === pluginId) openingPluginId = null;
     if (token !== requestSeq) return;
     // null 表示「这个插件开了别的东西」（设置窗口）：面板就没用了。
     if (!page) {
@@ -453,7 +460,9 @@ export function createPanelController({
     const token = ++requestSeq;
     // 内置功能没有动作（「设置」开的是另一个窗口）。
     if (isBuiltin(pluginId)) return;
+    openingPluginId = pluginId;
     const page = await plugins.action(pluginId, actionId, value, update);
+    if (openingPluginId === pluginId) openingPluginId = null;
     if (token !== requestSeq) return;
     if (!page) {
       hide();

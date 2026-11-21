@@ -4,19 +4,23 @@
  * 这是**插件自己的页面**：宿主只负责喂数据（每秒一次），
  * 画成什么样是插件自己的事。
  *
- * 用的是插件窗口专用的 preload（window.plugin）：
- * 数据从 onTick 来，动作走 window.* 那几个方法。
+ * 用的是插件页面助手（bindSurface）：
+ * 数据从 onTick 来，动作走 act，窗口控制走 surface.window。
  */
 
 import { hydrateIcons } from '/src/renderer/ui/icons.js';
 import { bindTheme } from '/src/renderer/ui/theme.js';
+import { bindSurface } from '/src/renderer/ui/pluginPage.js';
 import { formatNetworkShort } from '/src/shared/network.js';
 
 // 页面里的占位图标换成真的 SVG（图标只有一份，见 src/shared/icons.js）。
 hydrateIcons();
 
+// 界面通道：小部件是插件的页面原样加载，通道就在自己身上。
+const surface = bindSurface();
+
 // 主题：跟着主进程推来的那一套变（小部件是独立窗口，得自己接）。
-bindTheme(window.plugin);
+bindTheme(surface);
 
 const cpuBar = document.getElementById('cpu-bar');
 const cpuVal = document.getElementById('cpu-val');
@@ -73,15 +77,15 @@ function render(data) {
 }
 
 // 宿主每秒推一次；打开时还会先给一份。
-window.plugin?.onTick?.(render);
-window.plugin?.onData?.(render);
-void window.plugin?.data?.().then(render);
+surface.onTick(render);
+surface.onData(render);
+void surface.data().then(render);
 
 document.getElementById('expand').addEventListener('click', () => {
   // 变回独立窗口：切形态会重建窗口，这一页马上就死了。
-  window.plugin?.window?.setMode?.('window');
+  surface.window.setMode('window');
 });
 
 document.getElementById('close').addEventListener('click', () => {
-  window.plugin?.window?.close?.();
+  surface.window.close();
 });

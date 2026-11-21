@@ -64,7 +64,10 @@ registerSchemePrivileges();
 
 const IS_E2E = Boolean(process.env.DESK_PET_E2E);
 if (!IS_E2E && !app.requestSingleInstanceLock()) {
-  app.quit();
+  // 拿不到锁就直接退出，**不要**接着往下初始化：
+  // 下面的模块级代码还会注册 IPC、建窗口，
+  // 半初始化的状态只会出问题。
+  app.exit(0);
 }
 
 let win = null;
@@ -454,7 +457,12 @@ function deliverSwitch(requestId, modelId) {
 function deliverPendingSwitches() {
   for (const [requestId, entry] of pendingSwitches) {
     if (entry.delivered) continue;
-    if (deliverSwitch(requestId, entry.modelId)) entry.delivered = true;
+    if (deliverSwitch(requestId, entry.modelId)) {
+      entry.delivered = true;
+      // 超时从**真的送到渲染层**那一刻开始算：
+      // 之前那段时间请求还排在队列里，算进去就是误报「切换失败」。
+      entry.startTimer?.();
+    }
   }
 }
 
@@ -472,12 +480,27 @@ function requestModelSwitch(modelId) {
       pendingSwitches.delete(requestId);
       resolve(result);
     };
-    const entry = { resolve: finish, delivered: false, modelId };
+    const entry = {
+      resolve: finish,
+      delivered: false,
+      modelId,
+      /**
+       * 超时计时。
+       *
+       * 请求送出去的那一刻起算；请求还排在队列里（渲染层没就绪）时，
+       * 真正送到时会**重新起算**——排队列的那段时间不算它等过。
+       * 重新起算也顺带兜住「一直送不出去」：那次计时照样会到点。
+       */
+      startTimer() {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => finish(null), SWITCH_ACK_TIMEOUT_MS);
+      },
+    };
     pendingSwitches.set(requestId, entry);
     if (rendererReady && deliverSwitch(requestId, modelId)) entry.delivered = true;
     // 渲染层没回执（页面崩了 / 模型加载卡死）：不能让磁盘上的 id
     // 指向一个没上屏的形象，超时后按失败处理。
-    timer = setTimeout(() => finish(null), SWITCH_ACK_TIMEOUT_MS);
+    entry.startTimer();
   });
 }
 
@@ -1020,17 +1043,25 @@ function writeSettings() {
   return p;
 }
 
-// 退出前把待写入的设置落盘——否则用户在 300ms 防抖窗口内退出，改动就丢了。
-// before-quit 的处理器是同步的，异步写盘不会被等待——所以必须 preventDefault
-// 拦住退出，等写完再 app.quit()。
-function flushPendingSave(event) {
+/**
+ * 退出前把待写入的东西落盘——否则用户在 300ms 防抖窗口内退出，改动就丢了。
+ *
+ * before-quit 的处理器是同步的，异步写盘不会被等待——所以必须 preventDefault
+ * 拦住退出，等写完再 app.quit()。
+ *
+ * **整个退出流程只有一个 before-quit 处理器**：分成两个的话，
+ * 第一个 flush 完助理就 stop()，第二个再 flush 时助理已经没有待写的东西了——
+ * 真正在写的那份没人等，用户刚加的待办就这么丢了。
+ */
+let quitting = false;
+
+function flushPendingSave(event, assistantWrite) {
   // 要覆盖两种情况：还有防抖计时器没触发；或者写入已经在进行中。
   // 只看 saveTimer 不够——计时器触发后会把 saveTimer 置空，
   // 此刻退出的话 writeFile 已经把文件截断成 0 字节却还没写完。
   //
-  // 助理的待办/提醒也是防抖写的，同样要在这里一起落盘——
+  // 助理的待办/提醒也是防抖写的，它的落盘由调用方一起带进来等——
   // 否则用户在 300ms 内退出，刚加的待办就没了。
-  const assistantWrite = assistant?.flush?.() || null;
   if (!saveTimer && !pendingWrite && !assistantWrite) return;
   event.preventDefault();
   if (saveTimer) {
@@ -1039,7 +1070,9 @@ function flushPendingSave(event) {
     writeSettings();
   }
   const wait = Promise.all([pendingWrite || Promise.resolve(), assistantWrite || Promise.resolve()]);
-  wait.finally(() => app.quit());
+  // 写失败也要退出：拦着不让退比丢一次设置更糟。
+  // 用 catch 而不是 finally：finally 里抛出的拒绝没人接。
+  wait.catch(() => {}).finally(() => app.quit());
 }
 
 function toggleVisible() {
@@ -1757,12 +1790,17 @@ app.whenReady().then(async () => {
 // 'activate' 是 macOS 专用事件，Windows 上永不触发——本项目只做 Windows，不留跨平台分支。
 
 /**
- * 退出前把插件窗口收掉。
+ * 退出前把插件窗口收掉，并把待写入的东西落盘。
  *
  * 退出时不需要保留任何界面，先拆掉最省事：
  * 它们的周期刷新计时器也跟着一起停了。
+ *
+ * **只有一个 before-quit 处理器**（见 flushPendingSave 的说明）：
+ * 这里负责收界面与停助理，落盘由它一并做。
  */
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
+  // 已经在退出的流程里（app.quit() 又触发了一遍）：别再拦一次。
+  if (quitting) return;
   pluginWindows?.destroyAll?.();
   // 界面路由的定时器**自己**停掉。
   //
@@ -1777,12 +1815,15 @@ app.on('before-quit', () => {
   // 应用退出不等于子进程退出（它们是被 spawn 出来的，不随父进程死）。
   //
   // **先落盘再停**：stop() 会把待写的设置丢掉（它把防抖计时器清了）。
-  assistant?.flush?.();
+  // 落盘由 flushPendingSave 一起等（它会等写完再退出）。
+  const assistantWrite = assistant?.flush?.() || null;
   assistant?.stop?.();
+  flushPendingSave(event, assistantWrite);
+  if (event.defaultPrevented) {
+    // 拦下了退出：等写盘写完会再 app.quit() 一次。
+    quitting = true;
+  }
 });
-
-// 退出前把待写入的设置落盘，否则用户在 300ms 防抖窗口内退出就会丢掉改动。
-app.on('before-quit', flushPendingSave);
 
 // 退出时注销全局快捷键：不注销的话这个组合会一直被占着，
 // 下次启动注册不上。

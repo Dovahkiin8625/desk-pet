@@ -54,6 +54,7 @@ const AGENT_STATUS_TEXT = {
   queued: '排队中',
   running: '在跑',
   waiting_approval: '等你点头',
+  waiting_answer: '等你回答',
   done: '做完了',
   failed: '没做成',
   cancelled: '已取消',

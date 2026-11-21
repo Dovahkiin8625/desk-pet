@@ -510,6 +510,8 @@ export const TASK_STATUS = Object.freeze({
   RUNNING: 'running',
   /** 等用户点头（**不占并发槽**）。 */
   WAITING_APPROVAL: 'waiting_approval',
+  /** 等用户回一句话（**不占并发槽**）。 */
+  WAITING_ANSWER: 'waiting_answer',
   /** 跑完了。 */
   DONE: 'done',
   /** 失败了。 */

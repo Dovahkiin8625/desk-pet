@@ -26,6 +26,24 @@ export function clampScale(value, fallback = 1) {
 }
 
 /**
+ * 把缩放对齐到滑块的刻度（0.05）。
+ *
+ * 滚轮按比例换算出来的值常常是 1.36 这种，与刻度对不上：
+ * 落盘后设置窗口的滑块会把它吸附到最近的刻度，滑块与显示的数字就对不上了。
+ *
+ * 顺带抹掉浮点误差：0.05 * 27 在 IEEE754 下是 1.3500000000000001，
+ * 这种值会原样落进 settings.json。
+ *
+ * **渲染层与设置窗口共用这一份**：两份刻度规则一旦漂移，
+ * 后果正是上面那句「已经滚到底了却不再变」。
+ */
+export function stepScale(value) {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : 1;
+  const stepped = Math.round(n / SCALE_STEP) * SCALE_STEP;
+  return Math.round(stepped * 1000) / 1000;
+}
+
+/**
  * 按用户缩放算出窗口尺寸（还没夹到屏幕大小）。
  *
  * 窗口尺寸 = 基准视口 × 缩放：等比放大，画布跟着变，

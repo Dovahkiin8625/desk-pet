@@ -325,3 +325,27 @@ test('地址探测：流里已经吐过工具调用后中断，不要换个地�
   );
   assert.equal(calls, 1, '已经吐过东西就不该换个地址重发');
 });
+
+test('流式：混进一个坏帧不该让整条流失败', async () => {
+  const frames = [
+    '{ 这不是 JSON',
+    JSON.stringify({ choices: [{ delta: { content: '你好' } }] }),
+  ];
+  const result = await chatCompletionStream(
+    { apiKey: 'k', baseUrl: 'https://x/v1', model: 'm', messages: [] },
+    { fetchImpl: async () => sseResponse(frames) },
+  );
+  assert.equal(result.text, '你好', '坏帧要跳过，后面的正文照常');
+});
+
+test('流式：一帧都解析不出来才算格式错误', async () => {
+  const frames = ['{ 这不是 JSON'];
+  await assert.rejects(
+    () =>
+      chatCompletionStream(
+        { apiKey: 'k', baseUrl: 'https://x/v1', model: 'm', messages: [] },
+        { fetchImpl: async () => sseResponse(frames) },
+      ),
+    /不是合法的 JSON/
+  );
+});

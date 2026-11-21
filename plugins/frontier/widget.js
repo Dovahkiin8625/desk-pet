@@ -1,7 +1,7 @@
 /**
  * 前沿小部件：当前选中的那个榜，一眼看完。
  *
- * 自带 preload（window.plugin）：数据从 onTick / data() 来，
+ * 用插件页面助手（bindSurface）：数据从 onTick / data() 来，
  * 动作走 act()；整块能拖，✕ 关掉，▣ 变回独立窗口。
  *
  * 网络慢的时候榜单可能要等一会儿：切换/刷新会立刻进入「加载中」，
@@ -10,9 +10,11 @@
 
 import { hydrateIcons } from '/src/renderer/ui/icons.js';
 import { bindTheme } from '/src/renderer/ui/theme.js';
+import { bindSurface } from '/src/renderer/ui/pluginPage.js';
 
 hydrateIcons();
-bindTheme(window.plugin);
+const surface = bindSurface();
+bindTheme(surface);
 
 const feedSelect = document.getElementById('feed');
 const listEl = document.getElementById('list');
@@ -82,7 +84,7 @@ function render(data) {
 
     row.append(rank, title, hint);
     row.addEventListener('click', () => {
-      void window.plugin?.act?.('open', { url: item.url });
+      void surface.act('open', { url: item.url });
     });
     listEl.append(row);
   }
@@ -101,7 +103,7 @@ function sendAction(actionId, payload) {
   applyLoading();
   let request;
   try {
-    request = window.plugin?.act?.(actionId, payload);
+    request = surface.act(actionId, payload);
   } catch {
     request = null;
   }
@@ -124,14 +126,14 @@ document.getElementById('refresh').addEventListener('click', () => {
 
 document.getElementById('expand').addEventListener('click', () => {
   // 切形态会重建窗口，这一页马上就死了。
-  window.plugin?.window?.setMode?.('window');
+  surface.window.setMode('window');
 });
 
 document.getElementById('close').addEventListener('click', () => {
-  window.plugin?.window?.close?.();
+  surface.window.close();
 });
 
 // 宿主按 widget.refreshMs 推 tick；打开时先给一份 data。
-window.plugin?.onTick?.(render);
-window.plugin?.onData?.(render);
-void window.plugin?.data?.().then(render);
+surface.onTick(render);
+surface.onData(render);
+void surface.data().then(render);

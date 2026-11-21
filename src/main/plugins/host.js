@@ -31,6 +31,8 @@ import { appUrl } from '../protocol.js';
 import { discoverPlugins, loadPluginFactory } from './loader.js';
 import { bundledPluginsDir, userPluginsDir as userPluginsPath } from './paths.js';
 import { createPluginOpenTool } from './tools.js';
+import { createHotkeyManager } from './hotkeys.js';
+import { createPluginStore } from './store.js';
 
 /**
  * 插件宿主。
@@ -164,6 +166,22 @@ export async function createPluginHost({
   const agentApi = agent || assistant?.agent || createAgentFacade({});
   /** 插件 id → 它的工具实现（name → 实现）。取过了就不重复问插件。 */
   const toolImplCache = new Map();
+  /**
+   * 全局快捷键的总管（插件的 `ctx.hotkey` 走它）。
+   *
+   * 键是**全局**的：插件被关掉时它占着的键要跟着注销，
+   * 否则插件消失了快捷键还灵着。
+   */
+  const hotkeys = createHotkeyManager();
+  /** 插件 id → 它的存盘（`ctx.store`）。 */
+  const stores = new Map();
+
+  /** 某个插件的存盘（第一次用时才造）。 */
+  function storeOf(id) {
+    const key = String(id || '');
+    if (!stores.has(key)) stores.set(key, createPluginStore(userDataDir, key));
+    return stores.get(key);
+  }
 
   /**
    * 某个插件的配置值：清单里的默认值 + 用户改过的值。
@@ -435,6 +453,47 @@ export async function createPluginHost({
       agent: agentApi,
       openSettings,
       /**
+       * 插件自己的存盘。
+       *
+       * 落在 userData 下（不在插件目录里——那多半没有写权限），
+       * 写盘是原子的，读坏了当空对象。
+       *
+       * 用它就不用每个插件各写一遍「原子写 + 坏值规整」。
+       */
+      store: storeOf(record.manifest.id),
+      /**
+       * 全局快捷键。
+       *
+       * 注册的键**记在这个插件名下**：插件被关掉时自动注销，
+       * 不用插件自己记得撤。
+       *
+       * 一次可以给一组（`[{accel, onTrigger}]`）：换键时先把旧的撤掉再注册新的，
+       * 同一个键注册两次会失败，这是稳妥的换法。
+       */
+      hotkey: {
+        register: (entries) => hotkeys.register(record.manifest.id, entries),
+        /** 注销这个插件的全部快捷键。 */
+        clear: () => hotkeys.clear(record.manifest.id),
+        /** 这个插件现在占着哪些键。 */
+        current: () => hotkeys.current(record.manifest.id),
+      },
+      /**
+       * 插件自己的窗口。
+       *
+       * `open()` 开的是**附加窗口**：插件目录里的页面原样加载（带插件的
+       * preload），插件自己画、自己管位置。录屏那种要同时开着捕获页、
+       * 遮罩、控制条的插件，用它就不用自己 `new BrowserWindow()`。
+       *
+       * 面板里「分离出去」的那个主窗口不在这里：那是宿主管的。
+       */
+      window: {
+        open: (spec) => windowOpener?.openExtra?.(record.manifest.id, spec) || { ok: false },
+        /** 关掉一个附加窗口（不给名字就关主窗口）。 */
+        close: (winId) => windowOpener?.close?.(record.manifest.id, winId) || { ok: false },
+        /** 这个插件现在开着哪些窗口。 */
+        list: () => windowOpener?.listWindows?.(record.manifest.id) || [],
+      },
+      /**
        * 把数据推给自己的界面（实时更新用）。
        *
        * **界面没开着时推了也没有地方去**——推不丢：
@@ -661,7 +720,11 @@ export async function createPluginHost({
       console.warn('[desk-pet] 插件启用状态保存失败：', err?.message);
     }
     // 关掉的插件，它的窗口也要跟着关：窗口还开着、插件却「不在」了。
-    if (!on) windowOpener?.close(id);
+    // 附加窗口一起关——它们跑的也是这个插件的代码。
+    if (!on) windowOpener?.closeAll?.(id);
+    // 它占着的全局快捷键也要跟着注销：插件都不在了，
+    // 快捷键还灵着就是「关了插件还能触发它」。
+    if (!on) hotkeys.clear(id);
     // 插件开关 → 它提供的工具也要跟着进出 agent 的工具表。
     await syncPluginTools();
     // 它的技能说明同样进出（提示词里不该留着读不到的技能）。
@@ -846,6 +909,8 @@ export async function createPluginHost({
    */
   function pageExists(record, page) {
     if (!record || !page) return false;
+    // 路径必须是插件目录里的相对路径：`../` 那种能跑到插件目录外面去。
+    if (!isSafeRelativePath(page)) return false;
     try {
       return statSync(join(record.dir, page)).isFile();
     } catch {
@@ -1258,6 +1323,18 @@ export async function createPluginHost({
      */
     pageUrl: (id) => pageUrlOf(id),
     /**
+     * 插件的公开根地址（`app://bundle/plugins/<id>`）。
+     *
+     * 附加窗口要用它拼页面地址：插件自己给的只是一个相对路径。
+     */
+    baseUrl: (id) => baseUrl(id),
+    /**
+     * 插件目录下的某个页面在不在（相对路径）。
+     *
+     * 路径不在插件目录里（`../`）的一律当作不存在。
+     */
+    pageExists: (id, page) => pageExists(records.get(id), page),
+    /**
      * 读插件的技能说明（skill.md）。
      *
      * 设置窗口要把它显示出来：模型读的是同一份文件，界面展示也该是同一份。
@@ -1274,7 +1351,11 @@ export async function createPluginHost({
      */
     visibilityChanged: () => {
       if (!debugModeOn()) {
-        for (const id of DEBUG_ONLY_PLUGIN_IDS) windowOpener?.close(id);
+        for (const id of DEBUG_ONLY_PLUGIN_IDS) {
+          windowOpener?.closeAll?.(id);
+          // 藏起来的插件不该还占着全局快捷键。
+          hotkeys.clear(id);
+        }
       }
       invalidatePageUrls();
       notifyChange();

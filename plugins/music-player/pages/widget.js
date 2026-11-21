@@ -3,17 +3,19 @@
  * 桌面小部件：挂在桌面上的迷你播放器。
  *
  * 小部件的页面是**原样加载**的（自带 preload，不走壳、不走 iframe），
- * 所以这里用的是裸 API：`window.plugin`。
+ * 所以通道就在自己身上——用 bindSurface 统一接。
  */
 import { formatTime } from '../lib/format.js';
 import { hydrateIcons, setIcon } from '/src/renderer/ui/icons.js';
 import { bindTheme } from '/src/renderer/ui/theme.js';
+import { bindSurface } from '/src/renderer/ui/pluginPage.js';
 
 // 页面里的占位图标换成真的 SVG（图标只有一份，见 src/shared/icons.js）。
 hydrateIcons();
 
 // 主题：跟着主进程推来的那一套变（小部件是独立窗口，得自己接）。
-bindTheme(window.plugin);
+const surface = bindSurface();
+bindTheme(surface);
 
 const $ = (id) => document.getElementById(id);
 
@@ -54,7 +56,7 @@ function applyState(next) {
 /** 送一个动作给主进程。 */
 async function act(actionId, payload) {
   try {
-    const res = await window.plugin.act(actionId, payload);
+    const res = await surface.act(actionId, payload);
     if (res?.state) applyState(res.state);
   } catch {
     /* 主进程没答：下一轮 tick 会把状态带过来。 */
@@ -75,13 +77,13 @@ el.bar.addEventListener('click', (event) => {
 
 el.expand.addEventListener('click', () => {
   // 变回独立窗口：切形态会重建窗口，这一页马上就死了。
-  window.plugin?.window?.setMode?.('window');
+  surface.window.setMode('window');
 });
 
 el.close.addEventListener('click', () => {
-  window.plugin?.window?.close?.();
+  surface.window.close();
 });
 
-window.plugin?.onTick?.(applyState);
-window.plugin?.onData?.(applyState);
-void window.plugin?.data?.().then(applyState);
+surface.onTick(applyState);
+surface.onData(applyState);
+void surface.data().then(applyState);

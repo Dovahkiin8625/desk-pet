@@ -63,7 +63,9 @@ export function createReplyBubble({ bubble, kind = MESSAGE_KIND.CHAT }) {
     cancel() {
       buffered = '';
       if (!streamId) return;
-      bubble.cancelStream();
+      // **只作废自己这条**：现在的流可能已经是别人的了
+      // （新一轮对话已经开了新流），一刀切会把别人的也掐掉。
+      bubble.cancelStream({ id: streamId });
       streamId = 0;
     },
 

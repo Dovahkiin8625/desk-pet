@@ -344,41 +344,41 @@ export function createSystemController({
     netDelta.dy += dy;
 
     const displays = getDisplays();
-    let applied;
+    let appliedPos;
     if (dock) {
       const wa = dockWorkArea();
-      applied = wa
+      appliedPos = wa
         ? clampDocked(desired.x, desired.y, w, h, wa, dock)
         : clampToDisplays(desired.x, desired.y, w, h, displays);
     } else {
-      applied = clampToDisplays(desired.x, desired.y, w, h, displays);
+      appliedPos = clampToDisplays(desired.x, desired.y, w, h, displays);
       if (getSettings().edgeSnap !== false) {
-        const wa = displayForPoint(applied.x, applied.y, displays)?.workArea;
+        const wa = displayForPoint(appliedPos.x, appliedPos.y, displays)?.workArea;
         if (wa) {
-          const snapped = snapToEdge(applied.x, applied.y, w, h, wa, { dx, dy });
+          const snapped = snapToEdge(appliedPos.x, appliedPos.y, w, h, wa, { dx, dy });
           if (snapped.side) {
             // 吸附只可能发生在**该轴未被夹紧**的时候（间隙在 (0, 阈值] 内，
             // 说明窗口还在工作区内），所以：
-            //   snapped[该轴] − applied[该轴] = 磁吸挪动的那一点点，
-            //   另一轴 snapped === applied，差值是 0，累加值原样保留。
+            //   snapped[该轴] − appliedPos[该轴] = 磁吸挪动的那一点点，
+            //   另一轴 snapped === appliedPos，差值是 0，累加值原样保留。
             //
             // 整体覆盖会把另一轴上尚未被夹紧的累加值一起扔掉——
             // 那会让桌宠在跨轴吸附时与光标脱开，
             // 而「被边缘吃掉的增量不能永久丢失」是拖拽的老不变量。
             desired = {
-              x: desired.x + (snapped.x - applied.x),
-              y: desired.y + (snapped.y - applied.y),
+              x: desired.x + (snapped.x - appliedPos.x),
+              y: desired.y + (snapped.y - appliedPos.y),
             };
           }
-          applied = { x: snapped.x, y: snapped.y };
+          appliedPos = { x: snapped.x, y: snapped.y };
         }
       }
     }
     // 本体的位置 → 窗口左上角。
-    const winPos = windowRectForVisible(applied, visibleRect);
+    const winPos = windowRectForVisible(appliedPos, visibleRect);
     setWindowPosition(win, winPos.x, winPos.y);
-    persistPosition(applied, w, h);
-    return applied;
+    persistPosition(appliedPos, w, h);
+    return appliedPos;
   }
 
   /**

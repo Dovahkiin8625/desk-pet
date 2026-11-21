@@ -218,7 +218,7 @@ export function buildAgentSystemPrompt({
  */
 function taskStatesSection(states) {
   const list = (Array.isArray(states) ? states.filter(Boolean) : []).filter((t) =>
-    [TASK_STATUS.RUNNING, TASK_STATUS.QUEUED, TASK_STATUS.WAITING_APPROVAL].includes(t.status),
+    [TASK_STATUS.RUNNING, TASK_STATUS.QUEUED, TASK_STATUS.WAITING_APPROVAL, TASK_STATUS.WAITING_ANSWER].includes(t.status),
   );
   const head = '你手头在做的事：';
   if (!list.length) return `${head}\n- 现在没有别的事在忙。`;

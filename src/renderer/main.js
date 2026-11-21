@@ -37,7 +37,7 @@ import {
   setMusicPlaying,
 } from './pet/audio.js';
 import { attachLipSync } from './pet/lipSync.js';
-import { SCALE_RANGE, SCALE_STEP } from '../shared/viewport.js';
+import { SCALE_STEP, clampScale, stepScale } from '../shared/viewport.js';
 import { DEFAULT_VOLUME } from '../shared/volume.js';
 import { decideTapVoice, TAP_VOICE_COOLDOWN_MS } from '../shared/tapVoice.js';
 import { motionListForMenu } from '../shared/motions.js';
@@ -214,6 +214,8 @@ let lastDecayAt = Date.now();
 
 // 拖拽摇摆的 ticker 回调（null 表示当前没有在摇摆）。
 let dragWobble = null;
+/** 摇摆回调挂在哪块舞台上（摘的时候要摘对地方）。 */
+let dragWobbleStage = null;
 
 // 口型驱动的句柄（null 表示当前模型没有口型参数）。
 let lipSync = null;
@@ -395,6 +397,15 @@ function showStage(target) {
   const spineCanvas = spineStage?.canvas;
   if (live2dCanvas) live2dCanvas.style.display = target === spineStage ? 'none' : 'block';
   if (spineCanvas) spineCanvas.style.display = target === spineStage ? 'block' : 'none';
+  // 轮廓的定时刷新只跑**可见**的那块：
+  // 另一块还在离屏渲染 + 整块读像素（getImageData），纯浪费。
+  if (target === spineStage) {
+    silhouette?.stopAutoRefresh();
+    spineSilhouette?.startAutoRefresh();
+  } else {
+    spineSilhouette?.stopAutoRefresh();
+    silhouette?.startAutoRefresh();
+  }
 }
 
 /**
@@ -581,13 +592,18 @@ function startDragWobble() {
   };
   target.app.ticker.add(tick);
   dragWobble = tick;
+  // 摇摆挂在**开始拖拽时的那块舞台**上。拖拽途中换了形象，
+  // 停止时再按「当前舞台」去摘就摘不掉了——那个回调会一直写着
+  // 新形象的 rotation，模型被永久钉在摇摆上。
+  dragWobbleStage = target;
 }
 
 /** 停止摇摆并把模型摆正。 */
 function stopDragWobble() {
   if (!dragWobble) return;
-  activeStage()?.app?.ticker?.remove(dragWobble);
+  dragWobbleStage?.app?.ticker?.remove(dragWobble);
   dragWobble = null;
+  dragWobbleStage = null;
   if (currentModel && !currentModel.destroyed) currentModel.rotation = 0;
 }
 
@@ -599,15 +615,9 @@ function stopDragWobble() {
  * 「模型永远在画布里」因此是构造上的保证——放多大都不会被切掉上半身。
  */
 function setUserScale(next) {
-  // 对齐到设置窗口滑块的刻度（0.05）：滚轮按比例换算出来的值常常是 1.36 这种，
-  // 落盘后设置窗口的滑块会把它吸附到最近的刻度，滑块与显示的数字就对不上了。
-  const stepped = Math.round(next / SCALE_STEP) * SCALE_STEP;
-  // 再抹掉浮点误差：0.05 * 27 在 IEEE754 下是 1.3500000000000001，
-  // 这种值会原样落进 settings.json。
-  const clamped = Math.min(
-    SCALE_RANGE.max,
-    Math.max(SCALE_RANGE.min, Math.round(stepped * 1000) / 1000),
-  );
+  // 对齐到刻度再夹进区间：两份规则都在 shared/viewport.js 里，
+  // 渲染层与设置窗口共用——漂移的后果是「滚到底了却不再变」。
+  const clamped = clampScale(stepScale(next));
   if (clamped === userScale) return;
   userScale = clamped;
   window.__pet.scale = clamped;
