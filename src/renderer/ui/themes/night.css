@@ -1,0 +1,42 @@
+/*
+ * 主题：夜航
+ *
+ * 深靛底 + 铜蓝强调色。偏暗的一套，深色一侧压得更低，
+ * 夜里开着不刺眼。
+ */
+
+:root[data-theme='night'] {
+  /* 底与面 */
+  --dp-bg: light-dark(#eef0f5, #0f1116);
+  --dp-surface: light-dark(#e6e9f0, #161920);
+  --dp-surface-2: light-dark(#dde1ea, #1c202a);
+  --dp-surface-hover: light-dark(#d7dce7, #232836);
+  --dp-surface-active: light-dark(#e0e5ef, #2b3140);
+  --dp-surface-sunken: light-dark(#e2e6ee, #0a0c10);
+  --dp-border: light-dark(#b6bdcc, #2e3444);
+  --dp-border-soft: light-dark(#d9dee8, #232838);
+  --dp-border-strong: light-dark(#b6bdcc, #3c4457);
+  --dp-input-bg: light-dark(#eef0f5, #161920);
+
+  /* 字 */
+  --dp-text: light-dark(#22242c, #dfe3ec);
+  --dp-text-soft: light-dark(#6f7484, #9aa1b2);
+  --dp-text-faint: light-dark(#9298a8, #767d8d);
+
+  /* 强调 */
+  --dp-accent: light-dark(#7e8fb3, #5a6b8c);
+  --dp-accent-strong: light-dark(#5a6b8c, #7183a6);
+  --dp-accent-soft: light-dark(#e0e5f0, #232a3a);
+  --dp-accent-ink: light-dark(#1d2130, #e9edf6);
+
+  /* 状态 */
+  --dp-ok: light-dark(#4b7359, #82ac88);
+  --dp-danger: light-dark(#bd5245, #d98576);
+  --dp-danger-bg: light-dark(#f4e5e1, #341f1c);
+  --dp-danger-border: light-dark(#d6aca1, #52322c);
+
+  /* 影 */
+  --dp-shadow: light-dark(rgba(26, 30, 44, 0.18), rgba(0, 0, 0, 0.55));
+  --dp-shadow-strong: light-dark(rgba(26, 30, 44, 0.28), rgba(0, 0, 0, 0.7));
+  --dp-scrim: light-dark(rgba(26, 30, 44, 0.28), rgba(4, 5, 8, 0.62));
+}

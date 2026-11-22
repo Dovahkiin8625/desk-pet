@@ -11,11 +11,23 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { THEME_UNLOCKS } from '../shared/growth.js';
+
 /** 主题目录（相对项目根）。 */
 export const THEMES_DIR = path.join('src', 'renderer', 'ui', 'themes');
 
 /** 拼出来的那张样式表在 app:// 下的路径。 */
 export const THEMES_STYLESHEET_PATH = '/__dp-themes.css';
+
+/**
+ * 主题的解锁等级。
+ *
+ * 解锁表里没有的主题（以后新加的）算 1 —— 不锁它。
+ */
+export function themeUnlockLevel(themeId) {
+  const level = THEME_UNLOCKS[themeId];
+  return typeof level === 'number' ? level : 1;
+}
 
 /** 文件头里的「主题：名字」。 */
 function labelOf(css) {
@@ -27,7 +39,7 @@ function labelOf(css) {
  * 读出全部主题。
  *
  * @param {string} rootDir 项目根目录
- * @returns {Promise<Array<{id: string, label: string, css: string}>>}
+ * @returns {Promise<Array<{id: string, label: string, css: string, unlockLevel: number}>>}
  */
 export async function readThemes(rootDir) {
   const dir = path.join(rootDir, THEMES_DIR);
@@ -36,14 +48,24 @@ export async function readThemes(rootDir) {
   for (const file of files.filter((f) => f.endsWith('.css')).sort()) {
     const css = await readFile(path.join(dir, file), 'utf8');
     const id = path.basename(file, '.css');
-    themes.push({ id, label: labelOf(css) || id, css });
+    themes.push({ id, label: labelOf(css) || id, css, unlockLevel: themeUnlockLevel(id) });
   }
   return themes;
 }
 
-/** 主题清单（给设置页的下拉框用）。 */
-export async function listThemes(rootDir) {
-  return (await readThemes(rootDir)).map(({ id, label }) => ({ id, label }));
+/**
+ * 主题清单（给设置页的下拉框用）。
+ *
+ * `opts.unlocked` 回答「这个主题现在解锁了没」；不给就当全解锁。
+ */
+export async function listThemes(rootDir, opts = {}) {
+  const list = await readThemes(rootDir);
+  return list.map(({ id, label, unlockLevel }) => ({
+    id,
+    label,
+    unlockLevel,
+    unlocked: typeof opts.unlocked === 'function' ? opts.unlocked(id) !== false : true,
+  }));
 }
 
 /**

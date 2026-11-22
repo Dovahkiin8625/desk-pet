@@ -1,0 +1,41 @@
+/*
+ * 主题：苔痕
+ *
+ * 灰绿底 + 橄榄强调色。旧墙上没擦掉的苔，安静而有年份。
+ */
+
+:root[data-theme='moss'] {
+  /* 底与面 */
+  --dp-bg: light-dark(#f4f7f2, #191c18);
+  --dp-surface: light-dark(#ecf1e9, #1f231e);
+  --dp-surface-2: light-dark(#e5ebe1, #262b24);
+  --dp-surface-hover: light-dark(#e0e7dc, #2e342b);
+  --dp-surface-active: light-dark(#e7eee2, #363d33);
+  --dp-surface-sunken: light-dark(#dfe6d9, #141713);
+  --dp-border: light-dark(#c2ccb8, #3c4438);
+  --dp-border-soft: light-dark(#e1e8dc, #2d332a);
+  --dp-border-strong: light-dark(#c2ccb8, #4a5344);
+  --dp-input-bg: light-dark(#f4f7f2, #1f231e);
+
+  /* 字 */
+  --dp-text: light-dark(#272d25, #e4e9df);
+  --dp-text-soft: light-dark(#77816f, #a4ae9a);
+  --dp-text-faint: light-dark(#98a190, #7f8977);
+
+  /* 强调 */
+  --dp-accent: light-dark(#9cb493, #78916f);
+  --dp-accent-strong: light-dark(#7d9a72, #8fa783);
+  --dp-accent-soft: light-dark(#e4ecdf, #2f3a2b);
+  --dp-accent-ink: light-dark(#26301f, #edf2e9);
+
+  /* 状态 */
+  --dp-ok: light-dark(#4f7a4f, #90bd88);
+  --dp-danger: light-dark(#bf5a48, #dd8b79);
+  --dp-danger-bg: light-dark(#f5e7e1, #382521);
+  --dp-danger-border: light-dark(#d8b3a7, #593730);
+
+  /* 影 */
+  --dp-shadow: light-dark(rgba(34, 44, 30, 0.16), rgba(0, 0, 0, 0.45));
+  --dp-shadow-strong: light-dark(rgba(34, 44, 30, 0.26), rgba(0, 0, 0, 0.6));
+  --dp-scrim: light-dark(rgba(34, 44, 30, 0.26), rgba(6, 8, 6, 0.55));
+}

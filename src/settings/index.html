@@ -675,6 +675,19 @@
             </div>
             <p class="hint">整个应用一起换：面板、插件窗口和气泡。</p>
           </div>
+
+          <div class="group">
+            <h2 class="group-title">成长</h2>
+            <div class="switch-grid">
+              <div class="toggle solo">
+                <input type="checkbox" id="growthEnabled">
+                <label for="growthEnabled"><span class="t-label">启用成长系统</span></label>
+              </div>
+            </div>
+            <p class="hint">开着的时候，{name} 会因为被陪伴而长大：挂机攒经验、每天签到、
+              被考问答对。等级到了会解锁新的动作和主题。关掉只是暂停，
+              已经有的等级、徽章和动作都留着。</p>
+          </div>
         </section>
 
         <section class="panel" id="panel-voice" role="tabpanel" aria-labelledby="tab-voice" hidden>
@@ -874,7 +887,7 @@
           <div class="subpanel" id="chat-sub-persona" role="tabpanel" aria-labelledby="chat-tab-persona" hidden>
             <div class="field">
               <label for="llmPersonaName">名字</label>
-              <div class="control"><input type="text" id="llmPersonaName" placeholder="小桌"></div>
+              <div class="control"><input type="text" id="llmPersonaName" placeholder="Miya"></div>
             </div>
             <div class="field stack">
               <label for="llmPersonaStyle">性格</label>

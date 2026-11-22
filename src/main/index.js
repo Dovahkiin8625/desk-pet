@@ -1210,6 +1210,16 @@ function broadcastUnlockedActions() {
   win.webContents.send('pet:growthActions', growth?.unlockedActionIds() || []);
 }
 
+/** 把成长数据推给设置页与成长页。 */
+function broadcastGrowth() {
+  const view = growth?.view();
+  if (!view) return;
+  const targets = [settingsWin].filter(Boolean);
+  for (const w of targets) {
+    if (!w.isDestroyed()) w.webContents.send('pet:growthData', view);
+  }
+}
+
 /**
  * 托盘菜单与右键菜单共用的动作表。
  *
@@ -1322,7 +1332,11 @@ app.whenReady().then(async () => {
     getTheme: () => themeState(),
     // 主题清单：启动时读的那一份。新加的主题文件要重启才认——
     // 样式表是页面加载时一起拉下来的，列出来了却没样式比不列更糟。
-    listThemes: () => themes,
+    listThemes: () =>
+      themes.map((t) => ({
+        ...t,
+        unlocked: growth ? growth.isThemeUnlocked(t.id) : true,
+      })),
     saveSettings: (patch) => {
       const next = persist(patch);
       // 缩放/透明度改完必须立刻广播给宠物窗口，
@@ -1596,6 +1610,7 @@ app.whenReady().then(async () => {
     userDataDir: app.getPath('userData'),
     isEnabled: () => settings?.growthEnabled !== false,
     getClips: () => petClips,
+    onChange: () => broadcastGrowth(),
     onUnlock: () => {
       // 升级后菜单里要多出新动作：托盘菜单是启动时建的，得重建。
       refreshTrayMenu();

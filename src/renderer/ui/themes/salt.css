@@ -1,0 +1,41 @@
+/*
+ * 主题：海盐
+ *
+ * 灰蓝底 + 雾青强调色。像海风带着盐味吹过窗台，冷而干净。
+ */
+
+:root[data-theme='salt'] {
+  /* 底与面 */
+  --dp-bg: light-dark(#f7f9fb, #161a1e);
+  --dp-surface: light-dark(#eef2f5, #1d2226);
+  --dp-surface-2: light-dark(#e7ecef, #242a2f);
+  --dp-surface-hover: light-dark(#e2e8ec, #2b3238);
+  --dp-surface-active: light-dark(#e9eff3, #333b42);
+  --dp-surface-sunken: light-dark(#e3e9ed, #12161a);
+  --dp-border: light-dark(#c2ccd3, #3a4249);
+  --dp-border-soft: light-dark(#e4eaee, #2c3339);
+  --dp-border-strong: light-dark(#c2ccd3, #47525a);
+  --dp-input-bg: light-dark(#f7f9fb, #1d2226);
+
+  /* 字 */
+  --dp-text: light-dark(#262c31, #e3e9ec);
+  --dp-text-soft: light-dark(#77848c, #a2aeb5);
+  --dp-text-faint: light-dark(#9aa6ad, #7c888f);
+
+  /* 强调 */
+  --dp-accent: light-dark(#8fadb9, #6f8d99);
+  --dp-accent-strong: light-dark(#6f93a8, #83a3b0);
+  --dp-accent-soft: light-dark(#e2edf1, #2b3941);
+  --dp-accent-ink: light-dark(#203038, #eef4f6);
+
+  /* 状态 */
+  --dp-ok: light-dark(#4f7a68, #8bbfa9);
+  --dp-danger: light-dark(#c05a4c, #dd9184);
+  --dp-danger-bg: light-dark(#f6e8e4, #392623);
+  --dp-danger-border: light-dark(#dcb6ad, #5a3730);
+
+  /* 影 */
+  --dp-shadow: light-dark(rgba(30, 42, 50, 0.16), rgba(0, 0, 0, 0.45));
+  --dp-shadow-strong: light-dark(rgba(30, 42, 50, 0.26), rgba(0, 0, 0, 0.6));
+  --dp-scrim: light-dark(rgba(30, 42, 50, 0.26), rgba(6, 8, 10, 0.55));
+}

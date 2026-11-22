@@ -84,6 +84,10 @@ contextBridge.exposeInMainWorld('pet', {
   onGrowthActions: (cb) => {
     ipcRenderer.on('pet:growthActions', (_e, ids) => cb(Array.isArray(ids) ? ids : null));
   },
+  // 成长数据变了：设置页要刷新主题下拉，成长页要重画。
+  onGrowthData: (cb) => {
+    ipcRenderer.on('pet:growthData', (_e, view) => cb(view));
+  },
   // 右键菜单点了「动作」里的某一项：主进程推过来，渲染层播放。
   onPlayMotion: (cb) => {
     ipcRenderer.on('pet:playMotion', (_e, payload) => cb(payload?.group, payload?.index));

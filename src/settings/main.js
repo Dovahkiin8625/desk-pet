@@ -36,13 +36,15 @@ const status = document.getElementById('status');
 // 外观
 const themeSelect = document.getElementById('themeSelect');
 const modeRadios = Array.from(document.querySelectorAll('input[name="mode"]'));
+// 成长系统的开关：关掉只是暂停，不收回已有的等级与解锁。
+const growthEnabledBox = document.getElementById('growthEnabled');
 
 // 页面里的占位图标换成真的 SVG（图标只有一份，见 src/shared/icons.js）。
 hydrateIcons();
 
 // 主题：跟着主进程推来的那一套变（用户在别处换了主题，这边也换）。
 bindTheme(window.pet);
-// 静态文案里的「{name}」与「桌宠」统统换成人设名（默认「小桌」）。
+// 静态文案里的「{name}」统统换成人设名（默认「Miya」）。
 initPersonaName();
 
 // 桌面助理
@@ -72,7 +74,7 @@ const saveKeyBtn = document.getElementById('saveKey');
 const clearKeyBtn = document.getElementById('clearKey');
 const keyStatus = document.getElementById('keyStatus');
 
-// 点桌宠时说的话
+// 点 Miya 时说的话
 const tapTalkEnabledBox = document.getElementById('tapTalkEnabled');
 const tapTalkModelSoundBox = document.getElementById('tapTalkModelSound');
 const tapTalkLinesInput = document.getElementById('tapTalkLines');
@@ -171,10 +173,10 @@ const HOTKEY_FIELDS = {
     button: document.getElementById('recordHotkey'),
     hint: document.getElementById('hotkeyHint'),
     setLabel: '重新录制',
-    // 「呼出/隐藏桌宠」永远有值（默认 Control+Shift+D），
+    // 「呼出/隐藏 Miya」永远有值（默认 Control+Shift+D），
     // 所以未设置时也写着「重新录制」——按钮文案不会在加载时闪一下。
     unsetLabel: '重新录制',
-    emptyHint: '呼出 / 隐藏桌宠。被别的程序占用时这里会写明。',
+    emptyHint: '呼出 / 隐藏{name}。被别的程序占用时这里会写明。',
   },
   panelHotkey: {
     input: document.getElementById('panelHotkeyValue'),
@@ -307,7 +309,7 @@ function activateSection(key, { focus = false } = {}) {
   }
   pane.scrollTop = 0;
   if (focus) navTabs.get(key).focus();
-  // 事实列表会过期：在插件面板里聊一句，桌宠就可能多记住一条。
+  // 事实列表会过期：在插件面板里聊一句，Miya 就可能多记住一条。
   if (key === 'memory') void refreshFacts();
   // 插件清单也会过期：用户可能刚装了插件，或者在别处关了哪个。
   if (key === 'plugins') void refreshPlugins();
@@ -421,7 +423,7 @@ function setSummary(key, text) {
  * 控件才是唯一的事实来源，存第二份必然会漂。
  */
 function refreshNavSummaries() {
-  // 外观：桌宠现在跑的是谁——切换失败时它与下拉框选中的不是同一个。
+  // 外观：Miya 现在跑的是谁——切换失败时它与下拉框选中的不是同一个。
   const modelName = modelOptionLabel(onScreenModelId) || modelSelect.selectedOptions?.[0]?.textContent?.trim();
   setSummary('appearance', modelName || '—');
 
@@ -499,19 +501,30 @@ function setMode(mode) {
   modeSent = value;
 }
 
-/** 下拉框按主题清单填。 */
+/** 下拉框按主题清单填。未解锁的显示出来但不能选。 */
 function fillThemeSelect() {
   themeSelect.textContent = '';
   for (const t of themeList) {
     const opt = document.createElement('option');
     opt.value = t.id;
-    opt.textContent = t.label;
+    opt.textContent = t.unlocked === false ? `${t.label}（Lv.${t.unlockLevel} 解锁）` : t.label;
+    opt.disabled = t.unlocked === false;
     themeSelect.appendChild(opt);
   }
 }
 
-themeSelect.addEventListener('change', async () => {
-  const value = themeSelect.value;
+/** 重新拉主题清单并重填下拉框（等级到了会有新主题解锁）。 */
+async function refreshThemeList() {
+  themeList = (await window.pet.themes?.()) || [];
+  fillThemeSelect();
+}
+
+// 成长数据变了：等级到了会有新主题解锁，下拉框要跟着更新。
+window.pet.onGrowthData?.(() => {
+  void refreshThemeList();
+});
+
+themeSelect.addEventListener('change', async () => {  const value = themeSelect.value;
   themeSent = value;
   refreshNavSummaries();
   try {
@@ -548,7 +561,7 @@ let pending = null;
 // 就退回到列表第一项——那正是渲染层 loadManifest 的回退规则，
 // 两边不一致的话，设置窗口显示的形象会和桌面上显示的对不上。
 //
-// 下拉框选中的**不一定是屏幕上那个**：切换失败时桌宠仍然跑着上一个
+// 下拉框选中的**不一定是屏幕上那个**：切换失败时 Miya 仍然跑着上一个
 // 能用的形象，但下拉框必须停在用户选的那个（加载失败的形象）——
 // 「删除」按钮删的是下拉框选中的形象，拨回去它就永远选不中、也就永远删不掉。
 function setModel(id) {
@@ -578,7 +591,7 @@ function modelOptionLabel(id) {
 /**
  * 记下一个加载失败的形象：在列表里标出来。
  *
- * 不标出来的话，下拉框停在一个跑不起来的形象上、桌宠却还是老样子——
+ * 不标出来的话，下拉框停在一个跑不起来的形象上、Miya 却还是老样子——
  * 用户会以为界面坏了，而不是「这个形象加载失败」。
  */
 function markFailedModel(id) {
@@ -612,7 +625,7 @@ let knownModels = [];
  * 预制的只是从形象列表里移除（模型文件仍在程序目录中）。
  * 确认框（主进程弹的原生框）会把区别说清楚。
  *
- * 列表里只剩一个形象时不能删：一个都没有的话桌宠窗口里什么也画不出来。
+ * 列表里只剩一个形象时不能删：一个都没有的话 Miya 窗口里什么也画不出来。
  */
 function updateDeleteEnabled() {
   const id = modelSelect.value;
@@ -641,7 +654,7 @@ async function refreshModelOptions(preferredId) {
   try {
     models = (await window.pet.listModels()) || [];
   } catch (err) {
-    console.warn('[desk-pet] 形象列表刷新失败：', err?.message);
+    console.warn('[miya] 形象列表刷新失败：', err?.message);
     // 拉不到就别动下拉框：清空之后填不上，比继续显示旧列表糟得多。
     return;
   }
@@ -721,7 +734,7 @@ function fillAckOptions() {
 fillAckOptions();
 
 /**
- * 填「桌宠能做什么」的下拉框。
+ * 填「Miya 能做什么」的下拉框。
  *
  * 选项按 shared/assistant.js 的 DISPATCH_MODES 填，不在这里写死：
  * 写死一份的话，加了第三个模式，设置页上还是那两个。
@@ -743,7 +756,7 @@ fillDispatchOptions();
 /** 把当前派单模式的说明写在下面——用户切过去时得当场看见差别。 */
 function updateDispatchHint() {
   const info = dispatchModeInfo(llmDispatchSelect.value);
-  llmDispatchHint.textContent = info.hint || `桌宠能做什么：${info.label}`;
+  llmDispatchHint.textContent = info.hint || `{name} 能做什么：${info.label}`;
 }
 
 /**
@@ -1166,7 +1179,7 @@ function applyAssistantState(state) {
   speedInput.value = String(state.tts?.speed ?? 1);
   speedVal.textContent = Number(state.tts?.speed ?? 1).toFixed(2);
   setRangeFill(speedInput);
-  // 点桌宠时说的话。
+  // 点 Miya 时说的话。
   tapTalkEnabledBox.checked = Boolean(state.tapTalk?.enabled);
   tapTalkModelSoundBox.checked = Boolean(state.tapTalk?.modelSound);
   tapTalkLinesInput.value = (state.tapTalk?.lines || []).join('\n');
@@ -1222,7 +1235,7 @@ function applyAssistantState(state) {
   ensureAckOption(ackValue);
   llmAckDelaySelect.value = ackValue;
 
-  // 「它记住的事」：用户有权知道桌宠记住了什么。
+  // 「它记住的事」：用户有权知道 Miya 记住了什么。
   renderFacts(state.chat?.facts || []);
 }
 
@@ -1372,7 +1385,7 @@ voiceInput.addEventListener('change', () => {
   persistAssistantPrefs();
 });
 
-// —— 点桌宠时说的话 ——
+// —— 点 Miya 时说的话 ——
 for (const box of [tapTalkEnabledBox, tapTalkModelSoundBox]) {
   box.addEventListener('change', () => {
     persistAssistantPrefs();
@@ -1515,7 +1528,7 @@ toolBatchEnable.addEventListener('click', () => {
   if (n) show(`已开启 ${n} 个工具`);
 });
 
-// 批量关闭：关掉的工具桌宠看不见，也不会去调。
+// 批量关闭：关掉的工具 Miya 看不见，也不会去调。
 toolBatchDisable.addEventListener('click', () => {
   const n = applyToolBatch('enabled', false);
   if (n) show(`已关闭 ${n} 个工具`);
@@ -1547,7 +1560,7 @@ document.addEventListener('keydown', (e) => {
   else if (!toolDrawer.hidden) closeToolDrawer();
 });
 
-// 抽屉里的「启用」：关掉的工具桌宠看不见，也不会去调。
+// 抽屉里的「启用」：关掉的工具 Miya 看不见，也不会去调。
 toolDrawerEnabled.addEventListener('change', () => {
   const name = toolDrawer.dataset.toolName;
   if (!name) return;
@@ -1846,7 +1859,7 @@ async function refreshPlugins() {
   try {
     list = (await window.pet.listPlugins?.()) || [];
   } catch (err) {
-    console.warn('[desk-pet] 插件清单拉取失败：', err?.message);
+    console.warn('[miya] 插件清单拉取失败：', err?.message);
     return;
   }
   // 插件名用来给「工具」页分组取标题。
@@ -1866,7 +1879,7 @@ async function refreshAgentTools() {
   try {
     agentToolList = ((await window.pet.listAgentTools?.()) || []).filter((t) => t?.name);
   } catch (err) {
-    console.warn('[desk-pet] 工具清单拉取失败：', err?.message);
+    console.warn('[miya] 工具清单拉取失败：', err?.message);
     return;
   }
   renderTools();
@@ -2315,6 +2328,14 @@ for (const [box, key] of SYSTEM_TOGGLES) {
   });
 }
 
+growthEnabledBox?.addEventListener('change', async () => {
+  try {
+    await window.pet.saveSettings({ growthEnabled: growthEnabledBox.checked });
+  } catch (err) {
+    show(`保存失败：${err?.message || err}`, 'error');
+  }
+});
+
 async function init() {
   // 先挂监听再取数据：设置可能在读取期间就变了，漏掉的那次广播
   // 会让界面停在旧值上。
@@ -2335,6 +2356,9 @@ async function init() {
     if (typeof s.theme === 'string' && s.theme !== themeSent) setTheme(s.theme);
     if (typeof s.mode === 'string' && s.mode !== modeSent) setMode(s.mode);
     if (typeof s.debugMode === 'boolean' && debugModeBox) debugModeBox.checked = s.debugMode;
+    if (typeof s.growthEnabled === 'boolean' && growthEnabledBox) {
+      growthEnabledBox.checked = s.growthEnabled;
+    }
     // 系统状态可能变了（比如开机自启写注册表失败、开关被回退）：
     // 广播里带的是**设置**，不是系统状态——重新拉一次才能拿到 lastError。
     //
@@ -2432,6 +2456,7 @@ async function init() {
   updateScale(latest.scale);
   updateOpacity(latest.opacity);
   if (debugModeBox) debugModeBox.checked = Boolean(latest.debugMode);
+  if (growthEnabledBox) growthEnabledBox.checked = latest.growthEnabled !== false;
   // 主题清单要先到，下拉框才知道有哪些可选。
   themeList = (await window.pet.themes?.()) || [];
   fillThemeSelect();
@@ -2483,7 +2508,7 @@ modelSelect.addEventListener('change', async () => {
     // 拨回去的代价是致命的：这个形象加载失败（模型文件坏了、格式不对），
     // 用户想删掉它，可它一旦被拨走就再也选不中——「删除」按钮删的是
     // 下拉框选中的形象，于是它永远删不掉。
-    // 桌宠仍然跑着上一个能用的形象，这一点由摘要和状态栏说清楚。
+    // Miya 仍然跑着上一个能用的形象，这一点由摘要和状态栏说清楚。
     if (result?.modelId) onScreenModelId = result.modelId;
     markFailedModel(requested);
     // 主进程回滚时会广播一次设置，而广播与这次 IPC 的回执谁先到**不保证**：
@@ -2493,7 +2518,7 @@ modelSelect.addEventListener('change', async () => {
     const onScreen = modelOptionLabel(onScreenModelId);
     show(
       `切换失败：${result?.error || '模型加载失败'}` +
-        (onScreen ? `——桌宠仍是「${onScreen}」` : ''),
+        (onScreen ? `——{name} 仍是「${onScreen}」` : ''),
       'error'
     );
     return;
@@ -2630,7 +2655,7 @@ deleteModelBtn.addEventListener('click', async () => {
 
 // 主进程导入/删除之后会通知：设置窗口据此刷新下拉框。
 // 少了这一步，新导入的形象不会出现在列表里——
-// 而主进程已经切过去了，用户看到的是「桌宠换了，列表里没有它」。
+// 而主进程已经切过去了，用户看到的是「Miya 换了，列表里没有它」。
 //
 // 通知里带着「刷新后该选哪个」：刷新是异步的，而设置广播可能先到
 // 也可能后到，把该选哪个一并告诉它，两条消息到达的先后就无所谓了。
@@ -2671,7 +2696,7 @@ opacityInput.addEventListener('input', async () => {
  * 总音量滑块。
  *
  * 存在 assistant.json 的 `sound.volume` 里，不在 settings.json——
- * 它是**助理**的偏好（提示音与桌宠说话共用一个值）。
+ * 它是**助理**的偏好（提示音与 Miya 说话共用一个值）。
  * 补丁只送 `{sound:{volume}}` 一层：mergePatch 会把 sound 里的字段
  * 深一层合并，所以 `sound.enabled` 不会被这行抹掉。
  */
