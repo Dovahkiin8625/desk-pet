@@ -41,3 +41,26 @@ test('收藏：主题带上解锁等级与状态', async () => {
   assert.equal(out[1].unlockLevel, 5);
   assert.equal(out[1].label, '青岚');
 });
+
+const MOTIONS = [
+  { group: 'idle', category: '待机', motions: [{ index: 0, label: '呼吸' }] },
+  { group: 'heart', category: '害羞', motions: [{ index: 1, label: '心动' }] },
+];
+
+test('播放门禁：清单里的动作放行', async () => {
+  const { canPlayMotion } = await import('../../src/main/growth.js');
+  assert.equal(canPlayMotion(MOTIONS, 'idle', 0, () => true), true);
+});
+
+test('播放门禁：没解锁的不放行', async () => {
+  const { canPlayMotion } = await import('../../src/main/growth.js');
+  assert.equal(canPlayMotion(MOTIONS, 'heart', 1, (g) => g !== 'heart'), false);
+});
+
+test('播放门禁：清单里没有的组与越界的序号都不放行', async () => {
+  const { canPlayMotion } = await import('../../src/main/growth.js');
+  assert.equal(canPlayMotion(MOTIONS, 'evil', 0, () => true), false);
+  assert.equal(canPlayMotion(MOTIONS, 'idle', 99, () => true), false);
+  assert.equal(canPlayMotion(MOTIONS, 'idle', 'x', () => true), false);
+  assert.equal(canPlayMotion(MOTIONS, '', 0, () => true), false);
+});

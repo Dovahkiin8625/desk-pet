@@ -31,6 +31,16 @@ const panels = {
 /** 最近一次数据里的成就，按 id 查。 */
 const achievementById = new Map();
 
+/**
+ * 各块的「内容签名」。
+ *
+ * 内容没变就不重建 DOM：成长心跳每分钟推一次数据，
+ * 重建会把键盘焦点、悬停态与头图徽章条的横向滚动位置全弄丢。
+ */
+let stripSig = '';
+let badgesSig = '';
+let collectionSig = '';
+
 function switchTab(name) {
   if (!panels[name]) return;
   for (const btn of tabsEl.querySelectorAll('.tab')) {
@@ -57,35 +67,80 @@ function formatDuration(ms) {
   return `${minutes} 分钟`;
 }
 
-/** 成就进度里的时长类数值，按目标单位换算成好读的。 */
-function formatMetric(value, goal) {
-  const v = Math.max(0, Number(value) || 0);
-  if (goal >= 86400000) return `${(v / 86400000).toFixed(1)} 天`;
-  if (goal >= 3600000) return `${(v / 3600000).toFixed(1)} 小时`;
-  if (goal >= 60000) return `${Math.floor(v / 60000)} 分钟`;
-  return `${Math.round(v)}`;
+/** 进度数值的单位：时长类的按目标换算，其余按分组给个量词。 */
+function unitOf(a) {
+  if (a.group === '签到') return '天';
+  if (a.group === '答题') return '题';
+  if (a.group === '等级') return '级';
+  if (a.group === '收集') return '个';
+  return '';
 }
 
-/** 一枚徽章的图（图片缺失时给一个占位圆，不画裂图）。 */
-function badgeImg(id, className) {
+/** 一枚徽章的进度文案。 */
+function progressText(a) {
+  if (a.unlocked) return '已解锁';
+  const p = Number(a.progress) || 0;
+  const g = Number(a.goal) || 0;
+  if (g === 80) return `正确率 ${Math.round(p)}%，目标 ${g}%`;
+  if (g >= 86400000) return `${(p / 86400000).toFixed(1)} 天 / ${(g / 86400000).toFixed(1)} 天`;
+  if (g >= 3600000) return `${(p / 3600000).toFixed(1)} 小时 / ${(g / 3600000).toFixed(1)} 小时`;
+  if (g >= 60000) return `${Math.floor(p / 60000)} 分钟 / ${Math.floor(g / 60000)} 分钟`;
+  const unit = unitOf(a);
+  return unit ? `${p} ${unit} / ${g} ${unit}` : `${p} / ${g}`;
+}
+
+/**
+ * 一枚徽章的格子。
+ *
+ * 素材缺失时留一个占位圆，不画裂图——用户该看到「没画出来」，
+ * 而不是一堆碎图标。
+ */
+function badgeCell(a) {
+  const cell = document.createElement('div');
+  cell.className = a.unlocked ? 'badge' : 'badge locked';
+  cell.dataset.badge = a.id;
+  cell.title = a.unlocked ? a.name : `${a.name} · ${a.hint}`;
+  const src = BADGE_IMG[a.id];
+  if (!src) {
+    cell.classList.add('missing');
+    console.warn('[miya] 没有这枚徽章的素材：', a.id);
+    return cell;
+  }
   const img = document.createElement('img');
-  img.src = BADGE_IMG[id] || '';
+  img.src = src;
   img.alt = '';
-  if (className) img.className = className;
   img.addEventListener('error', () => {
     img.remove();
-    console.warn('[miya] 徽章素材缺失：', id);
+    cell.classList.add('missing');
+    console.warn('[miya] 徽章素材缺失：', a.id);
   });
-  return img;
+  cell.appendChild(img);
+  cell.addEventListener('click', () => showBadgeDetail(a));
+  return cell;
 }
 
 /** 头图下那条：只放已解锁的，一枚都没有就整条不出现。 */
 function renderUnlockedBadges(view) {
+  const list = (view.achievements || []).filter((a) => a.unlocked);
+  const sig = list.map((a) => a.id).join(',');
+  if (sig === stripSig) return;
+  stripSig = sig;
+
   unlockedEl.replaceChildren();
-  for (const a of view.achievements || []) {
-    if (!a.unlocked) continue;
-    const img = badgeImg(a.id);
+  for (const a of list) {
+    const src = BADGE_IMG[a.id];
+    if (!src) {
+      console.warn('[miya] 没有这枚徽章的素材：', a.id);
+      continue;
+    }
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = '';
     img.title = a.name;
+    img.addEventListener('error', () => {
+      img.remove();
+      console.warn('[miya] 徽章素材缺失：', a.id);
+    });
     img.addEventListener('click', () => {
       switchTab('badges');
       focusBadge(a.id);
@@ -94,13 +149,36 @@ function renderUnlockedBadges(view) {
   }
 }
 
-/** 徽章 tab：五组分区，未解锁的灰章。 */
+/**
+ * 徽章的分组顺序。
+ *
+ * 常见的五组按 BADGE_GROUPS 排；**新加的分组排到最后**——
+ * 成就目录里多出一个分组时，它得露出来，不能被悄悄丢掉。
+ */
+function badgeGroupsOf(list) {
+  const out = [];
+  for (const g of BADGE_GROUPS) {
+    if (list.some((a) => a.group === g)) out.push(g);
+  }
+  for (const a of list) {
+    const g = a.group || '其他';
+    if (!out.includes(g)) out.push(g);
+  }
+  return out;
+}
+
+/** 徽章 tab：按组分区，未解锁的灰章。 */
 function renderBadges(view) {
   const list = Array.isArray(view.achievements) ? view.achievements : [];
+  const sig = `${badgeGroupsOf(list).join('|')}#${list.map((a) => `${a.id}:${a.unlocked ? 1 : 0}`).join(',')}`;
+  if (sig === badgesSig) return;
+  badgesSig = sig;
+
   achievementById.clear();
   for (const a of list) achievementById.set(a.id, a);
   badgeGroupsEl.replaceChildren();
-  for (const group of BADGE_GROUPS) {
+
+  for (const group of badgeGroupsOf(list)) {
     const items = list.filter((a) => a.group === group);
     if (!items.length) continue;
 
@@ -115,15 +193,7 @@ function renderBadges(view) {
 
     const grid = document.createElement('div');
     grid.className = 'badge-grid';
-    for (const a of items) {
-      const cell = document.createElement('div');
-      cell.className = a.unlocked ? 'badge' : 'badge locked';
-      cell.dataset.badge = a.id;
-      cell.title = a.unlocked ? a.name : `${a.name} · ${a.hint}`;
-      cell.appendChild(badgeImg(a.id));
-      cell.addEventListener('click', () => showBadgeDetail(a));
-      grid.appendChild(cell);
-    }
+    for (const a of items) grid.appendChild(badgeCell(a));
     box.appendChild(grid);
     badgeGroupsEl.appendChild(box);
   }
@@ -140,13 +210,7 @@ function showBadgeDetail(a) {
   hint.textContent = a.hint;
   const state = document.createElement('div');
   state.className = 'detail-hint';
-  if (a.unlocked) {
-    state.textContent = '已解锁';
-  } else if (Number(a.goal) === 80) {
-    state.textContent = `正确率 ${Math.round(Number(a.progress) || 0)}%，目标 ${a.goal}%`;
-  } else {
-    state.textContent = `${formatMetric(a.progress, a.goal)} / ${formatMetric(a.goal, a.goal)}`;
-  }
+  state.textContent = progressText(a);
   badgeDetailEl.append(name, hint, state);
 }
 
@@ -184,11 +248,18 @@ function renderRewards(view) {
   }
 }
 
-/** 收藏 tab：已解锁的动作 + 主题的解锁状态。 */
+/** 收藏 tab：已解锁的动作 + 主题。 */
 function renderCollection(view) {
+  const motions = Array.isArray(view.motions) ? view.motions : [];
+  const themes = Array.isArray(view.themes) ? view.themes : [];
+  const sig = `${motions.map((m) => `${m.group}:${m.index}:${m.label}`).join(',')}#${themes
+    .map((t) => `${t.id}:${t.unlocked ? 1 : 0}`)
+    .join(',')}`;
+  if (sig === collectionSig) return;
+  collectionSig = sig;
+
   collectionEl.replaceChildren();
 
-  const motions = Array.isArray(view.motions) ? view.motions : [];
   const actionCard = document.createElement('div');
   actionCard.className = 'card';
   const actionTitle = document.createElement('div');
@@ -204,7 +275,8 @@ function renderCollection(view) {
   } else {
     const groups = new Map();
     for (const m of motions) {
-      const key = m.category || '其他';
+      // 形象不上报分类时退回组名，不然几十个动作全堆在「其他」里。
+      const key = m.category || m.group || '其他';
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(m);
     }
@@ -232,7 +304,6 @@ function renderCollection(view) {
   }
   collectionEl.appendChild(actionCard);
 
-  const themes = Array.isArray(view.themes) ? view.themes : [];
   const themeCard = document.createElement('div');
   themeCard.className = 'card';
   const themeTitle = document.createElement('div');
@@ -255,6 +326,13 @@ function renderCollection(view) {
     const state = document.createElement('span');
     state.className = 'state';
     state.textContent = t.unlocked ? '已解锁' : `Lv.${t.unlockLevel} 解锁`;
+    if (t.unlocked) {
+      row.classList.add('switchable');
+      row.title = '点一下切到这个主题';
+      row.addEventListener('click', () => {
+        window.pet?.growthSetTheme?.(t.id);
+      });
+    }
     row.append(label, state);
     themeList.appendChild(row);
   }

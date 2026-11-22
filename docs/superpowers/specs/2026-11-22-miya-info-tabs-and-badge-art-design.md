@@ -1,7 +1,7 @@
 # Miya 信息页分栏 + 徽章改用 z-image 生成
 
 日期：2026-11-22
-状态：待批准
+状态：已实现
 关联：`docs/superpowers/specs/2026-11-22-growth-system-design.md`（成长系统总设计）
 
 ---
@@ -171,7 +171,8 @@ node scripts/gen-badges.mjs --host 127.0.0.1:8188 --seed 42
 
 - **已解锁的动作**：按分类分组列出（分类名来自形象上报的 clip category），
   点一项就播那个动作。
-- **主题**：7 个主题逐个列出，已解锁的标「已解锁」，未解锁的标「Lv.N 解锁」。
+- **主题**：7 个主题逐个列出，已解锁的标「已解锁」并**可点着切过去**，
+  未解锁的标「Lv.N 解锁」（点不动）。
 
 ### 6.4 已解锁徽章条
 
@@ -198,6 +199,12 @@ node scripts/gen-badges.mjs --host 127.0.0.1:8188 --seed 42
   `group` / `index` / `label` / `category`，点击即可播。
 - `themes`：从 `readThemes(rootDir)` 拿 `id` / `label` / `unlockLevel`，
   再用 `growth.isThemeUnlocked(id)` 标出是否已解锁。
+
+**两条新通道**（渲染层不是可信边界，门禁都在主进程侧）：
+
+- `pet:growthPlayMotion` — 收藏页点动作：先查这个 group/index 在当前形象
+  上报的清单里，再过解锁门禁，两道都过才推给宠物渲染层播放。
+- `pet:growthSetTheme` — 收藏页点主题：等级没到的主题一律不接。
 
 `src/shared/growth.js` 的成就目录与判定逻辑**不动**。
 

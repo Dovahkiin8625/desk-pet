@@ -272,3 +272,22 @@ export function themeList(themes, isUnlocked) {
     unlocked: typeof isUnlocked === 'function' ? isUnlocked(t.id) !== false : true,
   }));
 }
+
+/**
+ * 这个动作现在能不能播。
+ *
+ * 渲染层不是可信边界：group 与 index 都得在当前形象上报的清单里，
+ * 而且动作已经解锁——两道门都要过。
+ */
+export function canPlayMotion(motions, group, index, isUnlocked) {
+  if (typeof group !== 'string' || !group) return false;
+  if (!Number.isInteger(index)) return false;
+  const list = Array.isArray(motions) ? motions : [];
+  const g = list.find((m) => m && m.group === group);
+  if (!g) return false;
+  if (!Array.isArray(g.motions) || !g.motions.some((m) => m && m.index === index)) {
+    return false;
+  }
+  if (typeof isUnlocked === 'function' && isUnlocked(group) === false) return false;
+  return true;
+}

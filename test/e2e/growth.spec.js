@@ -147,6 +147,12 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#panel-badges .badge')).toHaveCount(24);
       await expect(growth.locator('#panel-badges .badge.locked').first()).toBeVisible();
 
+      // 24 枚图都得真的加载出来（素材缺失时要看得见，不能一片空白）。
+      const loaded = await growth.locator('#panel-badges .badge img').evaluateAll((els) =>
+        els.filter((el) => el.complete && el.naturalWidth > 0).length,
+      );
+      expect(loaded).toBe(24);
+
       // 点一枚看条件。
       await growth.locator('#panel-badges .badge').first().click();
       await expect(growth.locator('#badge-detail .detail-name')).not.toBeEmpty();
@@ -157,6 +163,16 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#panel-collection .theme-item').first()).toContainText(
         /已解锁|Lv\.\d+ 解锁/,
       );
+
+      // 已解锁的主题可点；没到等级的主题点了也没用（门禁在主进程侧）。
+      const unlockedTheme = growth.locator('#panel-collection .theme-item.unlocked').first();
+      await expect(unlockedTheme).toHaveClass(/switchable/);
+      const gate = await growth.evaluate(async () => ({
+        locked: await window.pet.growthSetTheme('cool'),
+        unlocked: await window.pet.growthSetTheme('warm'),
+      }));
+      expect(gate.locked).toBe(false);
+      expect(gate.unlocked).toBe(true);
     } finally {
       await app.close();
     }

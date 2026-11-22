@@ -7,6 +7,9 @@
 //   node scripts/gen-badges.mjs --force            # 全部重生成
 //   node scripts/gen-badges.mjs --only meet,day7   # 只生成这几枚
 //   node scripts/gen-badges.mjs --host 127.0.0.1:8188 --seed 42
+//
+// 24 枚用的是同一个 seed（默认 42）：风格靠它保持一致。
+// 以后要微调某一枚，就用 --only 指定它、另给一个 --seed。
 import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -143,6 +146,12 @@ export async function main() {
   const missing = ids.filter((id) => !BADGE_PROMPTS[id]);
   if (missing.length) {
     console.error(`提示词表缺这些 id：${missing.join(', ')}`);
+    process.exitCode = 1;
+    return;
+  }
+  const unknown = only.filter((id) => !ids.includes(id));
+  if (unknown.length) {
+    console.error(`--only 里有不存在的成就 id：${unknown.join(', ')}`);
     process.exitCode = 1;
     return;
   }

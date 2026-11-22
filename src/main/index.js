@@ -29,7 +29,7 @@ import { createAppIndex } from './apps.js';
 import { createPsHost } from './psHost.js';
 import { createSystemSearch } from './systemSearch.js';
 import { createAssistant } from './assistant/index.js';
-import { createGrowth, unlockedMotionList, themeList } from './growth.js';
+import { createGrowth, unlockedMotionList, themeList, canPlayMotion } from './growth.js';
 import { createGrowthWindowController } from './growthWindow.js';
 import { QUIZ_CARD_TTL_MS, QUIZ_THROTTLE_MS, isQuizCorrect } from '../shared/growth.js';
 import { createSystemController } from './system.js';
@@ -1626,9 +1626,18 @@ app.whenReady().then(async () => {
     playGrowthMotion: (payload) => {
       const group = String(payload?.group || '');
       const index = Number(payload?.index);
-      if (!group || !Number.isInteger(index)) return false;
-      if (!isActionUnlocked(group)) return false;
+      if (!canPlayMotion(petMotions, group, index, isActionUnlocked)) return false;
       playMenuMotion(group, index);
+      return true;
+    },
+    // 成长页「收藏」点某个已解锁的主题：切过去。
+    // 渲染层不是可信边界：等级没到的主题一律不接。
+    setGrowthTheme: (id) => {
+      const theme = String(id || '');
+      if (!theme) return false;
+      if (growth && !growth.isThemeUnlocked(theme)) return false;
+      const next = persist({ theme });
+      broadcastSettings(next);
       return true;
     },
   });

@@ -22,6 +22,14 @@ test('徽章：分组正好五组，顺序固定', async () => {
   assert.deepEqual(BADGE_GROUPS, ['陪伴', '签到', '答题', '等级', '收集']);
 });
 
+test('徽章：成就的分组都在已知的分组里', async () => {
+  const { ACHIEVEMENTS } = await import('../../src/shared/growth.js');
+  const { BADGE_GROUPS } = await import('../../src/renderer/growth/badges.js');
+  for (const a of ACHIEVEMENTS) {
+    assert.ok(BADGE_GROUPS.includes(a.group), `${a.id} 的分组「${a.group}」不在已知的分组里`);
+  }
+});
+
 test('徽章：素材文件都在仓库里', async () => {
   const { BADGE_IMG } = await import('../../src/renderer/growth/badges.js');
   for (const [id, src] of Object.entries(BADGE_IMG)) {
