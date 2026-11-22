@@ -10,6 +10,8 @@ import { createServer } from 'node:http';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { seedGrowth } from './helpers/growth.js';
+
 const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-emotion-action');
 
@@ -114,6 +116,7 @@ test.describe('模型点名的动作', () => {
   test.beforeEach(async () => {
     await rm(USER_DATA, { recursive: true, force: true });
     await mkdir(USER_DATA, { recursive: true });
+    await seedGrowth(USER_DATA);
     await writeAssistantState(USER_DATA);
   });
 

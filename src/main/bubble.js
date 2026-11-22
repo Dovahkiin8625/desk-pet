@@ -57,7 +57,7 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
   // 还没准备好时收到的消息：等页面就绪后按顺序补发。
   const pending = [];
   /** 等着用户回话的卡片：一条队列（先进先出）。 */
-  const asks = createAskInbox();
+  const asks = createAskInbox({ onExpire: (id) => onCardExpired(id) });
   /** 气泡上正显示着的那张卡片（空串 = 没有）。 */
   let shownCardId = '';
   /** 审批的自动编号：调用方没给 id 时用。 */
@@ -316,12 +316,33 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
   }
 
   /**
+   * 卡片到期（选择卡给了时限，到点没人答）：当没人回答处理。
+   *
+   * 卡片是**阻塞**的：它挂在气泡上的时候，后面的消息全都排着。
+   * 所以它必须自己会让位——否则 Miya 从此不再说话。
+   */
+  function onCardExpired(id) {
+    if (shownCardId === String(id || '')) {
+      send('pet:bubbleCardDone', { id });
+      shownCardId = '';
+      setInteractive(false);
+    }
+    if (asks.pending() > 0) {
+      showHeadCard();
+      return;
+    }
+    hide();
+    while (deferred.length > 0) deliver(deferred.shift());
+  }
+
+  /**
    * 挂一张卡片，等用户回话。
    *
    * 与普通气泡有两点不同：
    * 1. **不自动消失**：它一直挂着等用户点（规格 §8.2）。
    *    `ttlMs: 0` 表达不了这个——`scheduleHide` 会把它退回默认 TTL，
-   *    所以这里干脆**不装计时器**（sticky 是结构上的，不是靠一个魔数）。
+   *    所以这里干脆**不装计时器**（不消失是结构上的，不是靠一个魔数）。
+   *    唯一例外是调用方显式给了 `ttlMs` 的选择卡：到点自动作废。
    * 2. **能点**：普通气泡永远点击穿透，卡片是唯一例外。
    *
    * **可以同时挂着好几张**：后来的排在后面，
@@ -330,7 +351,7 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
    * @returns {Promise<string>} 用户的答复
    */
   function showCard(request) {
-    const promise = asks.request(request);
+    const promise = asks.request(request, { ttlMs: request?.ttlMs });
     if (!win || win.isDestroyed()) {
       createWindow();
       pending.push({ type: 'card' });
@@ -378,9 +399,12 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
    * 后台任务拿不准用户想要什么的时候用它问一句：
    * 用户在气泡里点一个选项，任务就知道该往哪边走了。
    *
+   * `ttlMs` 给这张卡一个时限：到点没人答就当没人回答，卡片自己撤掉
+   * （卡片是阻塞的，不撤的话后面的消息全都堵着）。
+   *
    * @returns {Promise<string>} 用户选中的那个选项（没人回答时是空串）
    */
-  function showChoice({ id = '', taskId = '', title = '', question = '', options = [] } = {}) {
+  function showChoice({ id = '', taskId = '', title = '', question = '', options = [], ttlMs = 0 } = {}) {
     const key = String(id || `choice-${++choiceSeq}`);
     return showCard({
       id: key,
@@ -389,6 +413,7 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
       title,
       question,
       options,
+      ttlMs,
     });
   }
 

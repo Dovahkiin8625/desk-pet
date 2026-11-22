@@ -23,6 +23,8 @@ export const QUIZ_CORRECT_EXP = 20;
 export const QUIZ_WRONG_EXP = 5;
 /** 出题节流：这段时间内不再出题。 */
 export const QUIZ_THROTTLE_MS = 30 * 60 * 1000;
+/** 答题卡的时限：到点没人答就撤掉（卡片是阻塞的，不撤会堵住后面的消息）。 */
+export const QUIZ_CARD_TTL_MS = 2 * 60 * 1000;
 
 /** 主题解锁等级。 */
 export const THEME_UNLOCKS = Object.freeze({

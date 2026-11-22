@@ -138,12 +138,15 @@ test.describe('先应一声', () => {
       );
       const seen = await bubble.evaluate(() => window.__seen);
 
+      // 成长系统的徽章气泡（启用成长系统就会弹一条）不是应答：滤掉。
+      const spoken = seen.filter((t) => !t.startsWith('解锁了徽章'));
+
       // **第一句**必须是应答：用户等的时候看到的是「我看一下哦～」这类短句，
       // 不是一只空着的空气泡。
-      expect(ACK_LINES, '应答短句池读不到').toContain(seen[0]);
+      expect(ACK_LINES, '应答短句池读不到').toContain(spoken[0]);
       // 答案排在应答后面。
-      expect(seen.length).toBeGreaterThan(1);
-      expect(seen[seen.length - 1]).toContain('3 个视频');
+      expect(spoken.length).toBeGreaterThan(1);
+      expect(spoken[spoken.length - 1]).toContain('3 个视频');
     } finally {
       await app.close();
       await stub.close();

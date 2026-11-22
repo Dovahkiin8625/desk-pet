@@ -51,6 +51,15 @@ test('挂机经验：离线最多补 8 小时', () => {
   assert.equal(r.gained, IDLE_EXP_PER_MINUTE * MAX_OFFLINE_MINUTES);
 });
 
+test('挂机经验：时钟往回拨不凭空多经验，经验也不会变负', () => {
+  const s = { ...defaultGrowthState(1000), exp: 200, level: 2, lastSettleAt: 1000 };
+  const r = settleIdle(s, 500); // 时钟被拨回了 500
+  assert.equal(r.gained, 0);
+  assert.equal(r.state.exp, 200);
+  assert.equal(r.state.level, 2);
+  assert.ok(r.state.exp >= 0);
+});
+
 test('签到：第一次 +30，第二次同一天无效', () => {
   const s = defaultGrowthState(0);
   const a = doCheckin(s, 1000, 1000);

@@ -4,6 +4,8 @@ import { test, expect, _electron as electron } from '@playwright/test';
 import { rm, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { seedGrowth } from './helpers/growth.js';
+
 const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-theme');
 
@@ -37,6 +39,7 @@ test.describe('共享设计系统', () => {
   test.beforeAll(async () => {
     await rm(USER_DATA, { recursive: true, force: true });
     await mkdir(USER_DATA, { recursive: true });
+    await seedGrowth(USER_DATA);
   });
 
   test.afterAll(async () => {

@@ -122,6 +122,69 @@ test.describe('成长系统', () => {
     }
   });
 
+  test('托盘菜单：没解锁的动作不出现', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
+
+      /** 托盘菜单「动作」子菜单里真正能点的项数。 */
+      const countActions = () =>
+        app.evaluate(() => {
+          const menu = globalThis.__e2eTrayMenu?.();
+          const actions = menu?.items?.find((i) => i.label === '动作');
+          const cats = actions?.submenu?.items || [];
+          let n = 0;
+          for (const cat of cats) {
+            const items = cat.submenu ? cat.submenu.items : [cat];
+            for (const it of items) if (typeof it.click === 'function') n += 1;
+          }
+          return n;
+        });
+
+      // Lv.1 只有三个免费待机：片段清单到了之后菜单要跟着收窄。
+      let n = -1;
+      const deadline = Date.now() + 20000;
+      while (Date.now() < deadline) {
+        n = await countActions();
+        if (n === 3) break;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      expect(n).toBe(3);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('关掉成长系统：菜单里没有「Miya 的信息」，面板上的头像也收起来', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openSettings());
+      const settings = await findWindow(app, '/settings/index.html');
+      expect(settings).not.toBeNull();
+      await settings.waitForLoadState('domcontentloaded');
+      await settings.click('#tab-appearance');
+      await settings.waitForSelector('#panel-appearance:not([hidden])', { timeout: 10000 });
+      await settings.uncheck('#growthEnabled');
+
+      // 托盘菜单里那一项没了。
+      await expect
+        .poll(
+          async () =>
+            app.evaluate(
+              () => globalThis.__e2eTrayMenu?.()?.items?.some((i) => i.label.endsWith('的信息')) ?? false,
+            ),
+          { timeout: 10000 },
+        )
+        .toBe(false);
+
+      // 面板输入框左侧的头像也收起来了。
+      const panel = await openPanel(app, pet);
+      await expect(panel.locator('#pet-avatar')).toBeHidden();
+    } finally {
+      await app.close();
+    }
+  });
+
   test('设置页：没到等级的主题是锁着的（标着解锁等级）', async () => {
     const { app, pet } = await launch();
     try {

@@ -40,7 +40,7 @@ const DECISIONS = new Set([
 /** 一张选择卡最多几个选项：气泡就那么大，选项多了挤成一片。 */
 export const MAX_ASK_OPTIONS = 6;
 
-export function createAskInbox() {
+export function createAskInbox({ onExpire = null } = {}) {
   /** id → { resolve, request }。Map 保持插入顺序：那就是排队顺序。 */
   const waiting = new Map();
   /** 答复过的 id：用来分辨「已经答复过了」与「压根没有这个卡片」。 */
@@ -71,22 +71,58 @@ export function createAskInbox() {
     };
   }
 
+  /**
+   * 让一张挂着的卡到期：当作没人回答。
+   *
+   * 选择卡到点用这个，免得用户不点就把后面的消息全堵住。
+   */
+  function expire(id) {
+    const key = String(id || '');
+    const entry = waiting.get(key);
+    if (!entry) return false;
+    waiting.delete(key);
+    answered.add(key);
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.resolve(
+      entry.request.kind === MESSAGE_KIND.CHOICE ? '' : APPROVAL_DECISION.SUPERSEDE,
+    );
+    if (typeof onExpire === 'function') onExpire(key);
+    return true;
+  }
+
   return {
     /**
      * 挂一个请求，等用户的答复。
      *
+     * `opts.ttlMs` 给出时限（毫秒）：到点这张卡自动作废，当没人回答。
+     * 不给时限的卡一直挂着（审批卡就是这样：任务在等用户点头）。
+     *
      * @param {object} request { id, kind, taskId, title, text, risk, question, options }
+     * @param {object} [opts] { ttlMs }
      * @returns {Promise<string>} 审批给决议；选择给用户选中的那个选项
      */
-    request(request) {
+    request(request, { ttlMs = 0 } = {}) {
       const item = normalize(request);
       if (!item.id) return Promise.resolve(APPROVAL_DECISION.DENY);
       // 没有选项的选择卡没法选：直接当成没人回答。
       if (item.kind === MESSAGE_KIND.CHOICE && !item.options.length) return Promise.resolve('');
       return new Promise((resolve) => {
-        waiting.set(item.id, { resolve, request: item });
+        const entry = { resolve, request: item, timer: null };
+        waiting.set(item.id, entry);
+        const ttl = Number(ttlMs) || 0;
+        if (ttl > 0) {
+          entry.timer = setTimeout(() => expire(item.id), ttl);
+          if (typeof entry.timer.unref === 'function') entry.timer.unref();
+        }
       });
     },
+
+    /**
+     * 让一张挂着的卡到期：当作没人回答。
+     *
+     * 选择卡到点用这个，免得用户不点就把后面的消息全堵住。
+     */
+    expire,
 
     /**
      * 用户答复了。
@@ -107,6 +143,7 @@ export function createAskInbox() {
       }
       waiting.delete(key);
       answered.add(key);
+      if (item.timer) clearTimeout(item.timer);
       const request = item.request;
       if (request.kind === MESSAGE_KIND.CHOICE) {
         const value = String(answer ?? '');
@@ -148,6 +185,7 @@ export function createAskInbox() {
     /** 全都作废（应用退出）：挂着的请求要有交代。 */
     clear() {
       for (const item of waiting.values()) {
+        if (item.timer) clearTimeout(item.timer);
         item.resolve(
           item.request.kind === MESSAGE_KIND.CHOICE ? '' : APPROVAL_DECISION.SUPERSEDE
         );

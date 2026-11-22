@@ -155,6 +155,30 @@ test('选择：作废之后算没人回答', async () => {
   assert.equal(await p, '');
 });
 
+test('选择卡：到点自动作废，当没人回答', async () => {
+  const expired = [];
+  const inbox = createAskInbox({ onExpire: (id) => expired.push(id) });
+  const p = inbox.request(
+    { id: 'c1', kind: MESSAGE_KIND.CHOICE, question: '哪个？', options: ['甲'] },
+    { ttlMs: 20 },
+  );
+  const res = await Promise.race([
+    p,
+    new Promise((r) => setTimeout(() => r('__还没作废__'), 500)),
+  ]);
+  assert.equal(res, '');
+  assert.equal(inbox.pending(), 0);
+  assert.deepEqual(expired, ['c1']);
+  assert.equal(inbox.respond({ id: 'c1', answer: '甲' }).ok, false, '过期之后再答不算数');
+});
+
+test('选择卡：没给 ttl 就一直挂着', async () => {
+  const inbox = createAskInbox();
+  inbox.request({ id: 'c1', kind: MESSAGE_KIND.CHOICE, question: '哪个？', options: ['甲'] });
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(inbox.pending(), 1);
+});
+
 test('两种卡片排在同一条队列里', async () => {
   const inbox = createAskInbox();
   inbox.request({ id: 'a1', kind: MESSAGE_KIND.APPROVAL, text: '批准我？' });

@@ -10,6 +10,8 @@ import { test, expect, _electron as electron } from '@playwright/test';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { seedGrowth } from './helpers/growth.js';
+
 const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-clip-volume');
 const MUSIC = join(ROOT, '.tmp-e2e-clip-volume-library');
@@ -114,6 +116,7 @@ test.describe('clip 原声折半', () => {
     await rm(USER_DATA, { recursive: true, force: true });
     await rm(MUSIC, { recursive: true, force: true });
     await mkdir(USER_DATA, { recursive: true });
+    await seedGrowth(USER_DATA);
     await mkdir(MUSIC, { recursive: true });
     await writeFile(join(MUSIC, '测试歌手 - 测试歌曲.wav'), makeWav());
     // 语音关着：免得合成语音自己插进「别的声音」里，把断言搅混。

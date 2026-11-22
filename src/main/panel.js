@@ -71,6 +71,7 @@ export function createPanelController({
   onChat,
   surfaces,
   getAvatarUrl,
+  isGrowthEnabled,
 }) {
   let win = null;
   let ready = false;
@@ -118,6 +119,19 @@ export function createPanelController({
   function send(channel, payload) {
     if (!win || win.isDestroyed()) return;
     win.webContents.send(channel, payload);
+  }
+
+  /**
+   * 输入框左侧那颗头像。
+   *
+   * 它是「{人设名} 的信息」的入口：成长系统关着时收起来
+   * （规格 §14：关掉了就没有可看的进度）。
+   */
+  function sendAvatar() {
+    send('panel:avatar', {
+      url: getAvatarUrl?.() || '',
+      enabled: isGrowthEnabled?.() !== false,
+    });
   }
 
   /**
@@ -480,7 +494,7 @@ export function createPanelController({
     // 清单要先发：页面要靠它做本地模糊搜索。
     send('panel:plugins', searchList());
     // 输入框左侧那颗头像：当前形象是谁就换成谁。
-    send('panel:avatar', { url: getAvatarUrl?.() || '' });
+    sendAvatar();
     // 系统设置页也是一张一次性的清单：Win+S 能搜到它，Miya 也得能。
     send('panel:settings', settingsList());
     sendView(pendingView || makeSearchView());
@@ -759,8 +773,8 @@ export function createPanelController({
      * 页面起来时会主动 invoke 拿当前值。
      */
     send: (channel, payload) => send(channel, payload),
-    /** 形象换了：面板上那颗头像要跟着换。 */
-    sendAvatar: () => send('panel:avatar', { url: getAvatarUrl?.() || '' }),
+    /** 形象换了（或成长系统的开关变了）：面板上那颗头像要跟着换。 */
+    sendAvatar,
     /** Miya 被隐藏时：面板也不该留在桌面上。 */
     onPetHidden: () => {
       if (win && !win.isDestroyed() && win.isVisible()) hide();

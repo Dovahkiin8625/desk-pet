@@ -223,8 +223,14 @@ export function createGrowth(opts = {}) {
     isThemeUnlocked,
     nextRewards,
     setEnabled: async (on) => {
-      if (on) start();
-      else stop();
+      if (!on) {
+        stop();
+        return;
+      }
+      // 重新打开：先把关掉的这段时间按**离线**补算一次——
+      // 经验照上限给，陪伴时长不算（那段时间用户没在用）。
+      await settle({ offline: true });
+      start();
     },
     start,
     stop,

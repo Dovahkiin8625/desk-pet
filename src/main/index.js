@@ -31,7 +31,7 @@ import { createSystemSearch } from './systemSearch.js';
 import { createAssistant } from './assistant/index.js';
 import { createGrowth } from './growth.js';
 import { createGrowthWindowController } from './growthWindow.js';
-import { QUIZ_THROTTLE_MS, isQuizCorrect } from '../shared/growth.js';
+import { QUIZ_CARD_TTL_MS, QUIZ_THROTTLE_MS, isQuizCorrect } from '../shared/growth.js';
 import { createSystemController } from './system.js';
 import { visibleRectOnScreen } from '../shared/petRect.js';
 import { normalizeMode, resolveMode, MODE_SYSTEM, DEFAULT_THEME } from '../shared/theme.js';
@@ -75,6 +75,8 @@ if (!IS_E2E && !app.requestSingleInstanceLock()) {
 
 let win = null;
 let tray = null;
+// 当前托盘菜单（重建时换掉）：E2E 要看它摆了什么。
+let trayMenu = null;
 let settings = null;
 let saveTimer = null;
 // 主题清单：themes 目录里的 css 文件——加一个文件就是一个新主题。
@@ -89,6 +91,8 @@ let growthWindow = null;
 let assistant = null;
 // 插件面板与插件注册表：双击 Miya 弹出来的那个搜索框。
 let panel = null;
+// 面板控制器还没建好时收到的「打开面板」请求：建好后补上。
+let pendingPanelOpen = false;
 let plugins = null;
 // 插件的独立窗口与桌面小部件。
 let pluginWindows = null;
@@ -132,6 +136,8 @@ let e2eLoginItem = { openAtLogin: false };
 let e2eShortcuts = new Map();
 if (IS_E2E) {
   globalThis.__e2eShortcuts = e2eShortcuts;
+  // 托盘菜单是原生对象，测试要看它摆了什么：给它一个出口。
+  globalThis.__e2eTrayMenu = () => trayMenu;
 }
 
 // 显示器列表缓存：拖拽时每一帧都要用它夹紧窗口（60Hz），
@@ -277,6 +283,10 @@ function persist(patch) {
   if (settings.growthEnabled !== prevGrowthEnabled) {
     void growth?.setEnabled?.(settings.growthEnabled !== false);
     if (settings.growthEnabled === false) growthWindow?.close?.();
+    // 菜单里那一项跟着来去（规格 §14：关掉了就没有可看的进度）。
+    refreshTrayMenu();
+    // 面板输入框左侧的头像也是同一个入口：关掉了就收起来。
+    panel?.sendAvatar?.();
   }
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -1258,10 +1268,13 @@ async function askQuiz(quiz) {
   lastQuizAt = now;
 
   await growth.recordQuizAsked();
+  // 卡片是阻塞的：用户不答就一直挂着，后面的消息全排着等。
+  // 给它一个时限，到点当没人回答，Miya 才不会从此不说话。
   const chosen = await bubble?.showChoice?.({
     title: `${currentPersonaName()} 想问你`,
     question: quiz.question,
     options: quiz.options,
+    ttlMs: QUIZ_CARD_TTL_MS,
   });
   if (!chosen) return null;
 
@@ -1315,7 +1328,10 @@ function menuActions() {
     listMotions: () => petMotions,
     isActionUnlocked,
     isGrowthEnabled: () => settings?.growthEnabled !== false,
-    openGrowth: () => growthWindow?.open?.(),
+    openGrowth: () => {
+      if (settings?.growthEnabled === false) return;
+      growthWindow?.open?.();
+    },
     playMotion: playMenuMotion,
   };
 }
@@ -1328,7 +1344,8 @@ function menuActions() {
  */
 function refreshTrayMenu() {
   if (!tray) return;
-  tray.setContextMenu(buildTrayMenu(menuActions()));
+  trayMenu = buildTrayMenu(menuActions());
+  tray.setContextMenu(trayMenu);
 }
 
 function showContextMenu() {
@@ -1341,9 +1358,17 @@ function showContextMenu() {
  *
  * 面板**懒创建**（见 src/main/panel.js）：它就摆在 Miya 旁边，
  * 用户双击一下角色就该有个搜索框；功能入口则从右键菜单搬到了这里。
+ *
+ * 启动那几秒里面板控制器还没建好（它排在插件宿主之后）：
+ * 那时来的请求要**记下来**，等控制器建好再开——
+ * 丢掉的话，用户开机后马上双击 Miya，面板就是不出来。
  */
 function openPanel() {
-  panel?.show();
+  if (!panel) {
+    pendingPanelOpen = true;
+    return;
+  }
+  panel.show();
 }
 
 /**
@@ -1488,6 +1513,9 @@ app.whenReady().then(async () => {
       petClips = sanitizeReportedClips(list);
       // 片段换了，解锁集合要跟着重算并推给渲染层。
       broadcastUnlockedActions();
+      // 托盘菜单要重建：动作的门禁要看片段清单，
+      // 清单没到之前门禁是放行的（此时菜单里摆着全部动作）。
+      refreshTrayMenu();
     },
     // —— 桌面助理 ——
     // 助理状态：设置窗口用它显示与修改偏好。
@@ -1936,6 +1964,8 @@ app.whenReady().then(async () => {
     surfaces: pluginSurfaces,
     // 输入框左侧那颗头像：当前形象的头像，没有就退回程序图标。
     getAvatarUrl: () => currentAvatarUrl() || '/assets/icons/icon.png',
+    // 成长系统关着时那颗头像收起来（它没有可看的东西）。
+    isGrowthEnabled: () => settings?.growthEnabled !== false,
     // 输入框里的话直接发给 Miya（不走插件动作通道）。
     onChat: (text) => {
       // 一定要接住：chat() 里给气泡发消息的调用万一抛错，
@@ -1945,6 +1975,12 @@ app.whenReady().then(async () => {
       });
     },
   });
+
+  // 启动期间来的「打开面板」请求：控制器现在有了，补上。
+  if (pendingPanelOpen) {
+    pendingPanelOpen = false;
+    panel.show();
+  }
 
   // Miya 动了，气泡与面板跟着动。
   win.on('move', () => {

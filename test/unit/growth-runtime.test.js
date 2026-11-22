@@ -99,6 +99,29 @@ test('签到：写进连续天数，第二次同一天返回「今天已经签�
   assert.equal(b.reason, 'already');
 });
 
+test('关掉再打开成长系统：关掉期间不算陪伴时长', async () => {
+  const dir = await tempDir();
+  let enabled = true;
+  let t = 1000;
+  const g = createGrowth({
+    userDataDir: dir,
+    now: () => t,
+    isEnabled: () => enabled,
+    getClips: () => CLIPS,
+  });
+  await g.init();
+
+  enabled = false;
+  await g.setEnabled(false);
+  t = 1000 + 24 * 3600_000; // 关了一天
+  enabled = true;
+  await g.setEnabled(true);
+  await g.settle(); // 重新打开后的第一次结算
+
+  assert.equal(g.state().runtimeMs, 0, '关掉的那段时间不该算陪伴时长');
+  assert.ok(g.state().exp <= 960, '经验按 8 小时封顶');
+});
+
 test('关掉成长系统：经验不再涨，已解锁的动作仍然可用', async () => {
   const dir = await tempDir();
   let enabled = true;
