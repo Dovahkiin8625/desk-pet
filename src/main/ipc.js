@@ -43,6 +43,8 @@ export function registerIpc({
   setPluginEnabled,
   setPluginAgentEnabled,
   getPersonaName,
+  getGrowthView,
+  checkinGrowth,
 }) {
   ipcMain.handle('pet:getSettings', () => getSettings());
   // 当前的主题：刚打开的窗口靠它知道自己该用哪一套配色。
@@ -62,11 +64,11 @@ export function registerIpc({
   ipcMain.handle('pet:confirmDispatchOff', (e) => confirmDispatchOff(e));
   ipcMain.handle('pet:showContextMenu', () => onShowContextMenu());
   ipcMain.handle('pet:openSettings', () => onOpenSettings());
-  // 双击桌宠 → 弹出插件面板。
+  // 双击 Miya → 弹出插件面板。
   ipcMain.handle('pet:openPanel', () => onOpenPanel());
-  // 桌宠被点了 → 主进程据此念一句台词。
+  // Miya 被点了 → 主进程据此念一句台词。
   //
-  // 单向通道：点桌宠是最高频的交互，等回执只会拖慢反应。
+  // 单向通道：点 Miya 是最高频的交互，等回执只会拖慢反应。
   ipcMain.on('pet:tap', () => onTap?.());
   // 以下三个是**单向**通道（send 而非 invoke）：
   // 渲染层只是回报结果，主进程不需要回执；单向通道也不会产生
@@ -95,7 +97,7 @@ export function registerIpc({
   ipcMain.handle('pet:dragEnd', () => {
     onDragEnd();
   });
-  // 渲染层量出的可见矩形（桌宠本体在窗口里的哪一块）。
+  // 渲染层量出的可见矩形（Miya 本体在窗口里的哪一块）。
   // 单向通道：主进程收下就行，不需要回执。
   ipcMain.on('pet:visibleRect', (_e, rect) => {
     onVisibleRect?.(rect);
@@ -134,6 +136,10 @@ export function registerIpc({
   // 人设名：所有窗口用来显示「它」的名字。
   // 换名之后主进程会另行广播 pet:personaName（见 index.js 的 broadcastPersonaName）。
   ipcMain.handle('pet:personaName', () => getPersonaName());
+  // —— 成长 ——
+  // 成长页的第一份数据与签到。
+  ipcMain.handle('pet:growthView', () => getGrowthView?.());
+  ipcMain.handle('pet:growthCheckin', () => checkinGrowth?.());
   // —— 插件 ——
   // 设置窗口的「插件」分区用它列出插件、开关插件。
   // 插件的启用状态存在 userData/plugins.json，宿主负责落盘。

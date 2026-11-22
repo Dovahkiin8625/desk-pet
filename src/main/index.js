@@ -30,6 +30,7 @@ import { createPsHost } from './psHost.js';
 import { createSystemSearch } from './systemSearch.js';
 import { createAssistant } from './assistant/index.js';
 import { createGrowth } from './growth.js';
+import { createGrowthWindowController } from './growthWindow.js';
 import { QUIZ_THROTTLE_MS, isQuizCorrect } from '../shared/growth.js';
 import { createSystemController } from './system.js';
 import { visibleRectOnScreen } from '../shared/petRect.js';
@@ -83,6 +84,7 @@ let lastScheme = null;
 // 气泡窗口与桌面助理：第二、三部分（交互与动作系统 / 桌面助理功能）。
 let bubble = null;
 let growth = null;
+// 「{人设名} 的信息」窗口的控制器（窗口本身由它管着）。
 let growthWindow = null;
 let assistant = null;
 // 插件面板与插件注册表：双击 Miya 弹出来的那个搜索框。
@@ -193,7 +195,29 @@ function startCursorTracking() {
  * （都带 base / source），渲染层于是不必关心某个形象是哪来的。
  */
 async function readModelRegistry() {
-  return readMergedRegistry(ROOT, app.getPath('userData'));
+  const list = await readMergedRegistry(ROOT, app.getPath('userData'));
+  // 缓存一份：头像的 URL 要同步取，注册表是异步读的。
+  modelRegistry = list;
+  return list;
+}
+
+/** 形象注册表的最近一份（启动时读过，导入新形象时也会刷新）。 */
+let modelRegistry = [];
+
+/**
+ * 当前形象的头像 URL（成长页与面板的圆形头像）。
+ *
+ * 注册表条目里没有 avatar 字段时退回形象根目录下的 avatar.png：
+ * 内置的 Miya 有这张图，导入的形象则可能没有——那就没有头像，
+ * 界面画一个占位圆，而不是画一张裂开的图。
+ */
+function currentAvatarUrl() {
+  const list = Array.isArray(modelRegistry) ? modelRegistry : [];
+  const entry = list.find((m) => m.id === settings?.modelId) || list[0];
+  if (!entry) return '';
+  const file = typeof entry.avatar === 'string' && entry.avatar ? entry.avatar : 'avatar.png';
+  const base = typeof entry.base === 'string' && entry.base ? entry.base : '/assets/models';
+  return `${base}/${entry.id}/${file}`;
 }
 
 function persist(patch) {
@@ -1241,13 +1265,27 @@ async function askQuiz(quiz) {
   return chosen;
 }
 
+/** 成长数据 + 界面上要跟着变的那几样（人设名、年龄、头像）。 */
+function growthPayload() {
+  const view = growth?.view();
+  if (!view) return null;
+  return {
+    ...view,
+    personaName: currentPersonaName(),
+    age: 18,
+    avatar: currentAvatarUrl(),
+  };
+}
+
 /** 把成长数据推给设置页与成长页。 */
-function broadcastGrowth() {  const view = growth?.view();
+function broadcastGrowth() {
+  const view = growthPayload();
   if (!view) return;
   const targets = [settingsWin].filter(Boolean);
   for (const w of targets) {
     if (!w.isDestroyed()) w.webContents.send('pet:growthData', view);
   }
+  growthWindow?.send?.(view);
 }
 
 /**
@@ -1269,6 +1307,7 @@ function menuActions() {
     listMotions: () => petMotions,
     isActionUnlocked,
     isGrowthEnabled: () => settings?.growthEnabled !== false,
+    openGrowth: () => growthWindow?.open?.(),
     playMotion: playMenuMotion,
   };
 }
@@ -1538,6 +1577,11 @@ app.whenReady().then(async () => {
     setPluginAgentEnabled: (id, enabled) =>
       plugins?.setAgentEnabled(String(id || ''), Boolean(enabled)),
     getPersonaName: () => personaNameOf(assistant?.getState?.()),
+    getGrowthView: () => growthPayload(),
+    checkinGrowth: async () => {
+      const r = await growth?.checkin?.();
+      return { ...(r || { ok: false, gained: 0 }), view: growthPayload() };
+    },
   });
 
   // 显示器拓扑变化时缓存失效：拖拽夹紧必须按当前屏幕算。
@@ -1664,6 +1708,15 @@ app.whenReady().then(async () => {
   });
   await growth.init();
   growth.start();
+
+  // 成长页窗口：等级、徽章墙、签到都在那儿。
+  growthWindow = createGrowthWindowController({
+    rootDir: ROOT,
+    getPetWindow: () => win,
+    getPetRect: () => petVisibleRect(),
+    getDisplays: () => currentDisplays(),
+    getPersonaName: () => currentPersonaName(),
+  });
 
   // 桌面助理：提醒、番茄钟、待办、天气、报时都在这边。
   assistant = createAssistant({
