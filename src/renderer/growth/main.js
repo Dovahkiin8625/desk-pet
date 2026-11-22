@@ -81,6 +81,7 @@ function render(view) {
   if (!view) return;
   const name = view.personaName || personaText('{name}');
   nameEl.textContent = name;
+  if (view.avatar) avatarEl.src = view.avatar;
   metaEl.textContent = `${view.age || 18} 岁 · Lv.${view.level} · 陪伴 ${formatDuration(view.runtimeMs)}`;
 
   const ratio = Math.max(0, Math.min(1, Number(view.ratio) || 0));

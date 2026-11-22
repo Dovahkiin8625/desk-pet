@@ -79,4 +79,70 @@ test.describe('成长系统', () => {
       await app.close();
     }
   });
+
+  test('成长页：头像、名字、年龄、等级、徽章墙、奖励预告、签到', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      expect(growth).not.toBeNull();
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+
+      // 头像：跟着当前形象走。
+      const avatarSrc = await growth.locator('#avatar').getAttribute('src');
+      expect(String(avatarSrc || '')).toContain('avatar');
+      // 名字跟人设名，18 岁，等级从 1 起。
+      expect((await growth.locator('#name').innerText()).trim()).toBe('Miya');
+      const meta = await growth.locator('#meta').innerText();
+      expect(meta).toContain('18 岁');
+      expect(meta).toContain('Lv.1');
+      expect(meta).toContain('陪伴');
+      // 徽章墙：24 枚格子。
+      await expect(growth.locator('#badges .badge')).toHaveCount(24);
+      // 奖励预告：至少有一档。
+      expect((await growth.locator('#rewards .reward').count())).toBeGreaterThan(0);
+
+      // 签到：点一次就加经验，并且今天不能再点。
+      const button = growth.locator('#checkin');
+      await expect(button).toBeEnabled();
+      await growth.evaluate(() => document.querySelector('#checkin').click());
+      await growth.waitForFunction(
+        () => document.querySelector('#checkin')?.disabled === true,
+        null,
+        { timeout: 15000 },
+      );
+      expect(await growth.locator('#streak').innerText()).toContain('连续签到 1 天');
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('设置页：没到等级的主题是锁着的（标着解锁等级）', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openSettings());
+      const settings = await findWindow(app, '/settings/index.html');
+      expect(settings).not.toBeNull();
+      await settings.waitForLoadState('domcontentloaded');
+      await settings.click('#tab-appearance');
+      await settings.waitForSelector('#panel-appearance:not([hidden])', { timeout: 10000 });
+
+      // Lv.1 时：只有第一个主题可选，其余标着「（Lv.N 解锁）」且不可选。
+      const options = await settings.locator('#themeSelect option').evaluateAll((els) =>
+        els.map((el) => ({ text: el.textContent, disabled: el.disabled })),
+      );
+      expect(options.length).toBeGreaterThan(1);
+      const locked = options.filter((o) => o.disabled);
+      expect(locked.length).toBeGreaterThan(0);
+      expect(locked[0].text).toMatch(/Lv\.\d+/);
+      expect(options.filter((o) => !o.disabled).length).toBeGreaterThan(0);
+    } finally {
+      await app.close();
+    }
+  });
 });

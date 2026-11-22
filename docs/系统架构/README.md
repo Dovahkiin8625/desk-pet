@@ -1,6 +1,6 @@
 # 开发说明
 
-桌宠的内部开发文档。写代码前先看这里，别去猜。
+Miya 的内部开发文档。写代码前先看这里，别去猜。
 
 ## 这里有什么
 
@@ -123,6 +123,24 @@ src/renderer/ui/theme.css        结构（圆角、间距、按钮）+ 把主题
 主题文件里写 `:root[data-theme='<id>'] { --dp-bg: …; }`，
 浅色与深色并排写在 `light-dark()` 里，文件头写「主题：名字」。
 主进程启动时扫描那个目录，设置页的下拉框按它填。
+
+## 一页速查：成长系统
+
+```
+src/shared/growth.js       经验曲线、解锁表、成就判定、签到与答题（纯函数，无 electron）
+src/main/growth.js         运行时：读盘、结算、升级事件（userData/growth.json）
+src/main/growthWindow.js   「{人设名} 的信息」窗口
+src/renderer/growth/       成长页：等级、徽章墙、签到、奖励预告
+src/renderer/growth/badges.js 24 枚徽章的 SVG
+```
+
+挂机长经验、每日签到、搭话里出题答题；等级解锁动作片段与主题；
+成就即徽章。成长页是独立窗口（480×640），
+从面板输入框左侧的头像或 Miya 的右键菜单进入。
+设置页里可以关掉成长系统——关掉只是冻结，不惩罚。
+
+形象自己的小头像放在形象目录的 `avatar.png`（或注册表条目的 `avatar` 字段），
+内置 Miya 的那张由 `node scripts/gen-avatar.mjs` 生成。
 
 ## 规矩
 
