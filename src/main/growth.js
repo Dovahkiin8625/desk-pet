@@ -12,6 +12,7 @@ import {
   grantQuiz,
   isThemeUnlocked as themeUnlockedOf,
   levelFromExp,
+  noteQuizAsked as noteQuizAskedState,
   sanitizeGrowthState,
   settleIdle,
   unlockedActionIds as unlockedIdsOf,
@@ -107,6 +108,13 @@ export function createGrowth(opts = {}) {
     const r = grantQuiz(state, correct, now());
     await commit(r.state);
     return { gained: r.gained };
+  }
+
+  /** 记一次出题（模型出了题、卡片弹了）。 */
+  async function recordQuizAsked() {
+    if (!isEnabled()) return;
+    const r = noteQuizAskedState(state, now());
+    await commit(r.state);
   }
 
   /** 当前解锁的动作 id。 */
@@ -210,6 +218,7 @@ export function createGrowth(opts = {}) {
     addExp,
     checkin,
     recordQuiz,
+    recordQuizAsked,
     unlockedActionIds,
     isThemeUnlocked,
     nextRewards,

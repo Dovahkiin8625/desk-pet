@@ -14,6 +14,7 @@ import { snapshotSection } from '../snapshot.js';
 import { dayPeriod, weekdayText } from '../clock.js';
 import { buildClipSection } from '../../../shared/video.js';
 import { renderPrompt } from '../prompts.js';
+import { parseQuizMeta } from '../../../shared/growth.js';
 
 /**
  * 人设、系统提示词与回复解析。
@@ -67,20 +68,24 @@ const MAX_MOOD = 10;
  *
  * **普通对话与 agent 共用一份**：两边说不一样的话，
  * 就会出现「普通对话读得出情绪、agent 读不出」这种鬼故事。
+ *
+ * ## 为什么压得这么紧
+ *
+ * 这段每一轮都要发（Miya 自己起头那两轮一天要跑几十上百次），
+ * 所以它有多长，就是每天多花多少 token。
+ * 规矩一条都不能少（少了模型就会记错情绪、记错类型），
+ * 但**说明可以更短**：能并成一句的并成一句。
  */
 export function metaContractLines() {
   return [
-    '- 回答写完后，另起一行输出 ' + META_MARKER + '，紧跟一个 JSON 对象（不要代码块围栏）：',
-    `  {"emotion":"<情绪>","mood":<整数>,"action":"<动作编号，可选>","memories":[{"text":"<一句话事实>","kind":"<类型>"}]}`,
-    `- emotion 只能是 ${EMOTIONS.join(' / ')} 之一。`,
-    `- mood 是 -${MAX_MOOD} 到 ${MAX_MOOD} 的整数：正数表示这轮让你更开心，负数表示更闷。`,
-    '- action 是「你能做出的动作」那张表里的编号：想做这个动作就写上，不想做就省略。',
-    '- 编号只认那张表：表上没有的 id 等于没做。动作播完自动回待机，不用管。',
-    `- memories 只记「重要、而且长期有效」的事，最多 ${MAX_NEW_MEMORIES} 条；没有就写 []。`,
-    `- kind 只能是 ${MEMORY_KINDS.join(' / ')} 之一：`,
-    '  explicit=用户明确让你记住的；preference=用户的偏好习惯；fact=用户的稳定事实；plan=长期约定或承诺。',
-    '- 用户说了「记住…」「别忘了…」时，必须记一条，kind 用 explicit。',
-    '- 临时的事不要记：今天、刚才、这次、现在这类过几天就失效的，别写。',
+    `- 回答写完后另起一行输出 ${META_MARKER}，紧跟一个 JSON 对象（不要代码块围栏）：` +
+      `{"emotion":"<情绪>","mood":<整数>,"action":"<动作编号，可选>","memories":[{"text":"<一句话事实>","kind":"<类型>"}]}`,
+    `- emotion 只能是 ${EMOTIONS.join(' / ')}；mood 是 -${MAX_MOOD}~${MAX_MOOD} 的整数（正=更开心，负=更闷）；` +
+      'action 是「你能做出的动作」那张表里的编号，表上没有的 id 等于没做，不想做就省略。',
+    `- memories 只记「重要、而且长期有效」的事，最多 ${MAX_NEW_MEMORIES} 条，没有就写 []；` +
+      `kind 只能是 ${MEMORY_KINDS.join(' / ')}` +
+      '（explicit=用户让你记住的，preference=偏好习惯，fact=稳定事实，plan=长期约定）；' +
+      '用户说「记住…」「别忘了…」必须记一条 explicit；今天、刚才这类临时的事不要记。',
   ];
 }
 
@@ -90,7 +95,7 @@ export function metaContractLines() {
  * 骨架在提示词模板里（可在调试台改），这里只负责把动态的部分填进去。
  */
 export function buildSystemPrompt({ persona = {}, facts = [], now = new Date(), snapshot = [], clips = [] } = {}) {
-  const name = String(persona.name || '小桌').trim() || '小桌';
+  const name = String(persona.name || 'Miya').trim() || 'Miya';
   const style = String(persona.style || '').trim();
   const backstory = String(persona.backstory || '').trim();
   const list = Array.isArray(facts) ? facts.filter(Boolean) : [];
@@ -109,21 +114,23 @@ export function buildSystemPrompt({ persona = {}, facts = [], now = new Date(), 
 }
 
 /**
- * 桌宠自己起头时的输出契约：**压成一行**。
+ * Miya 自己起头时的输出契约：**压成一行**。
  *
- * 与普通对话那份不是同一套字段：桌宠自己起头时不记新记忆
+ * 与普通对话那份不是同一套字段：Miya 自己起头时不记新记忆
  * （它没听到什么新事实，记下来的多半是废话），只报情绪、心情与可选动作。
  */
 export function petMetaContract() {
   return (
     `- 说完另起一行输出 ${META_MARKER} 紧跟一个 JSON（不要围栏）：` +
     `{"emotion":"<情绪>","mood":<-${MAX_MOOD}~${MAX_MOOD} 的整数>,"action":"<动作编号，可选>"}；` +
-    `emotion 只能是 ${EMOTIONS.join('/')}。`
+    `emotion 只能是 ${EMOTIONS.join('/')}。` +
+    // 出题也是写进这个 JSON：多一次模型调用不值，用户也不该看见题目文字。
+    `想考用户一题时，多写一个 "quiz":{"question":"题目","options":["选项一","选项二"],"answer":"选项一"}；不想出题就别写。`
   );
 }
 
 /**
- * 组装桌宠自己起头时的系统提示词（搭话 / 自发反应）。
+ * 组装 Miya 自己起头时的系统提示词（搭话 / 自发反应）。
  *
  * **它比普通对话短得多**，因为这两轮一天要跑几十上百次：
  * - 输出契约压成一行；
@@ -138,7 +145,7 @@ export function buildPetSystemPrompt({
   snapshot = [],
   clips = [],
 } = {}) {
-  const name = String(persona.name || '小桌').trim() || '小桌';
+  const name = String(persona.name || 'Miya').trim() || 'Miya';
   const style = String(persona.style || '').trim();
   const backstory = String(persona.backstory || '').trim();
   const list = (Array.isArray(facts) ? facts.filter(Boolean) : []).slice(-PET_MAX_FACTS);
@@ -207,7 +214,7 @@ export function buildHistoryMessages({
 }
 
 /**
- * 桌宠自己起头时替用户发的那句话。
+ * Miya 自己起头时替用户发的那句话。
  *
  * **只是两个标记**：规矩全在系统提示词里（`chat.proactive.system` /
  * `chat.ambient.system`），所以它们不值得占一个可编辑的模板位。
@@ -220,7 +227,7 @@ const PET_TRIGGER_MARK = { proactive: '（搭话）', ambient: '（自发反应�
  * 历史里**不带**当前这句（调用方拿的是还没追加这句话的历史），
  * 否则模型会看到同一句话出现两次。
  *
- * `historyLimit`：带几条历史。桌宠自己起头时传小的——
+ * `historyLimit`：带几条历史。Miya 自己起头时传小的——
  * 那两轮跑得勤，历史是最大的开销。
  */
 export function buildChatMessages({
@@ -266,7 +273,7 @@ export function parseReply(raw) {
     const reply = firstString(parsed, ['reply', 'text', 'content', 'message']);
     if (reply !== null) return { text: reply, ...readMeta(parsed) };
   }
-  return { text: trimmed, emotion: 'neutral', mood: 0, memories: [], action: '' };
+  return { text: trimmed, emotion: 'neutral', mood: 0, memories: [], action: '', quiz: null };
 }
 
 /** 去掉 ```json … ``` 的围栏。 */
@@ -314,7 +321,7 @@ function readMeta(meta) {
     if (entry) memories.push(entry);
     if (memories.length >= MAX_NEW_MEMORIES) break;
   }
-  return { emotion, mood, action, memories };
+  return { emotion, mood, action, memories, quiz: parseQuizMeta(meta?.quiz) };
 }
 
 /**

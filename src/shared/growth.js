@@ -438,6 +438,16 @@ export function filterClipsByUnlock(clips, isUnlocked) {
 }
 
 /**
+ * 本地判对错：不需要再问模型。
+ */
+export function isQuizCorrect(quiz, chosen) {
+  if (!quiz || typeof quiz !== 'object') return false;
+  const answer = typeof quiz.answer === 'string' ? quiz.answer : '';
+  const pick = typeof chosen === 'string' ? chosen : '';
+  return Boolean(answer) && answer === pick;
+}
+
+/**
  * 解析模型给出的题目。
  *
  * 三项都成立才算一道题：题目非空、选项 2–4 个非空字符串、答案命中其中一个选项。

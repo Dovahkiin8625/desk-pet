@@ -30,6 +30,7 @@ import { createPsHost } from './psHost.js';
 import { createSystemSearch } from './systemSearch.js';
 import { createAssistant } from './assistant/index.js';
 import { createGrowth } from './growth.js';
+import { QUIZ_THROTTLE_MS, isQuizCorrect } from '../shared/growth.js';
 import { createSystemController } from './system.js';
 import { visibleRectOnScreen } from '../shared/petRect.js';
 import { normalizeMode, resolveMode, MODE_SYSTEM, DEFAULT_THEME } from '../shared/theme.js';
@@ -1210,9 +1211,38 @@ function broadcastUnlockedActions() {
   win.webContents.send('pet:growthActions', growth?.unlockedActionIds() || []);
 }
 
+/** 最近一次出题的时间（30 分钟内不再出第二题）。 */
+let lastQuizAt = 0;
+
+/**
+ * Miya 想考用户一题：弹选择卡、收答案、本地判分。
+ *
+ * 判分不问模型——答案就在题目里，比一次模型调用便宜得多。
+ */
+async function askQuiz(quiz) {
+  if (!growth || settings?.growthEnabled === false || !quiz) return null;
+  const now = Date.now();
+  if (now - lastQuizAt < QUIZ_THROTTLE_MS) return null;
+  lastQuizAt = now;
+
+  await growth.recordQuizAsked();
+  const chosen = await bubble?.showChoice?.({
+    title: `${currentPersonaName()} 想问你`,
+    question: quiz.question,
+    options: quiz.options,
+  });
+  if (!chosen) return null;
+
+  const correct = isQuizCorrect(quiz, chosen);
+  await growth.recordQuiz(correct);
+  bubble?.show?.({
+    text: correct ? '答对啦！' : `不对哦，正确答案是「${quiz.answer}」`,
+  });
+  return chosen;
+}
+
 /** 把成长数据推给设置页与成长页。 */
-function broadcastGrowth() {
-  const view = growth?.view();
+function broadcastGrowth() {  const view = growth?.view();
   if (!view) return;
   const targets = [settingsWin].filter(Boolean);
   for (const w of targets) {
@@ -1687,6 +1717,8 @@ app.whenReady().then(async () => {
     getClips: () => petClips,
     // 成长系统的门禁：未解锁的动作既不进菜单，也不进提示词。
     isActionUnlocked,
+    // 出题：宿主弹选择卡、收答案、本地判分。
+    onQuiz: askQuiz,
     // 插件上报的状态行（例如「正在播放《…》」）：并进「此刻正在发生的事」，
     // 模型据此自发反应，而不是去猜用户在干什么。
     getPluginStatus: () => plugins?.statusLines?.() || [],

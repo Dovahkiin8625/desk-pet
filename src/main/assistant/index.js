@@ -230,6 +230,13 @@ export function createAssistant({  userDataDir,
    */
   isActionUnlocked = null,
   /**
+   * Miya 想考用户一题（搭话 / 自发反应里出的）。
+   *
+   * 宿主负责弹选择卡、收答案、判对错；这里只把题目递过去。
+   * 宿主返回 null 表示这次没出（节流到了、成长系统关着……）。
+   */
+  onQuiz = null,
+  /**
    * 插件上报的状态行（「音乐播放器：在听：《…》」这种），
    * 合并进「此刻正在发生的事」。同样是取值函数。
    */
@@ -1972,6 +1979,18 @@ export function createAssistant({  userDataDir,
     // 念出来，但**不要**再弹一个气泡（回复已经流式显示在气泡里了），
     // 也不重复施加情绪（say() 会再施加一次，那会把心情加两遍）。
     if (spoke) say(result.text, { speak: true, showBubble: false });
+
+    // 出题：只在 Miya 自己起头时。
+    //
+    // 题目藏在 <<META>> 里，用户看见的正文里没有它——卡片才是题面。
+    // 判分在宿主那边本地做（不额外调模型）。
+    if (petInitiated && result.quiz) {
+      try {
+        await onQuiz?.(result.quiz);
+      } catch (err) {
+        console.warn('[miya] 出题失败：', err?.message);
+      }
+    }
 
     return { ok: true, message: result.text };
   }
