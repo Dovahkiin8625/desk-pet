@@ -8,11 +8,16 @@ import {
   LLM_BASE_URLS,
   DEFAULT_AGENT,
   TASK_STATUS,
+  AGENT_EVENT,
   LAYER,
   APPROVAL_DECISION,
   chatKindOf,
   DEFAULT_AMBIENT_INTERVAL_MS,
   PET_HISTORY_MESSAGES,
+  TASK_RESULT_TTL_MS,
+  PET_STATE,
+  petStateFor,
+  PROGRESS_LINES,
 } from '../../shared/assistant.js';
 import { loadAssistant, saveAssistant, mergeAssistantPatch, sanitizeAssistant } from './state.js';
 import { loadApiKey, loadLlmApiKey, llmKeyStatus } from '../credentials.js';
@@ -27,6 +32,7 @@ import * as network from './network.js';
 import * as weather from './weather.js';
 import * as weatherFx from '../../shared/weatherEffect.js';
 import { weatherIconName } from '../../shared/weatherIcon.js';
+import { filterClipsByUnlock } from '../../shared/growth.js';
 import { createClipboardWatcher, truncateClipboard } from './clipboard.js';
 import { synthesizeCached } from './tts/minimax.js';
 import { createTapTalk } from './tapTalk.js';
@@ -67,7 +73,7 @@ import { listPrompts, loadPrompts, resetPrompt, savePrompt } from './prompts.js'
  *
  * 主进程是**唯一的时间与状态来源**：定时器、剪贴板、屏幕 API 都在这边，
  * 渲染层只负责「表演」（表情、动作、口型）。
- * 这么做有个直接的好处：桌宠窗口被隐藏时，提醒照样会响。
+ * 这么做有个直接的好处：Miya 窗口被隐藏时，提醒照样会响。
  *
  * 定时器只有一个（每秒一跳），不搞一堆 setTimeout：
  * 多定时器意味着「状态变了要重新武装每一个」，
@@ -86,7 +92,7 @@ const THERMAL_CHECK_MS = 60 * 1000;
 /** 问候语的延迟：等模型加载完再说。 */
 const GREETING_DELAY_MS = 3000;
 
-/** 桌宠被隐藏时最多排几条消息。 */
+/** Miya 被隐藏时最多排几条消息。 */
 const MAX_PENDING_MESSAGES = 5;
 
 /** 主动搭话：用户至少这么久没说话，才插嘴。 */
@@ -104,10 +110,21 @@ const PROACTIVE_BACKOFF_MAX_MS = 6 * 3600 * 1000;
 /** 台词语音预生成的防抖（毫秒）。 */
 const PREWARM_DEBOUNCE_MS = 800;
 
+/**
+ * 过程播报：事情还在做的时候，隔这么久说一句「还在干嘛」。
+ *
+ * 环境变量是给测试用的：e2e 要等十分钟才等到一句话，
+ * 没法验。默认十分钟——再密就成插嘴了。
+ */
+const PROGRESS_INTERVAL_MS =
+  Number(process.env.DESK_PET_PROGRESS_INTERVAL_MS) > 0
+    ? Number(process.env.DESK_PET_PROGRESS_INTERVAL_MS)
+    : 10000;
+
 /** 深夜不搭话：[开始小时, 结束小时)。 */
 const QUIET_HOURS = [23, 8];
 
-/** 桌宠自己起头时，动作表给哪一类。 */
+/** Miya 自己起头时，动作表给哪一类。 */
 const PET_CLIP_CATEGORY = { proactive: '问候与礼仪', ambient: '卖萌与搞怪' };
 
 /**
@@ -128,7 +145,7 @@ function sleep(ms) {
 /**
  * 弹一张审批卡，等用户点。
  *
- * **有上限**：气泡没弹出来（桌宠不在屏幕上）的话没人会点，
+ * **有上限**：气泡没弹出来（Miya 不在屏幕上）的话没人会点，
  * 调用方会一直挂着——所以超时就当「没获准」。
  */
 function askApprovalWithTimeout({ bubble, id, tool, args, timeoutMs = 60_000 }) {
@@ -162,6 +179,13 @@ export function createAssistant({  userDataDir,
   onEmotion,
   onSpeak,
   onSound,
+  /**
+   * Miya 的忙闲状态变了（idle / thinking / working）。
+   *
+   * **渲染层决定怎么演**：这里只说「它在想」还是「它在动手」，
+   * 动作怎么播是那边的事。
+   */
+  onState = null,
   isPetVisible,
   fetchImpl = fetch,
   /**
@@ -186,7 +210,7 @@ export function createAssistant({  userDataDir,
    */
   onWeatherEffect = null,
   /**
-   * 天气插件的「桌宠天气效果」配置（{ effectEnabled, effect }）。
+   * 天气插件的「Miya 天气效果」配置（{ effectEnabled, effect }）。
    *
    * **注入的是取值函数**：插件宿主比助理晚一步建好。
    * 没开 / 拿不到时当成没开这个功能。
@@ -199,6 +223,12 @@ export function createAssistant({  userDataDir,
    * 传函数就不用管创建顺序。
    */
   getClips = null,
+  /**
+   * 某个 clip 现在能不能用（成长系统的解锁门禁）。
+   *
+   * 不给就是全都能用——没接成长系统的形象不该被误伤。
+   */
+  isActionUnlocked = null,
   /**
    * 插件上报的状态行（「音乐播放器：在听：《…》」这种），
    * 合并进「此刻正在发生的事」。同样是取值函数。
@@ -216,7 +246,7 @@ export function createAssistant({  userDataDir,
    * 页面上就显示成「调用 5 次」，看着像一句话调了五次。
    */
   const sessionId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  // 桌宠被隐藏时排队的消息（最多 5 条）。
+  // Miya 被隐藏时排队的消息（最多 5 条）。
   const pendingMessages = [];
   let tickTimer = null;
   let greetingTimer = null;
@@ -254,6 +284,140 @@ export function createAssistant({  userDataDir,
   const pendingNotices = [];
   // 语音序号：发出去时带上 id，渲染层播完回报同一个 id。
   let speechSeq = 0;
+
+  // ------------------------------------------------------------------
+  // **Miya 的忙闲状态**
+  //
+  // 用户发一句话之后，Miya 常常要忙好几秒。这几秒里它一声不吭、
+  // 一动不动，用户只看到一只空气泡——「这程序是不是坏了」。
+  //
+  // 所以干活的时候让 Miya 有反应：
+  // - **状态**：Miya 有个「在想」或「在动手」的样子（渲染层的事，见 pet:state）；
+  // - **过程**：隔一会儿说一句「还在找歌…」（模板，不额外花钱）。
+  // ------------------------------------------------------------------
+
+  /** 同时在干几件事（前台这一轮 + 后台任务）。 */
+  let busyCount = 0;
+  /** 有没有哪件事已经动手了（调过工具）。 */
+  let working = false;
+  /** 现在 Miya 是什么状态（idle / thinking / working）。 */
+  let petState = PET_STATE.IDLE;
+  /** 现在在做什么（最近一步的人话标签）。 */
+  let busyLabel = '';
+  /** 过程播报的计时器。 */
+  let progressTimer = null;
+  /** 过程播报说了第几句（换个说法，别老重复同一句）。 */
+  let progressTurn = 0;
+
+  /**
+   * 告诉 Miya「你在想 / 你在动手 / 你闲下来了」。
+   *
+   * **状态变了才说**：同一个状态反复广播没有意义，
+   * 渲染层那边还要据此重启动画计时器。
+   */
+  function setPetState(next) {
+    if (next === petState) return;
+    petState = next;
+    onState?.({ state: petState });
+  }
+
+  /**
+   * 告诉 Miya「我在忙 / 我闲下来了」。
+   *
+   * **用计数而不是布尔**：前台这一轮与后台任务可能同时在跑，
+   * 一个结束了另一个还在——布尔会把还在忙的那个一起关掉。
+   */
+  function markBusy(delta) {
+    const next = Math.max(0, busyCount + delta);
+    if (next === busyCount) return;
+    busyCount = next;
+    if (busyCount === 0) {
+      // 全都干完了：回到待机，动作也停下来。
+      working = false;
+      busyLabel = '';
+      setPetState(PET_STATE.IDLE);
+      stopProgress();
+      return;
+    }
+    // **别把「在动手」降级成「在想」**：后台任务还在跑的时候，
+    // 前台又开始了一轮，Miya 仍然是在动手。
+    if (petState === PET_STATE.IDLE) setPetState(PET_STATE.THINKING);
+    startProgress();
+  }
+
+  /**
+   * 记下现在在做什么（步骤事件带来的）。
+   *
+   * **动手了就是「在动手」**：模型一旦真的干活，
+   * Miya 就该有个干活的样子，而不是继续托着腮。
+   *
+   * **读说明书不算干活**：那还是在准备（跟步数算法一个口径，
+   * 见 agent/loop.js 的定位轮）。
+   */
+  function noteProgress(label, tool = '') {
+    const text = String(label || '').trim();
+    if (text) busyLabel = text;
+    if (working) return;
+    if (String(tool || '') === 'skill.read') return;
+    working = true;
+    setPetState(petStateFor(busyCount, working));
+  }
+
+  /** 正在忙的任务（按任务号记，免得同一个任务被数两次）。 */
+  const busyTasks = new Set();
+
+  /**
+   * 任务的状态变了 → Miya 忙不忙也跟着变。
+   *
+   * **只算「正在跑」**：排队等槽位的、挂着等用户点头的，
+   * Miya 都没在干活，不该演「在忙」。
+   */
+  function syncTaskBusy(event) {
+    const id = String(event?.taskId || '');
+    if (!id) return;
+    const counted = busyTasks.has(id);
+    const running = event.status === TASK_STATUS.RUNNING;
+    if (running) {
+      if (counted) return;
+      busyTasks.add(id);
+      markBusy(1);
+      return;
+    }
+    if (!counted) return;
+    busyTasks.delete(id);
+    markBusy(-1);
+  }
+
+  /**
+   * 过程播报：事情还在做的时候，隔一会儿说一句「还在干嘛」。
+   *
+   * **为什么用模板而不是让模型说**：每隔几秒就让模型说一句 =
+   * 高频的额外请求，又慢又贵（Miya 的搭话本来就一天跑几十上百次）。
+   * 这一句是**状态**，不是观点——模板说得清，还不用等模型。
+   */
+  function startProgress() {
+    if (progressTimer) return;
+    progressTimer = setInterval(() => {
+      const what = String(busyLabel || '').trim();
+      const pool = PROGRESS_LINES[petState] || PROGRESS_LINES[PET_STATE.WORKING];
+      const line = what
+        ? progressTurn % 2
+          ? `${what}中…`
+          : `还在${what}…`
+        : pool[progressTurn % pool.length];
+      progressTurn += 1;
+      // **只进气泡，不朗读**：这是状态播报，不是插嘴。
+      say(line, { speak: false, showBubble: true });
+    }, PROGRESS_INTERVAL_MS);
+    progressTimer.unref?.();
+  }
+
+  function stopProgress() {
+    if (!progressTimer) return;
+    clearInterval(progressTimer);
+    progressTimer = null;
+    progressTurn = 0;
+  }
   // 等着「播完了」回报的语音。
   const pendingSpeech = new Map();
   // **不认 think 参数的模型**：同一个模型再问一次时就不发那些参数了，
@@ -321,6 +485,16 @@ export function createAssistant({  userDataDir,
       }),
       // 审批档位决定外部助手的权限模式（headless 里没人能回答它的提问）。
       getPolicy: () => state?.agent?.approval?.policy || DEFAULT_AGENT.approval.policy,
+      // **Miya 自己知道的事**：待办、提醒、番茄钟。
+      // Miya 知道「你今天有 3 个待办」，agent 却不能问——补上这个入口。
+      getPetState: () => ({
+        todos: (state?.todos || []).map((t) => ({ label: t.text, done: Boolean(t.done) })),
+        reminders: (state?.reminders || []).map((r) => ({
+          label: r.text,
+          atText: reminders.clockLabel(r.at),
+        })),
+        pomodoro: state?.pomodoro || null,
+      }),
     })
   );
 
@@ -340,6 +514,16 @@ export function createAssistant({  userDataDir,
       registry: skillRegistry,
       getDisabledTools: () =>
         (state?.agent?.tools?.disabled || []).map((name) => ({ name })),
+      // **读完说明书就能调那些动作了**：告诉模型有哪些，
+      // 它就不用从说明书的散文里抠名字。
+      getOwnerActions: (skillName) => {
+        const owner = skillRegistry.get(skillName)?.owner || '';
+        if (!owner) return [];
+        return toolRegistry
+          .listAll()
+          .filter((tool) => tool.owner === owner && tool.enabled)
+          .map((tool) => tool.name);
+      },
     })
   );
 
@@ -391,6 +575,8 @@ export function createAssistant({  userDataDir,
     getPolicy: () => state?.agent?.approval?.policy || DEFAULT_AGENT.approval.policy,
     getAllowAlways: () => state?.agent?.approval?.allowAlways || [],
     getMaxSteps: () => state?.agent?.maxSteps || DEFAULT_AGENT.maxSteps,
+    // **token 预算**：0 = 不限。以前这个配置没人读它，是个死的。
+    getTokenBudget: () => state?.agent?.maxTokensPerTask || DEFAULT_AGENT.maxTokensPerTask,
     getPersona: () => state?.llm?.persona || {},
     getFacts: () => state?.chat?.facts || [],
     // **此刻正在发生的事**：每轮现采一次。
@@ -469,6 +655,15 @@ export function createAssistant({  userDataDir,
   // ------------------------------------------------------------------
   const agentTasks = createAgentTasks({
     backend: agentBackend,
+    // **Miya 在忙**：任务跑起来它就演「在忙」，做完了就闲下来；
+    // 每一步在做什么也顺手记下来（过程播报要说得出「还在找歌…」）。
+    onEvent: (event) => {
+      if (event?.type === AGENT_EVENT.STEP) {
+        noteProgress(event.label, event.tool);
+        return;
+      }
+      if (event?.type === AGENT_EVENT.TASK) syncTaskBusy(event);
+    },
     // 问用户：审批气泡。挂着的审批可以有好几个（排队），
     // 所以每一次请求都要有自己的 id（inbox 按 id 认，见 bubbleAsk.js）。
     ask: ({ taskId, tool, args, risk }) =>
@@ -504,7 +699,7 @@ export function createAssistant({  userDataDir,
         proactive: false,
         meta: { taskId: String(taskId || ''), layer: LAYER.EXECUTION, ok: result.ok },
       });
-      // **记忆并进长期记忆**：后台任务学到的东西，桌宠自己也该记住。
+      // **记忆并进长期记忆**：后台任务学到的东西，Miya 自己也该记住。
       const picked = pickMemories(Array.isArray(memories) ? memories : [], { userText: '' });
       if (picked.length) {
         state.chat.facts = mergeFacts(state.chat.facts, picked);
@@ -518,19 +713,22 @@ export function createAssistant({  userDataDir,
         sound: ok ? 'success' : '',
       };
       // **不值得打扰的结果不弹气泡**：做完了但没什么可说的，
-      // 只写进记录，桌宠自己知道就行。
+      // 只写进记录，Miya 自己知道就行。
       //
-      // **值得打扰的结果常驻**：它可能等用户回来才看得到——
+      // **值得打扰的结果多留一会儿**：它可能等用户回来才看得到——
       // 六秒就没了的结果，等于没送到。
+      // 但**有尽头**：一直挂着的气泡用户赶不走（普通气泡是点击穿透的），
+      // 杵在屏幕上比消失更招人烦。
       const notable = isNotable(result);
+      const ttlMs = notable ? TASK_RESULT_TTL_MS : undefined;
       if (chatBusy) {
         pendingNotices.push({
           text: safe,
-          options: { ...options, showBubble: notable, speak: notable, sticky: notable },
+          options: { ...options, showBubble: notable, speak: notable, ttlMs },
         });
         return;
       }
-      say(safe, { ...options, showBubble: notable, speak: notable, sticky: notable });
+      say(safe, { ...options, showBubble: notable, speak: notable, ttlMs });
     },
     getMaxConcurrent: () => state?.agent?.maxConcurrent || DEFAULT_AGENT.maxConcurrent,
     getPolicy: () => state?.agent?.approval?.policy || DEFAULT_AGENT.approval.policy,
@@ -567,10 +765,10 @@ export function createAssistant({  userDataDir,
   backends.register('agent', agentBackend);
 
   /**
-   * 能不能动手（设置里的「桌宠能做什么」）。
+   * 能不能动手（设置里的「Miya 能做什么」）。
    *
    * 读不到就当能：新装的用户什么也没配过，
-   * 不该先给他一个残废的桌宠。
+   * 不该先给他一个残废的 Miya。
    */
   function dispatchEnabled() {
     return (state?.agent?.dispatch || 'auto') === 'auto';
@@ -596,7 +794,7 @@ export function createAssistant({  userDataDir,
       .then(() => saveAssistant(userDataDir, state))
       .catch((err) => {
         // 写失败必须留痕：用户「加了待办却没了」却既没有现象也没有日志。
-        console.warn('[desk-pet] assistant.json 保存失败：', err?.message);
+        console.warn('[miya] assistant.json 保存失败：', err?.message);
       })
       .finally(() => {
         if (pendingWrite === p) pendingWrite = null;
@@ -628,17 +826,17 @@ export function createAssistant({  userDataDir,
   // ------------------------------------------------------------------
 
   /**
-   * 让桌宠说一句话。
+   * 让 Miya 说一句话。
    *
-   * **桌宠被隐藏时不弹气泡**：桌面上凭空浮一个窗口很怪，
+   * **Miya 被隐藏时不弹气泡**：桌面上凭空浮一个窗口很怪，
    * 而且那个窗口里的角色不在，用户会不知道是谁在说话。
-   * 这时消息进队列，桌宠重新显示时依次播报。
+   * 这时消息进队列，Miya 重新显示时依次播报。
    *
    * 合成失败（没配 key / 断网 / 音色不对）时**静默降级**成纯文字：
    * 用户已经看到气泡里的字了，再弹一个「语音合成失败」只会更烦。
    *
    * `showBubble: false` 可以只要声音不要气泡——插件面板开着的时候用：
-   * 气泡横在面板上会挡住内容（面板就在桌宠旁边，气泡也在）。
+   * 气泡横在面板上会挡住内容（面板就在 Miya 旁边，气泡也在）。
    *
    * 注意选项名**不能**叫 `bubble`：那会把外层的「气泡控制器」变量遮住，
    * `bubble.show()` 就变成了 `true.show()`——每句话都会炸。
@@ -659,10 +857,8 @@ export function createAssistant({  userDataDir,
       // 模型点名的 clip id（「你能做出的动作」表里的那个）：空 = 不做动作。
       action = '',
       // 气泡优先摆哪边（'top' / 'bottom' / 'left' / 'right'）。
-      // 点桌宠时用它把气泡摆在脚下——面板在头顶，两者不重叠。
+      // 点 Miya 时用它把气泡摆在脚下——面板在头顶，两者不重叠。
       side = '',
-      // **常驻**：不自动消失。任务结果这种「用户可能晚点才看」的东西用它。
-      sticky = false,
       // 语音缓存目录：台词音频单独放一个目录（见 assistant/tapTalk.js）。
       cacheDir = '',
     } = {}
@@ -680,11 +876,10 @@ export function createAssistant({  userDataDir,
         speak,
         mood,
         // 这两个也要一起排队：不然「不要气泡」的消息
-        // 在桌宠回来后会变成一个气泡，横在插件面板上。
+        // 在 Miya 回来后会变成一个气泡，横在插件面板上。
         showBubble,
         interrupt,
         side,
-        sticky,
         cacheDir,
         action,
       });
@@ -699,7 +894,6 @@ export function createAssistant({  userDataDir,
         ttlMs,
         interrupt,
         side,
-        sticky,
       });
     }
     // 情绪与心情增量、模型点名的动作一起发过去。
@@ -710,7 +904,7 @@ export function createAssistant({  userDataDir,
     }
   }
 
-  /** 桌宠重新显示了：把排队的消息依次播报。 */
+  /** Miya 重新显示了：把排队的消息依次播报。 */
   function flushPendingMessages() {
     while (pendingMessages.length > 0) {
       const message = pendingMessages.shift();
@@ -745,7 +939,7 @@ export function createAssistant({  userDataDir,
   }
 
   /**
-   * 「点桌宠时念台词」这件事本身。
+   * 「点 Miya 时念台词」这件事本身。
    *
    * 逻辑在 assistant/tapTalk.js 里——那边不引 electron，才能脱离
    * Electron 单测（这个文件引了剪贴板与电源事件）。
@@ -759,7 +953,7 @@ export function createAssistant({  userDataDir,
     fetchImpl,
     onError: (err, text) => {
       console.warn(
-        `[desk-pet] 台词${text ? `「${text}」` : ''}预生成失败：`,
+        `[miya] 台词${text ? `「${text}」` : ''}预生成失败：`,
         err?.message || err
       );
     },
@@ -784,7 +978,7 @@ export function createAssistant({  userDataDir,
     }, PREWARM_DEBOUNCE_MS);
   }
 
-  /** 点桌宠：念一句台词。 */
+  /** 点 Miya：念一句台词。 */
   function tapTalk() {
     return tapTalker.tapTalk();
   }
@@ -835,7 +1029,7 @@ export function createAssistant({  userDataDir,
       }
     } catch (err) {
       // 留一行痕就够了：终端里能看到，用户界面里不必再打扰。
-      console.warn('[desk-pet] 语音合成失败：', err?.message || err);
+      console.warn('[miya] 语音合成失败：', err?.message || err);
     } finally {
       // 这一声不管成没成，都不再等了：不留着占位。
       pendingSpeech.delete(id);
@@ -883,7 +1077,7 @@ export function createAssistant({  userDataDir,
   // 插件面板要「读」状态（显示清单）与「改」状态（勾掉一条待办）——
   // 这两件事以前是混在「改完顺便弹个气泡」里的。
   // 面板开着的时候冒一只气泡横在上面，输入与反馈都该留在面板里，
-  // 所以这里只改状态、只给桌宠一个情绪反应，结果文字交给插件页面显示。
+  // 所以这里只改状态、只给 Miya 一个情绪反应，结果文字交给插件页面显示。
   // ------------------------------------------------------------------
 
   /**
@@ -1107,7 +1301,7 @@ export function createAssistant({  userDataDir,
       return { ok: true, message: weather.weatherLine(name, current) };
     } catch (err) {
       // 断网/接口挂了就安静降级：不重试、不刷屏。
-      console.warn('[desk-pet] 天气查询失败：', err?.message || err);
+      console.warn('[miya] 天气查询失败：', err?.message || err);
       return { ok: false, message: '天气暂时查不到' };
     }
   }
@@ -1143,7 +1337,7 @@ export function createAssistant({  userDataDir,
   }
 
   // ------------------------------------------------------------------
-  // 桌宠天气效果
+  // Miya 天气效果
   // ------------------------------------------------------------------
 
   /** 「自动」抽效果要用的当前情况：最近一次天气 + 季节（0-based 月份）。 */
@@ -1157,7 +1351,7 @@ export function createAssistant({  userDataDir,
   }
 
   /**
-   * 桌宠天气效果选择器的数据（天气插件正文用）。
+   * Miya 天气效果选择器的数据（天气插件正文用）。
    *
    * 效果开关与效果选择**不画在设置抽屉里**：清单里那两项标了 `hidden`，
    * 配置读写照旧走宿主那一套（`settings:effectEnabled` / `settings:effect`），
@@ -1183,7 +1377,7 @@ export function createAssistant({  userDataDir,
       enabled: cfg?.effectEnabled === true,
       // 清单里存的就是中文选项名（「自动」「下雪」……）：直接对齐。
       choice: weatherFx.WEATHER_EFFECT_OPTIONS.includes(choice) ? choice : '自动',
-      hint: '开着时桌宠会根据当前天气与季节，随机偶尔播一阵雨 / 风 / 雪 / 晴 / 落叶。',
+      hint: '开着时 Miya 会根据当前天气与季节，随机偶尔播一阵雨 / 风 / 雪 / 晴 / 落叶。',
       options,
     };
   }
@@ -1196,7 +1390,7 @@ export function createAssistant({  userDataDir,
    */
   function previewWeatherEffect(selection) {
     if (isPetVisible && !isPetVisible()) {
-      return { ok: false, message: '桌宠不在屏幕上，先叫它出来吧' };
+      return { ok: false, message: 'Miya 不在屏幕上，先叫它出来吧' };
     }
     const effect = weatherFx.resolveEffectChoice(selection, weatherFxConditions());
     onWeatherEffect?.(effect);
@@ -1288,14 +1482,14 @@ export function createAssistant({  userDataDir,
   }
 
   /**
-   * 桌宠自己起头时能做的动作：**只给一小撮**。
+   * Miya 自己起头时能做的动作：**只给一小撮**。
    *
    * 整套动作表有上百条，光它就一千多 token——而这一轮顶多做一个动作。
    * 搭话给「问候与礼仪」，自发反应给「卖萌与搞怪」；
    * 没有这两个分类就退而求其次，给几条非待机的动作。
    */
   function petActionClips(trigger) {
-    const all = (getClips?.() || []).filter((c) => c && c.id);
+    const all = filterClipsByUnlock(getClips?.() || [], isActionUnlocked).filter((c) => c && c.id);
     const category = PET_CLIP_CATEGORY[trigger] || '';
     const picked = all.filter((c) => c.category === category);
     if (picked.length) return picked;
@@ -1345,7 +1539,7 @@ export function createAssistant({  userDataDir,
   // 对话
   //
   // 一次调用同时拿三样：回复正文、这一轮的情绪、值得记住的事。
-  // 回复在桌宠旁边的气泡里**流式**显示；情绪直接驱动桌宠的表情。
+  // 回复在 Miya 旁边的气泡里**流式**显示；情绪直接驱动 Miya 的表情。
   // ------------------------------------------------------------------
 
   /** 要试的接口地址：配置的优先、上次成功的其次、再是默认那批。 */
@@ -1413,7 +1607,7 @@ export function createAssistant({  userDataDir,
       return await runChatTurn({ content, trigger, token });
     } catch (err) {
       // 这一轮炸了：标记得清。
-      // 不清的话 chatBusy 一直是 true——桌宠从此不再主动搭话，
+      // 不清的话 chatBusy 一直是 true——Miya 从此不再主动搭话，
       // 攒着的完成通知也永远发不出去（只能重启应用）。
       if (token === chatSeq) {
         chatBusy = false;
@@ -1430,7 +1624,7 @@ export function createAssistant({  userDataDir,
     // 「能派活」模式：走 agent 后端（它能调工具、能交出去继续做，
     // 模型不支持工具调用时会自动退回普通对话）。
     //
-    // **桌宠自己起头（搭话 / 自发反应）永远走普通对话**：
+    // **Miya 自己起头（搭话 / 自发反应）永远走普通对话**：
     // 它要的是「看一眼此刻，说一句」，用不上工具，也用不上多步思考；
     // 而这两轮一天要跑几十上百次，agent 的系统提示词与工具表都是白花的钱。
     const petInitiated = trigger === 'proactive' || trigger === 'ambient';
@@ -1463,7 +1657,7 @@ export function createAssistant({  userDataDir,
           facts: state.chat.facts,
           snapshot: snapshotLines(now),
           // 动作表：模型想做一个动作就在 <<META>> 里点名编号。
-          clips: getClips?.() || [],
+          clips: filterClipsByUnlock(getClips?.() || [], isActionUnlocked),
         });
     const messages = buildChatMessages({
       history,
@@ -1473,7 +1667,7 @@ export function createAssistant({  userDataDir,
       // 看不见任务与步骤那些「给人看的」记录（规格 §6）。
       layer: LAYER.INTERACTION,
       now,
-      // 桌宠自己起头：历史只留最近几条（那两轮跑得勤）。
+      // Miya 自己起头：历史只留最近几条（那两轮跑得勤）。
       historyLimit: petInitiated ? PET_HISTORY_MESSAGES : undefined,
     });
 
@@ -1501,7 +1695,7 @@ export function createAssistant({  userDataDir,
     };
     const callGroupId = `${sessionId}:${token}`;
 
-    // 桌宠不在屏幕上时不要凭空浮一个气泡（没有角色在说话）。
+    // Miya 不在屏幕上时不要凭空浮一个气泡（没有角色在说话）。
     const petVisible = !isPetVisible || isPetVisible();
 
     // 上一轮的气泡先收掉：新一轮要重新开流。
@@ -1530,11 +1724,14 @@ export function createAssistant({  userDataDir,
     // 记下这一轮的气泡：下一轮要收掉它（收自己的那条，不是别人的）。
     lastReply = reply;
 
-    // 桌宠自己起头（搭话/自发反应）走的是普通对话后端：
+    // Miya 自己起头（搭话/自发反应）走的是普通对话后端：
     // 它没有工具，也交不出去——那一轮只有「看一眼此刻，说一句」。
     const allowTools = dispatchEnabled();
 
     let result;
+    // **Miya 在忙**：模型在跑的这段时间，Miya 要有个「在忙」的样子。
+    // （交出去的后台任务自己也会记一次忙，两边不冲突。）
+    markBusy(1);
     try {
       result = await runForeground({
         agent: backend,
@@ -1613,7 +1810,7 @@ export function createAssistant({  userDataDir,
           },
 
           // **交出去**：带着这段对话进后台。
-          escalate: async ({ convo }) => {
+          escalate: async ({ convo, revealed }) => {
             // **交底用用户那句原话**：模型自己没写目标（它连工具都没调），
             // 用户那句就是唯一说清「要什么」的东西。
             const goal = content || '把刚才那件事做完';
@@ -1624,6 +1821,8 @@ export function createAssistant({  userDataDir,
               title: name,
               // **交出去的是对话本身**：用户说的原话、已经查到的结果都在里面。
               messages: convo,
+              // **读过的说明书也得交出去**：后台没它就调不着那些插件的动作。
+              revealed: Array.isArray(revealed) ? revealed : [],
               config,
             });
             if (!task?.ok) return { ok: false };
@@ -1649,6 +1848,9 @@ export function createAssistant({  userDataDir,
           },
           onEvent: (event) => {
             if (event?.type !== 'step') return;
+            // **过程播报**要说得出「还在找歌…」——
+            // 靠的是这一步的人话标签（不给工具名）。
+            noteProgress(event.label, event.tool);
             appendChatRecord(
               stepRecord({
                 index: event.index,
@@ -1678,6 +1880,9 @@ export function createAssistant({  userDataDir,
         flushPendingNotices();
       }
       throw err;
+    } finally {
+      // 这一轮不再占着「忙」了（后台任务还在跑的话，那边自己记着）。
+      markBusy(-1);
     }
     // 自发反应整轮没说一句（模型决定沉默）：不开气泡、不进历史、不记记忆——
     // 只把情绪/动作施加出去。历史里不该有空答复。
@@ -1747,7 +1952,7 @@ export function createAssistant({  userDataDir,
         },
       });
       // 只记「重要的事」：临时的一律不记，用户明确要求记住的必须记上。
-      // **桌宠自己起头的那两轮不记**：它没听到什么新事实，
+      // **Miya 自己起头的那两轮不记**：它没听到什么新事实，
       // 记下来的多半是废话，还挤掉真正要紧的。
       if (!petInitiated) {
         const memories = pickMemories(result.memories, { userText: content });
@@ -1762,7 +1967,7 @@ export function createAssistant({  userDataDir,
     }
     scheduleSave();
 
-    // 情绪与模型点名的动作**立刻**生效（哪怕桌宠藏着——回复是刚刚发生的）。
+    // 情绪与模型点名的动作**立刻**生效（哪怕 Miya 藏着——回复是刚刚发生的）。
     onEmotion?.(result.emotion, result.mood, result.action);
     // 念出来，但**不要**再弹一个气泡（回复已经流式显示在气泡里了），
     // 也不重复施加情绪（say() 会再施加一次，那会把心情加两遍）。
@@ -1772,7 +1977,7 @@ export function createAssistant({  userDataDir,
   }
 
   /**
-   * 和桌宠聊天（用户发起的）。
+   * 和 Miya 聊天（用户发起的）。
    *
    * 失败时把原因说清楚——用户要看得懂「没配 key」「模型没开通」这类错误。
    */
@@ -1814,7 +2019,7 @@ export function createAssistant({  userDataDir,
         error: String(err?.message || err),
         message,
       });
-      console.warn('[desk-pet] 对话失败：', err?.message || err);
+      console.warn('[miya] 对话失败：', err?.message || err);
       say(message, { emotion: 'sad', speak: false, interrupt: true });
       return { ok: false, message };
     }
@@ -1832,7 +2037,7 @@ export function createAssistant({  userDataDir,
    *
    * 与 `chat` 差在哪儿：**不进聊天记录、不弹气泡、不出声**——
    * 插件要的是一段结果（翻译、摘要、改写），不是一次对话。
-   * 桌宠不该知道你插件在背后让它干了什么。
+   * Miya 不该知道你插件在背后让它干了什么。
    *
    * 失败时回 `{ ok: false, message }`：**不抛**——
    * 抛出去的话，插件那边得自己接住，而它多半只是想显示一句失败原因。
@@ -1862,7 +2067,7 @@ export function createAssistant({  userDataDir,
       if (!text) return { ok: false, message: '模型没有回内容' };
       return { ok: true, text };
     } catch (err) {
-      console.warn('[desk-pet] 模型调用失败：', err?.message || err);
+      console.warn('[miya] 模型调用失败：', err?.message || err);
       return { ok: false, message: chatErrorText(err) };
     }
   }
@@ -1903,7 +2108,7 @@ export function createAssistant({  userDataDir,
     const p = state.llm.proactive;
     if (!state.llm.enabled || !p.enabled) return;
     if (chatBusy) return; // 不和正在进行的对话抢气泡
-    if (isPetVisible && !isPetVisible()) return; // 桌宠不在屏幕上时不该凭空说话
+    if (isPetVisible && !isPetVisible()) return; // Miya 不在屏幕上时不该凭空说话
     if (now - appStartedAt < PROACTIVE_STARTUP_DELAY_MS) return;
     if (p.nextAttemptAt && now < p.nextAttemptAt) return; // 失败退避中
     if (now - p.lastAt < p.minIntervalMs) return; // 频率上限
@@ -1948,12 +2153,12 @@ export function createAssistant({  userDataDir,
       );
       p.nextAttemptAt = now + backoff;
       scheduleSave();
-      console.warn('[desk-pet] 主动搭话失败：', err?.message || err);
+      console.warn('[miya] 主动搭话失败：', err?.message || err);
     }
   }
 
   /**
-   * 自发反应（ambient）：桌宠「看了看四周」的一眼。
+   * 自发反应（ambient）：Miya「看了看四周」的一眼。
    *
    * 与主动搭话的区别：搭话一定开口、要等用户很久没说话；
    * 自发反应**大部分时候沉默**——它让模型看一眼「此刻正在发生的事」，
@@ -1999,7 +2204,7 @@ export function createAssistant({  userDataDir,
         ok: false,
         error: String(err?.message || err),
       });
-      console.warn('[desk-pet] 自发反应失败：', err?.message || err);
+      console.warn('[miya] 自发反应失败：', err?.message || err);
     }
   }
 
@@ -2066,7 +2271,7 @@ export function createAssistant({  userDataDir,
       void reportWeather(state.weather.city);
     }
 
-    // 桌宠天气效果：偶尔随机来一阵
+    // Miya 天气效果：偶尔随机来一阵
     maybePlayWeatherEffect(now);
 
     // 主动搭话：条件最多、优先级最低——它只是「锦上添花」，
@@ -2187,7 +2392,7 @@ export function createAssistant({  userDataDir,
         );
       }
       if (state.clipboard.enabled) clipboardWatcher.start();
-      // 台词语音预先合成好（后台）：点桌宠时要立刻出声。
+      // 台词语音预先合成好（后台）：点 Miya 时要立刻出声。
       void prewarmTapLines();
       // 先取一次 CPU 采样当基准：占用率是**两次采样的差值**，
       // 没有基准就只有一个「不知道」。启动时取一次，
@@ -2228,7 +2433,15 @@ export function createAssistant({  userDataDir,
 
     getState: () => state,
 
-    /** 桌宠重新显示了：把排队的消息依次播报。 */
+    /**
+     * Miya 现在的状态（idle / thinking / working）。
+     *
+     * 渲染层就绪时要补发一次：那个时刻的推送会被丢弃
+     * （监听器还没注册），Miya 会停在待机样子上。
+     */
+    getPetState: () => petState,
+
+    /** Miya 重新显示了：把排队的消息依次播报。 */
     onPetVisible: flushPendingMessages,
 
     /** 设置窗口改了偏好。 */
@@ -2278,7 +2491,7 @@ export function createAssistant({  userDataDir,
     // 重新预生成台词语音（设置窗口存了 Key 之后要调）。
     prewarmTapLines,
 
-    // 点桌宠时念一句台词（渲染层点到了桌宠）。
+    // 点 Miya 时念一句台词（渲染层点到了 Miya）。
     tapTalk,
 
     /**
@@ -2297,7 +2510,7 @@ export function createAssistant({  userDataDir,
     remindersView,
     pomodoroView,
     weatherView,
-    // 桌宠天气效果选择器的数据（天气面板正文用；开关与选择不画在设置抽屉里）。
+    // Miya 天气效果选择器的数据（天气面板正文用；开关与选择不画在设置抽屉里）。
     weatherEffectView,
     // 查一次天气。天气插件的「查一下天气」按钮与 agent 的天气工具都靠它。
     fetchWeather,
@@ -2316,7 +2529,7 @@ export function createAssistant({  userDataDir,
     resetPomodoro,
     setWeatherCity,
     setWeatherEnabled,
-    // 预览一阵桌宠天气特效（天气插件的「预览效果」按钮）。
+    // 预览一阵 Miya 天气特效（天气插件的「预览效果」按钮）。
     previewWeatherEffect,
     setHotAlertEnabled,
     setClipboardEnabled,
@@ -2345,7 +2558,7 @@ export function createAssistant({  userDataDir,
      */
     agent: agentFacade,
     // —— 对话 ——
-    /** 和桌宠聊天（用户发起的）。 */
+    /** 和 Miya 聊天（用户发起的）。 */
     chat,
     /** 一次性的模型调用（插件用：不进记录、不弹气泡、不出声）。 */
     complete,

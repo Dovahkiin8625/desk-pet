@@ -427,6 +427,17 @@ export function isThemeUnlocked(state, themeId) {
 }
 
 /**
+ * 按解锁状态过滤片段。
+ *
+ * `isUnlocked` 缺省（或不是函数）时一律放行——没接上门禁的形象不该被误伤。
+ */
+export function filterClipsByUnlock(clips, isUnlocked) {
+  const list = Array.isArray(clips) ? clips.filter((c) => c && typeof c.id === 'string') : [];
+  if (typeof isUnlocked !== 'function') return list;
+  return list.filter((c) => isUnlocked(c.id) !== false);
+}
+
+/**
  * 解析模型给出的题目。
  *
  * 三项都成立才算一道题：题目非空、选项 2–4 个非空字符串、答案命中其中一个选项。

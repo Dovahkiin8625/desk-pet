@@ -14,11 +14,11 @@ import { getMasterVolume, onMasterVolumeChange, isOtherAudioActive } from '../pe
 
 // 切换视频的淡入淡出时长（毫秒）。
 // 视频带 alpha 通道，做法是「新视频在旧视频上方淡入」而不是两个都半透明——
-// 后者在切换瞬间会让桌宠整体变淡（背景透出来）。
+// 后者在切换瞬间会让 Miya 整体变淡（背景透出来）。
 const FADE_MS = 240;
 const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
 
-export async function loadVideoModel(manifest) {
+export async function loadVideoModel(manifest, opts = {}) {
   const PIXI = window.PIXI;
   if (!PIXI?.Sprite || !PIXI?.Texture) throw new Error('PIXI 运行时没有加载');
   const base = manifest?.base || '/assets/models';
@@ -83,35 +83,43 @@ export async function loadVideoModel(manifest) {
     }
   }
 
-  // 待机池：semantic === 'idle' 的全部条目。
+  // 待机池：semantic === 'idle' 的条目，且**已解锁**。
   // 池里有多条时：每条播一次，播完随机/按序换下一条（idleStrategy，默认 random）；
   // 只有一条时：照旧按 config 的 loop 循环。
-  const idlePool = loaded.filter((i) => i.clip.semantic === 'idle');
-  const inPoolMode = idlePool.length > 1;
+  //
+  // 池是现算的：解锁集合是主进程后给的，模型早就加载好了。
+  const isUnlocked = typeof opts?.isUnlocked === 'function' ? opts.isUnlocked : () => true;
+  const idlePool = () => loaded.filter((i) => i.clip.semantic === 'idle' && isUnlocked(i.clip.id) !== false);
+  const inPoolMode = () => idlePool().length > 1;
   const rotation = manifest?.idleStrategy === 'sequence' ? 'sequence' : 'random';
   const isIdleClip = (item) => item.clip.semantic === 'idle';
   const pickNextIdle = (currentItem) => {
-    if (idlePool.length <= 1) return idlePool[0];
+    const pool = idlePool();
+    if (pool.length <= 1) return pool[0];
     if (rotation === 'sequence') {
-      const idx = idlePool.indexOf(currentItem);
-      return idlePool[(idx + 1) % idlePool.length];
+      const idx = pool.indexOf(currentItem);
+      return pool[(idx + 1) % pool.length];
     }
     // 随机，但不重复同一条
     let next = currentItem;
     while (next === currentItem) {
-      next = idlePool[Math.floor(Math.random() * idlePool.length)];
+      next = pool[Math.floor(Math.random() * pool.length)];
     }
     return next;
   };
 
-  // 待机：优先池里随机挑一条，否则退回第一个 loop 的，再退回第一个。
+  // 待机：优先池里随机挑一条，否则退回第一个已解锁的 loop，再退回第一个。
+  const initialPool = idlePool();
   let idleItem;
-  if (idlePool.length > 0) {
-    idleItem = inPoolMode
-      ? idlePool[Math.floor(Math.random() * idlePool.length)]
-      : idlePool[0];
+  if (initialPool.length > 0) {
+    idleItem = inPoolMode()
+      ? initialPool[Math.floor(Math.random() * initialPool.length)]
+      : initialPool[0];
   } else {
-    idleItem = loaded.find((i) => i.clip.loop) || loaded[0];
+    idleItem =
+      loaded.find((i) => i.clip.loop && isUnlocked(i.clip.id) !== false) ||
+      loaded.find((i) => isUnlocked(i.clip.id) !== false) ||
+      loaded[0];
   }
   // 只让待机那条解码：其余条 paused 着，画面停在首帧。
   for (const item of loaded) {
@@ -136,14 +144,14 @@ export async function loadVideoModel(manifest) {
   const playItem = (item) => {
     const v = item.video;
     v.muted = !item.clip.sound;
-    // 切 clip 的这一刻，如果别的声音正在响（音乐 / 桌宠在说话 / 提示音没收完），
+    // 切 clip 的这一刻，如果别的声音正在响（音乐 / Miya 在说话 / 提示音没收完），
     // 原声折半——不然两种声音叠在一起，谁也听不清。
     // 记到条目上：之后总音量变了、或这一段里又响起别的声音，都不再变动，
     // 这个决定只在「切 clip」这个时刻做。
     item.__halved = item.clip.sound === true && isOtherAudioActive();
     v.volume = getMasterVolume() * (item.__halved ? 0.5 : 1);
     // 池化模式：待机条目按一次性片段播放（播完换下一条），loop 失效。
-    v.loop = item.clip.loop === true && !(inPoolMode && isIdleClip(item));
+    v.loop = item.clip.loop === true && !(inPoolMode() && isIdleClip(item));
     try {
       v.currentTime = 0;
     } catch {
@@ -219,7 +227,7 @@ export async function loadVideoModel(manifest) {
   };
 
   const backToIdle = () => {
-    if (inPoolMode) {
+    if (inPoolMode()) {
       playNextIdle(sprite.__currentClip);
       return;
     }
@@ -232,7 +240,7 @@ export async function loadVideoModel(manifest) {
 
   for (const item of loaded) {
     // 池化待机条目的 'ended' = 轮到下一条，不切回"待机"这一固定 clip。
-    if (inPoolMode && isIdleClip(item)) {
+    if (inPoolMode() && isIdleClip(item)) {
       item.video.addEventListener('ended', () => {
         if (sprite.__currentClip === item) playNextIdle(item);
       });
@@ -260,7 +268,9 @@ export async function loadVideoModel(manifest) {
     const explicit = typeof index === 'number';
     const item = loaded.find((i) => i.clip.id === group);
     if (!item) return Promise.resolve(false);
-    if (inPoolMode && isIdleClip(item) && !explicit) {
+    // 未解锁的动作不放行（纵深防御：菜单与提示词已经挡过一层）。
+    if (isUnlocked(group) === false) return Promise.resolve(false);
+    if (inPoolMode() && isIdleClip(item) && !explicit) {
       const cur = sprite.__currentClip;
       if (cur && !cur.video.paused) return Promise.resolve(true);
     }

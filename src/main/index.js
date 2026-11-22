@@ -29,6 +29,7 @@ import { createAppIndex } from './apps.js';
 import { createPsHost } from './psHost.js';
 import { createSystemSearch } from './systemSearch.js';
 import { createAssistant } from './assistant/index.js';
+import { createGrowth } from './growth.js';
 import { createSystemController } from './system.js';
 import { visibleRectOnScreen } from '../shared/petRect.js';
 import { normalizeMode, resolveMode, MODE_SYSTEM, DEFAULT_THEME } from '../shared/theme.js';
@@ -80,8 +81,10 @@ let themes = [];
 let lastScheme = null;
 // 气泡窗口与桌面助理：第二、三部分（交互与动作系统 / 桌面助理功能）。
 let bubble = null;
+let growth = null;
+let growthWindow = null;
 let assistant = null;
-// 插件面板与插件注册表：双击桌宠弹出来的那个搜索框。
+// 插件面板与插件注册表：双击 Miya 弹出来的那个搜索框。
 let panel = null;
 let plugins = null;
 // 插件的独立窗口与桌面小部件。
@@ -102,9 +105,9 @@ let settingsWin = null;
 let pendingWrite = null;
 // 系统级开关的控制器（第六部分）。
 let system = null;
-// 桌宠**本体**的可见矩形（窗口内坐标）：渲染层量出来，主进程据此夹紧位置。
+// Miya**本体**的可见矩形（窗口内坐标）：渲染层量出来，主进程据此夹紧位置。
 //
-// 桌宠窗口是一块固定大小的画布，Live2D 贴图四周有透明留白，
+// Miya 窗口是一块固定大小的画布，Live2D 贴图四周有透明留白，
 // 于是小模型的上半截窗口是空的。夹紧、吸附、停靠、气泡摆位
 // 全部按本体算——否则小模型永远差一截才贴得到屏幕边。
 let visibleRect = null;
@@ -153,11 +156,11 @@ function invalidateDisplayCache() {
 }
 
 // ---------------------------------------------------------------------------
-// 光标跟踪：让桌宠在鼠标不在它身上时也看着鼠标
+// 光标跟踪：让 Miya 在鼠标不在它身上时也看着鼠标
 //
-// 之前只有指针**经过桌宠窗口**时才会跟随（渲染层的 pointermove）。
-// 桌宠站在屏幕角落、鼠标在另一边时，它就「眼神空洞」地看着正前方——
-// 这是桌宠最该有的细节之一，值得单独做一个轮询。
+// 之前只有指针**经过 Miya 窗口**时才会跟随（渲染层的 pointermove）。
+// Miya 站在屏幕角落、鼠标在另一边时，它就「眼神空洞」地看着正前方——
+// 这是 Miya 最该有的细节之一，值得单独做一个轮询。
 //
 // 10Hz 足够：Live2D 的 FocusController 自己会做平滑。
 // ---------------------------------------------------------------------------
@@ -200,10 +203,11 @@ function persist(patch) {
   const prevTheme = settings.theme;
   const prevMode = settings.mode;
   const prevDebugMode = Boolean(settings?.debugMode);
+  const prevGrowthEnabled = settings?.growthEnabled !== false;
   settings = sanitizeSettings({ ...settings, ...patch });
   // 缩放变了：窗口尺寸必须跟着变。
   //
-  // 桌宠窗口是无边框的——窗口有多大，模型才能画多大。
+  // Miya 窗口是无边框的——窗口有多大，模型才能画多大。
   // 窗口不变而模型放大，模型的上半身就被窗口边界切掉了。
   // 尺寸的事必须在这里做：落盘是 300ms 之后的事，生效是现在。
   if (settings.scale !== prevScale) {
@@ -237,6 +241,11 @@ function persist(patch) {
       },
       { force: true }
     ).catch?.(() => {});
+  }
+  // 成长系统的开关：关掉只是冻结（等级、徽章、已解锁的动作都保留）。
+  if (settings.growthEnabled !== prevGrowthEnabled) {
+    void growth?.setEnabled?.(settings.growthEnabled !== false);
+    if (settings.growthEnabled === false) growthWindow?.close?.();
   }
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -320,8 +329,8 @@ function themeState() {
  * 3. 刚打开的窗口第一帧就是对的——主题是主进程标到页面上的
  *    （见 protocol.js），不用等渲染层。
  *
- * **不碰窗口自己的底色**：桌宠、面板、气泡的窗口是透明的，
- * 一旦被涂上颜色，桌宠背后就多出一块不透明的底。
+ * **不碰窗口自己的底色**：Miya、面板、气泡的窗口是透明的，
+ * 一旦被涂上颜色，Miya 背后就多出一块不透明的底。
  */
 function applyTheme() {
   const mode = normalizeMode(settings?.mode);
@@ -339,12 +348,12 @@ function applyTheme() {
 }
 
 /**
- * 记下桌宠本体的可见矩形（并落盘）。
+ * 记下 Miya 本体的可见矩形（并落盘）。
  *
  * 为什么要落盘：窗口有一部分在屏幕外是**正常状态**
  * （用户把角色拖到了屏幕顶，模型上方那块透明留白自然就在屏幕外）。
  * 下次启动要按本体判定位置是否有效——按窗口判会把「拖到顶」
- * 判成「显示器被拔掉了」，悄悄把桌宠挪回右下角。
+ * 判成「显示器被拔掉了」，悄悄把 Miya 挪回右下角。
  *
  * 不广播：渲染层不需要知道这个值，广播只会让每个窗口都白跑一趟。
  */
@@ -385,7 +394,7 @@ function persistVisibleRect(rect) {
 }
 
 /**
- * 桌宠本体在屏幕上的矩形（气泡与面板摆在它旁边）。
+ * Miya 本体在屏幕上的矩形（气泡与面板摆在它旁边）。
  *
  * 量不出来时返回 null：调用方会退回整块窗口。
  */
@@ -515,7 +524,7 @@ function onModelSwitchResult(result) {
  * 切换到某个形象：等渲染层回执，**确认上屏了**才落盘。
  *
  * 「切换形象」和「导入模型后自动切换」共用这一条路径——两条路径的
- * 失败语义必须一样，否则会出现「导入成功了但桌宠没换」或者
+ * 失败语义必须一样，否则会出现「导入成功了但 Miya 没换」或者
  * 「磁盘上的 id 指向一个没上屏的形象」。
  */
 async function switchModelTo(modelId) {
@@ -558,14 +567,14 @@ async function switchModelTo(modelId) {
     };
   }
   // 失败：回滚。磁盘上的 modelId 必须回到**屏幕上那个**形象。
-  // 失败必须留痕：否则用户看到的只是「桌宠没换」，却没有任何线索。
-  console.warn('[desk-pet] 形象切换失败：', ack.error || '未知原因');
+  // 失败必须留痕：否则用户看到的只是「Miya 没换」，却没有任何线索。
+  console.warn('[miya] 形象切换失败：', ack.error || '未知原因');
   const onScreen = typeof ack.modelId === 'string' && ack.modelId !== '' ? ack.modelId : null;
   if (onScreen) {
     persist({ modelId: onScreen });
   } else {
     // 屏幕上什么都没有（连启动时的模型都没上屏）：把 id 回退到注册表首项，
-    // 否则下次启动会再次加载同一个坏模型，桌宠永久空白。
+    // 否则下次启动会再次加载同一个坏模型，Miya 永久空白。
     const fallback = models[0]?.id;
     if (fallback) persist({ modelId: fallback });
   }
@@ -576,7 +585,7 @@ async function switchModelTo(modelId) {
 /**
  * 这个 IPC 是不是设置窗口发来的。
  *
- * 导入/删除会弹出**原生**对话框，属于用户可见的动作：不能让桌宠窗口
+ * 导入/删除会弹出**原生**对话框，属于用户可见的动作：不能让 Miya 窗口
  * （或者任何别的渲染层）把它拉起来。渲染层不是可信边界。
  */
 function isSettingsSender(event) {
@@ -598,7 +607,7 @@ async function confirmDispatchOff(event) {
   const options = {
     type: 'warning',
     title: '切到只聊天',
-    message: personaText('切到「只聊天」后，桌宠不再接新活，正在做的事也会停下来。'),
+    message: personaText('切到「只聊天」后，{name}不再接新活，正在做的事也会停下来。'),
     detail: '已经派出去的事会被停掉。',
     buttons: ['取消', '切到只聊天'],
     defaultId: 0,
@@ -637,7 +646,7 @@ function notifyModelsChanged(modelId) {
  *     （解包工具的输出目录就是这样）——这种就**批量导入**，
  *     免得用户一个一个点，也免得只导入到排在最前面的那一个。
  *
- * 导入完直接切到新模型：让用户立刻看到效果，而不是「导入成功但桌宠没变」。
+ * 导入完直接切到新模型：让用户立刻看到效果，而不是「导入成功但 Miya 没变」。
  */
 async function importModel(event) {
   if (!isSettingsSender(event)) {
@@ -685,7 +694,7 @@ async function importModel(event) {
       error: isAvatar
         ? `所选文件夹里的 avatar.json 无法用作视频形象：${f.reason || '格式不正确'}。`
         : `所选文件夹里的 ${f.file} 不是 Cubism 模型（${f.reason || '非 Cubism 格式'}），` +
-          '桌宠用 Cubism Core 渲染不了它。请换用 Cubism 2 / Cubism 4 格式的模型。',
+          'Miya 用 Cubism Core 渲染不了它。请换用 Cubism 2 / Cubism 4 格式的模型。',
     };
   }
 
@@ -709,7 +718,7 @@ async function importModel(event) {
     });
   } catch (err) {
     // 导入失败必须留痕：否则用户只看到一句「导入失败」，无从排查。
-    console.warn('[desk-pet] 模型导入失败：', err?.message);
+    console.warn('[miya] 模型导入失败：', err?.message);
     return { ok: false, error: err?.message || String(err) };
   }
 
@@ -755,7 +764,7 @@ async function importModelsInBatch(dirs, foreignDirs, onProgress) {
       });
       models.push(model);
     } catch (err) {
-      console.warn('[desk-pet] 模型导入失败：', name, err?.message);
+      console.warn('[miya] 模型导入失败：', name, err?.message);
       failures.push({ name, error: err?.message || String(err) });
     }
   }
@@ -764,7 +773,7 @@ async function importModelsInBatch(dirs, foreignDirs, onProgress) {
       name: basename(f.dir),
       error:
         `${f.file} 不是 Cubism 模型（${f.reason || '非 Cubism 格式'}），` +
-        personaText('桌宠用 Cubism Core 渲染不了它'),
+        personaText('{name}用 Cubism Core 渲染不了它'),
     });
   }
 
@@ -810,7 +819,7 @@ async function deleteModel(event, modelId) {
     return { ok: false, error: `未找到形象：${modelId}` };
   }
 
-  // 至少要留下一个形象：一个都没有的话桌宠窗口里什么也画不出来，
+  // 至少要留下一个形象：一个都没有的话 Miya 窗口里什么也画不出来，
   // 而恢复内置形象的办法（清 userData 里的清单）用户未必知道。
   if (models.length <= 1) {
     return { ok: false, error: '至少要保留一个形象——删掉最后一个就没有形象可用了。' };
@@ -842,7 +851,7 @@ async function deleteModel(event, modelId) {
   if (!confirmed) return { ok: false, canceled: true };
 
   // 正在用的是它：先切走再删。
-  // 反过来的话桌宠还挂在那个已经被删掉的模型上——纹理已经在显存里，
+  // 反过来的话 Miya 还挂在那个已经被删掉的模型上——纹理已经在显存里，
   // 暂时看不出问题，但下次重载或切换就会失败。
   if (settings.modelId === entry.id) {
     // 备用形象必须排除**正在删的这个**：它也在 models 里，
@@ -867,7 +876,7 @@ async function deleteModel(event, modelId) {
       await deleteImportedModel({ id: entry.id, userDataDir: app.getPath('userData') });
     }
   } catch (err) {
-    console.warn('[desk-pet] 模型删除失败：', err?.message);
+    console.warn('[miya] 模型删除失败：', err?.message);
     return { ok: false, error: err?.message || String(err) };
   }
   // 删掉的形象可能正是当前在用的那个，主进程已经把它切走了——
@@ -875,7 +884,7 @@ async function deleteModel(event, modelId) {
   notifyModelsChanged(settings.modelId);
   broadcastSettings(settings);
   // modelId 一并带回去：设置窗口刷新下拉框时据此决定选中项，
-  // 不必自己猜「删完之后桌宠跑的是哪个」。
+  // 不必自己猜「删完之后 Miya 跑的是哪个」。
   return { ok: true, id: entry.id, name: entry.name, modelId: settings.modelId };
 }
 
@@ -920,7 +929,7 @@ function pushMusicPlaying(playing = musicPlayingNow(), force = false) {
 }
 
 /**
- * 把「点桌宠时的声音」池子的成分推给宠物窗口。
+ * 把「点 Miya 时的声音」池子的成分推给宠物窗口。
  *
  * 抽签在渲染层做（静音模型声音的决定必须赶在动作启动之前，
  * 而动作是点击那一刻同步触发的——主进程来不及回话），
@@ -964,8 +973,13 @@ function onRendererReady() {
   // 新渲染层一个字节都没收到过。
   lastPushedMusicPlaying = null;
   pushMusicPlaying();
-  // 「点桌宠时的声音」池子同理：渲染层要靠它决定这一次出声还是不出声。
+  // 「点 Miya 时的声音」池子同理：渲染层要靠它决定这一次出声还是不出声。
   void pushTapVoice();
+  // Miya 的忙闲状态同理：它此刻可能正在干活，
+  // 而那个推送是在监听器注册前发出去的。
+  if (win && !win.isDestroyed()) {
+    win.webContents.send('pet:state', { state: assistant?.getPetState?.() || 'idle' });
+  }
 }
 
 /**
@@ -984,17 +998,17 @@ function onModelError(info) {
   const isModelLoad = kind === 'model-load';
   const message = typeof info === 'string' ? info : info?.message || String(info);
   if (isModelLoad) {
-    console.error('[desk-pet] 模型加载失败：', message);
+    console.error('[miya] 模型加载失败：', message);
   } else {
-    console.error('[desk-pet] 渲染层异常：', message);
+    console.error('[miya] 渲染层异常：', message);
   }
   if (!IS_E2E) {
     // 弹窗让失败在界面上也看得见（不阻塞主进程）。
     dialog
       .showMessageBox({
         type: 'error',
-        title: personaText(isModelLoad ? '桌面宠物 · 模型加载失败' : '桌面宠物 · 渲染层异常'),
-        message: personaText(isModelLoad ? '桌宠模型加载失败' : '桌宠渲染层发生异常'),
+        title: personaText(isModelLoad ? 'Miya · 模型加载失败' : 'Miya · 渲染层异常'),
+        message: personaText(isModelLoad ? 'Miya 模型加载失败' : 'Miya 渲染层发生异常'),
         detail: isModelLoad
           ? `${message}\n\n` +
             '若还没有下载官方样例资源，请先在项目目录执行 npm run setup；' +
@@ -1012,7 +1026,7 @@ function onModelError(info) {
   }
   // 磁盘上的 modelId 指向一个加载不了的形象 → 下次启动还是空白，
   // 而用户根本不知道该删哪个文件。回退到注册表首项（应用自己的默认值），
-  // 让下一次启动有机会把桌宠显示出来。
+  // 让下一次启动有机会把 Miya 显示出来。
   void resetModelIdToFallback();
 }
 
@@ -1021,7 +1035,7 @@ async function resetModelIdToFallback() {
   const models = await readModelRegistry();
   const fallback = models[0]?.id;
   if (!fallback || settings?.modelId === fallback) return;
-  console.warn(`[desk-pet] modelId 回退到默认形象 ${fallback}（原值加载失败）`);
+  console.warn(`[miya] modelId 回退到默认形象 ${fallback}（原值加载失败）`);
   persist({ modelId: fallback });
   broadcastSettings(settings);
 }
@@ -1034,7 +1048,7 @@ function writeSettings() {
     .then(() => saveSettings(app.getPath('userData'), settings))
     .catch((err) => {
       // 写失败必须留痕：用户改了设置没生效，却既没有现象也没有日志，无从排查。
-      console.warn('[desk-pet] settings 保存失败：', err?.message);
+      console.warn('[miya] settings 保存失败：', err?.message);
     })
     .finally(() => {
       if (pendingWrite === p) pendingWrite = null;
@@ -1079,7 +1093,7 @@ function toggleVisible() {
   if (!win) return;
   const next = !win.isVisible();
   if (next) {
-    // 召唤桌宠 = 想看见它：停靠中的桌宠先取回来，
+    // 召唤 Miya = 想看见它：停靠中的 Miya 先取回来，
     // 否则用户召唤来的是一条 24px 的窄边。
     system?.retrievePet?.();
     win.showInactive();
@@ -1092,12 +1106,12 @@ function toggleVisible() {
 /**
  * 唤醒输入框：把插件面板叫出来，焦点落在它的输入框上。
  *
- * 桌宠被藏着时先把它请出来——面板是摆在桌宠旁边的，
- * 桌宠不在的话用户看到的是一块悬空的输入框。
+ * Miya 被藏着时先把它请出来——面板是摆在 Miya 旁边的，
+ * Miya 不在的话用户看到的是一块悬空的输入框。
  */
 function openInputBox() {
   if (win && !win.isDestroyed() && !win.isVisible()) {
-    // 召唤桌宠 = 想看见它：停靠中的桌宠先取回来，
+    // 召唤 Miya = 想看见它：停靠中的 Miya 先取回来，
     // 否则用户召唤来的是一条 24px 的窄边。
     system?.retrievePet?.();
     win.showInactive();
@@ -1175,6 +1189,28 @@ function playMenuMotion(group, index) {
 }
 
 /**
+ * 某个动作现在能不能用。
+ *
+ * 门禁只管内置 Miya 的片段：用户导入的形象我们不知道它的语义，
+ * 锁了就等于把它弄坏（没有 clip 的 Live2D / Spine 也一律放行）。
+ */
+function isActionUnlocked(id) {
+  if (!petClips.length) return true;
+  return (growth?.unlockedActionIds() || []).includes(id);
+}
+
+/** 动作 id → 显示名（气泡里点名解锁了什么）。 */
+function actionLabel(id) {
+  return petClips.find((c) => c.id === id)?.label || id;
+}
+
+/** 把已解锁的动作集合推给宠物渲染层（播放层的门禁）。 */
+function broadcastUnlockedActions() {
+  if (!win || win.isDestroyed()) return;
+  win.webContents.send('pet:growthActions', growth?.unlockedActionIds() || []);
+}
+
+/**
  * 托盘菜单与右键菜单共用的动作表。
  *
  * 两处各写一份的后果很具体：加一个动作要改两处，
@@ -1191,6 +1227,8 @@ function menuActions() {
     retrievePet: () => system?.retrievePet?.(),
     personaName: () => currentPersonaName(),
     listMotions: () => petMotions,
+    isActionUnlocked,
+    isGrowthEnabled: () => settings?.growthEnabled !== false,
     playMotion: playMenuMotion,
   };
 }
@@ -1199,7 +1237,7 @@ function menuActions() {
  * 重建托盘菜单。
  *
  * 托盘菜单**只在启动时构建一次**，所以「鼠标穿透」的勾选状态、
- * 「取回桌宠」的出现与消失都靠重建来同步——否则菜单会一直显示旧状态。
+ * 「取回 Miya」的出现与消失都靠重建来同步——否则菜单会一直显示旧状态。
  */
 function refreshTrayMenu() {
   if (!tray) return;
@@ -1212,9 +1250,9 @@ function showContextMenu() {
 }
 
 /**
- * 打开插件面板：双击桌宠时走这条路。
+ * 打开插件面板：双击 Miya 时走这条路。
  *
- * 面板**懒创建**（见 src/main/panel.js）：它就摆在桌宠旁边，
+ * 面板**懒创建**（见 src/main/panel.js）：它就摆在 Miya 旁边，
  * 用户双击一下角色就该有个搜索框；功能入口则从右键菜单搬到了这里。
  */
 function openPanel() {
@@ -1222,7 +1260,7 @@ function openPanel() {
 }
 
 /**
- * 渲染层报告「有文件被拖到了桌宠身上」。
+ * 渲染层报告「有文件被拖到了 Miya 身上」。
  *
  * 只报**文件名与大小**：路径本身不落盘、不外传——
  * 用户拖进来的是他自己的文件，没必要被记录下来。
@@ -1234,7 +1272,7 @@ async function reportDroppedFile(filePath) {
     const size = info.isDirectory() ? '文件夹' : formatBytes(info.size);
     assistant?.say?.(`收到 ${name}（${size}）`, { emotion: 'surprised', sound: 'tap' });
   } catch (err) {
-    console.warn('[desk-pet] 拖放的文件读不到：', err?.message);
+    console.warn('[miya] 拖放的文件读不到：', err?.message);
     assistant?.say?.('这个文件我打不开', { emotion: 'sad', sound: 'error' });
   }
 }
@@ -1250,7 +1288,7 @@ function formatBytes(bytes) {
 
 app.whenReady().then(async () => {
   // Windows 任务栏按 AppUserModelId 分组：不给的话，
-  // 桌面宠物的窗口会和别的 Electron 应用混进同一个按钮里（还带 Electron 的图标）。
+  // Miya 的窗口会和别的 Electron 应用混进同一个按钮里（还带 Electron 的图标）。
   app.setAppUserModelId('desk-pet.app');
   // 用户导入的 Live2D 模型存在 userData 里（安装目录可能没有写权限），
   // 给它一个虚拟根：渲染层就能用和内置模型一样的 URL 形状去取它们。
@@ -1301,9 +1339,9 @@ app.whenReady().then(async () => {
     confirmDispatchOff: (event) => confirmDispatchOff(event),
     onOpenSettings: openSettings,
     onShowContextMenu: showContextMenu,
-    // 双击桌宠：弹出插件面板。
+    // 双击 Miya：弹出插件面板。
     onOpenPanel: openPanel,
-    // 桌宠被点了：主进程据此念一句台词（读的是预先生成好的缓存）。
+    // Miya 被点了：主进程据此念一句台词（读的是预先生成好的缓存）。
     onTap: () => {
       assistant?.tapTalk?.();
     },
@@ -1325,7 +1363,7 @@ app.whenReady().then(async () => {
     onDragEnd: () => {
       system?.dragEnd?.();
     },
-    // 渲染层量出的可见矩形（桌宠本体在窗口里的哪一块）。
+    // 渲染层量出的可见矩形（Miya 本体在窗口里的哪一块）。
     onVisibleRect: (rect) => {
       visibleRect = rect || null;
       system?.setVisibleRect?.(rect);
@@ -1357,6 +1395,8 @@ app.whenReady().then(async () => {
     // 渲染层上报形象有哪些 clip：提示词里「你能做出的动作」按它列。
     onClipsReported: (list) => {
       petClips = sanitizeReportedClips(list);
+      // 片段换了，解锁集合要跟着重算并推给渲染层。
+      broadcastUnlockedActions();
     },
     // —— 桌面助理 ——
     // 助理状态：设置窗口用它显示与修改偏好。
@@ -1406,7 +1446,7 @@ app.whenReady().then(async () => {
     },
     setTtsApiKey: async (key) => {
       const mask = await saveApiKey(app.getPath('userData'), key);
-      // Key 有没有，直接决定「点桌宠时能不能念台词」。
+      // Key 有没有，直接决定「点 Miya 时能不能念台词」。
       void pushTapVoice();
       // 刚填上 Key：台词的语音现在才生成得出来。
       assistant?.prewarmTapLines?.();
@@ -1419,7 +1459,7 @@ app.whenReady().then(async () => {
       const mask = await saveLlmApiKey(app.getPath('userData'), key);
       return { ok: true, mask };
     },
-    // 渲染层报告拖放到桌宠上的文件。
+    // 渲染层报告拖放到 Miya 上的文件。
     onDroppedFile: (filePath) => {
       if (typeof filePath !== 'string' || filePath === '') return;
       void reportDroppedFile(filePath);
@@ -1473,7 +1513,7 @@ app.whenReady().then(async () => {
     applySettings: (patch) => persist(patch),
     // 每个快捷键槽位按下之后做什么（槽位名见 shared/hotkeys.js）。
     hotkeyActions: {
-      // 呼出 / 隐藏桌宠。
+      // 呼出 / 隐藏 Miya。
       hotkey: () => toggleVisible(),
       // 唤醒输入框：把插件面板叫出来，焦点落在它的输入框上。
       panelHotkey: () => openInputBox(),
@@ -1542,14 +1582,43 @@ app.whenReady().then(async () => {
   });
   system.init(settings);
 
-  // 气泡窗口：桌宠说话的地方。**懒创建**——第一次有消息时才建窗口，
-  // 否则 E2E 里的 app.firstWindow() 会先找到气泡而不是桌宠。
+  // 气泡窗口：Miya 说话的地方。**懒创建**——第一次有消息时才建窗口，
+  // 否则 E2E 里的 app.firstWindow() 会先找到气泡而不是 Miya。
   bubble = createBubbleController({
     rootDir: ROOT,
     getPetWindow: () => win,
     getPetRect: () => petVisibleRect(),
     getDisplays: () => currentDisplays(),
   });
+
+  // 成长系统：等级、签到、答题，以及动作与主题的解锁门禁都在这儿。
+  growth = createGrowth({
+    userDataDir: app.getPath('userData'),
+    isEnabled: () => settings?.growthEnabled !== false,
+    getClips: () => petClips,
+    onUnlock: () => {
+      // 升级后菜单里要多出新动作：托盘菜单是启动时建的，得重建。
+      refreshTrayMenu();
+      broadcastUnlockedActions();
+    },
+    onLevelUp: ({ level, unlockedActions: ids }) => {
+      const names = (ids || []).map(actionLabel).filter(Boolean);
+      bubble?.show?.({
+        text: names.length
+          ? `升级啦！现在是 Lv.${level}，解锁了「${names.join('、')}」`
+          : `升级啦！现在是 Lv.${level}`,
+        ttlMs: 8000,
+      });
+    },
+    onAchievement: (ids) => {
+      for (const id of ids || []) {
+        const badge = growth?.view().achievements.find((a) => a.id === id);
+        if (badge) bubble?.show?.({ text: `解锁了徽章「${badge.name}」`, ttlMs: 6000 });
+      }
+    },
+  });
+  await growth.init();
+  growth.start();
 
   // 桌面助理：提醒、番茄钟、待办、天气、报时都在这边。
   assistant = createAssistant({
@@ -1563,6 +1632,13 @@ app.whenReady().then(async () => {
         win.webContents.send('pet:emotion', { emotion, mood, action: String(action || '') });
       }
     },
+    // Miya 的忙闲状态：agent 干活的时候告诉渲染层，
+    // 让它演「在想」还是「在动手」。
+    onState: (payload) => {
+      if (win && !win.isDestroyed()) {
+        win.webContents.send('pet:state', { state: String(payload?.state || 'idle') });
+      }
+    },
     // 合成好的语音交给渲染层播放（口型同步也在那边）。
     // 带上 id：渲染层播完要回报同一个 id，主进程才知道「这一声念完了」。
     onSpeak: (audio, mime, id) => {
@@ -1573,16 +1649,16 @@ app.whenReady().then(async () => {
     onSound: (name) => {
       if (win && !win.isDestroyed()) win.webContents.send('pet:sound', { name });
     },
-    // 桌宠天气特效：渲染层盖一层画布演粒子。
+    // Miya 天气特效：渲染层盖一层画布演粒子。
     onWeatherEffect: (effect) => {
       if (win && !win.isDestroyed()) win.webContents.send('pet:weatherEffect', { effect });
     },
-    // 天气插件的「桌宠天气效果」配置（插件宿主是唯一真相）。
+    // 天气插件的「Miya 天气效果」配置（插件宿主是唯一真相）。
     // 助理比宿主先建好，所以传的是取值函数——读的时候宿主已就绪；
     // 插件被关掉时视为没开这个功能。
     getWeatherEffectConfig: () =>
       plugins && plugins.isEnabled('weather') ? plugins.getConfig('weather') : null,
-    // 桌宠可见吗：桌宠被藏起来时不该凭空浮一个气泡窗口。
+    // Miya 可见吗：Miya 被藏起来时不该凭空浮一个气泡窗口。
     isPetVisible: () => Boolean(win && !win.isDestroyed() && win.isVisible()),
     // 本机程序索引：agent 的 `app.launch` 工具要用它。
     // 索引在下面才建好（它要扫盘），所以传的是取值函数。
@@ -1594,6 +1670,8 @@ app.whenReady().then(async () => {
     getPlugins: () => plugins?.listAll() || [],
     // 形象有哪些 clip（渲染层上报的）：提示词「你能做出的动作」按它列。
     getClips: () => petClips,
+    // 成长系统的门禁：未解锁的动作既不进菜单，也不进提示词。
+    isActionUnlocked,
     // 插件上报的状态行（例如「正在播放《…》」）：并进「此刻正在发生的事」，
     // 模型据此自发反应，而不是去猜用户在干什么。
     getPluginStatus: () => plugins?.statusLines?.() || [],
@@ -1608,7 +1686,7 @@ app.whenReady().then(async () => {
   // pushVolume 推不出东西，音量就停在渲染层的默认值 0.8 上，
   // 用户设的 0.3 永远传不过去。
   pushVolume();
-  // 「点桌宠时的声音」池子同理：助理没起来时推不出「能不能念台词」。
+  // 「点 Miya 时的声音」池子同理：助理没起来时推不出「能不能念台词」。
   void pushTapVoice();
 
   // 插件宿主：扫 plugins/ 目录，把每个子目录读成一个插件。
@@ -1734,8 +1812,8 @@ app.whenReady().then(async () => {
     ],
   });
 
-  // 插件面板：双击桌宠弹出来的搜索框。**懒创建**——
-  // 启动时它不在，E2E 的 app.firstWindow() 才认得出桌宠。
+  // 插件面板：双击 Miya 弹出来的搜索框。**懒创建**——
+  // 启动时它不在，E2E 的 app.firstWindow() 才认得出 Miya。
   panel = createPanelController({
     rootDir: ROOT,
     getPetWindow: () => win,
@@ -1747,17 +1825,17 @@ app.whenReady().then(async () => {
     openSettings,
     // 界面路由：面板工作台里的插件页面，数据经它送进来。
     surfaces: pluginSurfaces,
-    // 输入框里的话直接发给桌宠（不走插件动作通道）。
+    // 输入框里的话直接发给 Miya（不走插件动作通道）。
     onChat: (text) => {
       // 一定要接住：chat() 里给气泡发消息的调用万一抛错，
       // 漏掉的拒绝会变成主进程的未处理错误。
       void assistant?.chat?.(text)?.catch?.((err) => {
-        console.warn('[desk-pet] 聊天失败：', err?.message || err);
+        console.warn('[miya] 聊天失败：', err?.message || err);
       });
     },
   });
 
-  // 桌宠动了，气泡与面板跟着动。
+  // Miya 动了，气泡与面板跟着动。
   win.on('move', () => {
     bubble?.reposition();
     panel?.reposition();
@@ -1768,16 +1846,16 @@ app.whenReady().then(async () => {
     panel?.reposition();
     pluginWindows?.reposition();
   });
-  // 桌宠被藏起来时，气泡与面板不该独自留在桌面上。
+  // Miya 被藏起来时，气泡与面板不该独自留在桌面上。
   win.on('hide', () => {
     bubble?.onPetHidden();
     panel?.onPetHidden();
   });
-  // 桌宠重新出现：把藏起来期间排队的消息播出来。
+  // Miya 重新出现：把藏起来期间排队的消息播出来。
   win.on('show', () => {
     assistant?.onPetVisible();
     // 挂着的卡片（要用户回话）也要重新摆出来：
-    // 桌宠藏着的时候它被一起收走了，用户没看见那个问题。
+    // Miya 藏着的时候它被一起收走了，用户没看见那个问题。
     bubble?.onPetVisible();
   });
 
@@ -1807,7 +1885,7 @@ app.on('before-quit', (event) => {
   // 不停的话，它们是靠窗口的 `closed` → `detach` 顺带死的——
   // 那是**碰巧**（面板还开着的时候就没有窗口会关）。
   pluginSurfaces?.stopAll?.();
-  // 搜索助手是个子进程：不收掉它，桌宠退了它还在后台跑着。
+  // 搜索助手是个子进程：不收掉它，Miya 退了它还在后台跑着。
   void psHost?.dispose?.();
   // 助理停掉：它管着 agent 的后台任务。
   //
@@ -1830,7 +1908,7 @@ app.on('before-quit', (event) => {
 app.on('will-quit', () => system?.dispose?.());
 
 // 第二次启动：单实例锁挡住了它，但原来的那个应用**什么也不做**——
-// 用户看到的是「双击了图标却没反应」。这里把已有的桌宠叫到前面来。
+// 用户看到的是「双击了图标却没反应」。这里把已有的 Miya 叫到前面来。
 app.on('second-instance', () => {
   if (!win || win.isDestroyed()) return;
   if (!win.isVisible()) win.showInactive();

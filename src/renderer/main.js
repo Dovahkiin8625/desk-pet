@@ -41,6 +41,7 @@ import { SCALE_STEP, clampScale, stepScale } from '../shared/viewport.js';
 import { DEFAULT_VOLUME } from '../shared/volume.js';
 import { decideTapVoice, TAP_VOICE_COOLDOWN_MS } from '../shared/tapVoice.js';
 import { motionListForMenu } from '../shared/motions.js';
+import { PET_STATE } from '../shared/assistant.js';
 
 window.__pet = {
   ready: false,
@@ -81,6 +82,11 @@ window.__pet = {
   // 当前的心情值与语义情绪。诊断面：测试要能断言「被摸头之后心情变好了」。
   mood: 0,
   emotion: 'neutral',
+  // agent 是不是在干活。诊断面：测试要能断言「任务跑着的时候 Miya 在忙」。
+  busy: false,
+  // Miya 当前的状态（idle / thinking / working）。
+  // 诊断面：测试要能断言「它是在想还是在动手」。
+  state: 'idle',
   // 最近一次由**系统光标**轮询得到的窗口内坐标（与 focusPoint 分开：
   // focusPoint 是指针事件驱动的，既有断言依赖它的语义，不能被光标覆盖）。
   cursorPoint: null,
@@ -96,23 +102,23 @@ window.__pet = {
   // 诊断面：测试要能断言「宠物窗口真的收到了音乐状态」。
   musicPlaying: false,
   // 语音输出接到了哪个节点（'masterGain' / 'destination' / null）。
-  // 「桌宠说话也受音量控制」只有这一个可断言的出口。
+  // 「Miya 说话也受音量控制」只有这一个可断言的出口。
   speechOutput: null,
   // 最近一次的口型幅度（0..1）：证明 beforeModelUpdate 钩子真的在驱动参数，
   // 而不只是「播放了一个音频」。
   mouthAmplitude: 0,
   // 形象的**可见矩形**（窗口内坐标）：窗口里真正画着角色的那一块。
   //
-  // 桌宠窗口是固定大小的画布，Live2D 贴图四周有透明留白，
+  // Miya 窗口是固定大小的画布，Live2D 贴图四周有透明留白，
   // 于是小模型的上半截窗口是空的。可见矩形告诉主进程
-  // 「桌宠本体在哪」——夹紧位置、贴边停靠、气泡摆位都按它算，
+  // 「Miya 本体在哪」——夹紧位置、贴边停靠、气泡摆位都按它算，
   // 而不是按整块窗口算：小模型按窗口算就永远拖不到屏幕顶。
   contentRect: null,
   // 轮廓是否已经量出来（false = 还没量，判定一律退回旧行为）。
   silhouetteReady: false,
   // 「透明处不吃鼠标」当前是否生效。
   clickThrough: false,
-  // 桌宠天气特效（偶尔随机 / 插件里点「预览效果」）：哪种、何时开始、播过几阵。
+  // Miya 天气特效（偶尔随机 / 插件里点「预览效果」）：哪种、何时开始、播过几阵。
   weatherEffect: { active: false, name: null, startedAt: 0, plays: 0 },
   // 这个点在不在形象上（null = 还没量出轮廓）。
   // 既是诊断面，也是测试的探针：可点击区域完全由它决定。
@@ -194,10 +200,10 @@ const SPAM_THRESHOLD = 3;
 //
 // 这里只管双击**之后**做什么：弹出输入框（插件面板）。
 
-// 刚点过桌宠的一小段时间：窗口**保持可点**，别急着变成「不吃鼠标事件」。
+// 刚点过 Miya 的一小段时间：窗口**保持可点**，别急着变成「不吃鼠标事件」。
 //
 // 摸头之后头会动，刚才点的那个像素可能已经不是形象了。
-// 桌宠窗口随即变成「不吃鼠标事件」，双击的第二下就丢了——
+// Miya 窗口随即变成「不吃鼠标事件」，双击的第二下就丢了——
 // 用户明明双击了，面板却永远不弹。
 //
 // 代价是这段时间里形象的透明处会挡住桌面的点击。宁可多挡一下，
@@ -221,7 +227,7 @@ let dragWobbleStage = null;
 let lipSync = null;
 
 // ---------------------------------------------------------------------------
-// 点桌宠时的声音
+// 点 Miya 时的声音
 //
 // 池子里有两种东西：生成台词（设置里的音色念的）与模型自带的声音。
 // **抽签在渲染层做**：静音模型声音的决定必须赶在动作启动之前——
@@ -289,6 +295,98 @@ function applyEmotion(event) {
   showEmotion(emotionState.emotion);
 }
 
+// ---------------------------------------------------------------------------
+// **Miya 的状态机**
+//
+// 状态只有一个来源：它在做什么。
+// 主进程说「在想」还是「在动手」，这边把它演成动作。
+//
+// **为什么不是一个「忙/不忙」的开关**：托腮沉思与搓手干活是两种样子，
+// 混成一个开关，Miya 就只会一直做同一个动作——用户看两遍就麻木了。
+// ---------------------------------------------------------------------------
+
+/**
+ * 每个状态配哪些动作（按 id / 名字 / 标签匹配）。
+ *
+ * **按名字找，不写死 id**：不同形象的编号不一样
+ * （有的是 idle-think，有的是别的），但「思考/沉思」这一类都有。
+ */
+const STATE_CLIPS = {
+  [PET_STATE.THINKING]: [/think/i, /思考|沉思|琢磨/, /thinking/i],
+  [PET_STATE.WORKING]: [/busy/i, /忙碌|在忙|干活|工作/, /搓手|rub-hands/i],
+};
+
+/**
+ * 状态动作的重播间隔（毫秒）。
+ *
+ * **为什么要重播**：动作是一次性的（播完就回待机），
+ * 而任务可能跑几十秒——只播一次的话，后面又是一张干等着的脸。
+ */
+const STATE_MOTION_MS = 4000;
+
+/** 现在是哪个状态。 */
+let petState = PET_STATE.IDLE;
+
+/** 正在重播状态动作的计时器。 */
+let stateTimer = null;
+
+/**
+ * 找一个配得上这个状态的动作。
+ *
+ * **视频形象**有带名字的 clip（托腮沉思、搓手…），
+ * **Live2D 与 Spine**只有动作组名——能对上就播，对不上就算了。
+ *
+ * 找不到就算了——没有这个动作的 Miya 照样有表情可看。
+ */
+function findStateClip(state) {
+  const patterns = STATE_CLIPS[state] || [];
+  const clips = Array.isArray(currentManifest?.clips) ? currentManifest.clips : [];
+  for (const pattern of patterns) {
+    const hit = clips.find((c) =>
+      pattern.test(`${c?.id || ''} ${c?.label || ''} ${c?.semantic || ''}`)
+    );
+    if (hit) return hit;
+  }
+  // 动作组名也看一眼（Live2D / Spine）。
+  const groups = Object.keys(currentManifest?.motionGroups || {});
+  for (const pattern of patterns) {
+    const hit = groups.find((g) => pattern.test(g));
+    if (hit) return { id: hit };
+  }
+  // 「在动手」找不到就退到「在想」：有个动作总比没有强。
+  if (state === PET_STATE.WORKING) return findStateClip(PET_STATE.THINKING);
+  return null;
+}
+
+/** 播一次这个状态的动作。 */
+function playStateMotion() {
+  const clip = findStateClip(petState);
+  if (!clip) return;
+  playActionClip(clip.id);
+}
+
+/**
+ * Miya 的状态变了（idle / thinking / working）。
+ *
+ * **状态是持续的**：agent 干活的这几十秒里，Miya 一直有个样子，
+ * 用户才不会以为程序卡死。
+ */
+function setPetState(next) {
+  const wanted = String(next || '').toLowerCase();
+  const state = Object.values(PET_STATE).includes(wanted) ? wanted : PET_STATE.IDLE;
+  if (state === petState) return;
+  petState = state;
+  window.__pet.state = state;
+  window.__pet.busy = state !== PET_STATE.IDLE;
+  if (stateTimer) {
+    clearInterval(stateTimer);
+    stateTimer = null;
+  }
+  if (state === PET_STATE.IDLE) return;
+  playStateMotion();
+  stateTimer = setInterval(playStateMotion, STATE_MOTION_MS);
+}
+
 /**
  * 模型点名的动作 clip（「你能做出的动作」表里的那个编号）。
  *
@@ -322,7 +420,7 @@ function playActionClip(actionId) {
  *
  * 与 applyEmotion 分开：助理那边来的事件已经带着**语义情绪**
  * （「惊讶」「开心」），不需要再走一遍「事件 → 情绪」的映射，
- * 也不该改动心情值——心情反映的是用户怎么对待桌宠。
+ * 也不该改动心情值——心情反映的是用户怎么对待 Miya。
  */
 function showEmotion(emotion) {
   if (!emotion) return;
@@ -450,7 +548,7 @@ function canvasOffset() {
  *
  * 量的是**渲染结果**里不透明的像素范围（见 pet/silhouette.js）：
  * 模型的自然包围盒把贴图四周的透明留白也算进去了，
- * 拿它当「桌宠有多大」就会一直差一截。
+ * 拿它当「Miya 有多大」就会一直差一截。
  */
 function refreshSilhouette(rect = null, sil = currentSilhouette()) {
   if (!sil) return null;
@@ -524,10 +622,10 @@ function scheduleSettleRefreshes() {
 /**
  * 「透明处不吃鼠标」的开关。
  *
- * 桌宠窗口是一整块矩形，而 Windows 没有逐像素命中测试：
+ * Miya 窗口是一整块矩形，而 Windows 没有逐像素命中测试：
  * 形象上方那片透明留白照样把桌面的点击吃了。
  * 光标在透明处时把窗口设成「不吃鼠标事件」；
- * forward: true 让 mousemove 继续送进来，桌宠仍然能跟着光标转头，
+ * forward: true 让 mousemove 继续送进来，Miya 仍然能跟着光标转头，
  * 光标移回形象上时又能立刻恢复。
  */
 function setClickThrough(next) {
@@ -547,7 +645,7 @@ function updateClickThrough(x, y) {
   // 按着/拖拽期间不改：中途把窗口变成不吃鼠标事件的窗口，
   // 这一趟交互（点击与拖拽）会当场断掉。
   if (isDragging || isPointerDown) return;
-  // 量不出轮廓就别乱来——宁可保持旧行为，也不要把桌宠变成点不动。
+  // 量不出轮廓就别乱来——宁可保持旧行为，也不要把 Miya 变成点不动。
   const sil = currentSilhouette();
   if (!sil?.isReady()) return;
   const onFigure = sil.contains(x, y);
@@ -631,7 +729,7 @@ function setUserScale(next) {
     // invoke 返回 promise：窗口在滚动途中被拆掉时它会拒绝，
     // 渲染层没有全局 unhandledrejection 兜底——拒绝必须吃掉。
     window.pet.saveSettings?.({ scale: value })?.catch?.((err) => {
-      console.warn('[desk-pet] 缩放保存失败：', err?.message || err);
+      console.warn('[miya] 缩放保存失败：', err?.message || err);
     });
   });
 }
@@ -662,11 +760,24 @@ function mountModel(modelId, opts = {}) {
 }
 
 /**
+ * 已解锁的动作 id（成长系统给的门禁集合）。
+ *
+ * null = 主进程还没送来（集合没到之前一律放行，别把 Miya 锁死）。
+ */
+let unlockedActions = null;
+
+/** 某个动作现在能不能播。 */
+function isActionUnlocked(id) {
+  if (!unlockedActions) return true;
+  return unlockedActions.includes(id);
+}
+
+/**
  * 加载并挂载一个形象（串行化后的实际执行体）。
  *
  * 顺序很重要：**先加载新模型，再销毁旧模型**。反过来的话中间会出现
  * 一帧空舞台，而且一旦新模型加载失败，旧模型也已经被销毁了——
- * 用户的桌宠就彻底没了。
+ * 用户的 Miya 就彻底没了。
  */
 async function doMountModel(modelId, token) {
   // 还没开始就已经被更新的请求顶掉了：什么都不用做。
@@ -678,7 +789,7 @@ async function doMountModel(modelId, token) {
   // 切换到**当前已挂载的同一个形象**时直接返回。
   // pixi 对已缓存的 URL 会返回同一个 Texture 实例，新旧模型因此共享同一批
   // 纹理对象；紧接着调用 disposeTextures 会把新模型自己的纹理销毁掉——
-  // 桌宠变成「没有绑定纹理的空壳」，而 switchModel 仍然报告成功。
+  // Miya 变成「没有绑定纹理的空壳」，而 switchModel 仍然报告成功。
   if (currentModel && manifest.id === currentManifest?.id) {
     return currentModel;
   }
@@ -694,10 +805,10 @@ async function doMountModel(modelId, token) {
     model = isSpine
       ? await loadSpineModel(manifest, target)
       : isVideo
-        ? await loadVideoModel(manifest)
+        ? await loadVideoModel(manifest, { isUnlocked: isActionUnlocked })
         : await loadPetModel(manifest);
   } catch (err) {
-    // 加载失败时旧模型仍挂在舞台上，用户不会看到桌宠凭空消失。
+    // 加载失败时旧模型仍挂在舞台上，用户不会看到 Miya 凭空消失。
     // 但失败的加载可能已经把纹理塞进了全局缓存，必须清掉，
     // 否则反复失败的切换会不断堆积显存。
     if (!isSpine && !isVideo) {
@@ -791,7 +902,7 @@ async function doMountModel(modelId, token) {
  * 失败必须**看得见**：渲染层的 console.* 不进终端，用户在 `npm start` 里
  * 只看到一份干净的日志和一个全透明的空窗口——完全不可见的失败。
  * 除了报告给主进程（终端里有痕迹），画一块占位提示，
- * 让「桌宠没出来」这件事在桌面上也有个解释。
+ * 让「Miya 没出来」这件事在桌面上也有个解释。
  */
 function showFailurePlaceholder(message) {
   removeFailurePlaceholder();
@@ -819,7 +930,7 @@ function showFailurePlaceholder(message) {
     failurePlaceholder = [box, title, detail];
   } catch (err) {
     // 占位图画不出来也不能让启动崩掉：失败已经报告给主进程了。
-    console.warn('[desk-pet] 失败占位绘制失败：', err?.message || err);
+    console.warn('[miya] 失败占位绘制失败：', err?.message || err);
   }
 }
 
@@ -916,7 +1027,7 @@ function registerChannels() {
   // —— 桌面助理的事件 ——
   // 情绪：主进程那边发生了「提醒到了」「太热了」之类的事。
   window.pet.onEmotion?.((emotion, moodDelta, action) => {
-    // 心情值可以跟着动一点（比如任务完成让桌宠也开心）。
+    // 心情值可以跟着动一点（比如任务完成让 Miya 也开心）。
     if (typeof moodDelta === 'number' && moodDelta !== 0) {
       emotionState = { ...emotionState, mood: clampMood(emotionState.mood + moodDelta) };
       window.__pet.mood = emotionState.mood;
@@ -926,9 +1037,19 @@ function registerChannels() {
     if (action) playActionClip(action);
   });
 
+  // Miya 的忙闲状态：agent 干活的时候演一个「在想」或「在动手」的样子。
+  window.pet.onState?.((state) => {
+    setPetState(state);
+  });
+
   // 右键菜单点了「动作」里的某一项：播放它。
   window.pet.onPlayMotion?.((group, index) => {
     playMenuMotion(group, index);
+  });
+
+  // 成长系统解锁了新的动作：记住集合，待机池与播放门禁都按它来。
+  window.pet.onGrowthActions?.((ids) => {
+    unlockedActions = Array.isArray(ids) ? ids : null;
   });
 
   // 合成好的语音：播放它，并用响度包络驱动口型。
@@ -952,7 +1073,7 @@ function registerChannels() {
         window.__pet.speechOutput = getSpeechOutput();
       })
       .catch((err) => {
-        console.warn('[desk-pet] 语音播放失败：', err?.message || err);
+        console.warn('[miya] 语音播放失败：', err?.message || err);
       })
       .finally(() => {
         // 播完了（或者压根没播成）：回报主进程。
@@ -973,7 +1094,7 @@ function registerChannels() {
   // 音效总开关（设置窗口改的）。
   window.pet.onSoundEnabled?.((enabled) => setAudioEnabled(enabled));
 
-  // 「点桌宠时的声音」池子的成分：主进程推过来，渲染层照着抽签。
+  // 「点 Miya 时的声音」池子的成分：主进程推过来，渲染层照着抽签。
   window.pet.onTapVoice?.((payload) => {
     if (!payload) return;
     tapVoice.voiceEnabled = Boolean(payload.voiceEnabled);
@@ -994,7 +1115,7 @@ function registerChannels() {
     window.__pet.musicPlaying = setMusicPlaying(playing);
   });
 
-  // 桌宠天气特效：偶尔随机 / 天气插件里点了「预览效果」。
+  // Miya 天气特效：偶尔随机 / 天气插件里点了「预览效果」。
   window.pet.onWeatherEffect?.((effect) => {
     if (!effect) return;
     playWeatherEffect(effect);
@@ -1002,7 +1123,7 @@ function registerChannels() {
 
   // 系统光标位置：主进程以 10Hz 轮询发过来（窗口内坐标）。
   //
-  // 只在光标**不在桌宠窗口里**时才驱动视线：
+  // 只在光标**不在 Miya 窗口里**时才驱动视线：
   // 光标在窗口内时，指针事件（pointermove）已经在管这件事了，
   // 两边同时驱动会让视线在两个目标之间来回跳。
   window.pet.onCursorPoint?.((p) => {
@@ -1012,7 +1133,7 @@ function registerChannels() {
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     // 主进程发的是**窗口内**坐标；画布未必铺满窗口（rect.left/top 不为 0）。
-    // 换算成画布坐标再判断「光标在不在桌宠身上」——
+    // 换算成画布坐标再判断「光标在不在 Miya 身上」——
     // 与指针事件那条路径（interaction.js 的 local()）保持同一套坐标。
     const x = p.x - rect.left;
     const y = p.y - rect.top;
@@ -1022,7 +1143,7 @@ function registerChannels() {
       //
       // 这条路径是「透明处穿透」的**兜底**：窗口不吃鼠标事件时，
       // 指针事件可能收不到，但主进程的光标轮询照样在跑，
-      // 于是桌宠不会出现「点不动」。
+      // 于是 Miya 不会出现「点不动」。
       updateClickThrough(x, y);
       return;
     }
@@ -1042,7 +1163,7 @@ async function boot() {
   applyLive2DCoreCompat();
   const container = document.getElementById('stage');
   // 每次重新适配模型都要重新量可见轮廓：形象在画布里的位置变了，
-  // 「哪里点得到桌宠」「桌宠能拖到哪」也跟着变。
+  // 「哪里点得到 Miya」「Miya 能拖到哪」也跟着变。
   stage = createStage(container, { onFit: () => scheduleSilhouetteRefresh() });
   window.__pet.stage = stage;
   // 可见轮廓测量器：量出形象真正占的范围（贴图四周的透明留白不算）。
@@ -1092,7 +1213,7 @@ async function boot() {
   const canvas = container;
 
   /**
-   * 文件拖放：把文件拖到桌宠身上。
+   * 文件拖放：把文件拖到 Miya 身上。
    *
    * 路径要用 `webUtils.getPathForFile` 取：Electron 32 起 `File.path` 已被移除，
    * 而 webUtils 只能在 preload 里调，所以由 preload 代劳（window.pet.pathForFile）。
@@ -1139,7 +1260,7 @@ async function boot() {
       // 以前这里固定换回 normal（idleReaction 的语义键就是 normal），
       // 可那样一来「久没人理」的难过脸会被每 20 秒的待机动作盖掉，
       // 而无聊程度的判定只在**等级变化**时才换脸——
-      // 于是桌宠顶多难过 20 秒，之后就一直是一张若无其事的普通脸。
+      // 于是 Miya 顶多难过 20 秒，之后就一直是一张若无其事的普通脸。
       //
       // 现在由情绪系统决定脸：默认情绪是 neutral → normal（与原来完全一样），
       // 犯困/难过时就会一直保持那张脸。
@@ -1158,7 +1279,7 @@ async function boot() {
         }
       }
       // 视频形象：没有脸，情绪只调心情值——想换动作由模型自己点名。
-      // 重新武装：独处一会的桌宠不该只动一次就再也不动了。
+      // 重新武装：独处一会的 Miya 不该只动一次就再也不动了。
       resetIdleTimer();
     }, idleMs);
   }
@@ -1210,7 +1331,7 @@ async function boot() {
     canvas,
     getModel: () => currentModel,
     getManifest: () => currentManifest,
-    // 可点击区域由形象决定：点在透明留白上不算点到桌宠。
+    // 可点击区域由形象决定：点在透明留白上不算点到 Miya。
     // 量不出来时返回 null，交互层会退回旧行为。
     isOnFigure: (x, y) => {
       const sil = currentSilhouette();
@@ -1234,7 +1355,7 @@ async function boot() {
       window.__pet.lastExpression = reaction.expressionName;
       window.__pet.lastMotion = reaction.motionSpec;
 
-      // 记下「刚刚点过」：双击的第二下必须还能落在桌宠身上，
+      // 记下「刚刚点过」：双击的第二下必须还能落在 Miya 身上，
       // 透明处别急着把窗口变成「不吃鼠标事件」（见 lastTapAt 的说明）。
       lastTapAt = Date.now();
 
@@ -1296,7 +1417,7 @@ async function boot() {
         // 念台词的时候不播它——两声叠在一起，台词就听不清了。
         playTap();
       }
-      // 左键点桌宠 → 摸头（表情、动作、声音）。
+      // 左键点 Miya → 摸头（表情、动作、声音）。
       // 输入框（插件面板）是**双击**才弹的，见下面 onDoubleTap 那一段。
       // 情绪：点击只改心情，**不换表情**——
       // spec §5.1 已经给摸头/点击身体指定了表情（happy / smile），

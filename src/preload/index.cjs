@@ -38,11 +38,11 @@ contextBridge.exposeInMainWorld('pet', {
   },
   showContextMenu: () => ipcRenderer.invoke('pet:showContextMenu'),
   openSettings: () => ipcRenderer.invoke('pet:openSettings'),
-  // 弹出插件面板：**双击**桌宠时走这条路。
+  // 弹出插件面板：**双击**Miya 时走这条路。
   openPanel: () => ipcRenderer.invoke('pet:openPanel'),
-  // 报告「桌宠被点了」：主进程据此决定要不要念一句台词。
+  // 报告「Miya 被点了」：主进程据此决定要不要念一句台词。
   //
-  // 单向通道（send）：点桌宠是最高频的交互，不能等回执。
+  // 单向通道（send）：点 Miya 是最高频的交互，不能等回执。
   reportTap: () => ipcRenderer.send('pet:tap'),
   // 增量移动窗口：传的是「相对上一次的位移」，不是绝对坐标。
   // 绝对坐标在混合 DPI / 多显示器下会漂移，累加增量才不会。
@@ -51,7 +51,7 @@ contextBridge.exposeInMainWorld('pet', {
   dragStart: () => ipcRenderer.invoke('pet:dragStart'),
   // 拖拽结束：主进程清掉累加器，不依赖 dragStart 一定送达。
   dragEnd: () => ipcRenderer.invoke('pet:dragEnd'),
-  // 报告形象的**可见矩形**（窗口内坐标）：桌宠窗口里真正画着角色的那一块。
+  // 报告形象的**可见矩形**（窗口内坐标）：Miya 窗口里真正画着角色的那一块。
   //
   // 主进程拿它夹紧位置、贴边停靠、给气泡找位置。
   // 按整块窗口算的话，Live2D 贴图四周的透明留白会占着地方——
@@ -80,6 +80,10 @@ contextBridge.exposeInMainWorld('pet', {
   // 报告形象有哪些 clip：主进程据此把可用动作列进提示词，
   // 模型想做哪个动作就点名 id（视频/Spine/Live2D 都按自己的 group 回报）。
   reportClips: (clips) => ipcRenderer.send('pet:clips', clips),
+  // 成长系统解锁了新的动作：主进程推过来，渲染层按它守播放门禁。
+  onGrowthActions: (cb) => {
+    ipcRenderer.on('pet:growthActions', (_e, ids) => cb(Array.isArray(ids) ? ids : null));
+  },
   // 右键菜单点了「动作」里的某一项：主进程推过来，渲染层播放。
   onPlayMotion: (cb) => {
     ipcRenderer.on('pet:playMotion', (_e, payload) => cb(payload?.group, payload?.index));
@@ -90,7 +94,7 @@ contextBridge.exposeInMainWorld('pet', {
     ipcRenderer.on('pet:settingsChanged', (_e, s) => cb(s));
   },
   // 光标位置（窗口内坐标）：主进程轮询系统光标发过来，
-  // 让桌宠在鼠标不在它身上时也看着鼠标。
+  // 让 Miya 在鼠标不在它身上时也看着鼠标。
   onCursorPoint: (cb) => {
     ipcRenderer.on('pet:cursorPoint', (_e, p) => cb(p));
   },
@@ -107,7 +111,11 @@ contextBridge.exposeInMainWorld('pet', {
       )
     );
   },
-  // 桌宠天气特效：主进程偶尔推过来（或用户在天气插件里点了「预览效果」）。
+  // Miya 的忙闲状态：agent 干活的时候，渲染层演一个「在想」或「在动手」的样子。
+  onState: (cb) => {
+    ipcRenderer.on('pet:state', (_e, payload) => cb(String(payload?.state || 'idle')));
+  },
+  // Miya 天气特效：主进程偶尔推过来（或用户在天气插件里点了「预览效果」）。
   onWeatherEffect: (cb) => {
     ipcRenderer.on('pet:weatherEffect', (_e, payload) => cb(payload?.effect));
   },
@@ -128,7 +136,7 @@ contextBridge.exposeInMainWorld('pet', {
   onSoundEnabled: (cb) => {
     ipcRenderer.on('pet:soundEnabled', (_e, payload) => cb(payload?.enabled !== false));
   },
-  // 「点桌宠时的声音」池子的成分：能不能念台词、模型自带的声音在不在池里。
+  // 「点 Miya 时的声音」池子的成分：能不能念台词、模型自带的声音在不在池里。
   onTapVoice: (cb) => {
     ipcRenderer.on('pet:tapVoice', (_e, payload) => cb(payload));
   },
@@ -142,7 +150,7 @@ contextBridge.exposeInMainWorld('pet', {
   onHotkeyStatus: (cb) => {
     ipcRenderer.on('pet:hotkeyStatus', (_e, payload) => cb(payload));
   },
-  // 总音量：提示音与桌宠说话共用一个值。
+  // 总音量：提示音与 Miya 说话共用一个值。
   onVolume: (cb) => {
     ipcRenderer.on('pet:volume', (_e, payload) => cb(payload?.volume));
   },
@@ -160,7 +168,7 @@ contextBridge.exposeInMainWorld('pet', {
       return '';
     }
   },
-  // 报告「有文件被拖到桌宠身上」。
+  // 报告「有文件被拖到 Miya 身上」。
   reportDroppedFile: (filePath) => ipcRenderer.send('pet:droppedFile', filePath),
   // —— 设置窗口用的助理接口 ——
   // 助理状态：设置窗口用它显示与修改偏好（待办/提醒在插件面板里管）。
