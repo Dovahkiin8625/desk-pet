@@ -1,5 +1,7 @@
 import { bindTheme } from '../ui/theme.js';
 import { initPersonaName } from '../ui/persona.js';
+import { iconSvg } from '../ui/icons.js';
+import { levelIconName } from '../../shared/growth.js';
 
 const bubble = document.getElementById('bubble');
 const titleEl = document.getElementById('title');
@@ -7,7 +9,7 @@ const textEl = document.getElementById('text');
 const actionsEl = document.getElementById('actions');
 
 /**
- * 桌宠的说话气泡。
+ * Miya 的说话气泡。
  *
  * 气泡上画的东西分四类（主进程按 `kind` 送过来）：
  * - 一句完整的话（`onShow`）；
@@ -68,7 +70,7 @@ function reportSize(force = false) {
     if (rect.width <= 0 || rect.height <= 0) return;
     // body 的内边距是「影子与小尾巴的留白」：它在窗口**里面**，
     // 不是气泡的一部分——所以报尺寸时要分开报：
-    // 主进程拿本体去摆位（留白不算「离桌宠多远」），再把窗口撑大一圈。
+    // 主进程拿本体去摆位（留白不算「离 Miya 多远」），再把窗口撑大一圈。
     //
     // 数值从样式里读，别写死——改了 CSS 忘了改这里，气泡就会被切。
     const style = getComputedStyle(document.body);
@@ -113,7 +115,14 @@ function render(message) {
   bubble.classList.remove('streaming');
   bubble.dataset.kind = message.kind || 'say';
   titleEl.textContent = message.title || '';
-  textEl.textContent = message.text || '';
+  if (message.level) {
+    const icon = document.createElement('span');
+    icon.className = 'lv-icon';
+    icon.append(iconSvg(levelIconName(message.level)));
+    textEl.replaceChildren(icon, document.createTextNode(message.text || ''));
+  } else {
+    textEl.textContent = message.text || '';
+  }
   reportSize(true);
 }
 
@@ -254,7 +263,7 @@ function cancelStream(payload) {
 
 // 主题：跟着主进程推来的那一套变。
 bindTheme(window.bubble);
-// 静态文案里的「{name}」与「桌宠」统统换成人设名（默认「小桌」）。
+// 静态文案里的「{name}」统统换成人设名（默认「Miya」）。
 initPersonaName();
 
 window.bubble?.onShow?.((message) => render(message));
@@ -291,7 +300,7 @@ window.bubble?.onHide?.(() => {
   }
 });
 
-// 气泡摆在桌宠的哪一侧：小尾巴要朝那边指。
+// 气泡摆在 Miya 的哪一侧：小尾巴要朝那边指。
 window.bubble?.onPlacement?.((placement) => {
   if (placement) bubble.dataset.placement = placement;
 });

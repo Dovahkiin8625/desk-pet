@@ -127,7 +127,8 @@ test.describe('共享设计系统', () => {
 
       // 换一套配色（主题与明暗都在「外观」分区里）。
       await settings.locator('#tab-appearance').click();
-      await settings.locator('#themeSelect').selectOption('ink');
+      await settings.locator('#themeButton').click();
+      await settings.locator('#themeMenu .dropdown-item[data-theme-id="ink"]').click();
       await settings.locator('input[name="mode"][value="dark"]').check();
 
       // 设置窗口自己立刻换。
@@ -168,7 +169,7 @@ test.describe('共享设计系统', () => {
     }
   });
 
-  test('换主题不会把桌宠的透明底涂掉', async () => {
+  test('换主题不会把 Miya 的透明底涂掉', async () => {
     const { app, pet } = await launch();
     try {
       const readPetBg = () => app.evaluate(({ BrowserWindow }) => {
@@ -179,7 +180,7 @@ test.describe('共享设计系统', () => {
         return win?.getBackgroundColor() ?? null;
       });
 
-      expect(await readPetBg(), '桌宠窗口一开始就不是透明的').toBe('#000000');
+      expect(await readPetBg(), 'Miya 窗口一开始就不是透明的').toBe('#000000');
 
       await pet.evaluate(() => window.pet.openSettings?.());
       const settings = await findWindow(app, '/settings/index.html');
@@ -192,7 +193,7 @@ test.describe('共享设计系统', () => {
         { timeout: 10000 }
       );
 
-      expect(await readPetBg(), '换主题后桌宠的底被涂掉了').toBe('#000000');
+      expect(await readPetBg(), '换主题后 Miya 的底被涂掉了').toBe('#000000');
     } finally {
       await app.close();
     }

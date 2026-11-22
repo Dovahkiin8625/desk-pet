@@ -22,6 +22,7 @@ import { hydrateIcons, iconSvg } from '../renderer/ui/icons.js';
 import { bindTheme } from '../renderer/ui/theme.js';
 import { initPersonaName } from '../renderer/ui/persona.js';
 import { normalizeMode } from '../shared/theme.js';
+import { levelIconName } from '../shared/growth.js';
 
 const modelSelect = document.getElementById('model');
 const importModelBtn = document.getElementById('importModel');
@@ -34,7 +35,8 @@ const opacityVal = document.getElementById('opacityVal');
 const status = document.getElementById('status');
 
 // 外观
-const themeSelect = document.getElementById('themeSelect');
+const themeButton = document.getElementById('themeButton');
+const themeMenu = document.getElementById('themeMenu');
 const modeRadios = Array.from(document.querySelectorAll('input[name="mode"]'));
 // 成长系统的开关：关掉只是暂停，不收回已有的等级与解锁。
 const growthEnabledBox = document.getElementById('growthEnabled');
@@ -476,6 +478,8 @@ function refreshNavSummaries() {
 
 /** 主题清单：[{ id, label }]。 */
 let themeList = [];
+/** 当前选中的主题 id。 */
+let themeCurrent = '';
 
 /**
  * 最近一次发出去的设置。
@@ -490,7 +494,11 @@ let modeSent = '';
 function setTheme(theme) {
   const ids = themeList.map((t) => t.id);
   const value = ids.includes(theme) ? theme : ids[0];
-  if (value) themeSelect.value = value;
+  if (value) {
+    themeCurrent = value;
+    renderThemeButton();
+    markCurrentTheme();
+  }
   themeSent = value;
 }
 
@@ -501,22 +509,79 @@ function setMode(mode) {
   modeSent = value;
 }
 
+/** 等级档位图标。 */
+function themeLevelIcon(level) {
+  const span = document.createElement('span');
+  span.className = 'lv-icon';
+  span.append(iconSvg(levelIconName(level)));
+  return span;
+}
+
+/** 按钮上显示当前主题：图标 + 名字。 */
+function renderThemeButton() {
+  const theme = themeList.find((t) => t.id === themeCurrent);
+  themeButton.replaceChildren(
+    themeLevelIcon(theme?.unlockLevel || 1),
+    document.createTextNode(theme?.label || '')
+  );
+}
+
+/** 菜单里标出当前选中的那一项。 */
+function markCurrentTheme() {
+  for (const item of themeMenu.querySelectorAll('.dropdown-item')) {
+    item.classList.toggle('current', item.dataset.themeId === themeCurrent);
+  }
+}
+
 /** 下拉框按主题清单填。未解锁的显示出来但不能选。 */
-function fillThemeSelect() {
-  themeSelect.textContent = '';
+function fillThemeMenu() {
+  themeMenu.replaceChildren();
   for (const t of themeList) {
-    const opt = document.createElement('option');
-    opt.value = t.id;
-    opt.textContent = t.unlocked === false ? `${t.label}（Lv.${t.unlockLevel} 解锁）` : t.label;
-    opt.disabled = t.unlocked === false;
-    themeSelect.appendChild(opt);
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'dropdown-item';
+    item.dataset.themeId = t.id;
+    item.setAttribute('role', 'option');
+    item.disabled = t.unlocked === false;
+    const state = document.createElement('span');
+    state.className = 'state';
+    state.textContent = t.unlocked === false ? `Lv.${t.unlockLevel} 解锁` : '';
+    item.append(themeLevelIcon(t.unlockLevel || 1), document.createTextNode(t.label), state);
+    item.addEventListener('click', () => void chooseTheme(t.id));
+    themeMenu.appendChild(item);
+  }
+  markCurrentTheme();
+}
+
+/** 展开 / 收起下拉。 */
+function setThemeMenuOpen(open) {
+  themeMenu.hidden = !open;
+  themeButton.setAttribute('aria-expanded', String(open));
+}
+
+/** 选一个主题：切过去并存盘。 */
+async function chooseTheme(id) {
+  setThemeMenuOpen(false);
+  themeButton.focus();
+  if (id === themeCurrent) return;
+  themeCurrent = id;
+  themeSent = id;
+  renderThemeButton();
+  markCurrentTheme();
+  refreshNavSummaries();
+  try {
+    // 只送被改的那一个字段：整份送回会把用户没碰过的设置一起写回去。
+    await window.pet.saveSettings({ theme: id });
+  } catch (err) {
+    show(`保存失败：${err?.message || err}`, 'error');
   }
 }
 
 /** 重新拉主题清单并重填下拉框（等级到了会有新主题解锁）。 */
 async function refreshThemeList() {
   themeList = (await window.pet.themes?.()) || [];
-  fillThemeSelect();
+  fillThemeMenu();
+  renderThemeButton();
 }
 
 // 成长数据变了：等级到了会有新主题解锁，下拉框要跟着更新。
@@ -524,15 +589,44 @@ window.pet.onGrowthData?.(() => {
   void refreshThemeList();
 });
 
-themeSelect.addEventListener('change', async () => {  const value = themeSelect.value;
-  themeSent = value;
-  refreshNavSummaries();
-  try {
-    // 只送被改的那一个字段：整份送回会把用户没碰过的设置一起写回去。
-    await window.pet.saveSettings({ theme: value });
-  } catch (err) {
-    show(`保存失败：${err?.message || err}`, 'error');
+themeButton.addEventListener('click', () => {
+  setThemeMenuOpen(themeMenu.hidden);
+});
+
+document.addEventListener('click', (e) => {
+  if (!themeMenu.hidden && !e.target.closest('#themeDropdown')) setThemeMenuOpen(false);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || themeMenu.hidden) return;
+  setThemeMenuOpen(false);
+  themeButton.focus();
+});
+
+// 键盘选：菜单开着时上下键在可选项之间移动，Enter 选中。
+themeMenu.addEventListener('keydown', (e) => {
+  const items = Array.from(themeMenu.querySelectorAll('.dropdown-item:not(:disabled)'));
+  if (!items.length) return;
+  const at = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    items[(at + 1) % items.length].focus();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    items[(at - 1 + items.length) % items.length].focus();
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    if (at >= 0) {
+      e.preventDefault();
+      void chooseTheme(items[at].dataset.themeId);
+    }
   }
+});
+
+themeButton.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowDown' && e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  setThemeMenuOpen(true);
+  themeMenu.querySelector('.dropdown-item:not(:disabled)')?.focus();
 });
 
 for (const radio of modeRadios) {
@@ -2459,7 +2553,7 @@ async function init() {
   if (growthEnabledBox) growthEnabledBox.checked = latest.growthEnabled !== false;
   // 主题清单要先到，下拉框才知道有哪些可选。
   themeList = (await window.pet.themes?.()) || [];
-  fillThemeSelect();
+  fillThemeMenu();
   setTheme(latest.theme);
   setMode(latest.mode);
   // 工具清单要先到，「工具」页才能按来源分组画出来。

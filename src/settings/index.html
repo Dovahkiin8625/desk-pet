@@ -431,6 +431,34 @@
       background: var(--surface); color: inherit; font: inherit;
     }
     textarea { resize: vertical; min-height: 54px; line-height: 1.55; }
+
+    /* ---------- 主题自绘下拉 ---------- */
+    .dropdown { position: relative; }
+    .dropdown-btn {
+      width: 100%; display: flex; align-items: center; gap: 7px;
+      padding: 6px 9px; border: 1px solid var(--border-input);
+      border-radius: var(--radius-sm);
+      background: var(--surface); color: inherit; font: inherit;
+      cursor: pointer; text-align: left;
+    }
+    .dropdown-btn::after { content: '▾'; margin-left: auto; color: var(--muted); }
+    .dropdown-menu {
+      position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0;
+      max-height: 260px; overflow-y: auto;
+      padding: 4px; border: 1px solid var(--border-input); border-radius: var(--radius-sm);
+      background: var(--surface); box-shadow: 0 8px 24px var(--dp-shadow);
+    }
+    .dropdown-item {
+      width: 100%; display: flex; align-items: center; gap: 8px;
+      padding: 6px 8px; border: none; border-radius: var(--radius-sm);
+      background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+    }
+    .dropdown-item:hover:not(:disabled) { background: var(--surface-hover); }
+    .dropdown-item.current { color: var(--accent); }
+    .dropdown-item:disabled { color: var(--muted-2); cursor: default; }
+    .dropdown-item .state { margin-left: auto; font-size: 12px; color: var(--muted); }
+    .lv-icon { display: inline-flex; align-items: center; }
+    .lv-icon svg { width: 1em; height: 1em; }
     /* 数字框：跟别的输入框一个样子。
        上下那对小箭头是浏览器画的（聚焦时才出现），
        它的颜色跟 accent-color 走——所以也归 accent 管。 */
@@ -658,9 +686,12 @@
           <div class="group">
             <h2 class="group-title">界面配色</h2>
             <div class="field">
-              <label for="themeSelect">主题</label>
+              <label id="themeLabel">主题</label>
               <div class="control">
-                <select id="themeSelect"></select>
+                <div class="dropdown" id="themeDropdown">
+                  <button type="button" class="dropdown-btn" id="themeButton" aria-haspopup="listbox" aria-expanded="false"></button>
+                  <div class="dropdown-menu" id="themeMenu" role="listbox" hidden></div>
+                </div>
               </div>
             </div>
             <div class="field">

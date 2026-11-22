@@ -1754,6 +1754,7 @@ app.whenReady().then(async () => {
         text: names.length
           ? `升级啦！现在是 Lv.${level}，解锁了「${names.join('、')}」`
           : `升级啦！现在是 Lv.${level}`,
+        level,
         ttlMs: 8000,
       });
     },

@@ -1,8 +1,18 @@
 import { bindTheme } from '../ui/theme.js';
 import { initPersonaName, personaText } from '../ui/persona.js';
+import { iconSvg } from '../ui/icons.js';
+import { levelIconName, levelTier } from '../../shared/growth.js';
 import { BADGE_IMG, BADGE_GROUPS } from './badges.js';
 
 const el = (id) => document.getElementById(id);
+
+/** 等级档位图标（图标 + 文字，数字不省）。 */
+function levelIcon(level) {
+  const span = document.createElement('span');
+  span.className = 'lv-icon';
+  span.append(iconSvg(levelIconName(level), { title: `等级 ${levelTier(level).label}` }));
+  return span;
+}
 
 const avatarEl = el('avatar');
 const nameEl = el('name');
@@ -242,7 +252,7 @@ function renderRewards(view) {
     label.textContent = `${r.kind === 'theme' ? '主题' : '动作'}「${r.label}」`;
     const lv = document.createElement('span');
     lv.className = 'lv';
-    lv.textContent = `Lv.${r.level}`;
+    lv.append(levelIcon(r.level), document.createTextNode(`Lv.${r.level}`));
     row.append(label, lv);
     rewardsEl.appendChild(row);
   }
@@ -325,7 +335,10 @@ function renderCollection(view) {
     label.textContent = t.label;
     const state = document.createElement('span');
     state.className = 'state';
-    state.textContent = t.unlocked ? '已解锁' : `Lv.${t.unlockLevel} 解锁`;
+    state.append(
+      levelIcon(t.unlockLevel),
+      document.createTextNode(t.unlocked ? '已解锁' : `Lv.${t.unlockLevel} 解锁`)
+    );
     if (t.unlocked) {
       row.classList.add('switchable');
       row.title = '点一下切到这个主题';
@@ -346,7 +359,11 @@ function render(view) {
   const name = view.personaName || personaText('{name}');
   nameEl.textContent = name;
   if (view.avatar) avatarEl.src = view.avatar;
-  metaEl.textContent = `${view.age || 18} 岁 · Lv.${view.level} · 陪伴 ${formatDuration(view.runtimeMs)}`;
+  metaEl.replaceChildren(
+    document.createTextNode(`${view.age || 18} 岁 · `),
+    levelIcon(view.level),
+    document.createTextNode(` Lv.${view.level} · 陪伴 ${formatDuration(view.runtimeMs)}`)
+  );
 
   const ratio = Math.max(0, Math.min(1, Number(view.ratio) || 0));
   expFillEl.style.width = `${(ratio * 100).toFixed(1)}%`;

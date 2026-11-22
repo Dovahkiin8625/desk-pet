@@ -7,9 +7,9 @@ import { MESSAGE_KIND, DEFAULT_TTL_MS } from '../shared/assistant.js';
 import { createAskInbox } from './bubbleAsk.js';
 
 /**
- * 桌宠的「说话气泡」。
+ * Miya 的「说话气泡」。
  *
- * 为什么是独立窗口而不是画在桌宠窗口里：桌宠窗口 300×560 被角色占满了，
+ * 为什么是独立窗口而不是画在 Miya 窗口里：Miya 窗口 300×560 被角色占满了，
  * 气泡画在它上面就是盖住角色的脸；而气泡要塞得下天气、系统状态、
  * 甚至一整段聊天回复，需要自己的尺寸与排版。
  *
@@ -26,7 +26,7 @@ import { createAskInbox } from './bubbleAsk.js';
  *    气泡要是吃掉了桌面的点击，用户会以为桌面坏了。
  *
  * 气泡有两种形态：
- * - `show()`：一句话，完整显示，6 秒后自动消失；
+ * - `show()`：一句话，完整显示，6 秒后自动消失（调用方可以给更长的 ttl）；
  * - `openStream()`：**流式**消息（AI 对话的回复），逐字冒出来，
  *   定稿之后才开始计时自动消失。
  *
@@ -36,7 +36,7 @@ import { createAskInbox } from './bubbleAsk.js';
  * 后台任务拿不准的时候，就用选择卡问用户一句。
  */
 
-/** 气泡与桌宠之间的间距（像素）。 */
+/** 气泡与 Miya 之间的间距（像素）。 */
 const GAP = 8;
 
 /** 气泡窗口的最小/最大尺寸，防止内容把窗口撑到离谱。 */
@@ -72,7 +72,7 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
   let streamSeq = 0;
   // 流式期间锁定的摆放方向：气泡长大后换边会让小尾巴跳。
   let streamSide = null;
-  // 单条消息指定的摆放方向（点桌宠的台词要摆在脚下，
+  // 单条消息指定的摆放方向（点 Miya 的台词要摆在脚下，
   // 免得和头顶的插件面板重叠）。只在显示这一条时有效。
   let oneShotSide = null;
   // 当前流的存活时长（定稿后开始计时）。
@@ -81,7 +81,7 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
    * 气泡**本体**的尺寸与四周留白（页面上报的）。
    *
    * 摆位按本体算，窗口比本体大一圈：那圈留白是给影子与小尾巴的，
-   * 不是气泡的一部分，不该算进「离桌宠多远」里。
+   * 不是气泡的一部分，不该算进「离 Miya 多远」里。
    */
   let content = {
     width: 0,
@@ -135,7 +135,7 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
   }
 
   /**
-   * 气泡放在桌宠的哪个位置。
+   * 气泡放在 Miya 的哪个位置。
    *
    * 摆位规则与插件面板共用（见 src/main/placement.js）：
    * 头顶 → 脚下 → 左侧 → 右侧，取第一个完整落在工作区内的位置。
@@ -154,19 +154,19 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
       : undefined;
     const chosen = placeBesidePet({
       petWindow: getPetWindow(),
-      // 贴着桌宠**本体**：桌宠窗口上半截常常是空的，
+      // 贴着 Miya**本体**：Miya 窗口上半截常常是空的，
       // 按窗口摆气泡会浮在角色头顶老高的地方。
       petRect: getPetRect?.(),
       displays: getDisplays(),
       // 按**气泡本体**摆：窗口四周还有一圈留白（给影子与小尾巴），
-      // 那一圈不是气泡，不该算进「离桌宠多远」里。
+      // 那一圈不是气泡，不该算进「离 Miya 多远」里。
       width: content.width || win.getSize()[0],
       height: content.height || win.getSize()[1],
       gap: GAP,
       preferred,
     });
     if (streamSide) streamSide = chosen.placement;
-    // 窗口要往桌宠那边挪一圈留白，气泡本体的边才真的离桌宠 GAP 这么远。
+    // 窗口要往 Miya 那边挪一圈留白，气泡本体的边才真的离 Miya GAP 这么远。
     //
     // **必须取整**：Electron 的 setPosition 只吃整数，
     // 留白是渲染层量出来的（可能是小数），不减一下就抛
@@ -239,7 +239,7 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
   function setInteractive(on) {
     if (!win || win.isDestroyed()) return;
     win.setIgnoreMouseEvents(!on, { forward: true });
-    // **不**把窗口变成可聚焦的：桌宠是背景程序。
+    // **不**把窗口变成可聚焦的：Miya 是背景程序。
     // 用户点一下「允许」就把键盘焦点抢走，手上的活儿全断了——
     // 按钮靠鼠标点就够了（回车激活不了，但气泡本来就不是键盘界面）。
   }
@@ -431,6 +431,8 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
       title: message?.title || '',
       text: message?.text || '',
       emotion: message?.emotion || '',
+      // 等级档位图标：有这个字段就在正文前画一个图标（升级提示用）。
+      level: Number.isFinite(message?.level) ? message.level : 0,
       // 存活时长：调用方可以指定，不给就用默认的 6 秒。
       ttlMs: Number.isFinite(message?.ttlMs) ? message.ttlMs : undefined,
       // 摆位偏好（'top'/'bottom'/'left'/'right'）：不给就按默认顺序摆。
@@ -439,8 +441,6 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
       // 等页面就绪了才按同一套规矩来判断——不带这个标记，
       // 「提醒、闹钟可以插队」的规矩就丢了。
       interrupt: Boolean(message?.interrupt),
-      // **常驻**：不自动消失，等用户自己看完（或下一条消息把它顶掉）。
-      sticky: Boolean(message?.sticky),
     };
 
     if (!win || win.isDestroyed()) {
@@ -496,9 +496,9 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
     // 摆位用的方向跟着这条消息走：页面报尺寸时会用到它。
     oneShotSide = payload?.side || null;
     send('pet:bubbleShow', payload);
-    // **常驻的消息不装计时器**：它可能等用户回来才看得到——
-    // 六秒就没了的结果，等于没送到。
-    if (payload?.sticky) return;
+    // **每条普通消息都有尽头**：气泡是点击穿透的，用户赶不走它——
+    // 一直挂着的气泡会杵在桌面上，比消失更招人烦。
+    // （要一直挂着的只有卡片：它在等用户点一下，那是阻塞。）
     scheduleHide(payload.ttlMs);
   }
 
@@ -644,10 +644,10 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
         backgroundThrottling: false,
       },
     });
-    // 层级要高于桌宠：桌宠用的是普通 alwaysOnTop（'floating' 级），
-    // 两个同级的置顶窗口相对顺序是未定义的——气泡会被桌宠盖住。
+    // 层级要高于 Miya：Miya 用的是普通 alwaysOnTop（'floating' 级），
+    // 两个同级的置顶窗口相对顺序是未定义的——气泡会被 Miya 盖住。
     win.setAlwaysOnTop(true, 'screen-saver');
-    // 气泡**永远**不吃点击：它只是桌宠说话的地方，不是界面的入口。
+    // 气泡**永远**不吃点击：它只是 Miya 说话的地方，不是界面的入口。
     win.setIgnoreMouseEvents(true, { forward: true });
     win.setFocusable(false);
     win.loadURL(appUrl('/src/renderer/bubble/index.html'));
@@ -771,12 +771,12 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
     appendStream,
     endStream,
     cancelStream,
-    /** 桌宠窗口移动后重新摆位。 */
+    /** Miya 窗口移动后重新摆位。 */
     reposition: () => {
       if (!win || win.isDestroyed() || !win.isVisible()) return;
       const placement = place();
-      // 摆到哪一侧要告诉页面：小尾巴要朝桌宠那边指。
-      // 只挪窗口而不改尾巴，桌宠拖到屏幕另一边后，
+      // 摆到哪一侧要告诉页面：小尾巴要朝 Miya 那边指。
+      // 只挪窗口而不改尾巴，Miya 拖到屏幕另一边后，
       // 尾巴还指着原来的方向——看起来像指错了人。
       send('pet:bubblePlacement', placement);
     },
@@ -790,14 +790,14 @@ export function createBubbleController({ rootDir, getPetWindow, getPetRect, getD
      * 页面起来时会主动 invoke 拿当前值。
      */
     send: (channel, payload) => send(channel, payload),
-    /** 桌宠被隐藏时：气泡也不该留在桌面上。 */
+    /** Miya 被隐藏时：气泡也不该留在桌面上。 */
     onPetHidden: () => {
       if (win && !win.isDestroyed() && win.isVisible()) hide();
     },
     /**
-     * 桌宠重新出现了：挂着的卡片要重新摆出来。
+     * Miya 重新出现了：挂着的卡片要重新摆出来。
      *
-     * 桌宠藏着的时候卡片被一起收走了——用户没看见那个问题，
+     * Miya 藏着的时候卡片被一起收走了——用户没看见那个问题，
      * 等他的后台任务就一直卡着。
      */
     onPetVisible: () => {

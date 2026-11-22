@@ -44,7 +44,7 @@
       color: var(--dp-text);
       -webkit-user-select: text;
       user-select: text;
-      /* 弹入：小缩放 + 上移，像从桌宠那儿「冒」出来。 */
+      /* 弹入：小缩放 + 上移，像从{name}那儿「冒」出来。 */
       animation: bubble-in 0.18s ease-out;
     }
     @keyframes bubble-in {
@@ -52,7 +52,7 @@
     }
     #bubble.hidden { display: none; }
 
-    /* 指向桌宠的小尾巴 */
+    /* 指向{name}的小尾巴 */
     #tail {
       position: absolute;
       width: 14px; height: 14px;
@@ -87,6 +87,14 @@
     #title:empty { display: none; }
     #text { white-space: pre-wrap; word-break: break-word; }
     #text:empty { display: none; }
+
+    .lv-icon {
+      display: inline-flex;
+      align-items: center;
+      vertical-align: -0.15em;
+      margin-right: 4px;
+    }
+    .lv-icon svg { width: 1em; height: 1em; }
 
     /* 卡片的按钮行：审批是四个按钮并排，选择是一个一个竖着排。 */
     #actions {

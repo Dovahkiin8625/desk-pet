@@ -102,11 +102,14 @@ test.describe('成长系统', () => {
       expect(meta).toContain('18 岁');
       expect(meta).toContain('Lv.1');
       expect(meta).toContain('陪伴');
+      // 等级旁边有档位图标。
+      expect(await growth.locator('#meta .lv-icon svg').count()).toBe(1);
       // 徽章墙：24 枚格子（在「徽章」tab 里）。
       await growth.click('.tab[data-tab="badges"]');
       await expect(growth.locator('#panel-badges .badge')).toHaveCount(24);
       // 奖励预告：至少有一档。
       expect((await growth.locator('#rewards .reward').count())).toBeGreaterThan(0);
+      expect((await growth.locator('#rewards .lv-icon svg').count())).toBeGreaterThan(0);
 
       // 签到：点一次就加经验，并且今天不能再点。
       const button = growth.locator('#checkin');
@@ -251,8 +254,9 @@ test.describe('成长系统', () => {
       await settings.click('#tab-appearance');
       await settings.waitForSelector('#panel-appearance:not([hidden])', { timeout: 10000 });
 
-      // Lv.1 时：只有第一个主题可选，其余标着「（Lv.N 解锁）」且不可选。
-      const options = await settings.locator('#themeSelect option').evaluateAll((els) =>
+      // Lv.1 时：只有第一个主题可选，其余标着「Lv.N 解锁」且不可选。
+      await settings.click('#themeButton');
+      const options = await settings.locator('#themeMenu .dropdown-item').evaluateAll((els) =>
         els.map((el) => ({ text: el.textContent, disabled: el.disabled })),
       );
       expect(options.length).toBeGreaterThan(1);

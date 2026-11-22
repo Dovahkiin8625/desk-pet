@@ -35,7 +35,7 @@ async function writeAssistantState(dir) {
   );
 }
 
-/** 启动桌宠。 */
+/** 启动 Miya。 */
 async function launch(userData = USER_DATA) {
   return electron.launch({
     args: [ROOT],
@@ -101,8 +101,8 @@ test.describe('设置页分区与记忆', () => {
         Array.from(document.querySelectorAll('#nav .nav-tab .nav-label')).map((el) => el.textContent.trim())
       );
       expect(labels, '分区和设计对不上').toEqual(['外观', '声音', '对话', '后台任务', '记忆', '插件', '系统']);
-      // 「桌宠」那一节已经没了。
-      expect(await settings.locator('#tab-pet').count(), '还有「桌宠」这一节').toBe(0);
+      // 「Miya」那一节已经没了。
+      expect(await settings.locator('#tab-pet').count(), '还有「Miya」这一节').toBe(0);
 
       // 「外观」这一节里是形象、它的大小、主题与明暗。
       await settings.click('#tab-appearance');
@@ -111,7 +111,9 @@ test.describe('设置页分区与记忆', () => {
       expect(await settings.isVisible('#scale'), '外观这一节里没有缩放').toBe(true);
       expect(await settings.isVisible('#opacity'), '外观这一节里没有透明度').toBe(true);
       expect(await settings.locator('input[name="mode"]').count(), '外观这一节里没有明暗').toBe(3);
-      expect(await settings.locator('#themeSelect option').count(), '外观这一节里没有主题清单').toBeGreaterThan(0);
+      await settings.click('#themeButton');
+      expect(await settings.locator('#themeMenu .dropdown-item').count(), '外观这一节里没有主题清单').toBeGreaterThan(0);
+      await settings.click('#themeButton');
 
       // 「声音」这一节里管它什么时候出声。整点报时已经挪进「对话 → 搭话」了。
       await settings.click('#tab-voice');
@@ -133,7 +135,7 @@ test.describe('设置页分区与记忆', () => {
 
       // 插件的事归插件自己管：设置页里不再重复一份提示。
       const bodyText = await settings.textContent('body');
-      expect(bodyText).not.toContain('双击一下桌宠');
+      expect(bodyText).not.toContain('双击一下 Miya');
       expect(bodyText).not.toContain('插件的设置归插件自己管');
     } finally {
       await app.close();
