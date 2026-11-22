@@ -80,6 +80,31 @@ export function levelFromExp(exp) {
   return { level, into, need, ratio: need > 0 ? Math.min(1, into / need) : 0 };
 }
 
+/** 等级档位：每 5 级一档，图标名对应 shared/icons.js 里的线条 SVG。 */
+export const LEVEL_TIERS = Object.freeze([
+  { min: 1, icon: 'level-seed', label: '种子' },
+  { min: 6, icon: 'level-sprout', label: '芽' },
+  { min: 11, icon: 'level-leaves', label: '双叶' },
+  { min: 16, icon: 'level-bud', label: '花苞' },
+  { min: 21, icon: 'level-bloom', label: '开花' },
+  { min: 26, icon: 'level-fruit', label: '结果' },
+  { min: 31, icon: 'level-tree', label: '满枝' },
+]);
+
+/** 等级落在哪一档。等级非法时退回第一档。 */
+export function levelTier(level) {
+  const lv = Math.floor(Number(level));
+  if (!Number.isFinite(lv) || lv < 1) return LEVEL_TIERS[0];
+  let hit = LEVEL_TIERS[0];
+  for (const t of LEVEL_TIERS) if (lv >= t.min) hit = t;
+  return hit;
+}
+
+/** 该等级的档位图标名。 */
+export function levelIconName(level) {
+  return levelTier(level).icon;
+}
+
 /** 本地时区的日期键（'YYYY-MM-DD'）。签到按本地日历天算。 */
 export function dateKey(ts) {
   const d = new Date(ts);
