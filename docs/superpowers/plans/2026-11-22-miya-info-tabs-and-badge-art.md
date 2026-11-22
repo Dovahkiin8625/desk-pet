@@ -602,6 +602,39 @@ git commit -m "test(growth): 成长页三 tab 的端到端用例"
 
 ## 收尾
 
-- [ ] 跑全量单测：`npm run test:unit` → 全绿
-- [ ] 跑成长页 e2e：`npx playwright test test/e2e/growth.spec.js` → 全绿
-- [ ] 设计文档状态改成「已实现」
+- [x] 跑全量单测：`npm run test:unit` → 全绿（1375）
+- [x] 跑成长页 e2e：`npx playwright test test/e2e/growth.spec.js` → 全绿（6）
+- [x] 设计文档状态改成「已实现」
+
+---
+
+## 评审与修复（commit 7b9e924）
+
+评审：0 Critical、6 Important、8 Minor。
+
+**已修**
+
+- `pet:growthPlayMotion` 补门禁：group/index 必须在本形象上报的清单里
+  （新增纯函数 `canPlayMotion` + 4 条单测）。
+- 新增 `pet:growthSetTheme`：收藏页点已解锁的主题就切过去，等级门禁在主进程。
+- 各块按「内容签名」决定要不要重建 DOM：心跳推数据不再弄丢焦点、悬停态
+  与头图徽章条的横向滚动位置。
+- 徽章素材缺失时留占位圆并告警，不再静默留空白；e2e 断言 24 枚图全部加载成功。
+- 徽章分组改为从成就数据派生：新增分组会露出来，不再被静默丢掉
+  （另加一条单测锁住「成就的分组都在已知分组里」）。
+- 收藏页分类为空时退回组名；进度文案补上单位（天/级/题/个）。
+- tab 补 `role="tab"` 与 `aria-controls`。
+
+**保留现状（判定）**
+
+- 「Live2D 形象的动作全算已解锁」：门禁按 clip 设计，内置 Miya 之外的形象
+  一律不受门禁（见 `src/shared/growth.js` 的 `unlockedActionIds`），
+  收藏页与右键菜单用的是同一个口径，一致。
+  徽章 `act10` / `act30` 数的是 clip，对 Live2D 永远不解锁——
+  这是**既有**的成就指标问题，不是这次改动带来的。
+
+**未做（minor）**
+
+- 播放被门禁拒绝时没有提示。
+- tab 的键盘方向键漫游。
+- `growthPayload()` 装配 `motions` / `themes` 的主进程级单测。
