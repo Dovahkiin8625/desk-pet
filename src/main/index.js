@@ -215,9 +215,15 @@ function currentAvatarUrl() {
   const list = Array.isArray(modelRegistry) ? modelRegistry : [];
   const entry = list.find((m) => m.id === settings?.modelId) || list[0];
   if (!entry) return '';
-  const file = typeof entry.avatar === 'string' && entry.avatar ? entry.avatar : 'avatar.png';
   const base = typeof entry.base === 'string' && entry.base ? entry.base : '/assets/models';
-  return `${base}/${entry.id}/${file}`;
+  const raw = typeof entry.avatar === 'string' ? entry.avatar.trim() : '';
+  if (raw) {
+    // avatar 可以带着形象 id（'miya/avatar-head.png'），也可以只写文件名。
+    const rel = raw.startsWith(`${entry.id}/`) ? raw.slice(entry.id.length + 1) : raw;
+    return `${base}/${entry.id}/${rel}`;
+  }
+  // 没有头像字段：内置形象退回它自己的 avatar.png，导入的形象没有就算了。
+  return entry.source === 'bundled' ? `${base}/${entry.id}/avatar.png` : '';
 }
 
 function persist(patch) {

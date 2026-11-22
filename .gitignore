@@ -41,6 +41,9 @@ assets/models/*/*
 !assets/models/*/avatar.json
 # 预制视频形象 miya 是自家素材，整体入库（WebM 已抠成透明）。
 !assets/models/miya/webm/
+# Miya 的小头像（由 scripts/gen-avatar.mjs 从 avatar.png 生成）要入库：
+# 面板与成长页直接用它，克隆下来就能显示。
+!assets/models/miya/avatar-head.png
 .VSCodeCounter
 .tmp*
 todo.md

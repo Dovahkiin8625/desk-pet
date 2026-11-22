@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, stat, readdir } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { AVATAR_JSON, VIDEO_TYPE, normalizeClipList } from '../shared/video.js';
 
@@ -162,6 +162,20 @@ export async function inspectVideoDir(modelRoot) {
  * 只复制真正被引用到的视频 + avatar.json 本身：
  * 用户目录里多余的文件（原始 mp4、工程文件）不进用户数据目录。
  */
+/**
+ * 形象目录里的头像文件（avatar.png，大小写不敏感）。
+ *
+ * 找到了就把它当形象的小头像；没有就没有。
+ */
+async function findAvatarPng(dir) {
+  try {
+    const names = await readdir(dir);
+    return names.find((n) => n.toLowerCase() === 'avatar.png') || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function planVideoImport(modelRoot, { id, name }) {
   const check = await inspectVideoDir(modelRoot);
   if (!check.ok) {
@@ -171,6 +185,9 @@ export async function planVideoImport(modelRoot, { id, name }) {
   for (const v of check.clips) {
     files.push({ from: resolveInside(modelRoot, v.file), to: v.file.replace(/\\/g, '/') });
   }
+  // 头像（avatar.png）：有就一起复制，当这个形象的小头像用。
+  const avatarName = await findAvatarPng(modelRoot);
+  if (avatarName) files.push({ from: join(modelRoot, avatarName), to: avatarName });
   const pet = {
     ...check.avatar,
     id,
@@ -178,6 +195,7 @@ export async function planVideoImport(modelRoot, { id, name }) {
     type: VIDEO_TYPE,
     // clips 里的 file 保持相对路径原样（复制目标与源一致）。
     clips: check.clips.map(({ bytes: _bytes, ...v }) => v),
+    ...(avatarName ? { avatar: avatarName } : {}),
   };
   return { files, pet, warnings: check.warnings, bytes: check.bytes };
 }

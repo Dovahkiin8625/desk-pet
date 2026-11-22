@@ -46,7 +46,7 @@ const MAX_FILE_COUNT = 2000;
 function normalizeEntry(entry, { base, source }) {
   if (!entry || typeof entry.id !== 'string' || entry.id.trim() === '') {
     // 没有 id 的条目无法被选中，也无法生成回退路径：直接丢掉，但留痕。
-    console.warn('[desk-pet] 形象注册表条目缺少 id，已忽略：', JSON.stringify(entry));
+    console.warn('[miya] 形象注册表条目缺少 id，已忽略：', JSON.stringify(entry));
     return null;
   }
   const id = entry.id.trim();
@@ -87,7 +87,7 @@ async function readBundledRegistry(rootDir) {
   } catch (err) {
     // 注册表损坏或读不到时静默返回空列表，会让「形象列表是空的」这件事无从排查——
     // 与 settings 损坏同理，必须留痕。
-    console.warn('[desk-pet] 形象注册表读取失败：', err?.message);
+    console.warn('[miya] 形象注册表读取失败：', err?.message);
     return [];
   }
 }
@@ -690,6 +690,21 @@ export function uniqueModelId(base, taken) {
  * 写 pet.json → 写注册表。任一步失败都把已复制的目录删掉，
  * 不留半截模型在用户数据目录里（下次导入同名模型会撞上残留目录）。
  */
+/**
+ * 形象目录里的头像文件（avatar.png，大小写不敏感）。
+ *
+ * 找到了就把它当形象的小头像（面板输入框左侧、成长页顶栏）；
+ * 找不到就没有头像，界面用应用默认图标。
+ */
+async function findAvatarFile(dir) {
+  try {
+    const names = await readdir(dir);
+    return names.find((n) => n.toLowerCase() === 'avatar.png') || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function importModelDir({ sourceDir, rootDir, userDataDir, onProgress }) {
   const found = await findModelSettingsFile(sourceDir);
   if (!found) {
@@ -701,7 +716,7 @@ export async function importModelDir({ sourceDir, rootDir, userDataDir, onProgre
   if (found.foreign) {
     throw new Error(
       `所选文件夹里的 ${found.file} 不是 Cubism 模型（${found.reason || '非 Cubism 格式'}），` +
-        '桌宠用 Cubism Core 渲染不了它。请换用 Cubism 2 / Cubism 4 格式的模型。'
+        'Miya 用 Cubism Core 渲染不了它。请换用 Cubism 2 / Cubism 4 格式的模型。'
     );
   }
   if (found.kind === 'spine') {
@@ -711,7 +726,7 @@ export async function importModelDir({ sourceDir, rootDir, userDataDir, onProgre
     return importVideoModelDir({ sourceDir, rootDir, userDataDir, onProgress });
   }
   if (found.ambiguous) {
-    console.warn('[desk-pet] 所选目录里有多个模型设置文件，取其中最可信的：', found.file);
+    console.warn('[miya] 所选目录里有多个模型设置文件，取其中最可信的：', found.file);
   }
   // 设置文件在注册表里的字段名按格式分：model3 是 Cubism 4，model2 是 Cubism 2。
   const formatField = settingsFieldForVersion(found.version);
@@ -761,7 +776,7 @@ export async function importModelDir({ sourceDir, rootDir, userDataDir, onProgre
     // 渲染层会照着去加载一个空文件名，纹理加载直接失败。
     // 那是清单的垃圾，不是模型的一部分——导入时清掉。
     if (await stripEmptyTextureRefs(destRoot, found.file, found.version)) {
-      console.warn('[desk-pet] 设置文件里有空的纹理引用，已在导入时清除：', found.file);
+      console.warn('[miya] 设置文件里有空的纹理引用，已在导入时清除：', found.file);
     }
 
     // 清单里的 Name 优先；没有就用文件夹名。
@@ -807,6 +822,9 @@ export async function importModelDir({ sourceDir, rootDir, userDataDir, onProgre
       [formatField]: found.file,
       manifest: `${id}/pet.json`,
     };
+    // 目录里带了 avatar.png：它就是这个形象的小头像。
+    const avatar = await findAvatarFile(destRoot);
+    if (avatar) entry.avatar = avatar;
     // 写注册表前重读一次：复制是个耗时的操作，期间用户可能又导了一个。
     // 直接用复制前读的那份会把别人的新条目覆盖掉。
     const currentRegistry = await readUserRegistry(userDataDir);
@@ -854,10 +872,11 @@ async function importVideoModelDir({ sourceDir, rootDir, userDataDir, onProgress
     // 跳过的条目打到控制台：注册表条目不留警告，
     // 用户只在导入这一次看到「缺了什么」。
     for (const w of plan.warnings) {
-      console.warn('[desk-pet] 视频形象导入：', w);
+      console.warn('[miya] 视频形象导入：', w);
     }
 
     const entry = { id, name: plan.pet.name, type: VIDEO_TYPE, manifest: `${id}/avatar.json` };
+    if (plan.pet.avatar) entry.avatar = plan.pet.avatar;
     const currentRegistry = await readUserRegistry(userDataDir);
     await writeUserRegistry(userDataDir, [...currentRegistry, entry]);
 
@@ -867,7 +886,7 @@ async function importVideoModelDir({ sourceDir, rootDir, userDataDir, onProgress
       base: USER_MODELS_URL_PREFIX,
       source: 'user',
       // 导入结果里带上警告：设置窗口可以直接显示「缺了什么」，
-      // 而不是让用户去猜桌宠为什么不会比心。
+      // 而不是让用户去猜 Miya 为什么不会比心。
       warnings: plan.warnings,
     };
   } catch (err) {

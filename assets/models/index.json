@@ -1,5 +1,11 @@
 {
   "models": [
-    { "id": "miya", "name": "Miya", "type": "video", "manifest": "miya/avatar.json" }
+    {
+      "id": "miya",
+      "name": "Miya",
+      "type": "video",
+      "manifest": "miya/avatar.json",
+      "avatar": "miya/avatar-head.png"
+    }
   ]
 }
