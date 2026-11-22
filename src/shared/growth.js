@@ -161,7 +161,8 @@ export function settleIdle(state, now, opts = {}) {
     lastSettleAt: Math.max(last, t),
     runtimeMs: s.runtimeMs + (opts.offline ? 0 : elapsed),
   };
-  return { state: grantExp(next, gained, t).state, gained, levels: [] };
+  const applied = grantExp(next, gained, t);
+  return { state: applied.state, gained: applied.gained, levels: applied.levels };
 }
 
 /** 加经验并重算等级。 */

@@ -10,7 +10,7 @@ const DEFAULT_HOTKEYS = Object.fromEntries(HOTKEY_SLOTS.map((s) => [s.key, s.def
 export const DEFAULT_SETTINGS = Object.freeze({
   version: 1,
   position: null,
-  // 桌宠**本体**的可见矩形（窗口内坐标）：窗口里真正画着形象的那一块。
+  // Miya**本体**的可见矩形（窗口内坐标）：窗口里真正画着形象的那一块。
   //
   // 落盘是为了下次启动能按本体判定位置是否有效——
   // 窗口有一部分在屏幕外是**正常状态**（用户把角色拖到了屏幕顶，
@@ -26,9 +26,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   // 明暗：浅色 / 深色 / 跟随系统。
   mode: DEFAULT_MODE,
   // —— 系统与工程化（第六部分）——
-  // 开机自启默认关：开机就跑一个桌宠是用户没要求的行为。
+  // 开机自启默认关：开机就跑一个 Miya 是用户没要求的行为。
   autoLaunch: false,
-  // 全局快捷键：呼出/隐藏桌宠。
+  // 全局快捷键：呼出/隐藏 Miya。
   hotkey: DEFAULT_HOTKEYS.hotkey,
   // 输入框快捷键：唤出输入框（插件面板的搜索框），可以直接打字。
   // 默认空 = 不设：多抢一个全局组合不是用户要求的行为。
@@ -43,6 +43,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   dock: null,
   // 调试模式：默认关。开启后才显示内置调试插件的页面与调试能力。
   debugMode: false,
+  // 成长系统：默认开。关掉只是冻结（等级、徽章、已解锁的动作都保留）。
+  growthEnabled: true,
 });
 
 const OPACITY_RANGE = { min: 0.2, max: 1.0 };
@@ -97,7 +99,7 @@ export function sanitizeSettings(raw) {
   if (typeof raw.edgeSnap === 'boolean') out.edgeSnap = raw.edgeSnap;
   if (typeof raw.dockEnabled === 'boolean') out.dockEnabled = raw.dockEnabled;
   // 快捷键：规则见 shared/hotkeys.js 的槽位清单。
-  // 空串合法与否看槽位：「呼出/隐藏桌宠」不能空（空了就没有召回手段），
+  // 空串合法与否看槽位：「呼出/隐藏 Miya」不能空（空了就没有召回手段），
   // 「唤醒输入框」可以空（空 = 不设这个快捷键）。
   // 太长**回退默认值**而不是截断——截断出来的加速键串是个语法错误的东西，
   // 注册必然失败。
@@ -113,6 +115,7 @@ export function sanitizeSettings(raw) {
   // 边名清单在 edgeDock.js（DOCK_SIDES）——那是唯一的一份。
   if (DOCK_SIDES.includes(raw.dock)) out.dock = raw.dock;
   if (typeof raw.debugMode === 'boolean') out.debugMode = raw.debugMode;
+  if (typeof raw.growthEnabled === 'boolean') out.growthEnabled = raw.growthEnabled;
   if (typeof raw.version === 'number') out.version = raw.version;
 
   return out;
