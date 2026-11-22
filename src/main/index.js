@@ -29,7 +29,7 @@ import { createAppIndex } from './apps.js';
 import { createPsHost } from './psHost.js';
 import { createSystemSearch } from './systemSearch.js';
 import { createAssistant } from './assistant/index.js';
-import { createGrowth } from './growth.js';
+import { createGrowth, unlockedMotionList, themeList } from './growth.js';
 import { createGrowthWindowController } from './growthWindow.js';
 import { QUIZ_CARD_TTL_MS, QUIZ_THROTTLE_MS, isQuizCorrect } from '../shared/growth.js';
 import { createSystemController } from './system.js';
@@ -1295,6 +1295,9 @@ function growthPayload() {
     personaName: currentPersonaName(),
     age: 18,
     avatar: currentAvatarUrl(),
+    // 「收藏」页用：已解锁的动作与主题的解锁状态。
+    motions: unlockedMotionList(petMotions, isActionUnlocked),
+    themes: themeList(themes, (id) => growth?.isThemeUnlocked(id) !== false),
   };
 }
 
@@ -1618,6 +1621,15 @@ app.whenReady().then(async () => {
     checkinGrowth: async () => {
       const r = await growth?.checkin?.();
       return { ...(r || { ok: false, gained: 0 }), view: growthPayload() };
+    },
+    // 成长页「收藏」点了某个动作：让它播出来。
+    playGrowthMotion: (payload) => {
+      const group = String(payload?.group || '');
+      const index = Number(payload?.index);
+      if (!group || !Number.isInteger(index)) return false;
+      if (!isActionUnlocked(group)) return false;
+      playMenuMotion(group, index);
+      return true;
     },
   });
 

@@ -237,3 +237,38 @@ export function createGrowth(opts = {}) {
     dispose: stop,
   };
 }
+
+/**
+ * 已解锁的动作清单（成长页的「收藏」用）。
+ *
+ * 过滤口径与右键菜单一致：isActionUnlocked(group)。
+ */
+export function unlockedMotionList(motions, isUnlocked) {
+  const list = Array.isArray(motions) ? motions : [];
+  const out = [];
+  for (const g of list) {
+    if (!g || typeof g.group !== 'string' || !g.group) continue;
+    if (typeof isUnlocked === 'function' && isUnlocked(g.group) === false) continue;
+    for (const m of g.motions || []) {
+      if (!m || !Number.isInteger(m.index)) continue;
+      out.push({
+        group: g.group,
+        index: m.index,
+        label: typeof m.label === 'string' && m.label ? m.label : g.group,
+        category: typeof g.category === 'string' ? g.category : '',
+      });
+    }
+  }
+  return out;
+}
+
+/** 主题清单（成长页的「收藏」用）：带上解锁等级与是否已解锁。 */
+export function themeList(themes, isUnlocked) {
+  const list = Array.isArray(themes) ? themes : [];
+  return list.map((t) => ({
+    id: t.id,
+    label: t.label || t.id,
+    unlockLevel: Number(t.unlockLevel) || 1,
+    unlocked: typeof isUnlocked === 'function' ? isUnlocked(t.id) !== false : true,
+  }));
+}

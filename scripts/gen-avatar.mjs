@@ -50,7 +50,7 @@ function cropSquare({ width, height, data }, x0, y0, size) {
  * 所以按「绿过头多少」给一个过渡：越绿越透明，
  * 同时把绿色从颜色里减掉——半绿的像素留下的是发色，不是绿。
  */
-function keyOutGreen({ width, height, data }) {
+export function keyOutGreen({ width, height, data }) {
   const out = Buffer.alloc(width * height * 4);
   for (let i = 0; i < width * height; i++) {
     const s = i * 4;

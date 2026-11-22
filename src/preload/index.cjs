@@ -92,6 +92,9 @@ contextBridge.exposeInMainWorld('pet', {
   growthView: () => ipcRenderer.invoke('pet:growthView'),
   // 每日签到：签完把最新的数据一起带回来。
   growthCheckin: () => ipcRenderer.invoke('pet:growthCheckin'),
+  // 成长页「收藏」点了某个已解锁的动作：主进程校验后推给渲染层播放。
+  growthPlayMotion: (group, index) =>
+    ipcRenderer.invoke('pet:growthPlayMotion', { group, index }),
   // 右键菜单点了「动作」里的某一项：主进程推过来，渲染层播放。
   onPlayMotion: (cb) => {
     ipcRenderer.on('pet:playMotion', (_e, payload) => cb(payload?.group, payload?.index));

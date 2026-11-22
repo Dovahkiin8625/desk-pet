@@ -102,8 +102,9 @@ test.describe('成长系统', () => {
       expect(meta).toContain('18 岁');
       expect(meta).toContain('Lv.1');
       expect(meta).toContain('陪伴');
-      // 徽章墙：24 枚格子。
-      await expect(growth.locator('#badges .badge')).toHaveCount(24);
+      // 徽章墙：24 枚格子（在「徽章」tab 里）。
+      await growth.click('.tab[data-tab="badges"]');
+      await expect(growth.locator('#panel-badges .badge')).toHaveCount(24);
       // 奖励预告：至少有一档。
       expect((await growth.locator('#rewards .reward').count())).toBeGreaterThan(0);
 
@@ -117,6 +118,45 @@ test.describe('成长系统', () => {
         { timeout: 15000 },
       );
       expect(await growth.locator('#streak').innerText()).toContain('连续签到 1 天');
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('成长页：三个 tab，头图下有已解锁徽章条', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      expect(growth).not.toBeNull();
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+
+      // 三个 tab 都在。
+      await expect(growth.locator('.tab')).toHaveCount(3);
+      // 头图下那条：已解锁的徽章（初次相遇一开就达成）。
+      await expect(growth.locator('#unlocked-badges img')).toHaveCount(1);
+
+      // 徽章 tab：五组分区，24 枚格子，未解锁的是灰章。
+      await growth.click('.tab[data-tab="badges"]');
+      await expect(growth.locator('#panel-badges .badge-group')).toHaveCount(5);
+      await expect(growth.locator('#panel-badges .badge')).toHaveCount(24);
+      await expect(growth.locator('#panel-badges .badge.locked').first()).toBeVisible();
+
+      // 点一枚看条件。
+      await growth.locator('#panel-badges .badge').first().click();
+      await expect(growth.locator('#badge-detail .detail-name')).not.toBeEmpty();
+
+      // 收藏 tab：主题清单在，未解锁的标着等级。
+      await growth.click('.tab[data-tab="collection"]');
+      await expect(growth.locator('#panel-collection .theme-item')).not.toHaveCount(0);
+      await expect(growth.locator('#panel-collection .theme-item').first()).toContainText(
+        /已解锁|Lv\.\d+ 解锁/,
+      );
     } finally {
       await app.close();
     }

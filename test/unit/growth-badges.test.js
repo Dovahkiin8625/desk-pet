@@ -1,25 +1,34 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { access } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
-test('徽章：24 枚都有 SVG', async () => {
-  const { BADGE_SVG } = await import('../../src/renderer/growth/badges.js');
-  assert.equal(Object.keys(BADGE_SVG).length, 24);
-  for (const [id, svg] of Object.entries(BADGE_SVG)) {
-    assert.ok(svg.includes('<svg'), `${id} 不是 svg`);
-    assert.ok(svg.includes('viewBox'), `${id} 没有 viewBox`);
+test('徽章：24 枚都有图片路径', async () => {
+  const { BADGE_IMG } = await import('../../src/renderer/growth/badges.js');
+  assert.equal(Object.keys(BADGE_IMG).length, 24);
+  for (const [id, src] of Object.entries(BADGE_IMG)) {
+    assert.equal(src, `/assets/badges/${id}.png`);
   }
 });
 
 test('徽章：与成就目录一一对应', async () => {
   const { ACHIEVEMENTS } = await import('../../src/shared/growth.js');
-  const { BADGE_SVG } = await import('../../src/renderer/growth/badges.js');
-  assert.deepEqual(Object.keys(BADGE_SVG).sort(), ACHIEVEMENTS.map((a) => a.id).sort());
+  const { BADGE_IMG } = await import('../../src/renderer/growth/badges.js');
+  assert.deepEqual(Object.keys(BADGE_IMG).sort(), ACHIEVEMENTS.map((a) => a.id).sort());
 });
 
-test('徽章：不用 emoji、不用文字', async () => {
-  const { BADGE_SVG } = await import('../../src/renderer/growth/badges.js');
-  for (const [id, svg] of Object.entries(BADGE_SVG)) {
-    assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(svg), `${id} 里有 emoji`);
-    assert.ok(!/<text[\s>]/.test(svg), `${id} 里有文字`);
+test('徽章：分组正好五组，顺序固定', async () => {
+  const { BADGE_GROUPS } = await import('../../src/renderer/growth/badges.js');
+  assert.deepEqual(BADGE_GROUPS, ['陪伴', '签到', '答题', '等级', '收集']);
+});
+
+test('徽章：素材文件都在仓库里', async () => {
+  const { BADGE_IMG } = await import('../../src/renderer/growth/badges.js');
+  for (const [id, src] of Object.entries(BADGE_IMG)) {
+    const file = fileURLToPath(new URL(`../../${src.slice(1)}`, import.meta.url));
+    await access(file).then(
+      () => {},
+      () => assert.fail(`素材缺失：${file}`),
+    );
   }
 });

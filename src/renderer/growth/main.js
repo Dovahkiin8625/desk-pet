@@ -1,36 +1,50 @@
 import { bindTheme } from '../ui/theme.js';
 import { initPersonaName, personaText } from '../ui/persona.js';
-import { BADGE_SVG } from './badges.js';
+import { BADGE_IMG, BADGE_GROUPS } from './badges.js';
 
 const el = (id) => document.getElementById(id);
 
 const avatarEl = el('avatar');
 const nameEl = el('name');
 const metaEl = el('meta');
+const unlockedEl = el('unlocked-badges');
 const expFillEl = el('exp-fill');
 const expTextEl = el('exp-text');
 const streakEl = el('streak');
 const checkinBtn = el('checkin');
 const rewardsEl = el('rewards');
-const badgesEl = el('badges');
+const badgeDetailEl = el('badge-detail');
+const badgeGroupsEl = el('badge-groups');
+const collectionEl = el('panel-collection');
 const footEl = el('foot');
 
 initPersonaName();
 bindTheme(window.pet);
 
-/** 徽章格子只建一次，之后只改状态——重画会把滚动位置与悬停态弄丢。 */
-const badgeCells = new Map();
-function buildBadges() {
-  badgesEl.replaceChildren();
-  for (const [id, svg] of Object.entries(BADGE_SVG)) {
-    const cell = document.createElement('div');
-    cell.className = 'badge locked';
-    cell.innerHTML = svg;
-    cell.dataset.id = id;
-    badgesEl.appendChild(cell);
-    badgeCells.set(id, cell);
+const tabsEl = document.querySelector('.tabs');
+const panels = {
+  overview: el('panel-overview'),
+  badges: el('panel-badges'),
+  collection: el('panel-collection'),
+};
+
+/** 最近一次数据里的成就，按 id 查。 */
+const achievementById = new Map();
+
+function switchTab(name) {
+  if (!panels[name]) return;
+  for (const btn of tabsEl.querySelectorAll('.tab')) {
+    btn.setAttribute('aria-selected', String(btn.dataset.tab === name));
+  }
+  for (const [key, node] of Object.entries(panels)) {
+    node.hidden = key !== name;
   }
 }
+
+tabsEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('.tab');
+  if (btn) switchTab(btn.dataset.tab);
+});
 
 /** 陪伴时长：「3 天 2 小时」。 */
 function formatDuration(ms) {
@@ -43,14 +57,108 @@ function formatDuration(ms) {
   return `${minutes} 分钟`;
 }
 
+/** 成就进度里的时长类数值，按目标单位换算成好读的。 */
+function formatMetric(value, goal) {
+  const v = Math.max(0, Number(value) || 0);
+  if (goal >= 86400000) return `${(v / 86400000).toFixed(1)} 天`;
+  if (goal >= 3600000) return `${(v / 3600000).toFixed(1)} 小时`;
+  if (goal >= 60000) return `${Math.floor(v / 60000)} 分钟`;
+  return `${Math.round(v)}`;
+}
+
+/** 一枚徽章的图（图片缺失时给一个占位圆，不画裂图）。 */
+function badgeImg(id, className) {
+  const img = document.createElement('img');
+  img.src = BADGE_IMG[id] || '';
+  img.alt = '';
+  if (className) img.className = className;
+  img.addEventListener('error', () => {
+    img.remove();
+    console.warn('[miya] 徽章素材缺失：', id);
+  });
+  return img;
+}
+
+/** 头图下那条：只放已解锁的，一枚都没有就整条不出现。 */
+function renderUnlockedBadges(view) {
+  unlockedEl.replaceChildren();
+  for (const a of view.achievements || []) {
+    if (!a.unlocked) continue;
+    const img = badgeImg(a.id);
+    img.title = a.name;
+    img.addEventListener('click', () => {
+      switchTab('badges');
+      focusBadge(a.id);
+    });
+    unlockedEl.appendChild(img);
+  }
+}
+
+/** 徽章 tab：五组分区，未解锁的灰章。 */
 function renderBadges(view) {
   const list = Array.isArray(view.achievements) ? view.achievements : [];
-  for (const a of list) {
-    const cell = badgeCells.get(a.id);
-    if (!cell) continue;
-    cell.classList.toggle('locked', !a.unlocked);
-    cell.title = a.unlocked ? a.name : `${a.name} · ${a.hint}`;
+  achievementById.clear();
+  for (const a of list) achievementById.set(a.id, a);
+  badgeGroupsEl.replaceChildren();
+  for (const group of BADGE_GROUPS) {
+    const items = list.filter((a) => a.group === group);
+    if (!items.length) continue;
+
+    const box = document.createElement('div');
+    box.className = 'badge-group';
+
+    const unlocked = items.filter((a) => a.unlocked).length;
+    const title = document.createElement('div');
+    title.className = 'badge-group-title';
+    title.textContent = `${group}　${unlocked} / ${items.length}`;
+    box.appendChild(title);
+
+    const grid = document.createElement('div');
+    grid.className = 'badge-grid';
+    for (const a of items) {
+      const cell = document.createElement('div');
+      cell.className = a.unlocked ? 'badge' : 'badge locked';
+      cell.dataset.badge = a.id;
+      cell.title = a.unlocked ? a.name : `${a.name} · ${a.hint}`;
+      cell.appendChild(badgeImg(a.id));
+      cell.addEventListener('click', () => showBadgeDetail(a));
+      grid.appendChild(cell);
+    }
+    box.appendChild(grid);
+    badgeGroupsEl.appendChild(box);
   }
+}
+
+/** 点一枚徽章：上面显示它的条件与进度。 */
+function showBadgeDetail(a) {
+  badgeDetailEl.replaceChildren();
+  const name = document.createElement('div');
+  name.className = 'detail-name';
+  name.textContent = a.name;
+  const hint = document.createElement('div');
+  hint.className = 'detail-hint';
+  hint.textContent = a.hint;
+  const state = document.createElement('div');
+  state.className = 'detail-hint';
+  if (a.unlocked) {
+    state.textContent = '已解锁';
+  } else if (Number(a.goal) === 80) {
+    state.textContent = `正确率 ${Math.round(Number(a.progress) || 0)}%，目标 ${a.goal}%`;
+  } else {
+    state.textContent = `${formatMetric(a.progress, a.goal)} / ${formatMetric(a.goal, a.goal)}`;
+  }
+  badgeDetailEl.append(name, hint, state);
+}
+
+/** 从头图那条点进来：滚到那一枚并闪一下。 */
+function focusBadge(id) {
+  const cell = badgeGroupsEl.querySelector(`[data-badge="${id}"]`);
+  if (!cell) return;
+  cell.scrollIntoView({ block: 'center' });
+  cell.classList.add('flash');
+  setTimeout(() => cell.classList.remove('flash'), 1700);
+  const a = achievementById.get(id);
+  if (a) showBadgeDetail(a);
 }
 
 function renderRewards(view) {
@@ -76,6 +184,84 @@ function renderRewards(view) {
   }
 }
 
+/** 收藏 tab：已解锁的动作 + 主题的解锁状态。 */
+function renderCollection(view) {
+  collectionEl.replaceChildren();
+
+  const motions = Array.isArray(view.motions) ? view.motions : [];
+  const actionCard = document.createElement('div');
+  actionCard.className = 'card';
+  const actionTitle = document.createElement('div');
+  actionTitle.className = 'card-title';
+  actionTitle.textContent = '已解锁的动作';
+  actionCard.appendChild(actionTitle);
+
+  if (!motions.length) {
+    const empty = document.createElement('div');
+    empty.className = 'muted';
+    empty.textContent = '还没有解锁的动作';
+    actionCard.appendChild(empty);
+  } else {
+    const groups = new Map();
+    for (const m of motions) {
+      const key = m.category || '其他';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(m);
+    }
+    for (const [key, items] of groups) {
+      const box = document.createElement('div');
+      box.className = 'collection-group';
+      const title = document.createElement('div');
+      title.className = 'card-title';
+      title.textContent = key;
+      const list = document.createElement('div');
+      list.className = 'action-list';
+      for (const m of items) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'action-item';
+        btn.textContent = m.label;
+        btn.addEventListener('click', () => {
+          window.pet?.growthPlayMotion?.(m.group, m.index);
+        });
+        list.appendChild(btn);
+      }
+      box.append(title, list);
+      actionCard.appendChild(box);
+    }
+  }
+  collectionEl.appendChild(actionCard);
+
+  const themes = Array.isArray(view.themes) ? view.themes : [];
+  const themeCard = document.createElement('div');
+  themeCard.className = 'card';
+  const themeTitle = document.createElement('div');
+  themeTitle.className = 'card-title';
+  themeTitle.textContent = '主题';
+  themeCard.appendChild(themeTitle);
+  const themeList = document.createElement('div');
+  themeList.className = 'theme-list';
+  if (!themes.length) {
+    const empty = document.createElement('div');
+    empty.className = 'muted';
+    empty.textContent = '暂无主题';
+    themeList.appendChild(empty);
+  }
+  for (const t of themes) {
+    const row = document.createElement('div');
+    row.className = t.unlocked ? 'theme-item unlocked' : 'theme-item';
+    const label = document.createElement('span');
+    label.textContent = t.label;
+    const state = document.createElement('span');
+    state.className = 'state';
+    state.textContent = t.unlocked ? '已解锁' : `Lv.${t.unlockLevel} 解锁`;
+    row.append(label, state);
+    themeList.appendChild(row);
+  }
+  themeCard.appendChild(themeList);
+  collectionEl.appendChild(themeCard);
+}
+
 /** 把一份成长数据画到页面上。 */
 function render(view) {
   if (!view) return;
@@ -96,8 +282,10 @@ function render(view) {
   checkinBtn.disabled = !canCheckin;
   checkinBtn.textContent = canCheckin ? '签到' : '今天已签到 ✓';
 
+  renderUnlockedBadges(view);
   renderBadges(view);
   renderRewards(view);
+  renderCollection(view);
 
   const q = view.quiz || {};
   const answered = q.answered || 0;
@@ -113,7 +301,6 @@ async function load() {
   }
 }
 
-buildBadges();
 load();
 window.pet?.onGrowthData?.((view) => render(view));
 

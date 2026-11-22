@@ -26,7 +26,7 @@
     /* ---- 顶栏：头像 + 名字 + 等级 ---- */
     #top {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 12px;
     }
     #avatar {
@@ -39,9 +39,52 @@
       border: 1px solid var(--dp-border);
       flex: none;
     }
-    #who { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    #who { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
     #name { font-size: 16px; font-weight: 600; }
     #meta { color: var(--dp-text-soft); font-size: 13px; }
+
+    /* ---- 已解锁徽章条 ---- */
+    #unlocked-badges {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      padding-top: 5px;
+      scrollbar-width: none;
+    }
+    #unlocked-badges:empty { display: none; }
+    #unlocked-badges img {
+      width: 18px;
+      height: 18px;
+      flex: none;
+      cursor: pointer;
+    }
+
+    /* ---- Tab 栏 ---- */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--dp-border-soft);
+    }
+    .tab {
+      font: inherit;
+      padding: 6px 12px;
+      cursor: pointer;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--dp-text-soft);
+    }
+    .tab[aria-selected='true'] {
+      color: var(--dp-text);
+      border-bottom-color: var(--dp-accent-strong);
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel[hidden] { display: none; }
 
     /* ---- 经验条 ---- */
     #exp-box { display: flex; flex-direction: column; gap: 6px; }
@@ -85,23 +128,66 @@
     .muted { color: var(--dp-text-soft); font-size: 13px; }
     .num { font-variant-numeric: tabular-nums; }
 
-    /* ---- 徽章墙 ---- */
-    #badges {
+    /* ---- 徽章 ---- */
+    #badge-groups { display: flex; flex-direction: column; gap: 14px; }
+    .badge-group { display: flex; flex-direction: column; gap: 8px; }
+    .badge-group-title {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--dp-text-soft);
+    }
+    .badge-grid {
       display: grid;
       grid-template-columns: repeat(6, 1fr);
       gap: 8px;
     }
     .badge {
-      width: 100%;
       aspect-ratio: 1;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--dp-accent-strong);
-      cursor: default;
+      cursor: pointer;
     }
-    .badge svg { width: 100%; height: 100%; }
-    .badge.locked { color: var(--dp-text-faint); opacity: 0.45; filter: grayscale(1); }
+    .badge img { width: 100%; height: 100%; }
+    .badge.locked img { opacity: 0.42; filter: grayscale(1); }
+    .badge.flash img { animation: badge-flash 1.6s ease; }
+    @keyframes badge-flash {
+      0%, 100% { transform: scale(1); }
+      30% { transform: scale(1.28); }
+    }
+
+    #badge-detail { display: flex; flex-direction: column; gap: 4px; }
+    #badge-detail:empty { display: none; }
+    #badge-detail .detail-name { font-weight: 600; font-size: 14px; }
+    #badge-detail .detail-hint { color: var(--dp-text-soft); font-size: 13px; }
+
+    /* ---- 收藏 ---- */
+    .collection-group { display: flex; flex-direction: column; gap: 6px; }
+    .action-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .action-item {
+      font: inherit;
+      font-size: 13px;
+      padding: 4px 10px;
+      border-radius: var(--dp-radius);
+      border: 1px solid var(--dp-border-soft);
+      background: var(--dp-surface);
+      color: var(--dp-text);
+      cursor: pointer;
+    }
+    .action-item:hover { background: var(--dp-surface-hover); }
+    .theme-list { display: flex; flex-direction: column; gap: 6px; }
+    .theme-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .theme-item .state { color: var(--dp-text-faint); }
+    .theme-item.unlocked .state { color: var(--dp-accent-strong); }
 
     /* ---- 奖励预告 ---- */
     #rewards { display: flex; flex-direction: column; gap: 6px; }
@@ -134,33 +220,44 @@
       <div id="who">
         <div id="name">{name}</div>
         <div id="meta"></div>
+        <div id="unlocked-badges"></div>
       </div>
     </div>
 
-    <div id="exp-box">
-      <div id="exp-bar"><div id="exp-fill"></div></div>
-      <div id="exp-text"></div>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab" data-tab="overview" aria-selected="true">概览</button>
+      <button type="button" class="tab" data-tab="badges" aria-selected="false">徽章</button>
+      <button type="button" class="tab" data-tab="collection" aria-selected="false">收藏</button>
     </div>
 
-    <div class="card">
-      <div class="card-title">签到</div>
-      <div class="row">
-        <div id="streak" class="muted"></div>
-        <button id="checkin" type="button">签到</button>
+    <section id="panel-overview" class="panel">
+      <div id="exp-box">
+        <div id="exp-bar"><div id="exp-fill"></div></div>
+        <div id="exp-text"></div>
       </div>
-    </div>
 
-    <div class="card">
-      <div class="card-title">奖励预告</div>
-      <div id="rewards"></div>
-    </div>
+      <div class="card">
+        <div class="card-title">签到</div>
+        <div class="row">
+          <div id="streak" class="muted"></div>
+          <button id="checkin" type="button">签到</button>
+        </div>
+      </div>
 
-    <div class="card">
-      <div class="card-title">徽章</div>
-      <div id="badges"></div>
-    </div>
+      <div class="card">
+        <div class="card-title">奖励预告</div>
+        <div id="rewards"></div>
+      </div>
 
-    <div id="foot"></div>
+      <div id="foot"></div>
+    </section>
+
+    <section id="panel-badges" class="panel" hidden>
+      <div id="badge-detail"></div>
+      <div id="badge-groups"></div>
+    </section>
+
+    <section id="panel-collection" class="panel" hidden></section>
   </div>
   <script type="module" src="/src/renderer/growth/main.js"></script>
 </body>
