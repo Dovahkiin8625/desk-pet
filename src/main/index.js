@@ -578,6 +578,8 @@ async function switchModelTo(modelId) {
     // 成功：落盘渲染层**真正上屏**的 id（渲染层可能回退到别的形象）。
     persist({ modelId: ack.modelId || resolved });
     broadcastSettings(settings);
+    // 形象换了：面板上那颗头像要跟着换。
+    panel?.sendAvatar?.();
     return { ok: true, modelId: settings.modelId };
   }
   // 被后来的请求顶掉：什么都不落盘，由那一次请求的结果决定。
@@ -1578,6 +1580,7 @@ app.whenReady().then(async () => {
       plugins?.setAgentEnabled(String(id || ''), Boolean(enabled)),
     getPersonaName: () => personaNameOf(assistant?.getState?.()),
     getGrowthView: () => growthPayload(),
+    onOpenGrowth: () => growthWindow?.open?.(),
     checkinGrowth: async () => {
       const r = await growth?.checkin?.();
       return { ...(r || { ok: false, gained: 0 }), view: growthPayload() };
@@ -1925,6 +1928,8 @@ app.whenReady().then(async () => {
     openSettings,
     // 界面路由：面板工作台里的插件页面，数据经它送进来。
     surfaces: pluginSurfaces,
+    // 输入框左侧那颗头像：当前形象的头像，没有就退回程序图标。
+    getAvatarUrl: () => currentAvatarUrl() || '/assets/icons/icon.png',
     // 输入框里的话直接发给 Miya（不走插件动作通道）。
     onChat: (text) => {
       // 一定要接住：chat() 里给气泡发消息的调用万一抛错，

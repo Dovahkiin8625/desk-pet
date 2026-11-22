@@ -140,6 +140,7 @@ const prefillSubscribers = new Set();
 const appsSubscribers = new Set();
 const settingsSubscribers = new Set();
 const statusSubscribers = new Set();
+const avatarSubscribers = new Set();
 
 ipcRenderer.on('pet:personaName', (_e, payload) => {
   const name = String(payload?.name ?? payload ?? '');
@@ -225,6 +226,16 @@ ipcRenderer.on('panel:status', (_e, text) => {
 ipcRenderer.on('panel:surface:data', (_e, payload) => deliverData(payload));
 ipcRenderer.on('panel:surface:tick', (_e, payload) => deliverTick(payload));
 
+ipcRenderer.on('panel:avatar', (_e, payload) => {
+  for (const cb of avatarSubscribers) {
+    try {
+      cb(payload);
+    } catch {
+      /* 一个订阅者出错不该影响别人 */
+    }
+  }
+});
+
 contextBridge.exposeInMainWorld('panel', {
   // 人设名：界面凡是指代「它」的地方都用它。
   personaName: () => ipcRenderer.invoke('pet:personaName'),
@@ -294,7 +305,7 @@ contextBridge.exposeInMainWorld('panel', {
   contextMenu: (item) => ipcRenderer.send('panel:contextMenu', item || {}),
   // 主进程那边做完一件事的结果（显示在搜索视图底部那行）。
   onStatus: (cb) => subscribe(statusSubscribers, cb),
-  // 和桌宠聊天：文本直接发给主进程。
+  // 和 Miya 聊天：文本直接发给主进程。
   //
   // 不走插件动作通道——那条路带「请求序号」，会把后发的插件点击
   // 当成「作废之前的请求」，聊天会被误丢掉。
@@ -342,4 +353,8 @@ contextBridge.exposeInMainWorld('panel', {
   back: () => ipcRenderer.send('panel:back'),
   // 关掉面板。
   close: () => ipcRenderer.send('panel:close'),
+  // 当前形象的头像：输入框左侧那一颗圆形小图。
+  onAvatar: (cb) => subscribe(avatarSubscribers, cb),
+  // 打开「{人设名} 的信息」窗口（成长页）。
+  openGrowth: () => ipcRenderer.invoke('pet:openGrowth'),
 });

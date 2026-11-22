@@ -64,9 +64,18 @@
       border-bottom: 1px solid var(--dp-border-soft);
       -webkit-app-region: drag;
     }
-    /* 图标不再只是「搜索」：这个框既搜插件与程序，也能直接跟桌宠说话。
-       放大镜会把它说窄了，用一颗星星表示「万能输入」。 */
-    #searchbar .icon { font-size: 15px; color: var(--dp-accent-strong); }
+    /* 输入框左边挂 Miya 的头像：点它就打开「{name} 的信息」。 */
+    #pet-avatar {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      object-fit: cover;
+      object-position: top center;
+      background: var(--dp-surface-2);
+      cursor: pointer;
+      flex: none;
+      -webkit-app-region: no-drag;
+    }
+    #pet-avatar:hover { filter: brightness(1.08); }
     #query {
       flex: 1;
       min-width: 0;
@@ -257,7 +266,7 @@
   <div id="panel" data-view="search">
     <section id="search">
       <div id="searchbar">
-        <span class="icon" data-icon="sparkles"></span>
+        <img id="pet-avatar" alt="{name}" title="{name} 的信息" src="/assets/icons/icon.png">
         <input id="query" type="text" placeholder="搜索插件、程序、文件、设置，或跟{name}说点什么…" autocomplete="off" spellcheck="false" />
         <button id="clear-query" type="button" title="清空" aria-label="清空" hidden><span class="icon" data-icon="close"></span></button>
       </div>

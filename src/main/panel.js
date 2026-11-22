@@ -16,15 +16,15 @@ import { SETTINGS_PAGES } from './windowsSettings.js';
 import { resultMenuTemplate } from './resultMenu.js';
 
 /**
- * 插件面板：桌宠的「uTools 式」入口。
+ * 插件面板：Miya 的「uTools 式」入口。
  *
- * **双击**一下桌宠，这个面板就弹在桌宠旁边：
+ * **双击**一下 Miya，这个面板就弹在 Miya 旁边：
  * 上面一个搜索框，下面一列模糊匹配出来的插件；
  * 点一下或者按回车，就打开那个插件的界面（同一个窗口换内容）。
  *
  * 三条硬约束（与气泡同源，每一条都对应一个踩过的坑）：
  *
- * 1. **懒创建**：窗口在第一次点桌宠时才建。
+ * 1. **懒创建**：窗口在第一次点 Miya 时才建。
  *    `app.firstWindow()` 认的是「第一个窗口」，E2E 靠它找宠物窗口——
  *    面板若在启动时就存在，整个 e2e 套件都会超时。
  * 2. **就绪握手**：`webContents.send` 对尚未注册监听器的页面是**丢弃**而不是排队。
@@ -35,7 +35,7 @@ import { resultMenuTemplate } from './resultMenu.js';
  *    （自动化测试里例外——见 IS_E2E。）
  */
 
-/** 面板与桌宠之间的间距（像素）。 */
+/** 面板与 Miya 之间的间距（像素）。 */
 const GAP = 8;
 
 /** 面板的尺寸。内容超出时在面板内部滚动。 */
@@ -70,6 +70,7 @@ export function createPanelController({
   openSettings,
   onChat,
   surfaces,
+  getAvatarUrl,
 }) {
   let win = null;
   let ready = false;
@@ -230,13 +231,13 @@ export function createPanelController({
     send('panel:view', view);
   }
 
-  /** 把面板摆到桌宠旁边。 */
+  /** 把面板摆到 Miya 旁边。 */
   function place() {
     if (!win || win.isDestroyed()) return;
     const [w, h] = win.getSize();
     const chosen = placeBesidePet({
       petWindow: getPetWindow(),
-      // 贴着桌宠**本体**：桌宠窗口上半截常常是空的，
+      // 贴着 Miya**本体**：Miya 窗口上半截常常是空的，
       // 按窗口摆面板会浮在角色头顶老高的地方。
       petRect: getPetRect?.(),
       displays: getDisplays(),
@@ -270,7 +271,7 @@ export function createPanelController({
   /**
    * 把剪贴板里最近的文本填进输入框。
    *
-   * 用户刚在别处复制了一段话（正要粘到桌宠这儿说话），
+   * 用户刚在别处复制了一段话（正要粘到 Miya 这儿说话），
    * 面板一开就该把那段话摆在那儿——省一次 Ctrl+V。
    *
    * **只填一分钟内复制的**：更早的内容不填。
@@ -297,12 +298,12 @@ export function createPanelController({
   /**
    * 打开面板。
    *
-   * 已经开着的时候**回到搜索视图**：点桌宠就是「我要搜索」，
+   * 已经开着的时候**回到搜索视图**：点 Miya 就是「我要搜索」，
    * 规则简单才不用猜——用户再点一次就再搜一次。
    */
   function show() {
     // 搜索助手（PowerShell）：这时候把它拉起来，用户打字时它已经热了。
-    // 不在应用启动时拉——桌宠常年开着，白养一个 PowerShell 不值当。
+    // 不在应用启动时拉——Miya 常年开着，白养一个 PowerShell 不值当。
     systemSearch?.warm?.();
     if (!win || win.isDestroyed()) {
       createWindow();
@@ -349,8 +350,8 @@ export function createPanelController({
         backgroundThrottling: false,
       },
     });
-    // 层级要高于桌宠：桌宠用的是普通 alwaysOnTop（'floating' 级），
-    // 两个同级的置顶窗口相对顺序是未定义的——面板会被桌宠盖住。
+    // 层级要高于 Miya：Miya 用的是普通 alwaysOnTop（'floating' 级），
+    // 两个同级的置顶窗口相对顺序是未定义的——面板会被 Miya 盖住。
     win.setAlwaysOnTop(true, 'screen-saver');
     // 导航防护：窗口只该显示 app:// 下的页面（与宠物窗口同一道门）。
     win.webContents.on('will-navigate', (event) => {
@@ -359,10 +360,10 @@ export function createPanelController({
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.loadURL(appUrl('/src/renderer/panel/index.html'));
     // 页面加载失败：面板会永远等不到「我准备好了」，
-    // 于是每次点桌宠都只是把视图排队等着——用户看到的是「点了没反应」。
-    // 记一行日志并把窗口拆掉：下一次点桌宠会重新建一个（也许就成了）。
+    // 于是每次点 Miya 都只是把视图排队等着——用户看到的是「点了没反应」。
+    // 记一行日志并把窗口拆掉：下一次点 Miya 会重新建一个（也许就成了）。
     win.webContents.on('did-fail-load', (_e, code, desc) => {
-      console.error('[desk-pet] 插件面板加载失败：', code, desc);
+      console.error('[miya] 插件面板加载失败：', code, desc);
       if (win && !win.isDestroyed()) win.destroy();
     });
     win.on('blur', () => {
@@ -478,7 +479,9 @@ export function createPanelController({
     ready = true;
     // 清单要先发：页面要靠它做本地模糊搜索。
     send('panel:plugins', searchList());
-    // 系统设置页也是一张一次性的清单：Win+S 能搜到它，桌宠也得能。
+    // 输入框左侧那颗头像：当前形象是谁就换成谁。
+    send('panel:avatar', { url: getAvatarUrl?.() || '' });
+    // 系统设置页也是一张一次性的清单：Win+S 能搜到它，Miya 也得能。
     send('panel:settings', settingsList());
     sendView(pendingView || makeSearchView());
     pendingView = null;
@@ -502,7 +505,7 @@ export function createPanelController({
     try {
       return await apps.list();
     } catch (err) {
-      console.warn('[desk-pet] 取本机程序清单失败：', err?.message || err);
+      console.warn('[miya] 取本机程序清单失败：', err?.message || err);
       return [];
     }
   });
@@ -515,7 +518,7 @@ export function createPanelController({
     try {
       return await apps.launch(String(appId || ''));
     } catch (err) {
-      console.warn('[desk-pet] 启动程序失败：', err?.message || err);
+      console.warn('[miya] 启动程序失败：', err?.message || err);
       return { ok: false, message: `打不开：${err?.message || err}` };
     }
   });
@@ -528,7 +531,7 @@ export function createPanelController({
     try {
       return await systemSearch.searchFiles(String(query || ''));
     } catch (err) {
-      console.warn('[desk-pet] 查文件失败：', err?.message || err);
+      console.warn('[miya] 查文件失败：', err?.message || err);
       return [];
     }
   });
@@ -539,7 +542,7 @@ export function createPanelController({
     try {
       return await systemSearch.icons(Array.isArray(paths) ? paths : []);
     } catch (err) {
-      console.warn('[desk-pet] 抽图标失败：', err?.message || err);
+      console.warn('[miya] 抽图标失败：', err?.message || err);
       return {};
     }
   });
@@ -555,7 +558,7 @@ export function createPanelController({
       send('panel:status', result?.message || '');
       return result;
     } catch (err) {
-      console.warn('[desk-pet] 打开失败：', err?.message || err);
+      console.warn('[miya] 打开失败：', err?.message || err);
       return { ok: false, message: `打不开：${err?.message || err}` };
     }
   });
@@ -603,7 +606,7 @@ export function createPanelController({
     openPlugin(String(pluginId || '')).catch((err) => {
       // 一定要接住：插件里抛错不该变成主进程的未处理错误，
       // 而面板该继续能用。
-      console.warn('[desk-pet] 打开插件失败：', err?.message || err);
+      console.warn('[miya] 打开插件失败：', err?.message || err);
     });
   });
 
@@ -613,7 +616,7 @@ export function createPanelController({
     if (!win || event.sender !== win.webContents) return;
     handedText = String(payload?.text || '');
     openPlugin(String(payload?.pluginId || '')).catch((err) => {
-      console.warn('[desk-pet] 打开插件失败：', err?.message || err);
+      console.warn('[miya] 打开插件失败：', err?.message || err);
     });
   });
 
@@ -636,7 +639,7 @@ export function createPanelController({
     if (!win || event.sender !== win.webContents) return;
     const { pluginId, actionId, value } = payload || {};
     handleAction(String(pluginId || ''), String(actionId || ''), value).catch((err) => {
-      console.warn('[desk-pet] 插件动作失败：', err?.message || err);
+      console.warn('[miya] 插件动作失败：', err?.message || err);
     });
   });
 
@@ -704,7 +707,7 @@ export function createPanelController({
     const [w, h] = win.getSize();
     if (h !== height) {
       win.setBounds({ ...win.getBounds(), width: w, height });
-      // 尺寸变了，位置要重新摆（否则会跟桌宠错开）。
+      // 尺寸变了，位置要重新摆（否则会跟 Miya 错开）。
       place();
     }
     return height;
@@ -716,7 +719,7 @@ export function createPanelController({
     hide();
   });
 
-  // 和桌宠聊天。
+  // 和 Miya 聊天。
   //
   // **不经过 requestSeq**：那是给「异步返回页面」的插件动作用的，
   // 聊天没有页面要返回，也不该被后来的插件点击作废。
@@ -730,7 +733,7 @@ export function createPanelController({
     hide();
     // 一定要接住：主进程里的聊天失败不该变成未处理的拒绝。
     void Promise.resolve(onChat?.(value)).catch?.((err) => {
-      console.warn('[desk-pet] 聊天失败：', err?.message || err);
+      console.warn('[miya] 聊天失败：', err?.message || err);
     });
   });
 
@@ -744,7 +747,7 @@ export function createPanelController({
      * 面板上「翻译「xxx」」那一行按回车时交出去的就是它。
      */
     getInputText: () => handedText || inputText,
-    /** 桌宠窗口移动后重新摆位。 */
+    /** Miya 窗口移动后重新摆位。 */
     reposition: () => {
       if (!win || win.isDestroyed() || !win.isVisible()) return;
       place();
@@ -756,7 +759,9 @@ export function createPanelController({
      * 页面起来时会主动 invoke 拿当前值。
      */
     send: (channel, payload) => send(channel, payload),
-    /** 桌宠被隐藏时：面板也不该留在桌面上。 */
+    /** 形象换了：面板上那颗头像要跟着换。 */
+    sendAvatar: () => send('panel:avatar', { url: getAvatarUrl?.() || '' }),
+    /** Miya 被隐藏时：面板也不该留在桌面上。 */
     onPetHidden: () => {
       if (win && !win.isDestroyed() && win.isVisible()) hide();
     },

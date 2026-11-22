@@ -54,6 +54,7 @@ const closeEl = document.getElementById('close');
 const detachEl = document.getElementById('detach');
 const widgetEl = document.getElementById('widget');
 const pluginFrameEl = document.getElementById('plugin-frame');
+const petAvatarEl = document.getElementById('pet-avatar');
 
 // 页面里的占位图标换成真的 SVG（图标只有一份，见 src/shared/icons.js）。
 hydrateIcons();
@@ -61,8 +62,18 @@ hydrateIcons();
 // 主题：跟着主进程推来的那一套变。
 // 插件页面在 iframe 里（另一个文档），主题得转过去。
 bindTheme(window.panel, () => applyThemeToFrame(pluginFrameEl));
-// 静态文案里的「{name}」与「桌宠」统统换成人设名（默认「小桌」）。
+// 静态文案里的「{name}」统统换成人设名（默认「Miya」）。
 initPersonaName();
+
+// 输入框左侧的头像：主进程说当前形象是谁就换成谁。
+// 点它打开「{name} 的信息」——成长页在那边。
+window.panel?.onAvatar?.(({ url } = {}) => {
+  const src = String(url || '');
+  if (src) petAvatarEl.src = src;
+});
+petAvatarEl.addEventListener('click', () => {
+  void window.panel?.openGrowth?.();
+});
 
 /**
  * 设置抽屉：插件的配置项都在这里，不占正文。
@@ -89,7 +100,7 @@ let files = [];
  *
  * 每项要么是插件（`kind: 'plugin'`），要么是本机程序（`kind: 'app'`），
  * 要么是系统设置页（`kind: 'setting'`），要么是本机文件（`kind: 'file'`），
- * 要么是常驻在末尾的「和桌宠聊天」（`kind: 'chat'`）与「上网搜」（`kind: 'web'`）
+ * 要么是常驻在末尾的「和 Miya 聊天」（`kind: 'chat'`）与「上网搜」（`kind: 'web'`）
  * ——后两者不是真的东西，是合成项。
  */
 let results = [];
@@ -361,7 +372,7 @@ function fileHits(query, list) {
 }
 
 /** 重新搜索并重画结果列表。 */
-/** 给搜索清单里的文案带上人设名（清单里凡是「桌宠」的地方都换成当前名字）。 */
+/** 给搜索清单里的文案带上人设名（清单里凡是「{name}」的地方都换成当前名字）。 */
 function decoratePlugins(list) {
   return list.map((p) => ({
     ...p,
@@ -390,7 +401,7 @@ function renderResults() {
   // 稳定排序：分数相同的不换位（sort 在 V8 里是稳定的）。
   //
   // 插件排在前面：**分数相同就是插件赢**。中文系统上装的东西常常同名
-  // （Windows 自带的「待办」就是一个），那种时候用户想要的是桌宠自己的待办，
+  // （Windows 自带的「待办」就是一个），那种时候用户想要的是 Miya 自己的待办，
   // 而不是把另一个程序打开。
   //
   // 输入框为空时没有分数可比（全 0）：改成按**最近使用时间**排——
@@ -406,8 +417,8 @@ function renderResults() {
     results.push({
       kind: 'chat',
       id: 'chat',
-      name: '和桌宠聊天',
-      desc: '直接对桌宠说话',
+      name: '和{name}聊天',
+      desc: '直接对{name}说话',
       icon: CHAT_ICON,
       score: 0,
       field: '',
@@ -539,7 +550,7 @@ async function refreshIcons() {
   try {
     map = await window.panel?.icons?.(wanted);
   } catch (err) {
-    console.warn('[desk-pet] 取图标失败：', err?.message || err);
+    console.warn('[miya] 取图标失败：', err?.message || err);
     // 问过的记号要撤回来：这次没要到，下一次渲染还得再问一遍，
     // 否则这个路径的图标就永远缺着了。
     for (const path of wanted) iconAsked.delete(path);
@@ -567,7 +578,7 @@ async function refreshIcons() {
   }
 }
 
-/** 把输入框里的话发给桌宠。 */
+/** 把输入框里的话发给 Miya。 */
 function sendChat() {
   const value = queryEl.value.trim();
   if (!value) return;
@@ -623,7 +634,7 @@ async function launchApp(appId) {
   try {
     result = await window.panel?.launch?.(appId);
   } catch (err) {
-    console.warn('[desk-pet] 启动程序失败：', err?.message || err);
+    console.warn('[miya] 启动程序失败：', err?.message || err);
   }
   setSearchStatus(result?.message || '启动失败');
 }
@@ -765,7 +776,7 @@ document.addEventListener('keydown', (e) => {
     moveSelection(-1);
   } else if (e.key === 'Enter') {
     e.preventDefault();
-    // Ctrl+Enter：**永远**发给桌宠（哪怕这句话也能匹配到插件）。
+    // Ctrl+Enter：**永远**发给 Miya（哪怕这句话也能匹配到插件）。
     if (e.ctrlKey) {
       sendChat();
       return;
@@ -807,7 +818,7 @@ function scheduleFileSearch(query) {
     try {
       list = await window.panel?.files?.(q);
     } catch (err) {
-      console.warn('[desk-pet] 查文件失败：', err?.message || err);
+      console.warn('[miya] 查文件失败：', err?.message || err);
       return;
     }
     // 期间用户又改了查询：这一份已经过时了。
@@ -903,7 +914,7 @@ window.panel?.onStatus?.((text) => setSearchStatus(String(text || '')));
 Promise.resolve(window.panel?.apps?.())
   .then(applyApps)
   .catch((err) => {
-    console.warn('[desk-pet] 取本机程序清单失败：', err?.message || err);
+    console.warn('[miya] 取本机程序清单失败：', err?.message || err);
   });
 
 // 主进程下发视图：搜索视图 or 插件界面。

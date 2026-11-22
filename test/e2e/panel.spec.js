@@ -2,7 +2,7 @@
 //
 // 覆盖五件事：
 //   1. 面板列出**磁盘上的**插件（插件是可插拔的，不是写死的清单）；
-//   2. 输入框不只是搜索：它也能直接跟桌宠说话；
+//   2. 输入框不只是搜索：它也能直接跟 Miya 说话；
 //   3. 面板的卡片四周留白放得下投影——底部的投影不会被窗口切掉；
 //   4. 插件能分离成独立窗口与桌面小部件，设置窗口里能开关插件；
 //   5. 输入框为空时，插件按最近使用顺序排。
@@ -53,7 +53,7 @@ async function clickIn(page, selector) {
 /**
  * 在所有窗口里按 URL 找某一个。
  *
- * **不能**用 `waitForEvent('window')`：桌宠打招呼时会冒出一个气泡窗口，
+ * **不能**用 `waitForEvent('window')`：Miya 打招呼时会冒出一个气泡窗口，
  * 那个事件可能先到——等到的就不是面板了。
  */
 async function findWindow(app, part) {
@@ -115,17 +115,16 @@ test.describe('插件面板', () => {
       // 「插件管理」不是插件了：它变成了设置窗口里的一个分区。
       expect(ids).not.toContain('manager');
 
-      // 输入框：图标与提示都要说清楚「它也能聊天」。
-      // 图标是 SVG（不是 emoji）：画出来了、而且不是文字。
-      // （#searchbar 下现在还有清空按钮里的图标，所以只数直属的那个。）
-      const sparkIcon = panel.locator('#searchbar > .icon svg');
-      await expect(sparkIcon).toHaveCount(1);
-      await expect(panel.locator('#searchbar > .icon')).toHaveText('');
+      // 输入框：左边挂着 Miya 的头像，右边是清空按钮里的那个图标。
+      // 头像是图片（不是 emoji、不是文字）。
+      const avatar = panel.locator('#pet-avatar');
+      await expect(avatar).toHaveCount(1);
+      expect(await avatar.getAttribute('src')).toBeTruthy();
       const placeholder = await panel.locator('#query').getAttribute('placeholder');
       expect(placeholder).toContain('搜索');
-      expect(placeholder).toContain('跟小桌说点什么');
+      expect(placeholder).toContain('跟 Miya 说点什么');
 
-      // 打字 → 模糊搜索出插件；搜不到时冒出「和桌宠聊天」那一项。
+      // 打字 → 模糊搜索出插件；搜不到时冒出「和 Miya 聊天」那一项。
       await panel.fill('#query', 'daiban');
       await panel.waitForFunction(() => window.__panel?.resultIds?.includes('todos'), null, {
         timeout: 10000,

@@ -14,6 +14,7 @@ export function registerIpc({
   onOpenSettings,
   onShowContextMenu,
   onOpenPanel,
+  onOpenGrowth,
   onTap,
   onMoveBy,
   onDragStart,
@@ -66,6 +67,8 @@ export function registerIpc({
   ipcMain.handle('pet:openSettings', () => onOpenSettings());
   // 双击 Miya → 弹出插件面板。
   ipcMain.handle('pet:openPanel', () => onOpenPanel());
+  // 打开「{人设名} 的信息」窗口（成长页）。
+  ipcMain.handle('pet:openGrowth', () => onOpenGrowth?.());
   // Miya 被点了 → 主进程据此念一句台词。
   //
   // 单向通道：点 Miya 是最高频的交互，等回执只会拖慢反应。
