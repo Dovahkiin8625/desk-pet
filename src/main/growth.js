@@ -30,7 +30,6 @@ import {
   settleIdle,
   unlockedActionIds as unlockedIdsOf,
 } from '../shared/growth.js';
-import { appendGift, giftLine, pickGiftClip } from '../shared/gifts.js';
 import { diaryPrompt } from '../shared/growthDiary.js';
 import { pickQuote } from '../shared/growthQuotes.js';
 
@@ -64,7 +63,6 @@ export function createGrowth(opts = {}) {
   let state = defaultGrowthState(now());
   let timer = null;
   let houseManifest = { rooms: [] };
-  let giftManifest = { gifts: [] };
 
   async function persist() {
     await writeJson(userDataDir, FILE, state);
@@ -96,34 +94,24 @@ export function createGrowth(opts = {}) {
 
     // 送礼：这次新解锁的东西，Miya 当面送给你。
     const gifts = [];
-    const sinceLevel = Math.max(1, Number(state.gifts?.sinceLevel) || 1);
-    const pushGift = (kind, itemId, label, level) => {
-      if (!itemId || !label || level <= sinceLevel) return;
-      gifts.push({ id: `${kind}:${itemId}`, at: now(), kind, itemId, label });
+    const pushGift = (kind, itemId, label) => {
+      if (!itemId || !label) return;
+      gifts.push({ kind, id: itemId, label });
     };
     const clipLabels = new Map(getClips().map((c) => [c.id, c.label || c.id]));
     for (const id of unlockedActions) {
-      pushGift('action', id, clipLabels.get(id) || id, plan.levels[id] || 1);
+      pushGift('action', id, clipLabels.get(id) || id);
     }
     const themeLabels = new Map(listThemes().map((t) => [t.id, t.label || t.id]));
     for (const id of unlockedThemes) {
-      pushGift('theme', id, themeLabels.get(id) || id, THEME_UNLOCKS[id] || 1);
+      pushGift('theme', id, themeLabels.get(id) || id);
     }
     for (const kind of APPEARANCE_KINDS) {
       for (const item of appearanceList(kind)) {
         if (item.level > before.level && item.level <= state.level) {
-          pushGift(kind, item.id, item.label, item.level);
+          pushGift(kind, item.id, item.label);
         }
       }
-    }
-    for (let i = 0; i < gifts.length; i += 1) {
-      const clip = pickGiftClip(
-        giftManifest.gifts,
-        (state.gifts?.received?.length || 0) + i,
-      );
-      gifts[i].clipId = clip?.id || '';
-      const r = appendGift(state, gifts[i]);
-      if (r.ok) state = r.state;
     }
 
     const evaluated = evaluateAchievements(state, now());
@@ -305,58 +293,30 @@ export function createGrowth(opts = {}) {
       unlockedActionCount: Object.keys(s.unlockedActions || {}).length,
       nextRewards: nextRewards(),
       house: houseView(),
-      gifts: giftView(),
     };
   }
 
   /**
-   * 送礼的清单：内置的片段 + 已经收到过的礼物。
-   */
-  function giftView() {
-    const clips = giftManifest.gifts.map((c) => ({
-      id: String(c.id || ''),
-      label: String(c.label || ''),
-      line: String(c.line || ''),
-      url: c.file ? `/assets/${c.file}` : '',
-      posterUrl: c.cover ? `/assets/${c.cover}` : '',
-    }));
-    const byId = new Map(clips.map((c) => [c.id, c]));
-    const received = (state.gifts?.received || []).map((g) => {
-      const clip = byId.get(g.clipId) || null;
-      return {
-        ...g,
-        url: clip?.url || '',
-        posterUrl: clip?.posterUrl || '',
-        line: giftLine(clip, g.label),
-      };
-    });
-    return { clips, received };
-  }
-
-  /**
-   * 「家」的场景表：按当前时间与真实天气给每间房选好该播的那条。
+   * 「家」的场景表：按当前时间给每间房选好该播的那条。
    */
   function houseView() {
     const d = new Date(now());
     const rooms = houseRoomsFor(houseManifest, {
       level: state.level,
-      month: d.getMonth(),
       hour: d.getHours(),
-      code: getWeather()?.code,
     });
     return {
-      rooms: rooms.map((room) => {
-        const variants = room.variants.map((v) => ({
-          ...v,
-          url: `/assets/${v.file}`,
-          posterUrl: `/assets/${v.cover}`,
-        }));
-        return {
-          ...room,
-          variants,
-          current: variants.find((v) => v.id === room.current?.id) || null,
-        };
-      }),
+      rooms: rooms.map((room) => ({
+        ...room,
+        looks: room.looks.map((look) => ({
+          ...look,
+          clips: look.clips.map((clip) => ({
+            ...clip,
+            url: `/assets/${clip.file}`,
+            posterUrl: `/assets/${clip.cover}`,
+          })),
+        })),
+      })),
     };
   }
 
@@ -579,12 +539,8 @@ export function createGrowth(opts = {}) {
   /** 读盘并补算离线经验。 */
   async function init() {
     const raw = await readJson(userDataDir, FILE, null, FILE);
-    const legacy = !raw || typeof raw !== 'object' || !raw.gifts;
     state = sanitizeGrowthState(raw, now());
-    // 老存档：从装上这个版本起才开始送礼，之前解锁的不补。
-    if (legacy) state.gifts = { ...state.gifts, sinceLevel: state.level };
     await loadHouse();
-    await loadGifts();
     await settle({ offline: true });
     return state;
   }
@@ -598,18 +554,6 @@ export function createGrowth(opts = {}) {
       houseManifest = { rooms: Array.isArray(parsed?.rooms) ? parsed.rooms : [] };
     } catch {
       houseManifest = { rooms: [] };
-    }
-  }
-
-  /** 读送礼的片段清单：素材是离线生成的，运行时只读文件。 */
-  async function loadGifts() {
-    if (!rootDir) return;
-    try {
-      const raw = await readFile(join(rootDir, 'assets', 'gifts', 'manifest.json'), 'utf8');
-      const parsed = JSON.parse(raw);
-      giftManifest = { gifts: Array.isArray(parsed?.gifts) ? parsed.gifts : [] };
-    } catch {
-      giftManifest = { gifts: [] };
     }
   }
 

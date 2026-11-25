@@ -401,6 +401,7 @@ function playActionClip(actionId) {
       ? currentManifest.clips.find((c) => c.id === id)
       : null;
     if (!clip) return;
+    window.__pet.lastClip = clip.id;
     try {
       currentModel?.motion(clip.id, 0)?.catch?.(() => {});
     } catch {
@@ -408,6 +409,7 @@ function playActionClip(actionId) {
     }
     return;
   }
+  window.__pet.lastClip = id;
   try {
     currentModel?.motion?.(id, 0)?.catch?.(() => {});
   } catch {
@@ -1045,6 +1047,11 @@ function registerChannels() {
   // 右键菜单点了「动作」里的某一项：播放它。
   window.pet.onPlayMotion?.((group, index) => {
     playMenuMotion(group, index);
+  });
+
+  // 送礼：播 Miya 送东西的那一段。
+  window.pet.onPlayClip?.((id) => {
+    playActionClip(id);
   });
 
   // 成长系统解锁了新的动作：记住集合，待机池与播放门禁都按它来。

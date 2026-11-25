@@ -48,6 +48,11 @@ bindTheme(window.pet);
 // 静态文案里的「{name}」统统换成人设名（默认「Miya」）。
 initPersonaName();
 
+// 标题栏那个 ✕：关掉这一扇窗（无边框窗口没有系统标题栏）。
+document.getElementById('win-close')?.addEventListener('click', () => {
+  void window.pet?.closeWindow?.();
+});
+
 // 桌面助理
 //
 // 剪贴板、天气、过热提醒的开关**不在这里**：它们是插件的配置，

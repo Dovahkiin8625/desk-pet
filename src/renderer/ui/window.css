@@ -1,0 +1,63 @@
+/**
+ * 窗口外壳。
+ *
+ * 无边框窗口（frame: false）没有系统标题栏，标题栏由页面自己画——
+ * 这一份样式就是那个标题栏的样子。
+ *
+ * 插件的独立窗口、设置、小窝都用它：三个窗口看起来才是一套。
+ *
+ * 颜色全部来自 theme.css 的变量：换主题不用改这里。
+ */
+.dp-window {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--dp-bg);
+  border: 1px solid var(--dp-border);
+  border-radius: 12px;
+  box-shadow: 0 6px 18px var(--dp-shadow-strong);
+  overflow: hidden;
+}
+
+.dp-window-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-bottom: 1px solid var(--dp-border-soft);
+  /* 标题栏可以拖：整个窗口跟着走。 */
+  -webkit-app-region: drag;
+  flex: none;
+}
+
+.dp-window-title { font-weight: 600; }
+
+.dp-window-spacer { flex: 1; }
+
+.dp-window-btn {
+  -webkit-app-region: no-drag;
+  font: inherit;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dp-text-soft);
+  cursor: pointer;
+  font-size: 15px;
+  transition: background-color .12s ease, color .12s ease, transform .12s ease;
+}
+.dp-window-btn:hover {
+  transform: translateY(-1px);
+  background: var(--dp-surface-active);
+  color: var(--dp-text);
+}
+.dp-window-btn[hidden] { display: none; }
+/* 置顶开着时高亮：一眼看得出它压着别人。 */
+.dp-window-btn.on { background: var(--dp-accent-soft); color: var(--dp-accent-ink); }

@@ -93,9 +93,9 @@ contextBridge.exposeInMainWorld('pet', {
   },
   // 成长数据的第一份：成长页刚打开时靠它填内容。
   growthView: () => ipcRenderer.invoke('pet:growthView'),
-  // 送到礼物了：成长页把它播出来。
-  onGrowthGift: (cb) => {
-    ipcRenderer.on('pet:growthGift', (_e, gift) => cb(gift));
+  // 送到礼物了：让 Miya 播送礼的片段。
+  onPlayClip: (cb) => {
+    ipcRenderer.on('pet:playClip', (_e, payload) => cb(payload?.id));
   },
   // 每日签到：签完把最新的数据一起带回来。
   growthCheckin: () => ipcRenderer.invoke('pet:growthCheckin'),
@@ -113,6 +113,8 @@ contextBridge.exposeInMainWorld('pet', {
   growthPickAvatar: () => ipcRenderer.invoke('pet:growthPickAvatar'),
   // 成长页里删掉一张上传的头像。
   growthDeleteAvatar: (id) => ipcRenderer.invoke('pet:growthDeleteAvatar', id),
+  // 关掉自己这一扇窗：无边框窗口没有系统的 ✕，标题栏上那个按钮走这里。
+  closeWindow: () => ipcRenderer.invoke('pet:closeWindow'),
   // 右键菜单点了「动作」里的某一项：主进程推过来，渲染层播放。
   onPlayMotion: (cb) => {
     ipcRenderer.on('pet:playMotion', (_e, payload) => cb(payload?.group, payload?.index));

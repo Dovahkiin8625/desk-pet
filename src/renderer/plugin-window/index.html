@@ -5,6 +5,7 @@
   <title>{name} · 插件窗口</title>
   <link rel="stylesheet" href="/src/renderer/ui/theme.css">
   <link rel="stylesheet" href="/src/renderer/ui/blocks.css">
+  <link rel="stylesheet" href="/src/renderer/ui/window.css">
   <style>
     /* 颜色走 theme.css 的变量（上面链着那份）：
        改主题只改一处，这一页跟着变。 */
@@ -16,57 +17,14 @@
       font: var(--dp-font);
       color: var(--dp-text);
     }
-    #win {
-      box-sizing: border-box;
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      background: var(--dp-bg);
-      border: 1px solid var(--dp-border);
-      border-radius: 12px;
-      box-shadow: 0 6px 18px var(--dp-shadow-strong);
-      overflow: hidden;
-    }
     /* 小部件：透明、无边框——它是**画在桌面上的**，不是一个窗口。 */
     #win[data-mode="widget"] {
       background: color-mix(in srgb, var(--dp-bg) 92%, transparent);
       border-radius: 10px;
       box-shadow: 0 4px 12px var(--dp-shadow);
     }
-
-    #head {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 8px 8px 12px;
-      border-bottom: 1px solid var(--dp-border-soft);
-      /* 标题栏可以拖：整个窗口跟着走。 */
-      -webkit-app-region: drag;
-      flex: none;
-    }
     #win[data-mode="widget"] #head { padding: 6px 6px 6px 10px; }
-    #title { font-weight: 600; }
     #win[data-mode="widget"] #title { font-size: 12px; }
-    #head .spacer { flex: 1; }
-    #head button {
-      -webkit-app-region: no-drag;
-      font: inherit;
-      width: 26px; height: 26px;
-      display: flex; align-items: center; justify-content: center;
-      border: none;
-      border-radius: 7px;
-      background: transparent;
-      color: var(--dp-text-soft);
-      cursor: pointer;
-      font-size: 15px;
-      transition: background-color .12s ease, color .12s ease, transform .12s ease;
-    }
-    #head button:hover { transform: translateY(-1px); }
-    #head button:hover { background: var(--dp-surface-active); color: var(--dp-text); }
-    #head button[hidden] { display: none; }
-    /* 置顶开着时高亮：一眼看得出它压着别人。 */
-    #head button.on { background: var(--dp-accent-soft); color: var(--dp-accent-ink); }
 
     #subtitle {
       padding: 6px 14px 0;
@@ -104,15 +62,15 @@
   </style>
 </head>
 <body>
-  <div id="win" class="surface" data-mode="window">
-    <header id="head">
-      <span id="title"></span>
-      <span class="spacer"></span>
-      <button id="settings" title="设置" hidden><span class="icon" data-icon="settings"></span></button>
-      <button id="reset-size" title="恢复默认尺寸"><span class="icon" data-icon="frame"></span></button>
-      <button id="pin" title="置顶"><span class="icon" data-icon="pin"></span></button>
-      <button id="mode" title="变成桌面小部件"><span class="icon" data-icon="shrink"></span></button>
-      <button id="close" title="关闭"><span class="icon" data-icon="close"></span></button>
+  <div id="win" class="surface dp-window" data-mode="window">
+    <header id="head" class="dp-window-head">
+      <span id="title" class="dp-window-title"></span>
+      <span class="dp-window-spacer"></span>
+      <button id="settings" class="dp-window-btn" title="设置" hidden><span class="icon" data-icon="settings"></span></button>
+      <button id="reset-size" class="dp-window-btn" title="恢复默认尺寸"><span class="icon" data-icon="frame"></span></button>
+      <button id="pin" class="dp-window-btn" title="置顶"><span class="icon" data-icon="pin"></span></button>
+      <button id="mode" class="dp-window-btn" title="变成桌面小部件"><span class="icon" data-icon="shrink"></span></button>
+      <button id="close" class="dp-window-btn" title="关闭"><span class="icon" data-icon="close"></span></button>
     </header>
     <div id="subtitle"></div>
     <div id="body"></div>

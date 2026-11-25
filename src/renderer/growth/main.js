@@ -40,20 +40,21 @@ const cardImageEl = el('card-image');
 const cardTextEl = el('card-text');
 const cardSourceEl = el('card-source');
 const houseVideoEl = el('house-video');
+const houseVideoNextEl = el('house-video-next');
 const houseEmptyEl = el('house-empty');
 const houseRoomsEl = el('house-rooms');
-const houseVariantsEl = el('house-variants');
 const diaryListEl = el('diary-list');
 const diaryWriteEl = el('diary-write');
 const diaryStatusEl = el('diary-status');
-const giftModalEl = el('gift-modal');
-const giftVideoEl = el('gift-video');
-const giftTitleEl = el('gift-title');
-const giftLineEl = el('gift-line');
 
 initPersonaName();
 bindTheme(window.pet);
 hydrateIcons();
+
+// 标题栏那个 ✕：关掉这一扇窗。
+el('win-close')?.addEventListener('click', () => {
+  void window.pet?.closeWindow?.();
+});
 
 /**
  * 换形象的抽屉：跟插件那边弹出的是同一种（右侧滑出，带一层蒙版）。
@@ -63,6 +64,8 @@ hydrateIcons();
 const appearanceDrawer = createDrawer({
   button: el('appearance-toggle'),
   title: '更换形象',
+  // 让开标题栏那一行：抽屉开着的时候，标题栏的按钮照样点得着。
+  top: () => el('page').querySelector('.dp-window-head')?.offsetHeight || 0,
 });
 const appearanceHolder = el('appearance-holder');
 appearanceDrawer.body.append(appearanceHolder);
@@ -103,8 +106,12 @@ function switchTab(name) {
     node.hidden = key !== name;
   }
   // 场景视频不看的时候得停：不然它一直占着解码。
-  if (name === 'house') void houseVideoEl.play().catch(() => {});
-  else houseVideoEl.pause();
+  if (name === 'house') {
+    resumeHouse();
+  } else {
+    houseVideoEl.pause();
+    houseVideoNextEl.pause();
+  }
 }
 
 tabsEl.addEventListener('click', (e) => {
@@ -313,7 +320,7 @@ function renderRewards(view) {
 }
 
 /** 藏品 tab 当前看哪一组。 */
-let collectTab = 'gifts';
+let collectTab = 'motions';
 
 /** 藏品里的动作：按分类折叠，每个动作带一张预览图。 */
 
@@ -457,55 +464,6 @@ function collectThemes(view) {
   return list;
 }
 
-/** 藏品里的礼物：Miya 送过的东西，点一下看她当时怎么送的。 */
-function collectGifts(view) {
-  const list = Array.isArray(view.gifts?.received) ? view.gifts.received : [];
-  const box = document.createElement('div');
-  box.className = 'gift-list';
-  if (!list.length) {
-    const empty = document.createElement('div');
-    empty.className = 'muted';
-    empty.textContent = '还没有收到礼物';
-    box.appendChild(empty);
-    return box;
-  }
-  for (const g of [...list].reverse()) {
-    const item = document.createElement('div');
-    item.className = 'gift-item';
-    if (g.posterUrl) {
-      const thumb = document.createElement('div');
-      thumb.className = 'gift-thumb';
-      const img = document.createElement('img');
-      img.src = g.posterUrl;
-      img.alt = '';
-      img.addEventListener('error', () => thumb.remove());
-      thumb.appendChild(img);
-      item.appendChild(thumb);
-    }
-    const body = document.createElement('div');
-    body.className = 'gift-body';
-    const name = document.createElement('div');
-    name.className = 'gift-name';
-    name.textContent = g.label || '';
-    const when = document.createElement('div');
-    when.className = 'gift-when';
-    when.textContent = giftWhen(g.at);
-    body.append(name, when);
-    item.appendChild(body);
-    item.addEventListener('click', () => openGift(g));
-    box.appendChild(item);
-  }
-  return box;
-}
-
-/** 礼物是什么时候送到的。 */
-function giftWhen(ts) {
-  const t = Number(ts) || 0;
-  if (!t) return '';
-  const d = new Date(t);
-  return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`;
-}
-
 /** 藏品里的外观：只列解锁了的那几样。上传的头像不算藏品。 */
 function collectAppearance(view, kind) {
   const items = (view.appearance?.[kind] || []).filter((i) => i.unlocked && !i.custom);
@@ -535,7 +493,7 @@ function renderCollection(view) {
     .map((t) => `${t.id}:${t.unlocked ? 1 : 0}`)
     .join(',')}#${['avatars', 'frames', 'backgrounds']
     .map((k) => (appear[k] || []).map((i) => `${i.id}:${i.unlocked ? 1 : 0}`).join(','))
-    .join('|')}#${(view.gifts?.received || []).map((g) => g.id).join(',')}`;
+    .join('|')}`;
   if (sig === collectionSig) return;
   collectionSig = sig;
 
@@ -544,8 +502,7 @@ function renderCollection(view) {
   }
 
   collectionEl.replaceChildren();
-  if (collectTab === 'gifts') collectionEl.appendChild(collectGifts(view));
-  else if (collectTab === 'motions') collectionEl.appendChild(collectMotions(view));
+  if (collectTab === 'motions') collectionEl.appendChild(collectMotions(view));
   else if (collectTab === 'themes') collectionEl.appendChild(collectThemes(view));
   else if (collectTab === 'avatars') collectionEl.appendChild(collectAppearance(view, 'avatars'));
   else if (collectTab === 'frames') collectionEl.appendChild(collectAppearance(view, 'frames'));
@@ -777,37 +734,6 @@ modalEl?.addEventListener('click', (e) => {
   if (e.target === modalEl) closeCard();
 });
 
-/** 礼物卡片：播 Miya 当初送礼的那一段。 */
-function openGift(gift) {
-  if (!gift) return;
-  giftTitleEl.textContent = gift.label || '';
-  giftLineEl.textContent = gift.line || '';
-  if (gift.url) {
-    giftVideoEl.poster = gift.posterUrl || '';
-    giftVideoEl.src = gift.url;
-    giftVideoEl.hidden = false;
-    giftVideoEl.addEventListener('error', () => {
-      giftVideoEl.hidden = true;
-    });
-    void giftVideoEl.play().catch(() => {});
-  } else {
-    giftVideoEl.removeAttribute('src');
-    giftVideoEl.hidden = true;
-  }
-  giftModalEl.hidden = false;
-}
-
-function closeGift() {
-  giftModalEl.hidden = true;
-  giftVideoEl.pause();
-  giftVideoEl.removeAttribute('src');
-}
-
-el('gift-close')?.addEventListener('click', closeGift);
-giftModalEl?.addEventListener('click', (e) => {
-  if (e.target === giftModalEl) closeGift();
-});
-
 /** 头像大图：点顶栏头像放大看。 */
 function openAvatarLarge() {
   const src = avatarEl.getAttribute('src') || '';
@@ -830,7 +756,6 @@ avatarModalEl?.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  if (!giftModalEl.hidden) closeGift();
   else if (!avatarModalEl.hidden) closeAvatarLarge();
 });
 
@@ -855,35 +780,47 @@ el('cal-next')?.addEventListener('click', () => {
 /** 最近一次拿到的成长数据（翻月时要用）。 */
 let lastView = null;
 
-/** 「家」页：当前看着哪间房、哪条片子（用户手选则压过自动挑的）。 */
+/** 每间房一个图标。 */
+const HOUSE_ROOM_ICON = {
+  living: 'sofa',
+  bedroom: 'bed',
+  study: 'book',
+  kitchen: 'pot',
+  garden: 'leaf',
+};
+
+/** 「家」页：当前看着哪间房、哪档画面、哪个动作（用户手选则压过自动挑的）。 */
 let houseRoomId = '';
-let houseVariantId = '';
+let houseLookId = '';
+let houseClipId = '';
 let houseSig = '';
+/** 当前这档画面下的动作片。 */
+let houseClips = [];
+/** 现在放在前面的是哪一段画面。 */
+let houseFrontIsNext = false;
 /** 正在写日记：写的时候按钮不能点第二次。 */
 let diaryWriting = false;
 
 /**
  * 画「家」页。
  *
- * 房间按等级解锁；每间房里按季节·时段·天气备着若干条片子，
- * 默认播当前时间与天气最接近的那条，用户也可以点着换。
+ * 房间里只有房间按钮：白天还是夜晚由时间说了算，播哪个动作是随机的，
+ * 一个动作放完就淡出换下一个，不突兀。
  */
 function renderHouse(view) {
   const rooms = Array.isArray(view.house?.rooms) ? view.house.rooms : [];
   const unlocked = rooms.filter((r) => r.unlocked);
-  const sig = `${rooms.map((r) => `${r.id}:${r.unlocked ? 1 : 0}:${r.current?.id || ''}`).join(',')}#${houseRoomId}#${houseVariantId}`;
+  const sig = `${rooms.map((r) => `${r.id}:${r.unlocked ? 1 : 0}:${r.current?.lookId || ''}`).join(',')}#${houseRoomId}`;
   if (sig === houseSig) return;
   houseSig = sig;
 
   houseEmptyEl.hidden = unlocked.length > 0;
-  houseVideoEl.hidden = unlocked.length === 0;
 
   // 手选的房间解锁了就用它，否则回到第一间能进的房。
-  let room = unlocked.find((r) => r.id === houseRoomId) || unlocked[0];
+  const room = unlocked.find((r) => r.id === houseRoomId) || unlocked[0];
   if (!room) {
     houseRoomsEl.replaceChildren();
-    houseVariantsEl.replaceChildren();
-    houseVideoEl.removeAttribute('src');
+    clearHouseVideo();
     return;
   }
   houseRoomId = room.id;
@@ -893,44 +830,146 @@ function renderHouse(view) {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = r.unlocked ? 'house-chip' : 'house-chip locked';
-    chip.textContent = r.unlocked ? r.label : `${r.label} Lv.${r.level}`;
+    chip.title = r.unlocked ? r.label : `${r.label} · Lv.${r.level} 解锁`;
     chip.setAttribute('aria-pressed', String(r.id === room.id));
+    chip.setAttribute('aria-label', chip.title);
+    const icon = document.createElement('span');
+    icon.className = 'icon';
+    icon.dataset.icon = HOUSE_ROOM_ICON[r.id] || 'plugin';
+    chip.append(icon);
     if (r.unlocked) {
       chip.addEventListener('click', () => {
         houseRoomId = r.id;
-        houseVariantId = '';
         houseSig = '';
         renderHouse(lastView);
       });
     }
     houseRoomsEl.appendChild(chip);
   }
+  hydrateIcons(houseRoomsEl);
 
-  const variants = Array.isArray(room.variants) ? room.variants : [];
-  const picked = variants.find((v) => v.id === houseVariantId) || room.current || variants[0];
-
-  houseVariantsEl.replaceChildren();
-  for (const v of variants) {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'house-chip';
-    chip.textContent = v.label;
-    chip.setAttribute('aria-pressed', String(v.id === picked?.id));
-    chip.addEventListener('click', () => {
-      houseVariantId = v.id;
-      houseSig = '';
-      renderHouse(lastView);
-    });
-    houseVariantsEl.appendChild(chip);
+  // 白天还是夜晚，跟着当前时间走。
+  const looks = Array.isArray(room.looks) ? room.looks : [];
+  const look = looks.find((l) => l.id === room.current?.lookId) || looks[0];
+  houseClips = (look?.clips || []).filter((c) => c.url);
+  if (!houseClips.length) {
+    clearHouseVideo();
+    return;
   }
 
-  const url = picked?.url || '';
-  if (url && houseVideoEl.getAttribute('src') !== url) {
-    houseVideoEl.src = url;
-    houseVideoEl.poster = picked?.posterUrl || '';
-    if (currentTab === 'house') void houseVideoEl.play().catch(() => {});
+  if (look?.id !== houseLookId) {
+    houseLookId = look?.id || '';
+    houseClipId = '';
+    const first = pickRandomClip(houseClips, '');
+    houseClipId = first.id;
+    showHouseClip(first, false);
   }
 }
+
+/** 随机挑一个动作片：不挑刚放过的那个。 */
+function pickRandomClip(clips, exceptId) {
+  const pool = clips.length > 1 ? clips.filter((c) => c.id !== exceptId) : clips;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/** 现在正在前面放的是哪一段。 */
+function houseFrontEl() {
+  return houseFrontIsNext ? houseVideoNextEl : houseVideoEl;
+}
+
+/**
+ * 放一段片子。
+ *
+ * 淡入时新片子先在底下起播，起来之后再浮上来、把旧的淡下去，
+ * 两段画面交叠着换，中间不会有黑屏。
+ */
+function showHouseClip(clip, fade) {
+  const front = houseFrontEl();
+  const back = houseFrontIsNext ? houseVideoEl : houseVideoNextEl;
+  if (!fade) {
+    back.pause();
+    back.classList.remove('on');
+    back.removeAttribute('src');
+    front.src = clip.url;
+    front.poster = clip.posterUrl || '';
+    front.classList.add('on');
+    if (currentTab === 'house') void front.play().catch(() => {});
+    return;
+  }
+
+  back.src = clip.url;
+  back.classList.remove('on');
+  let started = false;
+  const go = () => {
+    if (started) return;
+    started = true;
+    back.classList.add('on');
+    front.classList.remove('on');
+    if (currentTab === 'house') void back.play().catch(() => {});
+    houseFrontIsNext = !houseFrontIsNext;
+    setTimeout(() => {
+      front.pause();
+      front.removeAttribute('src');
+      front.classList.remove('on');
+    }, 1400);
+  };
+  if (back.readyState >= 2) {
+    go();
+  } else {
+    back.addEventListener('loadeddata', go, { once: true });
+    // 片子实在起不来，也要换下一段。
+    setTimeout(go, 5000);
+  }
+}
+
+/** 一个动作放完，随机换一个。 */
+function onHouseClipEnded(e) {
+  if (e.currentTarget !== houseFrontEl()) return;
+  const next = pickRandomClip(houseClips, houseClipId);
+  if (!next || next.id === houseClipId) return;
+  houseClipId = next.id;
+  showHouseClip(next, true);
+}
+
+/**
+ * 回到「家」页：把画面接着放起来。
+ *
+ * 离开这页时画面是停的，回来时如果那一段正好放完了，
+ * 直接播会停在最后一帧——所以放完的重新挑一段接着放。
+ */
+function resumeHouse() {
+  if (!houseClips.length) return;
+  const front = houseFrontEl();
+  if (!front.getAttribute('src')) {
+    const next = pickRandomClip(houseClips, houseClipId);
+    if (!next) return;
+    houseClipId = next.id;
+    showHouseClip(next, false);
+    return;
+  }
+  if (front.ended) {
+    const next = pickRandomClip(houseClips, houseClipId);
+    if (!next) return;
+    houseClipId = next.id;
+    showHouseClip(next, true);
+    return;
+  }
+  void front.play().catch(() => {});
+}
+
+/** 什么片子都没有时把画面清空。 */
+function clearHouseVideo() {
+  houseClips = [];
+  houseClipId = '';
+  houseLookId = '';
+  houseVideoEl.classList.remove('on');
+  houseVideoNextEl.classList.remove('on');
+  houseVideoEl.removeAttribute('src');
+  houseVideoNextEl.removeAttribute('src');
+}
+
+houseVideoEl.addEventListener('ended', onHouseClipEnded);
+houseVideoNextEl.addEventListener('ended', onHouseClipEnded);
 
 /** 日记：按日期倒着排，一天一条。 */
 function renderDiary(view) {
@@ -1014,13 +1053,6 @@ async function load() {
 
 load();
 window.pet?.onGrowthData?.((view) => render(view));
-
-// 送来了礼物：当场播给她看。
-window.pet?.onGrowthGift?.((gift) => {
-  openGift(gift);
-  collectionSig = '';
-  if (lastView) renderCollection(lastView);
-});
 
 diaryWriteEl.addEventListener('click', async () => {
   if (diaryWriting) return;

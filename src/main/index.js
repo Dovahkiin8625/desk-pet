@@ -52,6 +52,7 @@ import { SUGGESTED_VOICES } from './assistant/tts/voices.js';
 import { buildTapVoicePayload } from '../shared/tapVoice.js';
 import { sanitizeMotions } from '../shared/motions.js';
 import { sanitizeReportedClips } from '../shared/video.js';
+import { GIFT_CLIP_ID, giftLine } from '../shared/gifts.js';
 import {
   personaName as personaNameOf,
   personaText,
@@ -102,7 +103,7 @@ let lastScheme = null;
 // 气泡窗口与桌面助理：第二、三部分（交互与动作系统 / 桌面助理功能）。
 let bubble = null;
 let growth = null;
-// 「{人设名} 的小日子」窗口的控制器（窗口本身由它管着）。
+// 「{人设名} 的小窝」窗口的控制器（窗口本身由它管着）。
 let growthWindow = null;
 // 调试控制台：宿主自己的模块（不是插件），右键菜单里进。
 let debugConsole = null;
@@ -157,6 +158,11 @@ if (IS_E2E) {
   globalThis.__e2eShortcuts = e2eShortcuts;
   // 托盘菜单是原生对象，测试要看它摆了什么：给它一个出口。
   globalThis.__e2eTrayMenu = () => trayMenu;
+  // 成长系统：测试要触发解锁（进而送礼）时用。
+  globalThis.__e2eGrowth = {
+    view: () => growth?.debug?.view?.() || null,
+    apply: (patch) => growth?.debug?.apply?.(patch) || null,
+  };
 }
 
 // 显示器列表缓存：拖拽时每一帧都要用它夹紧窗口（60Hz），
@@ -544,6 +550,19 @@ function themeState() {
 }
 
 /**
+ * 当前主题的窗口底色。
+ *
+ * 无边框窗口的圆角那一圈露出来的是窗口自己的底色——
+ * 它得跟页面里的 `--dp-bg` 对上，不然深色主题下四角是白的。
+ */
+function themeBackgroundColor() {
+  const state = themeState();
+  const theme = themes.find((t) => t.id === state.theme) || themes[0];
+  const bg = theme?.palette?.bg?.[state.scheme];
+  return bg || '#ffffff';
+}
+
+/**
  * 换主题。
  *
  * 三件事：
@@ -569,6 +588,11 @@ function applyTheme() {
     if (w.isDestroyed()) continue;
     w.webContents.send('pet:theme', state);
   }
+  // 设置与小窝是实心窗口：它们的底色要跟着主题换（圆角那一圈露着它）。
+  const bg = themeBackgroundColor();
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.setBackgroundColor(bg);
+  growthWindow?.refreshBackground?.();
+  pluginWindows?.refreshBackground?.();
 }
 
 /**
@@ -1370,10 +1394,13 @@ function openSettings() {
     title: `${currentPersonaName()} · 设置`,
     autoHideMenuBar: true,
     icon: appIconPath(ROOT),
-    // 先藏着，等页面画好再显示：窗口自己的底色是白的，
-    // 深色主题下先亮一下再变暗，很扎眼。
+    // 无边框：标题栏由页面自己画（与插件的独立窗口同一套）。
+    frame: false,
+    hasShadow: true,
+    // 先藏着，等页面画好再显示：窗口自己的底色跟主题一致，
+    // 免得深色主题下先亮一下再变暗，很扎眼。
     show: false,
-    backgroundColor: '#ffffff',
+    backgroundColor: themeBackgroundColor(),
     webPreferences: {
       preload: join(ROOT, 'src', 'preload', 'index.cjs'),
       contextIsolation: true,
@@ -1412,6 +1439,16 @@ function openSettings() {
 function playMenuMotion(group, index) {
   if (!win || win.isDestroyed()) return;
   win.webContents.send('pet:playMotion', { group, index });
+}
+
+/**
+ * 播送礼的片段。
+ *
+ * 形象里没有这个片段就当没这回事：换过的形象不必都有送礼动作。
+ */
+function playGiftClip() {
+  if (!win || win.isDestroyed()) return;
+  win.webContents.send('pet:playClip', { id: GIFT_CLIP_ID });
 }
 
 /**
@@ -1777,7 +1814,8 @@ app.whenReady().then(async () => {
     // 渲染层上报当前形象有哪些动作（右键菜单「动作」子菜单按它建）。
     // 渲染层不是可信边界：上报的清单在这里再校验一遍。
     onMotionsReported: (list) => {
-      petMotions = sanitizeMotions(list);
+      // 送礼片段不进菜单：它只由送礼流程触发。
+      petMotions = sanitizeMotions(list).filter((m) => m.group !== GIFT_CLIP_ID);
       // 托盘菜单只在启动时构建一次：形象切换后它里面的「动作」会过期，
       // 必须重建，否则托盘菜单里播的还是上一个形象的动作。
       refreshTrayMenu();
@@ -2055,16 +2093,11 @@ app.whenReady().then(async () => {
       }
     },
     // 送礼：新解锁的东西，Miya 当面送给你。
-    onGift: (gifts) => {
-      const list = Array.isArray(gifts) ? gifts : [];
-      const received = growth?.view().gifts?.received || [];
-      for (const g of list) {
-        const card = received.find((x) => x.id === g.id);
-        if (card) bubble?.show?.({ text: card.line, ttlMs: 8000 });
-      }
-      const last = list[list.length - 1];
-      const card = received.find((x) => x.id === last?.id);
-      if (card) growthWindow?.sendGift?.(card);
+    onGift: (items) => {
+      const text = giftLine(items);
+      if (!text) return;
+      bubble?.show?.({ text, ttlMs: 8000 });
+      playGiftClip();
     },
   });
   await growth.init();
@@ -2077,6 +2110,7 @@ app.whenReady().then(async () => {
     getPetRect: () => petVisibleRect(),
     getDisplays: () => currentDisplays(),
     getPersonaName: () => currentPersonaName(),
+    getBackgroundColor: () => themeBackgroundColor(),
   });
 
   // 桌面助理：提醒、番茄钟、待办、天气、报时都在这边。
@@ -2128,7 +2162,8 @@ app.whenReady().then(async () => {
     // 助理那边再按「开着的」过滤。
     getPlugins: () => plugins?.listAll() || [],
     // 形象有哪些 clip（渲染层上报的）：提示词「你能做出的动作」按它列。
-    getClips: () => petClips,
+    // 送礼片段不列：它只由送礼流程触发，模型不能自己点。
+    getClips: () => petClips.filter((c) => c.id !== GIFT_CLIP_ID),
     // 成长系统的门禁：未解锁的动作既不进菜单，也不进提示词。
     isActionUnlocked,
     // 出题：宿主弹选择卡、收答案、本地判分。
@@ -2208,6 +2243,7 @@ app.whenReady().then(async () => {
     getPetRect: () => petVisibleRect(),
     getDisplays: () => currentDisplays(),
     surfaces: pluginSurfaces,
+    getBackgroundColor: () => themeBackgroundColor(),
   });
   // 宿主负责找插件，窗口负责开窗：两者互相认识一下。
   plugins.attachWindows(pluginWindows);

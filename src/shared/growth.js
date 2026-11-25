@@ -7,7 +7,7 @@
 
 import { BUILTIN_MIYA_CLIP_ID_LIST } from './growthClipIds.js';
 import { pickQuote } from './growthQuotes.js';
-import { sanitizeGiftList } from './gifts.js';
+import { GIFT_CLIP_ID } from './gifts.js';
 import {
   ACHIEVEMENTS,
   ACTION_UNLOCK,
@@ -178,7 +178,6 @@ export function defaultGrowthState(now) {
     runtimeMs: 0,
     checkin: { lastDate: '', streak: 0, bestStreak: 0, total: 0, records: [] },
     diary: { entries: [] },
-    gifts: { received: [], sinceLevel: 1 },
     quiz: { asked: 0, answered: 0, correct: 0, streak: 0, bestStreak: 0 },
     night: { count: 0, lastDate: '' },
     theme: { id: '', sinceDate: '', days: 0 },
@@ -261,11 +260,6 @@ export function sanitizeGrowthState(raw, now) {
     .map((e) => ({ date: e.date, text: e.text.trim() }));
   entries.sort((a, b) => (a.date < b.date ? -1 : 1));
   out.diary = { entries: entries.slice(-DIARY_MAX_ENTRIES) };
-  const g = src.gifts || {};
-  out.gifts = {
-    received: sanitizeGiftList(g.received),
-    sinceLevel: Math.max(1, Math.floor(Number(g.sinceLevel)) || 1),
-  };
   const q = src.quiz || {};
   out.quiz = {
     asked: Math.max(0, Math.floor(Number(q.asked)) || 0),
@@ -564,9 +558,12 @@ function categoryRank(category) {
  * 解锁表：Lv.1 免费的几个 + 其余动作各解锁到哪一级。
  *
  * 顺序：先补齐剩下的待机，再按分类顺序排后面的。
+ * 送礼片段不在表里：它不是解锁物。
  */
 export function buildActionUnlockPlan(clips) {
-  const list = Array.isArray(clips) ? clips.filter((c) => c && typeof c.id === 'string') : [];
+  const list = Array.isArray(clips)
+    ? clips.filter((c) => c && typeof c.id === 'string' && c.id !== GIFT_CLIP_ID)
+    : [];
   const present = new Set(list.map((c) => c.id));
 
   const free = [];

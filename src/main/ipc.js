@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { BrowserWindow, ipcMain } from 'electron';
 
 // 只注册渲染层实际用得到的通道；托盘/右键菜单的行为由主进程直接执行，不走 IPC。
 export function registerIpc({
@@ -74,7 +74,7 @@ export function registerIpc({
   ipcMain.handle('pet:openSettings', () => onOpenSettings());
   // 双击 Miya → 弹出插件面板。
   ipcMain.handle('pet:openPanel', () => onOpenPanel());
-  // 打开「{人设名} 的小日子」窗口（成长页）。
+  // 打开「{人设名} 的小窝」窗口（成长页）。
   ipcMain.handle('pet:openGrowth', () => onOpenGrowth?.());
   // 打开调试控制台（调试模式开着时才有这个窗口）。
   ipcMain.handle('pet:openDebugConsole', () => onOpenDebugConsole?.());
@@ -166,6 +166,13 @@ export function registerIpc({
   ipcMain.handle('pet:growthPickAvatar', () => pickGrowthAvatar?.());
   // 成长页里删掉一张上传的头像。
   ipcMain.handle('pet:growthDeleteAvatar', (_e, id) => deleteGrowthAvatar?.(id));
+  // 关掉自己这一扇窗：无边框窗口没有系统的 ✕。
+  ipcMain.handle('pet:closeWindow', (event) => {
+    const target = BrowserWindow.fromWebContents(event.sender);
+    if (!target) return false;
+    target.close();
+    return true;
+  });
   // —— 插件 ——
   // 设置窗口的「插件」分区用它列出插件、开关插件。
   // 插件的启用状态存在 userData/plugins.json，宿主负责落盘。

@@ -668,6 +668,12 @@
       "file": "webm/13. 生活小动作/06_揉鼻子.webm",
       "label": "揉鼻子",
       "category": "生活小动作"
+    },
+    {
+      "id": "gift",
+      "file": "webm/14. 送礼与互动/01_双手奉上.webm",
+      "label": "送礼",
+      "category": "送礼与互动"
     }
   ]
 }

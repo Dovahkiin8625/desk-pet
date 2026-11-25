@@ -262,13 +262,13 @@ test.describe('成长系统', () => {
         // 1 级只开客厅：锁着的房间标着等级，且点不动。
         const locked = growth.locator('#house-rooms .house-chip.locked');
         if (await locked.count()) {
-          await expect(locked.first()).toContainText('Lv.');
+          await expect(locked.first()).toHaveAttribute('title', /Lv\.\d+/);
         }
-        // 片子真的在播。
+        // 片子真的在播：两段画面叠着，哪一段在前都算。
         await growth.waitForFunction(
           () => {
-            const v = document.querySelector('#house-video');
-            return v && v.readyState >= 2 && !v.paused;
+            const vs = [...document.querySelectorAll('#house-video, #house-video-next')];
+            return vs.some((v) => v.readyState >= 2 && !v.paused);
           },
           null,
           { timeout: 20000 },
@@ -323,8 +323,8 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#panel-collection #exp-bar')).toHaveCount(0);
       await expect(growth.locator('#panel-collection #rewards')).toHaveCount(1);
 
-      // 藏品页：解锁的东西按小 tab 分开——礼物、动作、主题、头像、头像框、背景。
-      await expect(growth.locator('#collection-tabs .subtab')).toHaveCount(6);
+      // 藏品页：解锁的东西按小 tab 分开——动作、主题、头像、头像框、背景。
+      await expect(growth.locator('#collection-tabs .subtab')).toHaveCount(5);
       await growth.click('#collection-tabs .subtab[data-collect="themes"]');
       const stateOf = async (level) =>
         growth.locator(`.theme-item:has(.state:text-is("Lv.${level} 解锁"))`).count();
@@ -418,40 +418,10 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('藏品页：礼物列表能打开 Miya 送礼的那一段', async () => {
+  test('解锁东西时：Miya 送礼物，桌面上弹个气泡', async () => {
     const dir = join(ROOT, '.tmp-e2e-growth-gift');
     await rm(dir, { recursive: true, force: true });
     await mkdir(dir, { recursive: true });
-    const now = Date.now();
-    await writeFile(
-      join(dir, 'growth.json'),
-      JSON.stringify({
-        version: 1,
-        exp: 0,
-        level: 1,
-        createdAt: now,
-        lastSettleAt: now,
-        runtimeMs: 0,
-        checkin: { lastDate: '', streak: 0, bestStreak: 0, total: 0 },
-        quiz: { asked: 0, answered: 0, correct: 0 },
-        achievements: {},
-        unlockedActions: {},
-        gifts: {
-          sinceLevel: 1,
-          received: [
-            {
-              id: 'action:dance-1',
-              at: now,
-              kind: 'action',
-              itemId: 'dance-1',
-              label: '跳舞',
-              clipId: 'offer',
-            },
-          ],
-        },
-      }),
-      'utf8',
-    );
 
     const app = await electron.launch({
       args: [ROOT],
@@ -460,6 +430,38 @@ test.describe('成长系统', () => {
     const pet = await app.firstWindow();
     await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
     try {
+      // 形象上报了片段才有动作可解锁。
+      const deadline = Date.now() + 30000;
+      while (Date.now() < deadline) {
+        const actions = await app.evaluate(
+          () => (globalThis.__e2eGrowth?.view?.()?.actions || []).length,
+        );
+        if (actions > 0) break;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      await app.evaluate(() => globalThis.__e2eGrowth.apply({ level: 3 }));
+      const bubble = await findWindow(app, '/renderer/bubble/index.html');
+      expect(bubble, '气泡窗口没有出现').not.toBeNull();
+      await bubble.waitForSelector('#text', { timeout: 15000 });
+      await expect(bubble.locator('#text')).toContainText('送你新');
+      // 桌宠播的是送礼那一段。
+      await pet.waitForFunction(() => window.__pet?.lastClip === 'gift', null, { timeout: 10000 });
+
+      // 送礼片段不在动作菜单里：它只由送礼流程触发。
+      const menuLabels = await app.evaluate(() => {
+        const menu = globalThis.__e2eTrayMenu?.();
+        const actions = menu?.items?.find((i) => i.label === '动作');
+        const cats = actions?.submenu?.items || [];
+        const labels = [];
+        for (const cat of cats) {
+          const items = cat.submenu ? cat.submenu.items : [cat];
+          for (const it of items) labels.push(it.label);
+        }
+        return labels;
+      });
+      expect(menuLabels).not.toContain('送礼');
+
+      // 藏品里也没有它。
       await pet.evaluate(() => window.pet.openPanel());
       const panel = await findWindow(app, '/renderer/panel/index.html');
       await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
@@ -468,21 +470,12 @@ test.describe('成长系统', () => {
       await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
         timeout: 15000,
       });
-
       await growth.click('.tab[data-tab="collection"]');
-      await growth.click('#collection-tabs .subtab[data-collect="gifts"]');
-      const items = growth.locator('#panel-collection .gift-item');
-      expect(await items.count()).toBe(1);
-      await expect(items.first()).toContainText('跳舞');
-
-      await items.first().click();
-      await expect(growth.locator('#gift-modal')).toBeVisible();
-      await expect(growth.locator('#gift-title')).toContainText('跳舞');
-      await expect(growth.locator('#gift-line')).toContainText('跳舞');
-      await growth.click('#gift-close');
-      await expect(growth.locator('#gift-modal')).toBeHidden();
+      await growth.click('#collection-tabs .subtab[data-collect="motions"]');
+      await expect(growth.locator('#panel-collection .action-card[title="送礼"]')).toHaveCount(0);
     } finally {
       await app.close();
+      await rm(dir, { recursive: true, force: true });
     }
   });
 
@@ -505,7 +498,7 @@ test.describe('成长系统', () => {
           return n;
         });
 
-      // Lv.1 只有三个免费待机：片段清单到了之后菜单要跟着收窄。
+      // Lv.1 只有三个免费待机（送礼片段不进菜单）：片段清单到了之后菜单要跟着收窄。
       let n = -1;
       const deadline = Date.now() + 20000;
       while (Date.now() < deadline) {
@@ -519,7 +512,7 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('关掉成长系统：菜单里没有「Miya 的小日子」，面板上的头像也收起来', async () => {
+  test('关掉成长系统：菜单里没有「Miya 的小窝」，面板上的头像也收起来', async () => {
     const { app, pet } = await launch();
     try {
       await pet.evaluate(() => window.pet.openSettings());
@@ -535,7 +528,7 @@ test.describe('成长系统', () => {
         .poll(
           async () =>
             app.evaluate(
-              () => globalThis.__e2eTrayMenu?.()?.items?.some((i) => i.label.endsWith('的小日子')) ?? false,
+              () => globalThis.__e2eTrayMenu?.()?.items?.some((i) => i.label.endsWith('的小窝')) ?? false,
             ),
           { timeout: 10000 },
         )

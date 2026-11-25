@@ -123,7 +123,7 @@ export function createPanelController({
   /**
    * 输入框左侧那颗头像。
    *
-   * 它是「{人设名} 的小日子」的入口：成长系统关着时收起来
+   * 它是「{人设名} 的小窝」的入口：成长系统关着时收起来
    * （规格 §14：关掉了就没有可看的进度）。
    */
   function sendAvatar() {

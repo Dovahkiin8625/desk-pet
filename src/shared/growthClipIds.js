@@ -106,6 +106,7 @@ export const BUILTIN_MIYA_CLIP_ID_LIST = Object.freeze([
   'daily-check-time',
   'daily-rub-hands',
   'daily-nose-rub',
+  'gift',
 ]);
 
 /** id → 是否内置 Miya 的片段。 */

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <title>{name} · 设置</title>
   <link rel="stylesheet" href="/src/renderer/ui/theme.css">
+  <link rel="stylesheet" href="/src/renderer/ui/window.css">
   <style>
     /* ---------------------------------------------------------------------
        颜色全部来自共享设计系统（theme.css）：这一页不自带调色板。
@@ -592,7 +593,12 @@
   </style>
 </head>
 <body>
-  <div class="app">
+  <div class="app dp-window">
+    <header class="dp-window-head">
+      <span class="dp-window-title">{name} · 设置</span>
+      <span class="dp-window-spacer"></span>
+      <button id="win-close" class="dp-window-btn" type="button" title="关闭"><span class="icon" data-icon="close"></span></button>
+    </header>
     <div class="shell">
       <!-- role=tablist 直接落在 nav 上：中间夹一层普通 div 会切断 ARIA 父子关系。 -->
       <nav class="nav" id="nav" role="tablist" aria-orientation="vertical" aria-label="设置分类">

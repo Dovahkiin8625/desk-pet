@@ -114,6 +114,16 @@ export const ICONS = Object.freeze({
     '<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>',
   leaf:
     '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path>',
+  // —— 房间 ——
+  home:
+    '<path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.6V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.6"></path>',
+  sofa:
+    '<path d="M5 12V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v5"></path><path d="M2 11a2 2 0 0 1 2 2v3h16v-3a2 2 0 0 1 4 0v7H0v-7a2 2 0 0 1 2-2z"></path><path d="M5 18v2M19 18v2"></path>',
+  bed: '<path d="M2 4v16"></path><path d="M2 8h18a2 2 0 0 1 2 2v10"></path><path d="M2 17h20"></path><path d="M6 8v9"></path>',
+  book:
+    '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>',
+  pot:
+    '<path d="M3 10h18v6a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"></path><path d="M9 6h6"></path><path d="M12 2v4"></path><path d="M21 10h-2M5 10H3"></path>',
   refresh:
     '<polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>',
   cpu:

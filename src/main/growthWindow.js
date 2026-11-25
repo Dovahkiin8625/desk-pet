@@ -5,11 +5,11 @@ import { appIconPath } from './appIcon.js';
 import { placeBesidePet } from './placement.js';
 
 /** 成长页的尺寸。固定大小：内容按这个宽排好，窗口不可改。 */
-const WIDTH = 640;
-const HEIGHT = 640;
+const WIDTH = 600;
+const HEIGHT = 610;
 
 /**
- * 「{人设名} 的小日子」窗口：等级、徽章墙、签到、奖励预告。
+ * 「{人设名} 的小窝」窗口：等级、徽章墙、签到、奖励预告。
  *
  * **单例**：重复打开只把已有窗口叫到前面来。
  * 摆位沿用插件面板那套（placeBesidePet）——贴在 Miya 旁边，
@@ -21,6 +21,7 @@ export function createGrowthWindowController({
   getPetRect,
   getDisplays,
   getPersonaName,
+  getBackgroundColor,
 }) {
   let win = null;
 
@@ -51,13 +52,16 @@ export function createGrowthWindowController({
       resizable: false,
       minimizable: false,
       maximizable: false,
-      title: `${getPersonaName?.() || 'Miya'} 的小日子`,
+      title: `${getPersonaName?.() || 'Miya'} 的小窝`,
       autoHideMenuBar: true,
       icon: appIconPath(rootDir),
-      // 先藏着，等页面画好再显示：窗口自己的底色是白的，
-      // 深色主题下先亮一下再变暗，很扎眼。
+      // 无边框：标题栏由页面自己画（与插件的独立窗口同一套）。
+      frame: false,
+      hasShadow: true,
+      // 先藏着，等页面画好再显示：窗口自己的底色跟主题一致，
+      // 免得深色主题下先亮一下再变暗，很扎眼。
       show: false,
-      backgroundColor: '#ffffff',
+      backgroundColor: getBackgroundColor?.() || '#ffffff',
       webPreferences: {
         preload: join(rootDir, 'src', 'preload', 'index.cjs'),
         contextIsolation: true,
@@ -89,16 +93,24 @@ export function createGrowthWindowController({
     win.webContents.send('pet:growthData', view);
   }
 
-  /** 送到一份礼物：页面把它播出来。 */
-  function sendGift(gift) {
-    if (!win || win.isDestroyed() || !gift) return;
-    win.webContents.send('pet:growthGift', gift);
-  }
-
   /** 页面准备好了没有——没准备好时数据推过去会被丢弃。 */
   function isOpen() {
     return Boolean(win && !win.isDestroyed());
   }
 
-  return { open, close, send, sendGift, isOpen, place, get window() { return win; } };
+  /** 换主题：窗口的底色跟着换（圆角那一圈露出来的就是它）。 */
+  function refreshBackground() {
+    if (!win || win.isDestroyed()) return;
+    win.setBackgroundColor(getBackgroundColor?.() || '#ffffff');
+  }
+
+  return {
+    open,
+    close,
+    send,
+    isOpen,
+    place,
+    refreshBackground,
+    get window() { return win; },
+  };
 }

@@ -36,6 +36,7 @@ export function createPluginWindowController({
   getPetRect,
   getDisplays,
   surfaces,
+  getBackgroundColor,
 }) {
   /** pluginId → Map<winId, entry> */
   const windows = new Map();
@@ -213,7 +214,7 @@ export function createPluginWindowController({
       // 小部件不进任务栏：它是桌面的一部分，不是「一个应用窗口」。
       skipTaskbar: isWidget,
       alwaysOnTop: spec.alwaysOnTop,
-      backgroundColor: isWidget ? '#00000000' : '#fffdf8',
+      backgroundColor: isWidget ? '#00000000' : (getBackgroundColor?.() || '#fffdf8'),
       icon: appIconPath(rootDir),
       ownPage,
       webPreferences: {
@@ -341,7 +342,7 @@ export function createPluginWindowController({
       fullscreenable: false,
       skipTaskbar: Boolean(spec.skipTaskbar),
       alwaysOnTop: Boolean(spec.alwaysOnTop),
-      backgroundColor: transparent ? '#00000000' : '#fffdf8',
+      backgroundColor: transparent ? '#00000000' : (getBackgroundColor?.() || '#fffdf8'),
       icon: appIconPath(rootDir),
       // 附加窗口的界面就是插件自己的页面。
       ownPage: true,
@@ -619,6 +620,18 @@ export function createPluginWindowController({
      * 退出时不需要保留任何界面，所以直接 destroy() 绕开那条流程。
      */
     destroyAll,
+    /**
+     * 换主题：实心窗口的底色跟着换（圆角那一圈露着它）。
+     */
+    refreshBackground: () => {
+      const color = getBackgroundColor?.() || '#fffdf8';
+      for (const map of windows.values()) {
+        for (const entry of map.values()) {
+          if (entry.mode === PLUGIN_WINDOW_MODE.WIDGET) continue;
+          if (entry.win && !entry.win.isDestroyed()) entry.win.setBackgroundColor(color);
+        }
+      }
+    },
     /**
      * 给**所有**打开的插件窗口发一条频道消息（人设名之类的系统通道）。
      *

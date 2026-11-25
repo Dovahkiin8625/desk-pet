@@ -15,6 +15,7 @@ import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GIFT_CLIP_ID } from '../src/shared/gifts.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MODELS_DIR = path.join(ROOT, 'assets', 'models');
@@ -86,9 +87,12 @@ async function main() {
   await mkdir(outDir, { recursive: true });
 
   let total = 0;
+  let made = 0;
   for (let i = 0; i < clips.length; i += 1) {
     const clip = clips[i];
     if (!clip || !clip.id || !clip.file) continue;
+    // 送礼片段不进任何动作表，preview 里也不给它留图。
+    if (clip.id === GIFT_CLIP_ID) continue;
     const source = pickSource(modelDir, clip);
     if (!source) {
       console.warn(`跳过 ${clip.id}：找不到素材`);
@@ -96,6 +100,7 @@ async function main() {
     }
     const size = await makeGif(source, clip, outDir);
     total += size;
+    made += 1;
     process.stdout.write(
       `[${i + 1}/${clips.length}] ${clip.id} ${(size / 1024).toFixed(0)}KB\n`,
     );
@@ -111,7 +116,7 @@ async function main() {
     ].join('\n'),
     'utf8',
   );
-  console.log(`共 ${clips.length} 张，合计 ${(total / 1024 / 1024).toFixed(1)}MB`);
+  console.log(`共 ${made} 张，合计 ${(total / 1024 / 1024).toFixed(1)}MB`);
 }
 
 main().catch((err) => {

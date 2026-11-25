@@ -68,7 +68,7 @@ bindTheme(window.panel, () => applyThemeToFrame(pluginFrameEl));
 initPersonaName();
 
 // 输入框左侧的头像：主进程说当前形象是谁就换成谁。
-// 点它打开「{name} 的小日子」——成长页在那边。
+// 点它打开「{name} 的小窝」——成长页在那边。
 // 成长系统关着时它收起来（没有可看的进度）。
 window.panel?.onAvatar?.(({ url, frame, enabled } = {}) => {
   petAvatarWrapEl.style.display = enabled === false ? 'none' : '';

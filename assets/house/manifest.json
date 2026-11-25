@@ -4,60 +4,62 @@
       "id": "living",
       "label": "客厅",
       "level": 1,
-      "variants": [
+      "looks": [
         {
-          "id": "spring-morning-clear",
-          "label": "春 · 清晨 · 晴",
-          "season": "spring",
-          "phase": "morning",
-          "weather": "clear",
-          "file": "house/living/spring-morning-clear.mp4",
-          "cover": "house/living/spring-morning-clear.jpg"
+          "id": "day",
+          "label": "白天",
+          "period": "day",
+          "clips": [
+            {
+              "id": "day--tea",
+              "action": "tea",
+              "actionLabel": "端茶",
+              "file": "house/living/day--tea.mp4",
+              "cover": "house/living/day--tea.jpg"
+            },
+            {
+              "id": "day--plush",
+              "action": "plush",
+              "actionLabel": "抱猫",
+              "file": "house/living/day--plush.mp4",
+              "cover": "house/living/day--plush.jpg"
+            },
+            {
+              "id": "day--tidy",
+              "action": "tidy",
+              "actionLabel": "收拾茶几",
+              "file": "house/living/day--tidy.mp4",
+              "cover": "house/living/day--tidy.jpg"
+            }
+          ]
         },
         {
-          "id": "summer-noon-clear",
-          "label": "夏 · 正午 · 晴",
-          "season": "summer",
-          "phase": "noon",
-          "weather": "clear",
-          "file": "house/living/summer-noon-clear.mp4",
-          "cover": "house/living/summer-noon-clear.jpg"
-        },
-        {
-          "id": "autumn-dusk-rain",
-          "label": "秋 · 黄昏 · 雨",
-          "season": "autumn",
-          "phase": "dusk",
-          "weather": "rain",
-          "file": "house/living/autumn-dusk-rain.mp4",
-          "cover": "house/living/autumn-dusk-rain.jpg"
-        },
-        {
-          "id": "winter-night-snow",
-          "label": "冬 · 夜 · 雪",
-          "season": "winter",
-          "phase": "night",
-          "weather": "snow",
-          "file": "house/living/winter-night-snow.mp4",
-          "cover": "house/living/winter-night-snow.jpg"
-        },
-        {
-          "id": "cloudy-afternoon-overcast",
-          "label": "阴 · 午后 · 多云",
-          "season": "spring",
-          "phase": "afternoon",
-          "weather": "overcast",
-          "file": "house/living/cloudy-afternoon-overcast.mp4",
-          "cover": "house/living/cloudy-afternoon-overcast.jpg"
-        },
-        {
-          "id": "summer-night-clear",
-          "label": "夏 · 夜 · 晴",
-          "season": "summer",
-          "phase": "night",
-          "weather": "clear",
-          "file": "house/living/summer-night-clear.mp4",
-          "cover": "house/living/summer-night-clear.jpg"
+          "id": "night",
+          "label": "夜晚",
+          "period": "night",
+          "clips": [
+            {
+              "id": "night--tea",
+              "action": "tea",
+              "actionLabel": "端茶",
+              "file": "house/living/night--tea.mp4",
+              "cover": "house/living/night--tea.jpg"
+            },
+            {
+              "id": "night--plush",
+              "action": "plush",
+              "actionLabel": "抱猫",
+              "file": "house/living/night--plush.mp4",
+              "cover": "house/living/night--plush.jpg"
+            },
+            {
+              "id": "night--blanket",
+              "action": "blanket",
+              "actionLabel": "裹毯子",
+              "file": "house/living/night--blanket.mp4",
+              "cover": "house/living/night--blanket.jpg"
+            }
+          ]
         }
       ]
     },
@@ -65,182 +67,62 @@
       "id": "bedroom",
       "label": "卧室",
       "level": 5,
-      "variants": [
+      "looks": [
         {
-          "id": "spring-morning-clear",
-          "label": "春 · 清晨 · 晴",
-          "season": "spring",
-          "phase": "morning",
-          "weather": "clear",
-          "file": "house/bedroom/spring-morning-clear.mp4",
-          "cover": "house/bedroom/spring-morning-clear.jpg"
+          "id": "day",
+          "label": "白天",
+          "period": "day",
+          "clips": [
+            {
+              "id": "day--nuzzle",
+              "action": "nuzzle",
+              "actionLabel": "蹭猫",
+              "file": "house/bedroom/day--nuzzle.mp4",
+              "cover": "house/bedroom/day--nuzzle.jpg"
+            },
+            {
+              "id": "day--lie",
+              "action": "lie",
+              "actionLabel": "躺下小睡",
+              "file": "house/bedroom/day--lie.mp4",
+              "cover": "house/bedroom/day--lie.jpg"
+            },
+            {
+              "id": "day--fold",
+              "action": "fold",
+              "actionLabel": "叠被子",
+              "file": "house/bedroom/day--fold.mp4",
+              "cover": "house/bedroom/day--fold.jpg"
+            }
+          ]
         },
         {
-          "id": "summer-noon-clear",
-          "label": "夏 · 正午 · 晴",
-          "season": "summer",
-          "phase": "noon",
-          "weather": "clear",
-          "file": "house/bedroom/summer-noon-clear.mp4",
-          "cover": "house/bedroom/summer-noon-clear.jpg"
-        },
-        {
-          "id": "autumn-dusk-rain",
-          "label": "秋 · 黄昏 · 雨",
-          "season": "autumn",
-          "phase": "dusk",
-          "weather": "rain",
-          "file": "house/bedroom/autumn-dusk-rain.mp4",
-          "cover": "house/bedroom/autumn-dusk-rain.jpg"
-        },
-        {
-          "id": "winter-night-snow",
-          "label": "冬 · 夜 · 雪",
-          "season": "winter",
-          "phase": "night",
-          "weather": "snow",
-          "file": "house/bedroom/winter-night-snow.mp4",
-          "cover": "house/bedroom/winter-night-snow.jpg"
-        },
-        {
-          "id": "cloudy-afternoon-overcast",
-          "label": "阴 · 午后 · 多云",
-          "season": "spring",
-          "phase": "afternoon",
-          "weather": "overcast",
-          "file": "house/bedroom/cloudy-afternoon-overcast.mp4",
-          "cover": "house/bedroom/cloudy-afternoon-overcast.jpg"
-        },
-        {
-          "id": "summer-night-clear",
-          "label": "夏 · 夜 · 晴",
-          "season": "summer",
-          "phase": "night",
-          "weather": "clear",
-          "file": "house/bedroom/summer-night-clear.mp4",
-          "cover": "house/bedroom/summer-night-clear.jpg"
-        }
-      ]
-    },
-    {
-      "id": "study",
-      "label": "书房",
-      "level": 9,
-      "variants": [
-        {
-          "id": "spring-morning-clear",
-          "label": "春 · 清晨 · 晴",
-          "season": "spring",
-          "phase": "morning",
-          "weather": "clear",
-          "file": "house/study/spring-morning-clear.mp4",
-          "cover": "house/study/spring-morning-clear.jpg"
-        },
-        {
-          "id": "summer-noon-clear",
-          "label": "夏 · 正午 · 晴",
-          "season": "summer",
-          "phase": "noon",
-          "weather": "clear",
-          "file": "house/study/summer-noon-clear.mp4",
-          "cover": "house/study/summer-noon-clear.jpg"
-        },
-        {
-          "id": "autumn-dusk-rain",
-          "label": "秋 · 黄昏 · 雨",
-          "season": "autumn",
-          "phase": "dusk",
-          "weather": "rain",
-          "file": "house/study/autumn-dusk-rain.mp4",
-          "cover": "house/study/autumn-dusk-rain.jpg"
-        },
-        {
-          "id": "winter-night-snow",
-          "label": "冬 · 夜 · 雪",
-          "season": "winter",
-          "phase": "night",
-          "weather": "snow",
-          "file": "house/study/winter-night-snow.mp4",
-          "cover": "house/study/winter-night-snow.jpg"
-        },
-        {
-          "id": "cloudy-afternoon-overcast",
-          "label": "阴 · 午后 · 多云",
-          "season": "spring",
-          "phase": "afternoon",
-          "weather": "overcast",
-          "file": "house/study/cloudy-afternoon-overcast.mp4",
-          "cover": "house/study/cloudy-afternoon-overcast.jpg"
-        },
-        {
-          "id": "summer-night-clear",
-          "label": "夏 · 夜 · 晴",
-          "season": "summer",
-          "phase": "night",
-          "weather": "clear",
-          "file": "house/study/summer-night-clear.mp4",
-          "cover": "house/study/summer-night-clear.jpg"
-        }
-      ]
-    },
-    {
-      "id": "kitchen",
-      "label": "厨房",
-      "level": 14,
-      "variants": [
-        {
-          "id": "spring-morning-clear",
-          "label": "春 · 清晨 · 晴",
-          "season": "spring",
-          "phase": "morning",
-          "weather": "clear",
-          "file": "house/kitchen/spring-morning-clear.mp4",
-          "cover": "house/kitchen/spring-morning-clear.jpg"
-        },
-        {
-          "id": "summer-noon-clear",
-          "label": "夏 · 正午 · 晴",
-          "season": "summer",
-          "phase": "noon",
-          "weather": "clear",
-          "file": "house/kitchen/summer-noon-clear.mp4",
-          "cover": "house/kitchen/summer-noon-clear.jpg"
-        },
-        {
-          "id": "autumn-dusk-rain",
-          "label": "秋 · 黄昏 · 雨",
-          "season": "autumn",
-          "phase": "dusk",
-          "weather": "rain",
-          "file": "house/kitchen/autumn-dusk-rain.mp4",
-          "cover": "house/kitchen/autumn-dusk-rain.jpg"
-        },
-        {
-          "id": "winter-night-snow",
-          "label": "冬 · 夜 · 雪",
-          "season": "winter",
-          "phase": "night",
-          "weather": "snow",
-          "file": "house/kitchen/winter-night-snow.mp4",
-          "cover": "house/kitchen/winter-night-snow.jpg"
-        },
-        {
-          "id": "cloudy-afternoon-overcast",
-          "label": "阴 · 午后 · 多云",
-          "season": "spring",
-          "phase": "afternoon",
-          "weather": "overcast",
-          "file": "house/kitchen/cloudy-afternoon-overcast.mp4",
-          "cover": "house/kitchen/cloudy-afternoon-overcast.jpg"
-        },
-        {
-          "id": "summer-night-clear",
-          "label": "夏 · 夜 · 晴",
-          "season": "summer",
-          "phase": "night",
-          "weather": "clear",
-          "file": "house/kitchen/summer-night-clear.mp4",
-          "cover": "house/kitchen/summer-night-clear.jpg"
+          "id": "night",
+          "label": "夜晚",
+          "period": "night",
+          "clips": [
+            {
+              "id": "night--lie",
+              "action": "lie",
+              "actionLabel": "躺下",
+              "file": "house/bedroom/night--lie.mp4",
+              "cover": "house/bedroom/night--lie.jpg"
+            },
+            {
+              "id": "night--sleep",
+              "action": "sleep",
+              "actionLabel": "钻进被窝",
+              "file": "house/bedroom/night--sleep.mp4",
+              "cover": "house/bedroom/night--sleep.jpg"
+            },
+            {
+              "id": "night--gaze",
+              "action": "gaze",
+              "actionLabel": "抱着猫发呆",
+              "file": "house/bedroom/night--gaze.mp4",
+              "cover": "house/bedroom/night--gaze.jpg"
+            }
+          ]
         }
       ]
     },
@@ -248,60 +130,188 @@
       "id": "garden",
       "label": "花园",
       "level": 20,
-      "variants": [
+      "looks": [
         {
-          "id": "spring-morning-clear",
-          "label": "春 · 清晨 · 晴",
-          "season": "spring",
-          "phase": "morning",
-          "weather": "clear",
-          "file": "house/garden/spring-morning-clear.mp4",
-          "cover": "house/garden/spring-morning-clear.jpg"
+          "id": "day",
+          "label": "白天",
+          "period": "day",
+          "clips": [
+            {
+              "id": "day--water",
+              "action": "water",
+              "actionLabel": "浇花",
+              "file": "house/garden/day--water.mp4",
+              "cover": "house/garden/day--water.jpg"
+            },
+            {
+              "id": "day--trim",
+              "action": "trim",
+              "actionLabel": "修枝",
+              "file": "house/garden/day--trim.mp4",
+              "cover": "house/garden/day--trim.jpg"
+            },
+            {
+              "id": "day--rake",
+              "action": "rake",
+              "actionLabel": "扫落叶",
+              "file": "house/garden/day--rake.mp4",
+              "cover": "house/garden/day--rake.jpg"
+            }
+          ]
         },
         {
-          "id": "summer-noon-clear",
-          "label": "夏 · 正午 · 晴",
-          "season": "summer",
-          "phase": "noon",
-          "weather": "clear",
-          "file": "house/garden/summer-noon-clear.mp4",
-          "cover": "house/garden/summer-noon-clear.jpg"
+          "id": "night",
+          "label": "夜晚",
+          "period": "night",
+          "clips": [
+            {
+              "id": "night--trim",
+              "action": "trim",
+              "actionLabel": "夜里修枝",
+              "file": "house/garden/night--trim.mp4",
+              "cover": "house/garden/night--trim.jpg"
+            },
+            {
+              "id": "night--lantern",
+              "action": "lantern",
+              "actionLabel": "提灯看花",
+              "file": "house/garden/night--lantern.mp4",
+              "cover": "house/garden/night--lantern.jpg"
+            },
+            {
+              "id": "night--stars",
+              "action": "stars",
+              "actionLabel": "看星星",
+              "file": "house/garden/night--stars.mp4",
+              "cover": "house/garden/night--stars.jpg"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "study",
+      "label": "书房",
+      "level": 9,
+      "looks": [
+        {
+          "id": "day",
+          "label": "白天",
+          "period": "day",
+          "clips": [
+            {
+              "id": "day--read",
+              "action": "read",
+              "actionLabel": "看书",
+              "file": "house/study/day--read.mp4",
+              "cover": "house/study/day--read.jpg"
+            },
+            {
+              "id": "day--write",
+              "action": "write",
+              "actionLabel": "写字",
+              "file": "house/study/day--write.mp4",
+              "cover": "house/study/day--write.jpg"
+            },
+            {
+              "id": "day--shelf",
+              "action": "shelf",
+              "actionLabel": "取书",
+              "file": "house/study/day--shelf.mp4",
+              "cover": "house/study/day--shelf.jpg"
+            }
+          ]
         },
         {
-          "id": "autumn-dusk-rain",
-          "label": "秋 · 黄昏 · 雨",
-          "season": "autumn",
-          "phase": "dusk",
-          "weather": "rain",
-          "file": "house/garden/autumn-dusk-rain.mp4",
-          "cover": "house/garden/autumn-dusk-rain.jpg"
+          "id": "night",
+          "label": "夜晚",
+          "period": "night",
+          "clips": [
+            {
+              "id": "night--lampread",
+              "action": "lampread",
+              "actionLabel": "台灯下看书",
+              "file": "house/study/night--lampread.mp4",
+              "cover": "house/study/night--lampread.jpg"
+            },
+            {
+              "id": "night--yawn",
+              "action": "yawn",
+              "actionLabel": "揉眼睛打哈欠",
+              "file": "house/study/night--yawn.mp4",
+              "cover": "house/study/night--yawn.jpg"
+            },
+            {
+              "id": "night--pack",
+              "action": "pack",
+              "actionLabel": "合上书",
+              "file": "house/study/night--pack.mp4",
+              "cover": "house/study/night--pack.jpg"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kitchen",
+      "label": "厨房",
+      "level": 14,
+      "looks": [
+        {
+          "id": "day",
+          "label": "白天",
+          "period": "day",
+          "clips": [
+            {
+              "id": "day--whisk",
+              "action": "whisk",
+              "actionLabel": "搅拌",
+              "file": "house/kitchen/day--whisk.mp4",
+              "cover": "house/kitchen/day--whisk.jpg"
+            },
+            {
+              "id": "day--pour",
+              "action": "pour",
+              "actionLabel": "冲茶",
+              "file": "house/kitchen/day--pour.mp4",
+              "cover": "house/kitchen/day--pour.jpg"
+            },
+            {
+              "id": "day--taste",
+              "action": "taste",
+              "actionLabel": "尝一口",
+              "file": "house/kitchen/day--taste.mp4",
+              "cover": "house/kitchen/day--taste.jpg"
+            }
+          ]
         },
         {
-          "id": "winter-night-snow",
-          "label": "冬 · 夜 · 雪",
-          "season": "winter",
-          "phase": "night",
-          "weather": "snow",
-          "file": "house/garden/winter-night-snow.mp4",
-          "cover": "house/garden/winter-night-snow.jpg"
-        },
-        {
-          "id": "cloudy-afternoon-overcast",
-          "label": "阴 · 午后 · 多云",
-          "season": "spring",
-          "phase": "afternoon",
-          "weather": "overcast",
-          "file": "house/garden/cloudy-afternoon-overcast.mp4",
-          "cover": "house/garden/cloudy-afternoon-overcast.jpg"
-        },
-        {
-          "id": "summer-night-clear",
-          "label": "夏 · 夜 · 晴",
-          "season": "summer",
-          "phase": "night",
-          "weather": "clear",
-          "file": "house/garden/summer-night-clear.mp4",
-          "cover": "house/garden/summer-night-clear.jpg"
+          "id": "night",
+          "label": "夜晚",
+          "period": "night",
+          "clips": [
+            {
+              "id": "night--cook",
+              "action": "cook",
+              "actionLabel": "煮夜宵",
+              "file": "house/kitchen/night--cook.mp4",
+              "cover": "house/kitchen/night--cook.jpg"
+            },
+            {
+              "id": "night--milk",
+              "action": "milk",
+              "actionLabel": "热牛奶",
+              "file": "house/kitchen/night--milk.mp4",
+              "cover": "house/kitchen/night--milk.jpg"
+            },
+            {
+              "id": "night--dish",
+              "action": "dish",
+              "actionLabel": "洗碗",
+              "file": "house/kitchen/night--dish.mp4",
+              "cover": "house/kitchen/night--dish.jpg"
+            }
+          ]
         }
       ]
     }

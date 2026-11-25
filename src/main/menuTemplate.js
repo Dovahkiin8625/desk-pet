@@ -1,7 +1,7 @@
 /**
  * 角色右键菜单 / 托盘菜单的模板。返回普通数组，便于单测。
  *
- * 两套菜单现在**是同一份**：「{人设名} 的小日子 · 动作」一组，
+ * 两套菜单现在**是同一份**：「{人设名} 的小窝 · 动作」一组，
  * 「显示/隐藏 · 鼠标穿透」一组，再「设置 · 退出」。
  * （Miya 停靠在屏幕边缘外时，还会多出「取回 Miya」一项；
  * 调试模式开着时还会多出「调试控制台」一项。）
@@ -100,7 +100,7 @@ export function menuTemplate(actions) {
   const items = [];
   // 成长系统关着时没有进度可看，这一项也就没有意义。
   if (actions.isGrowthEnabled?.()) {
-    items.push({ label: `${petName} 的小日子`, click: () => actions.openGrowth?.() });
+    items.push({ label: `${petName} 的小窝`, click: () => actions.openGrowth?.() });
   }
   items.push(buildMotionItem(actions));
   items.push({ type: 'separator' });

@@ -1,14 +1,15 @@
 // 生成「家」页签的场景视频。
 //
-//   每个房间：1 张 moss 全景底图（同一机位，所有变体共用）
-//   每个变体：qwen 改图（换季节/时段/天气 + 放 Miya 到前景）→ H3 图生视频
+//   每个房间：1 张 moss 全景底图（同一机位，白天与夜晚共用）
+//   每个时段：qwen 改图（改光 + 放 Miya 到前景）→ H3 图生视频
 //
-//   变体之间只改光、天气、季节，**机位不变**：底图共用，qwen 提示词写死
+//   白天与夜晚之间只改光，**机位不变**：底图共用，qwen 提示词写死
 //   "camera position, framing, angle and lens exactly as in the first image"，
 //   i2v 提示词写死"the camera is completely locked off"。
 //
 //   node scripts/gen-house-video.mjs                    # 全部
 //   node scripts/gen-house-video.mjs --room living      # 只做客厅
+//   node scripts/gen-house-video.mjs --actions water,rake   # 只做这几个动作
 //   node scripts/gen-house-video.mjs --force            # 重跑已有的
 //
 // 产物只有两类进仓库：压过的 mp4 与它的封面 jpg。
@@ -34,14 +35,6 @@ const ASPECT = '3:2 (Photo)';
  * 绰绰有余，而 1MP 一条要跑 16 分钟——30 条就是八小时。
  */
 const MEGAPIXELS = '0.5';
-
-/** 天气在视频里的运动。 */
-const WEATHER_MOTION = {
-  clear: 'the light shifts very gently, dust motes drift slowly through it',
-  rain: 'rain runs down the window and falls past it, the wet light flickers slightly',
-  snow: 'snow falls steadily past the window, the cold light pulses very slightly',
-  overcast: 'the flat grey daylight breathes slowly, a thin drizzle drifts past the window',
-};
 
 function argValue(name, fallback = '') {
   const i = process.argv.indexOf(name);
@@ -83,24 +76,26 @@ function extractPoster(src, dest) {
   if (res.status !== 0) throw new Error(`ffmpeg 截封面失败：${res.stderr?.slice(-300)}`);
 }
 
-function editPrompt(room, variant) {
+function editPrompt(room, look, action) {
   return [
     'Put the girl from the second image into the room of the first image.',
-    room.place,
-    variant.light,
+    action.place,
+    look.light,
+    room.lightNote || '',
     'Keep the camera position, framing, angle and lens exactly as in the first image, and keep the',
-    'furniture and the layout of the room unchanged — change only the light, the weather and the season.',
+    'furniture and the layout of the room unchanged — change only the light.',
     'Keep her exact appearance: long white hair, amber eyes, cream knit off-shoulder sweater,',
-    'white shorts, white socks, a small white cat plush tucked under her arm.',
+    'white shorts, white socks.',
   ].join(' ');
 }
 
-function videoPrompt(room, variant) {
+function videoPrompt(room, look, action) {
+  const motion = look.motion || 'the light shifts very gently';
   return [
     'Single continuous shot. The camera is completely locked off: fixed position, fixed angle,',
     'fixed focal length, no pan, no tilt, no zoom, no camera movement at all for the entire shot.',
-    room.act,
-    WEATHER_MOTION[variant.weather] + '.',
+    action.act,
+    motion + '.',
     'The framing and the room never change.',
     'Natural motion, film grain, no cuts.',
   ].join(' ');
@@ -110,8 +105,15 @@ async function main() {
   const host = '127.0.0.1';
   const port = 8188;
   const force = process.argv.includes('--force');
+  /** 只重做片子、不动底图：底图一换，同一间房的机位就和别的片子对不上了。 */
+  const forceClips = process.argv.includes('--force-clips');
+  const baseOnly = process.argv.includes('--base-only');
   const onlyRoom = argValue('--room');
-  const onlyVariants = argValue('--variants')
+  const onlyLooks = argValue('--looks')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const onlyActions = argValue('--actions')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
@@ -120,8 +122,13 @@ async function main() {
   const charName = await uploadImage(CHAR_SRC, host, port);
   const manifestPath = join(OUT, 'manifest.json');
 
-  /** 把已经生成出来的房间并进清单：每间房做完就写一次。 */
-  async function writeManifest(room) {
+  /**
+   * 把已经生成出来的房间并进清单：每间房做完就写一次。
+   *
+   * 时段按 id 合并、动作片按 id 合并：只跑了一部分时，别把先前跑出来的抹掉；
+   * 计划里已经不要的动作片直接丢掉，免得清单指向不存在的文件。
+   */
+  async function writeManifest(room, looks) {
     let manifest = { rooms: [] };
     try {
       manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
@@ -129,11 +136,17 @@ async function main() {
       /* 没有就新建 */
     }
     const byId = new Map(manifest.rooms.map((r) => [r.id, r]));
-    // 变体按 id 合并：只跑了一部分变体时，别把先前跑出来的抹掉。
     const old = byId.get(room.id);
-    const merged = new Map((old?.variants || []).map((v) => [v.id, v]));
-    for (const v of room.variants) merged.set(v.id, v);
-    byId.set(room.id, { ...old, ...room, variants: [...merged.values()] });
+    const allowedLooks = new Set(room.looks.map((l) => l.id));
+    const merged = new Map((old?.looks || []).filter((l) => allowedLooks.has(l.id)).map((c) => [c.id, c]));
+    for (const look of looks) {
+      const prev = merged.get(look.id);
+      const allowed = new Set(look.clips.map((c) => c.action));
+      const clips = new Map((prev?.clips || []).filter((k) => allowed.has(k.action)).map((k) => [k.id, k]));
+      for (const clip of look.clips) clips.set(clip.id, clip);
+      merged.set(look.id, { ...prev, ...look, clips: [...clips.values()] });
+    }
+    byId.set(room.id, { id: room.id, label: room.label, level: room.level, looks: [...merged.values()] });
     manifest.rooms = [...byId.values()];
     await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     console.log('清单：', manifestPath);
@@ -153,7 +166,7 @@ async function main() {
         'image_moss_image_t2i',
         {
           '18.value': room.scene,
-          '18.seed': 7700 + room.id.length * 7,
+          '18.seed': room.seed ?? 7700 + room.id.length * 7,
           '19.aspect_ratio': ASPECT,
           '19.megapixels': 1,
         },
@@ -165,72 +178,99 @@ async function main() {
       console.log(`底图 ${room.id} 已存在`);
     }
 
-    const variants = [];
-    for (const variant of plan.variants) {
-      if (onlyVariants.length && !onlyVariants.includes(variant.id)) continue;
-      const stillPath = join(work, `${variant.id}.png`);
-      const rawVideo = join(work, `${variant.id}.raw.mp4`);
-      const videoPath = join(dir, `${variant.id}.mp4`);
-      const posterPath = join(dir, `${variant.id}.jpg`);
+    if (baseOnly) {
+      console.log(`只做底图：${room.id} 完成`);
+      continue;
+    }
 
-      if (force || !(await exists(stillPath))) {
-        console.log(`  首帧 ${room.id}/${variant.id}…`);
-        const baseName = await uploadImage(basePath, host, port);
-        const png = await runTemplate(
-          'image_qwen_image_2_1_image_edit',
-          {
-            '470.image': baseName,
-            '475.image': charName,
-            '459.prompt': editPrompt(room, variant),
-            '459.negative_prompt':
-              'blurry, deformed hands, extra limbs, extra fingers, text, watermark, green screen, flat lighting, tiny figure, distant, different camera angle, changed room',
-            '459.switch_1': 'false',
-            '459.steps': '25',
-          },
-          { host, port, timeout: 2400 },
-        );
-        await writeFile(stillPath, png);
-        console.log('    →', stillPath);
-      }
+    const looks = [];
+    for (const look of room.looks) {
+      if (onlyLooks.length && !onlyLooks.includes(look.id)) continue;
+      const clips = [];
+      for (const action of look.actions) {
+        if (onlyActions.length && !onlyActions.includes(action.id)) continue;
+        const name = `${look.id}--${action.id}`;
+        const stillPath = join(work, `${name}.png`);
+        const rawVideo = join(work, `${name}.raw.mp4`);
+        const videoPath = join(dir, `${name}.mp4`);
+        const posterPath = join(dir, `${name}.jpg`);
 
-      if (force || !(await exists(videoPath))) {
-        console.log(`  视频 ${room.id}/${variant.id}…`);
-        if (force || !(await exists(rawVideo))) {
-          const frame = await uploadImage(stillPath, host, port);
-          const env = await runTemplateEnvelope(
-            'video_minimax_h3_i2v',
-            {
-              '114.image': frame,
-              '105.prompt': videoPrompt(room, variant),
-              '115.aspect_ratio': ASPECT,
-              '115.megapixels': MEGAPIXELS,
-            },
-            { host, port, timeout: 3600 },
-          );
-          const outputs = env?.data?.outputs || [];
-          if (!outputs.length) throw new Error(`没有产物：${room.id}/${variant.id}`);
-          const first = outputs[0];
-          const url = typeof first === 'string' ? first : first.url;
-          const buf = await fetchBinary(url);
-          await writeFile(rawVideo, buf);
+        // 片子已经在就不用重做——改名过来的老片子靠这条跳过。
+        if (!force && !forceClips && (await exists(videoPath))) {
+          clips.push({
+            id: name,
+            action: action.id,
+            actionLabel: action.label,
+            file: `house/${room.id}/${name}.mp4`,
+            cover: `house/${room.id}/${name}.jpg`,
+          });
+          continue;
         }
-        compressVideo(rawVideo, videoPath);
-        extractPoster(rawVideo, posterPath);
-        console.log('    →', videoPath);
-      }
 
-      variants.push({
-        id: variant.id,
-        label: variant.label,
-        season: variant.season,
-        phase: variant.phase,
-        weather: variant.weather,
-        file: `house/${room.id}/${variant.id}.mp4`,
-        cover: `house/${room.id}/${variant.id}.jpg`,
+        if (force || forceClips || !(await exists(stillPath))) {
+          console.log(`  首帧 ${room.id}/${name}…`);
+          const baseName = await uploadImage(basePath, host, port);
+          const png = await runTemplate(
+            'image_qwen_image_2_1_image_edit',
+            {
+              '470.image': baseName,
+              '475.image': charName,
+              '459.prompt': editPrompt(room, look, action),
+              '459.negative_prompt':
+                'blurry, deformed hands, extra limbs, extra fingers, text, watermark, green screen, flat lighting, tiny figure, distant, different camera angle, changed room, water on the ground, water spilling on the floor',
+              '459.switch_1': 'false',
+              '459.steps': '25',
+            },
+            { host, port, timeout: 2400 },
+          );
+          await writeFile(stillPath, png);
+          console.log('    →', stillPath);
+        }
+
+        if (force || forceClips || !(await exists(videoPath))) {
+          console.log(`  视频 ${room.id}/${name}…`);
+          if (force || forceClips || !(await exists(rawVideo))) {
+            const frame = await uploadImage(stillPath, host, port);
+            const env = await runTemplateEnvelope(
+              'video_minimax_h3_i2v',
+              {
+                '114.image': frame,
+                '105.prompt': videoPrompt(room, look, action),
+                '115.aspect_ratio': ASPECT,
+                '115.megapixels': MEGAPIXELS,
+              },
+              { host, port, timeout: 3600 },
+            );
+            const outputs = env?.data?.outputs || [];
+            if (!outputs.length) throw new Error(`没有产物：${room.id}/${name}`);
+            const first = outputs[0];
+            const url = typeof first === 'string' ? first : first.url;
+            const buf = await fetchBinary(url);
+            await writeFile(rawVideo, buf);
+          }
+          compressVideo(rawVideo, videoPath);
+          extractPoster(rawVideo, posterPath);
+          console.log('    →', videoPath);
+        }
+
+        clips.push({
+          id: name,
+          action: action.id,
+          actionLabel: action.label,
+          file: `house/${room.id}/${name}.mp4`,
+          cover: `house/${room.id}/${name}.jpg`,
+        });
+      }
+      if (!clips.length) continue;
+      looks.push({
+        id: look.id,
+        label: look.label,
+        period: look.id,
+        clips,
       });
     }
 
-    await writeManifest({ id: room.id, label: room.label, level: room.level, variants });
+    await writeManifest(room, looks);
   }
 }
 

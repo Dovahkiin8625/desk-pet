@@ -355,6 +355,6 @@ contextBridge.exposeInMainWorld('panel', {
   close: () => ipcRenderer.send('panel:close'),
   // 当前形象的头像：输入框左侧那一颗圆形小图。
   onAvatar: (cb) => subscribe(avatarSubscribers, cb),
-  // 打开「{人设名} 的小日子」窗口（成长页）。
+  // 打开「{人设名} 的小窝」窗口（成长页）。
   openGrowth: () => ipcRenderer.invoke('pet:openGrowth'),
 });
