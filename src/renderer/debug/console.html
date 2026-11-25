@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>调试控制台</title>
+    <link rel="stylesheet" href="/src/renderer/ui/theme.css" />
+    <link rel="stylesheet" href="./console.css" />
+  </head>
+  <body class="dp-page">
+    <div id="shell" class="shell" hidden>
+      <header id="statusbar" class="statusbar">
+        <span class="status-title">调试控制台</span>
+        <span id="status-debug" class="status-item"></span>
+        <span id="status-llm-key" class="status-item"></span>
+        <span id="status-model" class="status-item"></span>
+      </header>
+
+      <div class="body">
+        <nav id="nav" class="nav">
+          <button class="dp-button nav-item active" data-nav="overview" type="button">
+            <span class="icon" data-icon="monitor"></span><span>总览</span>
+          </button>
+          <button class="dp-button nav-item" data-nav="llm" type="button">
+            <span class="icon" data-icon="chat"></span><span>LLM调用记录</span>
+          </button>
+          <button class="dp-button nav-item" data-nav="agent" type="button">
+            <span class="icon" data-icon="sparkles"></span><span>Agent</span>
+          </button>
+          <button class="dp-button nav-item" data-nav="plugins" type="button">
+            <span class="icon" data-icon="plugin"></span><span>插件</span>
+          </button>
+          <button class="dp-button nav-item" data-nav="prompts" type="button">
+            <span class="icon" data-icon="file"></span><span>提示词</span>
+          </button>
+          <button class="dp-button nav-item" data-nav="events" type="button">
+            <span class="icon" data-icon="activity"></span><span>事件</span>
+          </button>
+          <button class="dp-button nav-item" data-nav="growth" type="button">
+            <span class="icon" data-icon="sparkles"></span><span>成长</span>
+          </button>
+        </nav>
+
+        <main id="main" class="main">
+          <section id="sec-overview" class="section">
+            <h2 class="dp-section-title">总览</h2>
+            <div id="overview" class="overview"></div>
+          </section>
+
+          <section id="sec-llm" class="section" hidden>
+            <h2 class="dp-section-title">LLM调用记录</h2>
+            <div class="split llm-split">
+              <div class="detail llm-list-pane">
+                <div class="toolbar">
+                  <button id="llm-refresh" class="dp-button" type="button">刷新</button>
+                </div>
+                <div id="llm-records" class="out llm-records"></div>
+              </div>
+              <div class="detail llm-detail-pane">
+                <div id="llm-detail" class="out llm-detail"></div>
+              </div>
+            </div>
+          </section>
+
+          <section id="sec-agent" class="section" hidden>
+            <h2 class="dp-section-title">Agent</h2>
+            <div class="agent-compose">
+              <label class="field">
+                <span>安排任务</span>
+                <textarea id="agent-prompt" class="dp-input" rows="4" spellcheck="false" placeholder="输入要执行的任务"></textarea>
+              </label>
+              <div class="toolbar">
+                <button id="agent-run" class="dp-button primary" type="button">执行</button>
+                <span id="agent-run-status" class="muted-text"></span>
+              </div>
+            </div>
+            <h3 class="dp-section-title">执行过程</h3>
+            <div id="agent-process" class="out agent-process"></div>
+          </section>
+
+          <section id="sec-plugins" class="section" hidden>
+            <h2 class="dp-section-title">插件</h2>
+            <div class="plugin-picker-row">
+              <label class="field plugin-picker-field">
+                <span>选择插件</span>
+                <select id="plugin-select" class="dp-input"></select>
+              </label>
+            </div>
+            <div id="plugin-empty" class="not-ready" hidden>当前没有可用插件</div>
+            <div id="plugin-content" class="plugin-content" hidden>
+              <div class="dp-card plugin-info">
+                <div class="ov-title">插件信息</div>
+                <div id="plugin-info" class="plugin-info-grid"></div>
+              </div>
+
+              <div class="dp-card plugin-skill-card">
+                <div class="plugin-card-head">
+                  <div class="ov-title">技能</div>
+                  <div id="skill-tabs" class="toolbar" hidden>
+                    <button id="skill-tab-edit" class="dp-button active" type="button">编辑</button>
+                    <button id="skill-tab-preview" class="dp-button" type="button">预览</button>
+                    <button id="skill-save" class="dp-button primary" type="button">保存</button>
+                    <span id="skill-status" class="muted-text"></span>
+                  </div>
+                </div>
+                <div id="plugin-skill-empty" class="not-ready">该插件没有技能</div>
+                <div id="plugin-skill-body" class="skill-body" hidden>
+                  <div id="skill-meta" class="muted-text skill-meta"></div>
+                  <textarea id="skill-editor" class="dp-input skill-editor" spellcheck="false"></textarea>
+                  <div id="skill-preview" class="skill-preview markdown-body" hidden></div>
+                </div>
+              </div>
+
+              <div class="dp-card plugin-tools-card">
+                <div class="ov-title">工具</div>
+                <div id="plugin-tools-empty" class="not-ready">该插件没有可调试工具</div>
+                <div id="plugin-tools" class="tool-list"></div>
+              </div>
+            </div>
+          </section>
+
+          <section id="sec-prompts" class="section" hidden>
+            <h2 class="dp-section-title">提示词</h2>
+            <div class="plugin-picker-row">
+              <label class="field plugin-picker-field">
+                <span>选择提示词</span>
+                <select id="prompt-select" class="dp-input"></select>
+              </label>
+            </div>
+            <div id="prompt-meta" class="muted-text"></div>
+            <textarea id="prompt-editor" class="dp-input prompt-editor" spellcheck="false"></textarea>
+            <div class="toolbar">
+              <button id="prompt-save" class="dp-button primary" type="button">保存</button>
+              <button id="prompt-reset" class="dp-button" type="button">恢复默认</button>
+              <span id="prompt-status" class="muted-text"></span>
+            </div>
+            <div id="prompt-placeholders" class="prompt-placeholders"></div>
+          </section>
+
+          <section id="sec-events" class="section" hidden>
+            <h2 class="dp-section-title">事件</h2>
+            <div class="toolbar">
+              <input id="event-search" class="dp-input" type="search" placeholder="搜索事件" />
+              <button id="event-export" class="dp-button" type="button">导出</button>
+              <button id="event-clear" class="dp-button danger" type="button">清空</button>
+            </div>
+            <div id="event-types" class="toolbar"></div>
+            <div id="event-list" class="out"></div>
+            <div id="event-detail" class="out"></div>
+          </section>
+
+          <section id="sec-growth" class="section" hidden>
+            <h2 class="dp-section-title">成长</h2>
+            <div id="growth" class="growth"></div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <script type="module" src="/src/renderer/debug/console.js"></script>
+  </body>
+</html>
