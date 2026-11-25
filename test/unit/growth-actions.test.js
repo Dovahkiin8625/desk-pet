@@ -57,19 +57,19 @@ test('动作解锁：宿主没提供判断时全部动作都可用', () => {
   );
 });
 
-test('菜单：成长系统开着时有「Miya 的信息」项，关掉时没有', () => {
+test('菜单：成长系统开着时有「Miya 的小日子」项，关掉时没有', () => {
   const on = menuTemplate(baseActions({ isGrowthEnabled: () => true, openGrowth() {} }));
-  assert.ok(on.some((i) => i.label === 'Miya 的信息'), '开着时应有「Miya 的信息」');
+  assert.ok(on.some((i) => i.label === 'Miya 的小日子'), '开着时应有「Miya 的小日子」');
 
   const off = menuTemplate(baseActions({ isGrowthEnabled: () => false, openGrowth() {} }));
-  assert.ok(!off.some((i) => i.label === 'Miya 的信息'), '关掉时不应有该项');
+  assert.ok(!off.some((i) => i.label === 'Miya 的小日子'), '关掉时不应有该项');
 });
 
-test('菜单：「Miya 的信息」在人设名改了之后跟着改', () => {
+test('菜单：「Miya 的小日子」在人设名改了之后跟着改', () => {
   const items = menuTemplate(
     baseActions({ isGrowthEnabled: () => true, personaName: () => '小樱', openGrowth() {} }),
   );
-  assert.ok(items.some((i) => i.label === '小樱 的信息'));
+  assert.ok(items.some((i) => i.label === '小樱 的小日子'));
 });
 
 test('动作解锁：内置 Miya 的片段清单与 avatar.json 一致', async () => {

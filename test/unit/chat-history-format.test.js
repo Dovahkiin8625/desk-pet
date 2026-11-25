@@ -211,5 +211,5 @@ test('页面上的固定说法', () => {
   assert.equal(BRIEF_LABEL, '交底');
   assert.equal(TOOL_ERROR_LABEL, '这个工具这次没调成');
   assert.equal(ORPHAN_LABEL, '没有对应的那句话');
-  assert.equal(PET_LABEL, '桌宠自己起的头');
+  assert.equal(PET_LABEL, '{name}自己起的头');
 });

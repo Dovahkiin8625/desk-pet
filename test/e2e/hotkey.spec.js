@@ -80,7 +80,7 @@ test.describe('输入框快捷键', () => {
         { timeout: 15000 },
       );
 
-      // 「呼出/隐藏桌宠」那个还在，两个快捷键各占一行。
+      // 「呼出/隐藏 Miya」那个还在，两个快捷键各占一行。
       await expect(settings.locator('#hotkeyValue')).toHaveValue('Control+Shift+D');
       await expect(settings.locator('#panelHotkeyValue')).toHaveValue('Control+Shift+F');
 

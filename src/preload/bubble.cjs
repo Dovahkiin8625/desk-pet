@@ -24,11 +24,11 @@ contextBridge.exposeInMainWorld('bubble', {
   onShow: (cb) => {
     ipcRenderer.on('pet:bubbleShow', (_e, message) => cb(message));
   },
-  // 主进程要把气泡收起来（自动消失、桌宠被藏起来了）。
+  // 主进程要把气泡收起来（自动消失、Miya 被藏起来了）。
   onHide: (cb) => {
     ipcRenderer.on('pet:bubbleHide', () => cb());
   },
-  // 气泡摆在了桌宠的哪一侧：页面据此决定小尾巴朝哪边指。
+  // 气泡摆在了 Miya 的哪一侧：页面据此决定小尾巴朝哪边指。
   onPlacement: (cb) => {
     ipcRenderer.on('pet:bubblePlacement', (_e, placement) => cb(placement));
   },

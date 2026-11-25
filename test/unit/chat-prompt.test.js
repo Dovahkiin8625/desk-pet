@@ -94,7 +94,7 @@ test('buildChatMessages：ambient 触发用自发反应的话术', () => {
   assert.match(messages.at(-1).content, /自发反应/);
 });
 
-test('桌宠自己起头：用的是自己的系统提示词，不提工具', () => {
+test('Miya 自己起头：用的是自己的系统提示词，不提工具', () => {
   const system = buildPetSystemPrompt({
     trigger: 'ambient',
     now: AFTERNOON,
@@ -106,14 +106,14 @@ test('桌宠自己起头：用的是自己的系统提示词，不提工具', ()
   assert.doesNotMatch(system, /工具/);
 });
 
-test('桌宠自己起头：提示词比普通对话短', () => {
+test('Miya 自己起头：提示词比普通对话短', () => {
   const snapshot = ['在专注，还剩 12:00'];
   const chat = buildSystemPrompt({ now: AFTERNOON, snapshot });
   const pet = buildPetSystemPrompt({ trigger: 'proactive', now: AFTERNOON, snapshot });
   assert.ok(pet.length < chat.length, `搭话提示词 ${pet.length} 应短于普通对话 ${chat.length}`);
 });
 
-test('桌宠自己起头：历史只留最近几条', () => {
+test('Miya 自己起头：历史只留最近几条', () => {
   const history = Array.from({ length: 10 }, (_, i) => ({
     id: String(i),
     role: 'user',

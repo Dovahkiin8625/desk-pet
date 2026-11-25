@@ -1,4 +1,7 @@
 // 调试控制台的端到端验证。
+//
+// 它现在是**宿主的一个模块**（不是插件）：
+// 不在面板的搜索框里，调试模式开着时从右键菜单进。
 import { test, expect, _electron as electron } from '@playwright/test';
 import { rm, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -65,36 +68,19 @@ async function findWindow(app, part, timeoutMs = 15000) {
   return null;
 }
 
-async function openPanel(app, pet) {
-  await pet.evaluate(() => window.pet.openPanel());
-  const panel = await findWindow(app, '/renderer/panel/index.html');
-  expect(panel, '面板窗口没有出现').toBeTruthy();
-  await panel.waitForLoadState('domcontentloaded');
-  return panel;
-}
-
-async function openDebugConsole(panel) {
-  await panel.fill('#query', '调试');
-  await panel.waitForFunction(() => window.__panel?.resultIds?.includes('debug-console'), null, {
-    timeout: 10000,
-  });
-  await panel.click('#results li:has-text("调试控制台")');
-  await panel.waitForFunction(() => window.__panel?.pluginId === 'debug-console', null, {
-    timeout: 10000,
-  });
-  return panel.frameLocator('#plugin-frame');
-}
-
+/**
+ * 打开调试台。
+ *
+ * 右键菜单是原生的，自动化点不着——这里走同一条主进程通道
+ * （右键菜单那一项点的也是它）。
+ */
 async function openConsoleWindow(app, pet) {
-  const panel = await openPanel(app, pet);
-  const frame = await openDebugConsole(panel);
-  await frame.locator('#open-window').click();
-  const win = await findWindow(app, '/renderer/plugin-window/index.html');
-  expect(win, '调试台的独立窗口没有出现').toBeTruthy();
+  await pet.evaluate(() => window.pet.openDebugConsole());
+  const win = await findWindow(app, '/renderer/debug/console.html');
+  expect(win, '调试台的窗口没有出现').toBeTruthy();
   await win.waitForLoadState('domcontentloaded');
-  const winFrame = win.frameLocator('#plugin-frame');
-  await expect(winFrame.locator('#shell')).toBeVisible({ timeout: 15000 });
-  return winFrame;
+  await expect(win.locator('#shell')).toBeVisible({ timeout: 15000 });
+  return win;
 }
 
 test.describe('调试控制台', () => {
@@ -102,47 +88,82 @@ test.describe('调试控制台', () => {
     await prepareUserData();
   });
 
-  test('面板形态只提示去独立窗口，点按钮能开出独立窗口', async () => {
+  test('不在面板的搜索框里，但能打开自己的窗口', async () => {
     const { app, pet } = await launch();
     try {
-      const panel = await openPanel(app, pet);
-      const frame = await openDebugConsole(panel);
-      await expect(frame.locator('#panel-hint')).toBeVisible({ timeout: 10000 });
-      await expect(frame.locator('#open-window')).toBeVisible();
-      await expect(frame.locator('#shell')).toBeHidden();
+      // 面板的搜索框里搜不到它。
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      expect(panel, '面板窗口没有出现').toBeTruthy();
+      await panel.waitForLoadState('domcontentloaded');
+      await panel.fill('#query', '调试');
+      await panel.waitForTimeout(500);
+      const ids = await panel.evaluate(() => window.__panel?.resultIds || []);
+      expect(ids).not.toContain('debug-console');
 
-      await frame.locator('#open-window').click();
-      const win = await findWindow(app, '/renderer/plugin-window/index.html');
-      expect(win, '调试台的独立窗口没有出现').toBeTruthy();
-      await win.waitForLoadState('domcontentloaded');
-      const winFrame = win.frameLocator('#plugin-frame');
-      await expect(winFrame.locator('#shell')).toBeVisible({ timeout: 15000 });
-      await expect(winFrame.locator('#panel-hint')).toBeHidden();
+      // 但窗口能开。
+      const win = await openConsoleWindow(app, pet);
+      await expect(win.locator('#nav .nav-item')).toHaveCount(7);
     } finally {
       await app.close();
     }
   });
 
-  test('六个域都能进；Agent 只保留任务输入与执行过程', async () => {
+  test('七个域都能进；Agent 只保留任务输入与执行过程', async () => {
     const { app, pet } = await launch();
     try {
-      const winFrame = await openConsoleWindow(app, pet);
+      const win = await openConsoleWindow(app, pet);
 
-      const nav = winFrame.locator('#nav .nav-item');
-      await expect(nav).toHaveCount(6);
-      for (const key of ['overview', 'llm', 'agent', 'plugins', 'prompts', 'events']) {
-        await expect(winFrame.locator(`#nav .nav-item[data-nav=${key}]`)).toBeVisible();
-        await winFrame.locator(`#nav .nav-item[data-nav=${key}]`).click();
-        await expect(winFrame.locator(`#sec-${key}`)).toBeVisible();
+      const nav = win.locator('#nav .nav-item');
+      await expect(nav).toHaveCount(7);
+      for (const key of ['overview', 'llm', 'agent', 'plugins', 'prompts', 'events', 'growth']) {
+        await expect(win.locator(`#nav .nav-item[data-nav=${key}]`)).toBeVisible();
+        await win.locator(`#nav .nav-item[data-nav=${key}]`).click();
+        await expect(win.locator(`#sec-${key}`)).toBeVisible();
       }
 
-      await winFrame.locator('#nav .nav-item[data-nav=agent]').click();
-      await expect(winFrame.locator('#agent-prompt')).toBeVisible();
-      await expect(winFrame.locator('#agent-run')).toBeVisible();
-      await expect(winFrame.locator('#agent-process')).toBeVisible();
-      await expect(winFrame.locator('#agent-tools')).toHaveCount(0);
-      await expect(winFrame.locator('#agent-approvals')).toHaveCount(0);
-      await expect(winFrame.locator('#agent-history')).toHaveCount(0);
+      await win.locator('#nav .nav-item[data-nav=agent]').click();
+      await expect(win.locator('#agent-prompt')).toBeVisible();
+      await expect(win.locator('#agent-run')).toBeVisible();
+      await expect(win.locator('#agent-process')).toBeVisible();
+      await expect(win.locator('#agent-tools')).toHaveCount(0);
+      await expect(win.locator('#agent-approvals')).toHaveCount(0);
+      await expect(win.locator('#agent-history')).toHaveCount(0);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('成长分区能看数据，也能改等级与打卡', async () => {
+    const { app, pet } = await launch();
+    try {
+      const win = await openConsoleWindow(app, pet);
+      await win.locator('#nav .nav-item[data-nav=growth]').click();
+      const root = win.locator('#growth');
+      await expect(root).toBeVisible({ timeout: 15000 });
+
+      // 六张卡：等级与经验、打卡、答题、陪伴、藏品解锁、重置。
+      await expect(root.locator('.growth-card')).toHaveCount(6);
+      const titles = await root.locator('.growth-card .ov-title').allInnerTexts();
+      expect(titles).toEqual(
+        expect.arrayContaining(['等级与经验', '打卡', '答题', '陪伴', '藏品解锁', '重置']),
+      );
+
+      // 等级：填 5，点「设为该等级」，界面上的当前等级跟着变。
+      const levelCard = root.locator('.growth-card').first();
+      await levelCard.locator('input[type="number"]').first().fill('5');
+      await levelCard.locator('button[data-act="level"]').click();
+      await expect(levelCard.locator('.muted-text')).toContainText('当前 Lv.5', { timeout: 15000 });
+
+      // 打卡：连续天数改成 7 再保存。
+      const checkinCard = root.locator('.growth-card').nth(1);
+      await checkinCard.locator('input[type="number"]').first().fill('7');
+      await checkinCard.locator('button[data-act="checkin"]').click();
+      await expect
+        .poll(async () => await checkinCard.locator('input[type="number"]').first().inputValue(), {
+          timeout: 15000,
+        })
+        .toBe('7');
     } finally {
       await app.close();
     }
@@ -151,13 +172,15 @@ test.describe('调试控制台', () => {
   test('插件页可选择插件并调试技能与工具', async () => {
     const { app, pet } = await launch();
     try {
-      const winFrame = await openConsoleWindow(app, pet);
-      await winFrame.locator('#nav .nav-item[data-nav=plugins]').click();
+      const win = await openConsoleWindow(app, pet);
+      await win.locator('#nav .nav-item[data-nav=plugins]').click();
 
-      const select = winFrame.locator('#plugin-select');
+      const select = win.locator('#plugin-select');
       await expect(select).toBeVisible({ timeout: 15000 });
-      await expect.poll(async () => await select.locator('option').count(), { timeout: 15000 }).toBeGreaterThan(0);
-      await expect(winFrame.locator('#plugin-info')).toBeVisible();
+      await expect
+        .poll(async () => await select.locator('option').count(), { timeout: 15000 })
+        .toBeGreaterThan(0);
+      await expect(win.locator('#plugin-info')).toBeVisible();
 
       // 先挑一个带可调试工具的插件：工具列表只在这个插件下才画得出来。
       const toolOptionValue = await select.evaluate((el) => {
@@ -170,7 +193,7 @@ test.describe('调试控制台', () => {
       if (toolOptionValue) {
         await select.selectOption(toolOptionValue);
       }
-      await expect(winFrame.locator('#plugin-tools')).toBeVisible();
+      await expect(win.locator('#plugin-tools')).toBeVisible();
 
       // 选择一个有技能的插件（若存在），验证编辑/预览与保存
       const skillOptionValue = await select.evaluate((el) => {
@@ -182,31 +205,31 @@ test.describe('调试控制台', () => {
       });
       if (skillOptionValue) {
         await select.selectOption(skillOptionValue);
-        await expect(winFrame.locator('#plugin-skill-body')).toBeVisible({ timeout: 15000 });
-        const editor = winFrame.locator('#skill-editor');
+        await expect(win.locator('#plugin-skill-body')).toBeVisible({ timeout: 15000 });
+        const editor = win.locator('#skill-editor');
         await expect(editor).toBeVisible();
         const original = await editor.inputValue();
         await editor.fill(original + '\n\n<!-- debug-console-e2e -->');
-        await winFrame.locator('#skill-tab-preview').click();
-        await expect(winFrame.locator('#skill-preview')).toBeVisible();
-        await expect(winFrame.locator('#skill-preview')).toContainText('debug-console-e2e');
-        await winFrame.locator('#skill-tab-edit').click();
-        await winFrame.locator('#skill-save').click();
-        await expect(winFrame.locator('#skill-status')).toContainText('已保存', { timeout: 15000 });
+        await win.locator('#skill-tab-preview').click();
+        await expect(win.locator('#skill-preview')).toBeVisible();
+        await expect(win.locator('#skill-preview')).toContainText('debug-console-e2e');
+        await win.locator('#skill-tab-edit').click();
+        await win.locator('#skill-save').click();
+        await expect(win.locator('#skill-status')).toContainText('已保存', { timeout: 15000 });
         // 还原内容
         await editor.fill(original);
-        await winFrame.locator('#skill-save').click();
-        await expect(winFrame.locator('#skill-status')).toContainText('已保存', { timeout: 15000 });
+        await win.locator('#skill-save').click();
+        await expect(win.locator('#skill-status')).toContainText('已保存', { timeout: 15000 });
       }
 
       // 打开一个工具的调试抽屉
       if (toolOptionValue) {
         await select.selectOption(toolOptionValue);
-        const tools = winFrame.locator('#plugin-tools .tool-row');
+        const tools = win.locator('#plugin-tools .tool-row');
         const count = await tools.count();
         if (count > 0) {
           await tools.first().click();
-          const drawer = winFrame.locator('.dp-drawer');
+          const drawer = win.locator('.dp-drawer');
           await expect(drawer).toBeVisible({ timeout: 10000 });
           await expect(drawer).toContainText('调用');
         }
@@ -219,17 +242,17 @@ test.describe('调试控制台', () => {
   test('LLM调用记录页可用，事件列表在', async () => {
     const { app, pet } = await launch();
     try {
-      const winFrame = await openConsoleWindow(app, pet);
+      const win = await openConsoleWindow(app, pet);
 
-      await winFrame.locator('#nav .nav-item[data-nav=llm]').click();
-      await expect(winFrame.locator('#sec-llm')).toContainText('LLM调用记录', { timeout: 15000 });
-      await expect(winFrame.locator('#llm-records')).toContainText('还没有 LLM 调用记录', { timeout: 15000 });
-      await expect(winFrame.locator('#llm-detail')).toContainText('暂无可展示的调用信息');
-      await expect(winFrame.locator('#llm-refresh')).toBeVisible();
+      await win.locator('#nav .nav-item[data-nav=llm]').click();
+      await expect(win.locator('#sec-llm')).toContainText('LLM调用记录', { timeout: 15000 });
+      await expect(win.locator('#llm-records')).toContainText('还没有 LLM 调用记录', { timeout: 15000 });
+      await expect(win.locator('#llm-detail')).toContainText('暂无可展示的调用信息');
+      await expect(win.locator('#llm-refresh')).toBeVisible();
 
-      await winFrame.locator('#nav .nav-item[data-nav=events]').click();
-      await expect(winFrame.locator('#event-list')).toBeVisible();
-      await expect(winFrame.locator('#event-list')).toContainText('缓冲里共');
+      await win.locator('#nav .nav-item[data-nav=events]').click();
+      await expect(win.locator('#event-list')).toBeVisible();
+      await expect(win.locator('#event-list')).toContainText('缓冲里共');
     } finally {
       await app.close();
     }
@@ -238,22 +261,24 @@ test.describe('调试控制台', () => {
   test('提示词页能列出提示词并保存改动', async () => {
     const { app, pet } = await launch();
     try {
-      const winFrame = await openConsoleWindow(app, pet);
-      await winFrame.locator('#nav .nav-item[data-nav=prompts]').click();
+      const win = await openConsoleWindow(app, pet);
+      await win.locator('#nav .nav-item[data-nav=prompts]').click();
 
-      const select = winFrame.locator('#prompt-select');
+      const select = win.locator('#prompt-select');
       await expect(select).toBeVisible({ timeout: 15000 });
-      await expect.poll(async () => await select.locator('option').count(), { timeout: 15000 }).toBeGreaterThan(0);
+      await expect
+        .poll(async () => await select.locator('option').count(), { timeout: 15000 })
+        .toBeGreaterThan(0);
 
-      const editor = winFrame.locator('#prompt-editor');
+      const editor = win.locator('#prompt-editor');
       await expect(editor).toBeVisible();
       const original = await editor.inputValue();
       await editor.fill(`${original}\n<!-- debug-console-e2e -->`);
-      await winFrame.locator('#prompt-save').click();
-      await expect(winFrame.locator('#prompt-status')).toContainText('已保存', { timeout: 15000 });
+      await win.locator('#prompt-save').click();
+      await expect(win.locator('#prompt-status')).toContainText('已保存', { timeout: 15000 });
 
-      await winFrame.locator('#prompt-reset').click();
-      await expect(winFrame.locator('#prompt-status')).toContainText('已恢复默认', { timeout: 15000 });
+      await win.locator('#prompt-reset').click();
+      await expect(win.locator('#prompt-status')).toContainText('已恢复默认', { timeout: 15000 });
       await expect(editor).toHaveValue(original);
     } finally {
       await app.close();
@@ -264,16 +289,16 @@ test.describe('调试控制台', () => {
     await seedEvents(300);
     const { app, pet } = await launch();
     try {
-      const winFrame = await openConsoleWindow(app, pet);
+      const win = await openConsoleWindow(app, pet);
 
-      await winFrame.locator('#nav .nav-item[data-nav=llm]').click();
-      await expect(winFrame.locator('#llm-records .llm-record')).toHaveCount(300, { timeout: 15000 });
+      await win.locator('#nav .nav-item[data-nav=llm]').click();
+      await expect(win.locator('#llm-records .llm-record')).toHaveCount(300, { timeout: 15000 });
 
-      await winFrame.locator('#nav .nav-item[data-nav=events]').click();
-      await expect(winFrame.locator('#event-list')).toContainText('缓冲里共 300 条', { timeout: 15000 });
+      await win.locator('#nav .nav-item[data-nav=events]').click();
+      await expect(win.locator('#event-list')).toContainText('缓冲里共 300 条', { timeout: 15000 });
 
-      await winFrame.locator('#event-search').fill('zzz-needle');
-      await expect(winFrame.locator('#event-list')).toContainText('符合 1 条', { timeout: 15000 });
+      await win.locator('#event-search').fill('zzz-needle');
+      await expect(win.locator('#event-list')).toContainText('符合 1 条', { timeout: 15000 });
     } finally {
       await app.close();
     }

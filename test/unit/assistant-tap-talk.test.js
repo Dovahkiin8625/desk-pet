@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createTapTalk, tapCacheDir } from '../../src/main/assistant/tapTalk.js';
 
 /**
- * 「点桌宠念台词」的编排。
+ * 「点 Miya 念台词」的编排。
  *
  * 台词音频是**预先**合成好的：点击时读缓存，不调接口。
  * 这里验证的是接线——念哪一句、气泡摆哪边、音频从哪儿来。
@@ -44,7 +44,7 @@ async function tempDir() {
   return mkdtemp(join(tmpdir(), 'desk-pet-taptalk-'));
 }
 
-/** 造一个「点桌宠念台词」的东西。 */
+/** 造一个「点 Miya 念台词」的东西。 */
 function makeTapTalk(state, { calls = [], said = [] } = {}) {
   const userDataDir = state.userDataDir;
   const tapTalker = createTapTalk({
@@ -58,7 +58,7 @@ function makeTapTalk(state, { calls = [], said = [] } = {}) {
   return { tapTalker, calls, said };
 }
 
-test('点桌宠：念一句台词，气泡摆在脚下，音频从台词自己的缓存目录来', async () => {
+test('点 Miya：念一句台词，气泡摆在脚下，音频从台词自己的缓存目录来', async () => {
   const userDataDir = await tempDir();
   try {
     const state = {
@@ -83,7 +83,7 @@ test('点桌宠：念一句台词，气泡摆在脚下，音频从台词自己�
   }
 });
 
-test('点桌宠：台词从池子里随机挑一句', async () => {
+test('点 Miya：台词从池子里随机挑一句', async () => {
   const userDataDir = await tempDir();
   try {
     const state = {
@@ -142,7 +142,7 @@ test('预生成：语音总开关关着时不生成', async () => {
   }
 });
 
-test('点桌宠：语音总开关关着时不念（模型自带的声音照旧）', async () => {
+test('点 Miya：语音总开关关着时不念（模型自带的声音照旧）', async () => {
   const userDataDir = await tempDir();
   try {
     const state = {
@@ -162,7 +162,7 @@ test('点桌宠：语音总开关关着时不念（模型自带的声音照旧�
   }
 });
 
-test('点桌宠：「点击桌宠时说话」关着时不念', async () => {
+test('点 Miya：「点击 Miya 时说话」关着时不念', async () => {
   const userDataDir = await tempDir();
   try {
     const state = {
@@ -182,7 +182,7 @@ test('点桌宠：「点击桌宠时说话」关着时不念', async () => {
   }
 });
 
-test('点桌宠：没有台词时不念', async () => {
+test('点 Miya：没有台词时不念', async () => {
   const userDataDir = await tempDir();
   try {
     const state = {

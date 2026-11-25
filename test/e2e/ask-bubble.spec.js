@@ -1,7 +1,7 @@
 // 「后台任务向用户确认」的端到端验证。
 //
 // 盯的是**整条链**：后台任务拿不准 → 调问用户那个工具 →
-// 桌宠旁边的气泡弹出一张选择卡 → 用户点一个 →
+// Miya 旁边的气泡弹出一张选择卡 → 用户点一个 →
 // 那个选择**回到模型手里**（模型才知道该往哪走）。
 //
 // 桩接口靠**请求里的工具表**分辨是哪一层：
@@ -91,7 +91,7 @@ async function writeAssistantState(dir) {
   );
 }
 
-/** 启动桌宠。 */
+/** 启动 Miya。 */
 async function launch(userData, baseUrl) {
   return electron.launch({
     args: [ROOT],

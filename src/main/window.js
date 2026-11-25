@@ -7,9 +7,9 @@ import { fitWindowSize, anchoredPosition } from '../shared/viewport.js';
 import { scaleVisibleRect, windowRectForVisible } from '../shared/petRect.js';
 
 /**
- * 桌宠窗口的尺寸：按用户缩放放大，并夹到所在显示器的可见工作区内。
+ * Miya 窗口的尺寸：按用户缩放放大，并夹到所在显示器的可见工作区内。
  *
- * 为什么要跟着缩放变：桌宠窗口是**无边框**的，窗口有多大，模型才能画多大。
+ * 为什么要跟着缩放变：Miya 窗口是**无边框**的，窗口有多大，模型才能画多大。
  * 窗口不变而模型变大，模型的上半身就被窗口边界切掉了——
  * 这正是「放大到一定程度后上方被截断」的成因。
  */
@@ -25,7 +25,7 @@ export function createPetWindow({ rootDir, settings, displays }) {
       ? settings.position
       : { x: wa0?.x ?? 0, y: wa0?.y ?? 0 };
   const size = petWindowSize(settings.scale, ref.x, ref.y, displays);
-  // 桌宠本体的可见矩形（窗口内坐标）：上次运行时量出来的，落盘了。
+  // Miya 本体的可见矩形（窗口内坐标）：上次运行时量出来的，落盘了。
   //
   // 有了它，恢复位置时按**本体**判：窗口有一部分在屏幕外是正常状态
   // （角色被拖到了屏幕顶，模型上方那块透明留白自然就在屏幕外）。
@@ -61,7 +61,7 @@ export function createPetWindow({ rootDir, settings, displays }) {
       nodeIntegration: false,
       sandbox: true,
       backgroundThrottling: false,
-      // 桌宠的视频形象不需要任何用户手势就要能播（而且默认静音）——
+      // Miya 的视频形象不需要任何用户手势就要能播（而且默认静音）——
       // 这块窗口是内置的透明挂件，不是用户浏览的网页。
       autoplayPolicy: 'no-user-gesture-required',
     },
@@ -69,8 +69,8 @@ export function createPetWindow({ rootDir, settings, displays }) {
 
   win.setAlwaysOnTop(true);
   // 导航防护：窗口只该显示 app:// 下的页面。
-  // 没有这道门，一次「把文件拖到桌宠身上」就可能把窗口导航到 file://，
-  // 于是桌宠变成一个空白窗口——而用户只是拖了个文件进来。
+  // 没有这道门，一次「把文件拖到 Miya 身上」就可能把窗口导航到 file://，
+  // 于是 Miya 变成一个空白窗口——而用户只是拖了个文件进来。
   win.webContents.on('will-navigate', (event) => {
     event.preventDefault();
   });
@@ -84,13 +84,13 @@ export function createPetWindow({ rootDir, settings, displays }) {
 }
 
 /**
- * 按新的缩放调整桌宠窗口的尺寸。
+ * 按新的缩放调整 Miya 窗口的尺寸。
  *
- * 锚点是窗口的**下边缘中心**：桌宠是站在地上的角色，
+ * 锚点是窗口的**下边缘中心**：Miya 是站在地上的角色，
  * 放大时脚下的位置不动，个头往上长——否则每放大一次，
  * 宠物就会在桌面上「长歪」一截。
  *
- * `visible` 是桌宠本体的可见矩形（窗口内坐标，上一次量出来的）。
+ * `visible` 是 Miya 本体的可见矩形（窗口内坐标，上一次量出来的）。
  * 给了它，夹紧就按本体算：角色被拖到屏幕顶时放大，
  * 不会因为「窗口有一部分在屏幕外」而被推回屏幕里。
  *

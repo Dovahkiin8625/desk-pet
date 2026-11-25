@@ -1,6 +1,6 @@
 // 「think 模式」开关与深度的端到端验证。
 //
-// 用户在这里决定桌宠调大模型时要不要先想一想、以及想多深。
+// 用户在这里决定 Miya 调大模型时要不要先想一想、以及想多深。
 // 所以这里钉住三件事：
 //   1. 开关关着时，深度那一栏是灰的（别让用户以为「中」正在生效）；
 //   2. 开关与深度都落盘；
@@ -32,7 +32,7 @@ async function writeAssistantState(dir, llm = {}) {
   );
 }
 
-/** 启动桌宠。 */
+/** 启动 Miya。 */
 async function launch(userData) {
   return electron.launch({
     args: [ROOT],

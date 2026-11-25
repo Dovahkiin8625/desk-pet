@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 把 `plugins/debug-console` 重做成一个能真正用来调优桌宠的调试控制台，覆盖 LLM、语音（TTS）、Agent、插件四个域，外加一条可过滤可搜索可导出的全局事件流。
+**Goal:** 把 `plugins/debug-console` 重做成一个能真正用来调优 Miya 的调试控制台，覆盖 LLM、语音（TTS）、Agent、插件四个域，外加一条可过滤可搜索可导出的全局事件流。
 
 **Architecture:** 插件跑在主进程、页面跑在渲染层，形态与现有插件一致。主进程侧只做「取数 + 执行动作」，页面侧只做「渲染 + 草稿参数」。调优参数是**草稿**：只随调试请求一起发出去，宿主状态一动不动；落盘是一个单独的、必须显式点按的动作。宿主要补 6 个接口（见「Global Constraints」），其余全部在插件内解决。
 
@@ -21,12 +21,12 @@
 - **不在 UI 里写解释代码逻辑的说明文字**；参数名与数值本身就是解释。
 - **注释保持简洁**，不添加因本次改动而新增的说明性注释；不记录历史变动。
 - **不新增运行时依赖**：只用项目已有的 `fetch` / DOM / electron。
-- **插件配置归插件自己的页面管**，不进桌宠的【设置】。
+- **插件配置归插件自己的页面管**，不进 Miya 的【设置】。
 - **主题由宿主盖章**：宿主在 HTML 上写 `data-theme` / `data-scheme`（`src/main/protocol.js` 的 `stampTheme`）。页面只要链 `/src/renderer/ui/theme.css` 并给 `<body>` 加 `dp-page`，**不要**依赖 `prefers-color-scheme`，也不要自己设主题。
 - **窗口形态只做独立宽窗口**：面板形态不做窄版布局，页面显示「请在独立窗口中打开」并给一个开窗按钮。
 - **不碰形象层**：Live2D / Spine / 模型 / 动作本次一律不动。
 - **语音试听走 `assistant.debug.previewTts`**：不改 `state.tts`、不冒气泡、不进聊天记录。
-- **落盘动作**：文案必须写明「保存到桌宠设置」，执行前列出将要写入的字段与新旧值。
+- **落盘动作**：文案必须写明「保存到 Miya 设置」，执行前列出将要写入的字段与新旧值。
 
 ## Review Focus
 
@@ -576,14 +576,14 @@ git commit -m "feat(debug-console): 新页面骨架、左导航与总览"
 - Produces（DOM 约定，e2e 会用）：
   - LLM 域 `#sec-llm`：
     - 参数：`#llm-model`（input）、`#llm-baseurl`（input）、`#llm-temperature`（input number，min 0 max 2 step 0.05）、`#llm-maxtokens`（input number）、`#llm-system`（textarea）、`#llm-prompt`（textarea）
-    - 按钮：`#llm-run`（试一次）、`#llm-reset`（还原）、`#llm-save`（保存到桌宠设置）
+    - 按钮：`#llm-run`（试一次）、`#llm-reset`（还原）、`#llm-save`（保存到 Miya 设置）
     - 详情：`#llm-result`（本次试跑的耗时 / 模型 / 错误 / request / response，JSON 用 `<pre>`）
     - 真实对话记录：`#llm-history`（`llm.call` 事件倒序，每行一个按钮，点它把该次的 request/response 显示到 `#llm-result`）
     - 「当前生效模型」快捷填充：`#llm-use-current`
   - 语音域 `#sec-voice`：
     - 参数：`#tts-text`（textarea）、`#tts-voice`（select，来自快照 `voices`）、`#tts-voice-custom`（input，自由音色 id）、`#tts-speed`（number）、`#tts-vol`（number）、`#tts-pitch`（number）
     - 模型只读展示：`#tts-model`（文本，来自快照 `tts.model`）
-    - 按钮：`#tts-preview`（试听）、`#tts-reset`（还原）、`#tts-save`（保存到桌宠设置）、`#tts-say`（让桌宠念一次）
+    - 按钮：`#tts-preview`（试听）、`#tts-reset`（还原）、`#tts-save`（保存到 Miya 设置）、`#tts-say`（让 Miya 念一次）
     - 播放：`#tts-audio`（`<audio controls>`），播放信息 `#tts-meta`（时长 / traceId / 合成耗时 / 错误）
     - A/B 对比区：`#tts-compare`（当前草稿与上一次试听参数并排，各带一个播放按钮）
   - **落盘前先列差异**：`#llm-save` / `#tts-save` 点击后先在 `#llm-diff` / `#tts-diff` 里列出将要写入的字段与新旧值（由 `diffDraft` 算），再点确认按钮 `#llm-save-confirm` / `#tts-save-confirm` 才真的调用保存动作。
@@ -617,7 +617,7 @@ Expected: PASS
 - 参数控件的值来自**草稿**（页面内存里的一份），初值 = 快照里的当前生效值（`makeDraft(base)`）。
 - 「试一次」→ `surface.act('llm:chat', {...草稿})` → 结果写进 `#llm-result`：成功显示耗时、模型、request JSON、response JSON；失败显示 `error.message` / `error.code` / `error.status` / `error.body`。
 - 「还原」→ 草稿 = `resetDraft(base)`（base 取**当前快照**的生效值），并把控件刷新。
-- 「保存到桌宠设置」→ 先算 `diffDraft(base, draft)` 显示在 `#llm-diff`，点 `#llm-save-confirm` 才 `surface.act('llm:save', {...})`，成功后用返回的 `state` 更新快照与草稿底稿。
+- 「保存到 Miya 设置」→ 先算 `diffDraft(base, draft)` 显示在 `#llm-diff`，点 `#llm-save-confirm` 才 `surface.act('llm:save', {...})`，成功后用返回的 `state` 更新快照与草稿底稿。
 - 「当前生效模型」→ 把 `base.model` 填进 `#llm-model`。
 - 「真实对话记录」→ 从快照 `events.items` 里筛 `type` 以 `llm.call` 开头的条目，`sortEventsDesc` 后渲染成按钮行；点一条 → 把它的 `request` / `response` / `durationMs` 显示到 `#llm-result`。
 - 快照刷新后：若草稿还是初始的（用户没改过），跟着新快照走；若用户改过，**保留草稿**。
@@ -625,8 +625,8 @@ Expected: PASS
 - [ ] **Step 6: 写 `#sec-voice` 的 HTML 与逻辑**
 
 - 「试听」→ `surface.act('tts:preview', {...草稿})` → 拿到 `audioBase64` 后：`const bytes = Uint8Array.from(atob(audioBase64), c => c.charCodeAt(0));` → `new Blob([bytes], {type: mime})` → `URL.createObjectURL(blob)` → 赋给 `#tts-audio.src`。**不要用 data URL**（长文本在 Chromium 上会被截）。
-- 「还原」/「保存到桌宠设置」同 LLM 域（差异区 `#tts-diff` + 确认按钮 `#tts-save-confirm`）。
-- 「让桌宠念一次」→ `surface.act('tts:say', {text: 草稿.text})`（走生产链路）。
+- 「还原」/「保存到 Miya 设置」同 LLM 域（差异区 `#tts-diff` + 确认按钮 `#tts-save-confirm`）。
+- 「让 Miya 念一次」→ `surface.act('tts:say', {text: 草稿.text})`（走生产链路）。
 - A/B 对比区：保留「上一次试听」的参数与音频（`URL.createObjectURL` 的 URL 与参数一起存），与当前草稿并排显示，各带一个播放按钮。
 - 试听失败（没 key）→ `#tts-meta` 显示错误文案。
 

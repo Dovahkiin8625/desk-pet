@@ -1,7 +1,7 @@
-// 人设名的动态替换（默认「小桌」）。
+// 人设名的动态替换（默认「Miya」）。
 //
 // 钉两件事：
-//   1. 页面上凡是原先写「桌宠」的地方，都换成人设名；
+//   1. 页面上凡是写了 `{name}` 占位符的地方，都换成人设名；
 //   2. 改了人设名之后，已经打开的页面里的文字**立刻**跟着换。
 import { test, expect, _electron as electron } from '@playwright/test';
 import { mkdir, rm } from 'node:fs/promises';
@@ -43,12 +43,11 @@ test('人设名：页面文字都换成人设名，改名字后立刻跟着换',
     expect(settings, '设置窗口没打开').toBeTruthy();
     await settings.waitForLoadState('domcontentloaded');
 
-    // 1) 默认人设名：界面上不该再有一个「桌宠」，都换成「小桌」
+    // 1) 默认人设名：占位符都换成了「Miya」
     const bodyText = await settings.evaluate(() => document.body.textContent);
-    expect(bodyText).toContain('小桌能做什么');
-    expect(bodyText).toContain('点小桌时说话');
-    expect(bodyText).toContain('呼出 / 隐藏小桌');
-    expect(bodyText).not.toContain('桌宠');
+    expect(bodyText).toContain('Miya 能做什么');
+    expect(bodyText).toContain('点 Miya 时说话');
+    expect(bodyText).toContain('呼出 / 隐藏 Miya');
     expect(bodyText).not.toContain('桌面宠物');
     expect(bodyText).not.toContain('{name}');
 
@@ -66,7 +65,8 @@ test('人设名：页面文字都换成人设名，改名字后立刻跟着换',
       { timeout: 10000 }
     );
     const renamed = await settings.evaluate(() => document.body.textContent);
-    expect(renamed).not.toContain('桌宠');
+    // 占位符换成了新的人设名，旧的名字不留。
+    expect(renamed).toContain('小黑能做什么');
     expect(renamed).not.toContain('小桌');
 
     // 面板（占位符属性也跟着换）
@@ -83,7 +83,7 @@ test('人设名：页面文字都换成人设名，改名字后立刻跟着换',
     const placeholder = await panel.locator('#query').getAttribute('placeholder');
     expect(placeholder).toContain('跟小黑说点什么');
     expect(placeholder).not.toContain('{name}');
-    expect(placeholder).not.toContain('桌宠');
+    expect(placeholder).not.toContain('Miya');
   } finally {
     await app.close();
     await rm(USER_DATA, { recursive: true, force: true });

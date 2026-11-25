@@ -48,7 +48,7 @@ async function launch() {
 /**
  * 在所有窗口里按 URL 找某一个。
  *
- * **不能**用 waitForEvent('window')：桌宠打招呼时会冒出一个气泡窗口，
+ * **不能**用 waitForEvent('window')：Miya 打招呼时会冒出一个气泡窗口，
  * 那个事件可能先到。
  */
 async function findWindow(app, part) {
@@ -783,7 +783,7 @@ test.describe('录屏插件', () => {
     const { app, pet } = await launch();
     try {
       // **这个键有可能被这台机器上的另一个程序占着**：全局快捷键是
-      // 系统级的，用户自己开着桌宠时它就占着（录屏插件一打开界面
+      // 系统级的，用户自己开着 Miya 时它就占着（录屏插件一打开界面
       // 就注册 Control+Shift+R）。那时候这条用例测不到插件，
       // 只测得到操作系统——先自己抢一下，抢不到就跳过。
       const free = await app.evaluate(({ globalShortcut }) => {
@@ -791,7 +791,7 @@ test.describe('录屏插件', () => {
         if (ok) globalShortcut.unregister('Control+Shift+R');
         return ok;
       });
-      test.skip(!free, 'Control+Shift+R 被别的程序占着（多半是用户自己开着桌宠）');
+      test.skip(!free, 'Control+Shift+R 被别的程序占着（多半是用户自己开着 Miya）');
 
       const panel = await openRecorder(app, pet);
       const frame = studio(panel);
@@ -999,7 +999,7 @@ test.describe('录屏插件', () => {
       await picker.waitForLoadState('domcontentloaded');
 
       // 遮罩要**盖满整块屏**（含任务栏那块）：
-      // 以前遮罩是画在桌宠上的，盖不到任务栏，用户框不到最下面一条。
+      // 以前遮罩是画在 Miya 上的，盖不到任务栏，用户框不到最下面一条。
       //
       // 窗口的位置与大小问主进程（Playwright 的 Page 没有 bounds()）。
       const geometry = await app.evaluate(({ BrowserWindow, screen }) => {

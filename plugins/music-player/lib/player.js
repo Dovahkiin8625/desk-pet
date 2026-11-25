@@ -6,7 +6,7 @@ import { createEngine } from './engine.js';
 import { extractArtwork } from './cover.js';
 import { formatTime } from './format.js';
 import { createLyricsWindow } from './lyrics-window.js';
-import { lyricPathsFor, scanLibrary, searchTracks, makeTrack, AUDIO_EXTENSIONS } from './library.js';
+import { lyricPathsFor, scanLibrary, searchTracks, makeTrack, normalizeMatch, AUDIO_EXTENSIONS } from './library.js';
 import { decodeLyrics, lineIndexAt, parseLrc } from './lrc.js';
 import {
   DEFAULT_PLAYLIST_ID,
@@ -816,8 +816,9 @@ export function createPlayer({ ctx, pluginDir }) {
 
   /** 有没有一首歌对得上这句话（歌名或歌手名）。 */
   function matches(track, query) {
-    const q = query.toLowerCase();
-    return track.title.toLowerCase().includes(q) || track.artist.toLowerCase().includes(q);
+    const q = normalizeMatch(query);
+    if (!q) return false;
+    return normalizeMatch(track.title).includes(q) || normalizeMatch(track.artist).includes(q);
   }
 
   /**

@@ -40,6 +40,9 @@ contextBridge.exposeInMainWorld('pet', {
   openSettings: () => ipcRenderer.invoke('pet:openSettings'),
   // 弹出插件面板：**双击**Miya 时走这条路。
   openPanel: () => ipcRenderer.invoke('pet:openPanel'),
+  // 打开调试控制台：右键菜单里那一项走的也是这条路。
+  // 调试模式没开时主进程会拒开。
+  openDebugConsole: () => ipcRenderer.invoke('pet:openDebugConsole'),
   // 报告「Miya 被点了」：主进程据此决定要不要念一句台词。
   //
   // 单向通道（send）：点 Miya 是最高频的交互，不能等回执。
@@ -90,13 +93,26 @@ contextBridge.exposeInMainWorld('pet', {
   },
   // 成长数据的第一份：成长页刚打开时靠它填内容。
   growthView: () => ipcRenderer.invoke('pet:growthView'),
+  // 送到礼物了：成长页把它播出来。
+  onGrowthGift: (cb) => {
+    ipcRenderer.on('pet:growthGift', (_e, gift) => cb(gift));
+  },
   // 每日签到：签完把最新的数据一起带回来。
   growthCheckin: () => ipcRenderer.invoke('pet:growthCheckin'),
+  // 让 Miya 写今天的日记（同一天不重写）。
+  growthDiary: () => ipcRenderer.invoke('pet:growthDiary'),
   // 成长页「收藏」点了某个已解锁的动作：主进程校验后推给渲染层播放。
   growthPlayMotion: (group, index) =>
     ipcRenderer.invoke('pet:growthPlayMotion', { group, index }),
   // 成长页「收藏」点了某个已解锁的主题：主进程校验等级后切换。
   growthSetTheme: (id) => ipcRenderer.invoke('pet:growthSetTheme', id),
+  // 成长页「形象」换了头像 / 头像框 / 形象背景：主进程校验解锁等级后切换。
+  growthSetAppearance: (kind, id) =>
+    ipcRenderer.invoke('pet:growthSetAppearance', { kind, id }),
+  // 成长页「形象」里那个加号：挑一张本地图片当头像。
+  growthPickAvatar: () => ipcRenderer.invoke('pet:growthPickAvatar'),
+  // 成长页里删掉一张上传的头像。
+  growthDeleteAvatar: (id) => ipcRenderer.invoke('pet:growthDeleteAvatar', id),
   // 右键菜单点了「动作」里的某一项：主进程推过来，渲染层播放。
   onPlayMotion: (cb) => {
     ipcRenderer.on('pet:playMotion', (_e, payload) => cb(payload?.group, payload?.index));

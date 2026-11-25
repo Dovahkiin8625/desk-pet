@@ -92,6 +92,20 @@ test.describe('搜索框', () => {
     }
   });
 
+  test('Miya 自己的设置不在搜索框里（只从右键菜单进）', async () => {
+    const { app, pet } = await launch();
+    try {
+      const panel = await openPanel(app, pet);
+      await panel.fill('#query', '设置');
+      await panel.waitForTimeout(800);
+      const ids = await panel.evaluate(() => window.__panel?.resultIds || []);
+      // 内置的「设置」以前是清单里的一项（id = settings），现在没有了。
+      expect(ids).not.toContain('settings');
+    } finally {
+      await app.close();
+    }
+  });
+
   test('能搜到系统设置页', async () => {
     const { app, pet } = await launch();
     try {

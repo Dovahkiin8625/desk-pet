@@ -1,21 +1,21 @@
 /**
  * 渲染层的「人设名」小工具。
  *
- * 页面里原先写死「桌宠 / 桌面宠物」的地方，运行时一律换成
- * **人设名**（默认「小桌」，用户在设置里改过之后就跟着改）。
+ * 页面里凡是写了 `{name}` 占位符的地方，运行时一律换成
+ * **人设名**（默认「Miya」，用户在设置里改过之后就跟着改）。
  *
  * 机制：
  * - HTML 静态文案可以写出 `{name}` 占位符；
  * - `applyPersonaName(root)` 把 root 子树里所有文本节点与
  *   placeholder / title / aria-label / alt 属性里的
- *   `{name}`、「桌宠」、「桌面宠物」换成当前人设名；
+ *   `{name}` 换成当前人设名；
  * - 换名时原文被**原样记住**（WeakMap），再换一次从原文重来——
  *   反复换几次也不会把名字套娃套坏；
  * - `initPersonaName()` 还装了一个 MutationObserver：
  *   之后任何脚本动态加上的文字里的上述词，也会被换掉，
  *   插件页面 / 设置页不用每个渲染点都手动过一遍。
  */
-import { DEFAULT_PERSONA_NAME } from '../../shared/personaName.js';
+import { DEFAULT_PERSONA_NAME, fillName } from '../../shared/personaName.js';
 
 /** 当前生效的人设名（渲染层各自一份）。 */
 let current = DEFAULT_PERSONA_NAME;
@@ -26,13 +26,10 @@ export function personaNameText() {
 }
 
 function substitute(s) {
-  return String(s)
-    .replaceAll('{name}', current)
-    .replaceAll('桌面宠物', current)
-    .replaceAll('桌宠', current);
+  return fillName(s, current);
 }
 
-/** 界面文案里的「桌宠 / 桌面宠物」统一换成人设名（也认 {name}）。 */
+/** 界面文案里的 `{name}` 占位符统一换成人设名。 */
 export function personaText(text) {
   if (text == null) return '';
   return substitute(text);
@@ -128,6 +125,7 @@ function grabApi() {
       window.pet,
       window.plugin,
       window.bubble,
+      window.debug,
       surface,
       parent?.plugin,
       parent?.bubble,

@@ -89,7 +89,7 @@ async function seedImportedModel() {
       ],
     }),
   );
-  // 选中导入的形象：默认是内置的 miya，不改的话桌宠启动时跑的是它。
+  // 选中导入的形象：默认是内置的 miya，不改的话 Miya 启动时跑的是它。
   await writeFile(
     join(USER_DATA, 'settings.json'),
     JSON.stringify({
@@ -214,7 +214,7 @@ test.describe('导入的 Live2D 模型', () => {
       // **下拉框必须停在它上面**：拨回屏幕上的那个形象，
       // 它就再也选不中，「删除」按钮也就永远删不到它。
       expect(await settings.inputValue('#model')).toBe('broken');
-      // 桌宠仍然跑着上一个能用的形象。
+      // Miya 仍然跑着上一个能用的形象。
       expect(await pet.evaluate(() => window.__pet.modelId)).toBe('testchar');
 
       // 「删除」按钮可点，而且删的正是它。
@@ -294,7 +294,7 @@ test.describe('导入的 Live2D 模型', () => {
         null,
         { timeout: 30000 },
       );
-      // 导入后自动切到新模型：桌宠跑的就是它。
+      // 导入后自动切到新模型：Miya 跑的就是它。
       await pet.waitForFunction(() => window.__pet?.modelId === 'char', null, { timeout: 30000 });
       // 状态栏报告成功。
       await settings.waitForFunction(

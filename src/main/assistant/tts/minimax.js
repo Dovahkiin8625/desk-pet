@@ -232,8 +232,8 @@ export async function synthesizeCached(params, { cacheDir, fetchImpl = fetch, ho
       // 原子写：先写临时文件再改名。
       //
       // 缓存文件被读走半截的后果很糟——半截的 mp3 会被当成有效缓存
-      // 一直用下去，桌宠那句话从此永远是哑的，而且没有任何地方会报错。
-      // 台词音频是**后台预生成**的，写的时候用户随时可能点桌宠：
+      // 一直用下去，Miya 那句话从此永远是哑的，而且没有任何地方会报错。
+      // 台词音频是**后台预生成**的，写的时候用户随时可能点 Miya：
       // 那一次点击读到的正是正在写的那个文件。
       await writeFileAtomic(cacheDir, `${key}.mp3`, result.audio);
       await writeFileAtomic(cacheDir, `${key}.host`, String(result.host || ''));

@@ -1,12 +1,12 @@
 {
-  "name": "desk-pet",
+  "name": "miya",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Live2D 桌面宠物",
+  "description": "住在桌面上的二次元助手 Miya",
   "main": "src/main/index.js",
   "engines": {
-    "node": ">=20"
+    "node": ">=20.10"
   },
   "scripts": {
     "start": "electron .",

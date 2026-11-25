@@ -55,6 +55,8 @@ const detachEl = document.getElementById('detach');
 const widgetEl = document.getElementById('widget');
 const pluginFrameEl = document.getElementById('plugin-frame');
 const petAvatarEl = document.getElementById('pet-avatar');
+const petAvatarFrameEl = document.getElementById('pet-avatar-frame');
+const petAvatarWrapEl = document.getElementById('pet-avatar-wrap');
 
 // 页面里的占位图标换成真的 SVG（图标只有一份，见 src/shared/icons.js）。
 hydrateIcons();
@@ -66,12 +68,15 @@ bindTheme(window.panel, () => applyThemeToFrame(pluginFrameEl));
 initPersonaName();
 
 // 输入框左侧的头像：主进程说当前形象是谁就换成谁。
-// 点它打开「{name} 的信息」——成长页在那边。
+// 点它打开「{name} 的小日子」——成长页在那边。
 // 成长系统关着时它收起来（没有可看的进度）。
-window.panel?.onAvatar?.(({ url, enabled } = {}) => {
-  petAvatarEl.style.display = enabled === false ? 'none' : '';
+window.panel?.onAvatar?.(({ url, frame, enabled } = {}) => {
+  petAvatarWrapEl.style.display = enabled === false ? 'none' : '';
   const src = String(url || '');
   if (src) petAvatarEl.src = src;
+  const frameSrc = String(frame || '');
+  petAvatarFrameEl.src = frameSrc;
+  petAvatarFrameEl.hidden = !frameSrc;
 });
 petAvatarEl.addEventListener('click', () => {
   void window.panel?.openGrowth?.();

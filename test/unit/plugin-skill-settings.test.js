@@ -111,8 +111,8 @@ test('技能表：注册、列出、摘掉', () => {
   skills.register({ name: 'b', description: '乙', read: async () => '正文' }, { owner: 'p1' });
   assert.equal(skills.size, 2);
   assert.deepEqual(skills.list(), [
-    { name: 'a', description: '甲' },
-    { name: 'b', description: '乙' },
+    { name: 'a', description: '甲', owner: '' },
+    { name: 'b', description: '乙', owner: 'p1' },
   ]);
   assert.equal(skills.unregister('p1'), 1);
   assert.equal(skills.size, 1);
@@ -167,7 +167,9 @@ test('宿主：插件的技能挂进技能表，正文从插件目录读', async
       skillRegistry: skills,
     });
     await host.load();
-    assert.deepEqual(skills.list(), [{ name: 'weather', description: '查天气' }]);
+    assert.deepEqual(skills.list(), [
+      { name: 'weather', description: '查天气', owner: 'weather' },
+    ]);
     const [tool] = createSkillTools({ registry: skills });
     const out = await tool.run({ skill: 'weather' });
     assert.ok(out.text.includes('查天气的说明书'));

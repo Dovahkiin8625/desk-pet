@@ -14,7 +14,7 @@ test('槽位清单：两个快捷键，字段名固定', () => {
   }
 });
 
-test('默认值：呼出/隐藏桌宠有组合，唤醒输入框不设', () => {
+test('默认值：呼出/隐藏 Miya 有组合，唤醒输入框不设', () => {
   assert.equal(DEFAULT_SETTINGS.hotkey, 'Control+Shift+D');
   // 「唤醒输入框」默认**不设**：多抢一个全局组合不是用户要求的行为。
   assert.equal(DEFAULT_SETTINGS.panelHotkey, '');
@@ -53,7 +53,7 @@ test('sanitizeSettings：非法值一律回退默认，绝不抛错', () => {
   assert.equal(sanitizeSettings({ panelHotkey: {} }).panelHotkey, '');
 });
 
-test('sanitizeSettings：「呼出/隐藏桌宠」那个不能为空', () => {
+test('sanitizeSettings：「呼出/隐藏 Miya」那个不能为空', () => {
   // 空了就没有召回手段：回退默认值。
   assert.equal(sanitizeSettings({ hotkey: '' }).hotkey, 'Control+Shift+D');
   assert.equal(sanitizeSettings({ hotkey: '   ' }).hotkey, 'Control+Shift+D');

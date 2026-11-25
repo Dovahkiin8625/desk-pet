@@ -10,7 +10,7 @@ import { raceAbort } from '../approval.js';
  * 到底是要看它的面板，还是要放首歌？自己猜就是赌——
  * 猜错了用户看到的是完全不相干的东西。
  *
- * 这个工具让后台任务**问一句**：桌宠旁边的气泡弹出一张选择卡，
+ * 这个工具让后台任务**问一句**：Miya 旁边的气泡弹出一张选择卡，
  * 用户点一个，任务就知道该往哪边走了。
  *
  * ## 为什么它不是审批
@@ -50,7 +50,7 @@ export function createAskTools({ ask = null } = {}) {
       label: '问用户',
       description:
         '拿不准用户到底想要什么的时候，问他一句，并给几个可以选的选项。' +
-        '用户会在桌宠旁边的气泡里挑一个，挑完你就知道该往哪边走了。' +
+        '用户会在 Miya 旁边的气泡里挑一个，挑完你就知道该往哪边走了。' +
         '选项要具体（「打开音乐播放器的面板」「放一首随机歌」），' +
         '别问「你想怎么样」这种没法选的问题。' +
         '一次只问一件事；用户没回答就照实说，别反复问同一个问题。',
@@ -67,6 +67,14 @@ export function createAskTools({ ask = null } = {}) {
         required: ['question', 'options'],
       },
       risk: TOOL_RISK.READ,
+      /**
+       * **要等用户回话**：等的时候会让出并发槽。
+       *
+       * 运行时的挂起接口只认一个等待者——两个一起等，
+       * 后一个会把前一个的「叫醒」盖掉，任务就永远挂着。
+       * 所以这类工具**不能跟别的调用并发跑**（见 agent/loop.js）。
+       */
+      waitsForUser: true,
       async run(args, ctx = {}) {
         const question = String(args?.question || '').trim();
         if (!question) throw new Error('要问什么？给个 question');

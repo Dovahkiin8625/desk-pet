@@ -4,7 +4,7 @@
  * 两种任务：
  *
  * - **命令**：用户写死要跑什么，到点就跑（`cmd.exe` 那条路），结果记在插件里；
- * - **派单**：用户只说要做什么，到点把单子交给桌宠的 agent——
+ * - **派单**：用户只说要做什么，到点把单子交给 Miya 的 agent——
  *   它自己决定怎么做（必要时写脚本、用工具），做砸了或要动机器时仍走它自己的审批。
  *
  * ## 它自己在主进程里活着
@@ -190,7 +190,7 @@ export default function createSchedulerPlugin(ctx, options = {}) {
     try {
       ctx.assistant?.say?.(text, { emotion, sound: emotion === 'sad' ? '' : 'success' });
     } catch (err) {
-      console.warn('[desk-pet] 定时任务通知失败：', err?.message);
+      console.warn('[miya] 定时任务通知失败：', err?.message);
     }
   }
 
@@ -445,7 +445,7 @@ export default function createSchedulerPlugin(ctx, options = {}) {
           async run(args) {
             const kind = args?.kind === 'agent' ? 'agent' : args?.kind === 'command' ? 'command' : '';
             if (!kind) {
-              throw new Error('要说明是「按命令跑」（kind=command）还是「让桌宠自己想办法」（kind=agent）');
+              throw new Error('要说明是「按命令跑」（kind=command）还是「让 Miya 自己想办法」（kind=agent）');
             }
             const sched = parseScheduleText(args?.schedule);
             if (!sched.ok) throw new Error(sched.error);
@@ -459,7 +459,7 @@ export default function createSchedulerPlugin(ctx, options = {}) {
             const task = r.task;
             return {
               text: `加好了定时任务「${name}」：${describeSchedule(task.schedule)}，${
-                kind === 'command' ? '到点执行那条命令' : personaText('到点派给桌宠去做')
+                kind === 'command' ? '到点执行那条命令' : personaText('到点派给 Miya 去做')
               }。`,
               data: { id: task.id, name: task.name, schedule: task.schedule },
             };
@@ -550,7 +550,7 @@ async function defaultUserDataDir() {
     const { app } = await import('electron');
     return app.getPath('userData');
   } catch {
-    return join(homedir(), '.desk-pet');
+    return join(homedir(), '.miya');
   }
 }
 

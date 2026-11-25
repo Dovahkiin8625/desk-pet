@@ -9,6 +9,7 @@ import {
   formatClock,
   formatDuration,
   formatElapsed,
+  formatTokens,
   isActive,
   lastStepNode,
   resultText,
@@ -320,6 +321,9 @@ function renderDetail(tasks) {
   const created = formatClock(task.createdAt);
   if (created) parts.push(`创建于 ${created}`);
   parts.push(active ? `已用 ${formatDuration(task.elapsedMs)}` : `耗时 ${formatDuration(task.elapsedMs)}`);
+  // **花了多少 token**：用户要看得见「额度花在哪了」。
+  const tokens = formatTokens(task.tokens);
+  if (tokens) parts.push(`${tokens} token`);
   detailMetaEl.textContent = parts.join(' · ');
 
   const result = resultText(task);

@@ -105,7 +105,7 @@ async function writeAssistantState(dir) {
   );
 }
 
-/** 启动桌宠。 */
+/** 启动 Miya。 */
 async function launch(userData, baseUrl) {
   return electron.launch({
     args: [ROOT],
@@ -225,7 +225,7 @@ test.describe('后台任务插件', () => {
       await expect(row).toBeVisible({ timeout: 30000 });
       await expect(row.locator('.tag')).toHaveText('等你点头');
 
-      // 待答的审批也在看板上（它与桌宠气泡是同一份队列）。
+      // 待答的审批也在看板上（它与 Miya 气泡是同一份队列）。
       const card = frame.locator('#pending .card').first();
       await expect(card).toBeVisible();
       await expect(card.locator('.card-text')).toContainText('写文件');

@@ -1,10 +1,10 @@
-// 桌宠的视口与缩放常量。
+// Miya 的视口与缩放常量。
 //
 // 主进程（按缩放算窗口大小）与渲染层（把模型适配进画布）共用这一份：
 // 两边各写一份迟早会漂移，而漂移的后果不是「数值对不上」，
 // 是「模型被窗口切掉上半身」——那正是这个模块要消灭的缺陷。
 
-// 缩放为 1 时桌宠窗口的尺寸（也是模型适配的基准画布）。
+// 缩放为 1 时 Miya 窗口的尺寸（也是模型适配的基准画布）。
 //
 // 与 assets/models/*/pet.json 的 viewport 保持一致。
 // 清单里的 viewport 不能拿来用：settings 的 sanitizeSettings 会把 viewport 丢掉。
@@ -60,7 +60,7 @@ export function scaledWindowSize(scale) {
 /**
  * 窗口尺寸夹到显示器的可见工作区之内。
  *
- * 窗口比屏幕还高时，桌宠的头会跑到屏幕外面去——那和被窗口截断是同一类缺陷，
+ * 窗口比屏幕还高时，Miya 的头会跑到屏幕外面去——那和被窗口截断是同一类缺陷，
  * 只是裁剪的边界从窗口换成了屏幕。
  */
 export function fitWindowSize(scale, workArea) {
@@ -75,7 +75,7 @@ export function fitWindowSize(scale, workArea) {
 /**
  * 窗口尺寸变了之后的新位置：锚点是窗口的**下边缘中心**。
  *
- * 桌宠是站在地上的角色，放大时脚下的位置不动，个头往上长——
+ * Miya 是站在地上的角色，放大时脚下的位置不动，个头往上长——
  * 否则每放大一次，宠物就会在桌面上「长歪」一截。
  */
 export function anchoredPosition(x, y, width, height, size) {

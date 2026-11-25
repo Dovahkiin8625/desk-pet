@@ -1,4 +1,4 @@
-import { readFile, writeFile, readdir, mkdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, readdir, mkdir, stat, rm, rename } from 'node:fs/promises';
 import { spawn as nodeSpawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -68,11 +68,19 @@ const MAX_SEARCH_FILE_BYTES = 1024 * 1024;
 /**
  * 把一段文字截到上限，截了就说清楚截了。
  *
+ * **留头也留尾**：末尾往往正是要紧的地方（结论、报错都在那儿）。
  * 截断必须**留痕**：模型看到半句话会以为文件就这么多。
  */
 function truncate(text, max) {
   const s = String(text ?? '');
-  return s.length > max ? `${s.slice(0, max)}…（已截断）` : s;
+  if (s.length <= max) return s;
+  // 给标记留出位置（标记本身也要算进上限）。
+  const room = Math.max(0, max - 24);
+  const head = Math.ceil(room * 0.6);
+  const tail = room - head;
+  const omitted = s.length - head - tail;
+  const marker = `\n…（中间省略了 ${omitted} 字）…\n`;
+  return `${s.slice(0, head)}${marker}${tail > 0 ? s.slice(s.length - tail) : ''}`;
 }
 
 /**
@@ -248,6 +256,39 @@ function runShell(command, cwd, timeoutMs, spawn, signal) {
 }
 
 /**
+ * 文件名通配匹配（`*` 任意字符，`?` 单个字符，不分大小写）。
+ *
+ * **带路径分隔符的按整条路径比**：那样才能写「src/*.js」这种；
+ * 不带分隔符就只比文件名（「*.mp4」）。
+ */
+function matchPattern(file, pattern) {
+  const p = String(pattern || '');
+  const byPath = /[\\/]/.test(p);
+  const target = byPath
+    ? file.replace(/\\/g, '/')
+    : file.split(/[\\/]/).pop() || '';
+  const body = p.replace(/[\\/]/g, '/');
+  const source = body
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '.*')
+    .replace(/\?/g, '.');
+  try {
+    return new RegExp(`^${source}$`, 'i').test(target);
+  } catch {
+    return false;
+  }
+}
+
+/** 一个时间戳写成「2026-11-21 15:42」。 */
+function whenText(ms) {
+  const d = new Date(Number(ms) || 0);
+  const time = d.getTime();
+  if (!Number.isFinite(time) || time <= 0) return '时间未知';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
  * 造出内置工具集。
  *
  * 所有会碰到「外面」的东西都靠注入：
@@ -256,7 +297,8 @@ function runShell(command, cwd, timeoutMs, spawn, signal) {
  * - `getAppIndex()`：本机程序索引（用来启动程序）；
  * - `spawn`：起子进程（测试注入假的）；
  * - `harness`：外部助手运行器（`harness.run` 工具用，没接上就不给这个工具）；
- * - `getPolicy()`：审批档位（决定外部助手的权限模式）。
+ * - `getPolicy()`：审批档位（决定外部助手的权限模式）；
+ * - `getPetState()`：Miya 自己知道的事（待办、提醒、番茄钟）。
  *
  * @returns {Array<object>} 工具描述符数组
  */
@@ -267,6 +309,7 @@ export function createBuiltinTools({
   spawn = nodeSpawn,
   harness = null,
   getPolicy = () => DEFAULT_AGENT.approval.policy,
+  getPetState = () => null,
 } = {}) {
   /** 工作区目录：没配就用用户主目录（总得有个起点）。 */
   function workspaceDir() {
@@ -318,12 +361,19 @@ export function createBuiltinTools({
           ? Math.max(start, Math.floor(args.end))
           : Math.min(lines.length, start + MAX_READ_LINES - 1);
         const slice = lines.slice(start - 1, end);
+        // **把总数告诉模型**：不然它以为文件就这么长。
+        // （`data.totalLines` 只给界面看，模型看不见。）
+        const lastLine = start + slice.length - 1;
+        const note =
+          lastLine < lines.length
+            ? `\n\n（共 ${lines.length} 行，本次读的是第 ${start}-${lastLine} 行；剩下的用 start/end 再读）`
+            : '';
         return {
-          text: truncate(slice.join('\n'), MAX_RESULT_TEXT),
+          text: truncate(slice.join('\n'), MAX_RESULT_TEXT) + note,
           data: {
             path: full,
             start,
-            end: start + slice.length - 1,
+            end: lastLine,
             totalLines: lines.length,
           },
         };
@@ -414,6 +464,156 @@ export function createBuiltinTools({
           ? hits.map((h) => `${h.file}:${h.line} ${h.text}`).join('\n')
           : `没有找到包含「${pattern}」的文件`;
         return { text: truncate(text, MAX_RESULT_TEXT), data: { pattern, hits } };
+      },
+    },
+
+    {
+      name: 'fs.find',
+      label: '找文件',
+      description:
+        '按文件名找文件（支持 * 与 ? 通配，例如「*.mp4」「报告?.docx」）。' +
+        '按修改时间从新到旧排——找「上个月那个视频」用它。',
+      parameters: {
+        type: 'object',
+        properties: {
+          pattern: { type: 'string', description: '文件名通配（* 任意字符，? 单个字符）' },
+          path: { type: 'string', description: '从哪个目录开始找，默认是工作区；可以给绝对路径' },
+          limit: { type: 'number', description: '最多回报多少个，默认 30' },
+        },
+        required: ['pattern'],
+      },
+      risk: TOOL_RISK.READ,
+      async run(args) {
+        const pattern = String(args?.pattern || '').trim();
+        if (!pattern) throw new Error('要找什么？给个 pattern');
+        const root = resolveToolPath(
+          workspaceDir(),
+          String(args?.path || '').trim() || '.'
+        );
+        const limit = Math.max(1, Math.min(100, Number(args?.limit) || 30));
+        const matches = [];
+        await walkFiles(root, async (file) => {
+          if (matches.length >= limit * 4) return;
+          if (!matchPattern(file, pattern)) return;
+          let info = null;
+          try {
+            info = await stat(file);
+          } catch {
+            return;
+          }
+          matches.push({ file, mtime: Number(info.mtimeMs) || 0, size: Number(info.size) || 0 });
+        });
+        // **按修改时间从新到旧**：找东西的人要的是「最近的那个」。
+        matches.sort((a, b) => b.mtime - a.mtime);
+        const shown = matches.slice(0, limit);
+        const text = shown.length
+          ? shown.map((m) => `${m.file}（${whenText(m.mtime)}，${m.size} 字节）`).join('\n')
+          : `没有找到匹配「${pattern}」的文件`;
+        return {
+          text: truncate(text, MAX_RESULT_TEXT),
+          data: { pattern, matches: shown, total: matches.length },
+        };
+      },
+    },
+
+    {
+      name: 'fs.delete',
+      label: '删文件',
+      description: '删掉一个文件。**删了就找不回来了**——用户会先看见路径再点头。',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: '要删的文件路径' },
+        },
+        required: ['path'],
+      },
+      risk: TOOL_RISK.WRITE,
+      async run(args) {
+        const path = String(args?.path || '').trim();
+        if (!path) throw new Error('要删哪个文件？给个 path');
+        const full = resolveToolPath(workspaceDir(), path);
+        let info = null;
+        try {
+          info = await stat(full);
+        } catch (err) {
+          throw new Error(`删不了 ${full}：${err?.message || err}`);
+        }
+        // **只删文件**：删目录要递归，风险太大，不在这个工具的范围里。
+        if (info.isDirectory()) {
+          throw new Error(`${full} 是个目录，删目录不在这个工具的范围里`);
+        }
+        try {
+          await rm(full);
+        } catch (err) {
+          throw new Error(`删不了 ${full}：${err?.message || err}`);
+        }
+        return { text: `已删除 ${full}`, data: { path: full, bytes: Number(info.size) || 0 } };
+      },
+    },
+
+    {
+      name: 'fs.move',
+      label: '移动文件',
+      description: '移动或重命名一个文件（目标目录没有会自动建）。',
+      parameters: {
+        type: 'object',
+        properties: {
+          from: { type: 'string', description: '现在在哪' },
+          to: { type: 'string', description: '要挪到哪' },
+        },
+        required: ['from', 'to'],
+      },
+      risk: TOOL_RISK.WRITE,
+      async run(args) {
+        const from = String(args?.from || '').trim();
+        const to = String(args?.to || '').trim();
+        if (!from || !to) throw new Error('要移动哪个文件、移到哪？给 from 与 to');
+        const src = resolveToolPath(workspaceDir(), from);
+        const dst = resolveToolPath(workspaceDir(), to);
+        try {
+          await mkdir(dirname(dst), { recursive: true });
+          await rename(src, dst);
+        } catch (err) {
+          throw new Error(`移不了 ${src} → ${dst}：${err?.message || err}`);
+        }
+        return { text: `已把 ${src} 移到 ${dst}`, data: { from: src, to: dst } };
+      },
+    },
+
+    {
+      name: 'pet.state',
+      label: '看 Miya 的状态',
+      description:
+        '看 Miya 自己知道的事：待办、提醒、番茄钟。' +
+        '用户问「我还有什么要做」「那个提醒呢」「番茄钟还在跑吗」时用它。',
+      parameters: { type: 'object', properties: {} },
+      risk: TOOL_RISK.READ,
+      async run() {
+        const state = getPetState?.() || null;
+        if (!state) throw new Error('现在看不到 Miya 的状态');
+        const lines = [];
+        const todos = Array.isArray(state.todos) ? state.todos : [];
+        lines.push(
+          todos.length
+            ? `待办（${todos.length} 条）：\n${todos.map((t) => `- ${t.label}${t.done ? '（已完成）' : ''}`).join('\n')}`
+            : '待办：没有'
+        );
+        const reminders = Array.isArray(state.reminders) ? state.reminders : [];
+        lines.push(
+          reminders.length
+            ? `提醒（${reminders.length} 条）：\n${reminders.map((r) => `- ${r.label}（${r.atText || ''}）`).join('\n')}`
+            : '提醒：没有'
+        );
+        const pomo = state.pomodoro || null;
+        lines.push(
+          pomo && pomo.phase && pomo.phase !== 'idle'
+            ? `番茄钟：${pomo.phase === 'focus' ? '专注中' : pomo.phase === 'break' ? '休息中' : '已暂停'}，还剩 ${Math.max(0, Math.round((Number(pomo.remainingMs) || 0) / 1000))} 秒`
+            : '番茄钟：没在走'
+        );
+        return {
+          text: lines.join('\n'),
+          data: { todos, reminders, pomodoro: pomo },
+        };
       },
     },
 
@@ -566,7 +766,7 @@ export function createBuiltinTools({
           cwd,
           timeoutMs,
           taskId: String(ctx?.taskId || ''),
-          // 桌宠的审批档位 → CLI 的权限模式（headless 里没人能回答它的提问）。
+          // Miya 的审批档位 → CLI 的权限模式（headless 里没人能回答它的提问）。
           permissionMode: permissionModeForPolicy(getPolicy()),
           signal: ctx?.signal,
           // 过程走**异步事件**：工具返回之后它还在跑，输出一条条进记录。

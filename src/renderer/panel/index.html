@@ -64,16 +64,31 @@
       border-bottom: 1px solid var(--dp-border-soft);
       -webkit-app-region: drag;
     }
-    /* 输入框左边挂 Miya 的头像：点它就打开「{name} 的信息」。 */
+    /* 输入框左边挂 Miya 的头像：点它就打开「{name} 的小日子」。 */
+    #pet-avatar-wrap {
+      position: relative;
+      width: 22px; height: 22px;
+      flex: none;
+      -webkit-app-region: no-drag;
+    }
     #pet-avatar {
       width: 22px; height: 22px;
       border-radius: 50%;
       object-fit: cover;
-      object-position: top center;
+      object-position: center 30%;
       background: var(--dp-surface-2);
       cursor: pointer;
-      flex: none;
-      -webkit-app-region: no-drag;
+      display: block;
+    }
+    /* 头像框：中心透明的环，套在头像外面。 */
+    #pet-avatar-frame {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 136%;
+      height: 136%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
     }
     #pet-avatar:hover { filter: brightness(1.08); }
     #query {
@@ -266,7 +281,10 @@
   <div id="panel" data-view="search">
     <section id="search">
       <div id="searchbar">
-        <img id="pet-avatar" alt="{name}" title="{name} 的信息" src="/assets/icons/icon.png">
+        <span id="pet-avatar-wrap">
+          <img id="pet-avatar" alt="{name}" title="{name} 的小日子" src="/assets/icons/icon.png">
+          <img id="pet-avatar-frame" alt="" hidden>
+        </span>
         <input id="query" type="text" placeholder="搜索插件、程序、文件、设置，或跟{name}说点什么…" autocomplete="off" spellcheck="false" />
         <button id="clear-query" type="button" title="清空" aria-label="清空" hidden><span class="icon" data-icon="close"></span></button>
       </div>

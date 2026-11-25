@@ -25,7 +25,7 @@ export const MODE_SYSTEM = 'system';
 /** 全部明暗模式（设置页按这个顺序排）。 */
 export const MODES = Object.freeze([MODE_LIGHT, MODE_DARK, MODE_SYSTEM]);
 
-/** 默认是浅色：桌宠是暖色的，浅色底更贴它。 */
+/** 默认是浅色：Miya 是暖色的，浅色底更贴它。 */
 export const DEFAULT_MODE = MODE_LIGHT;
 
 /** 明暗模式 → 给人看的名字。 */

@@ -150,14 +150,14 @@ export function createAgentTasks({
     try {
       onEvent?.(event);
     } catch (err) {
-      logger?.warn?.('[desk-pet] agent 事件的订阅者出错：', err?.message);
+      logger?.warn?.('[miya] agent 事件的订阅者出错：', err?.message);
     }
     const entry = recordFor(event);
     if (entry) {
       try {
         appendRecord(entry);
       } catch (err) {
-        logger?.warn?.('[desk-pet] agent 记录写不进去：', err?.message);
+        logger?.warn?.('[miya] agent 记录写不进去：', err?.message);
       }
     }
   }
@@ -201,6 +201,7 @@ export function createAgentTasks({
      *   后台接着这段对话往下干，用户说的原话不会丢。
      * @param {object} [job.config] 大模型配置
      * @param {string} [job.criteria] 做完的标准（开工前定下的）
+     * @param {string[]} [job.revealed] 前台读过哪些技能的说明书
      * @param {Function} [job.onDelta] 流式增量
      * @returns {{ok: boolean, taskId: string, done: Promise<object>}}
      */
@@ -210,6 +211,7 @@ export function createAgentTasks({
       messages = null,
       config = null,
       criteria = '',
+      revealed = [],
       onDelta = null,
     } = {}) {
       const text = String(prompt || '');
@@ -269,6 +271,9 @@ export function createAgentTasks({
             messages: convo,
             config: useConfig,
             criteria,
+            // **前台读过的说明书**：没有它，那些插件的动作
+            // 不在这个任务的请求里——后台拿着结果却调不着工具。
+            revealedSkills: revealed,
             onDelta,
             onEvent: (event) => publish({ ...event, taskId: scope.taskId, at: now() }),
             gate,
@@ -310,18 +315,25 @@ export function createAgentTasks({
       // **两边的处理器都挂上**：不然没人接的失败会变成「未处理的拒绝」。
       void done.then(
         (result) => {
+          // **没交卷就是没做成**：模型一个有用的字都没吐的时候，
+          // 兜底句（「我没能完成这件事」）只是说给用户听的话，
+          // 不是成果——报成成功的话，用户看到的是一句自认失败的话，
+          // 配着「做完了」的口气。
+          const ok = result?.ok !== false;
           notify({
             title: job.title,
-            ok: true,
+            ok,
             // **结论**：模型写的那句（已经过滤过内部话术）。
-            summary: String(result?.text || '这件事做完了'),
+            summary: ok ? String(result?.text || '这件事做完了') : '',
+            reason: ok ? '' : String(result?.reason || '中间出了点问题'),
             taskId: job.taskId,
             // **情绪与记忆也带回去**：后台任务学到的东西，
-            // 桌宠自己得知道（规格 §5.1）。
-            emotion: String(result?.emotion || ''),
-            mood: Number(result?.mood) || 0,
-            memories: Array.isArray(result?.memories) ? result.memories : [],
-            action: String(result?.action || ''),
+            // Miya 自己得知道（规格 §5.1）。
+            // 没交卷就没有：那是 agent 没做事，不是它不想说。
+            emotion: ok ? String(result?.emotion || '') : '',
+            mood: ok ? Number(result?.mood) || 0 : 0,
+            memories: ok && Array.isArray(result?.memories) ? result.memories : [],
+            action: ok ? String(result?.action || '') : '',
           });
         },
         (err) => {
@@ -359,7 +371,7 @@ export function createAgentTasks({
     /**
      * 把所有**没做完**的任务停掉。
      *
-     * 切到「只聊天」时用：桌宠不再接新活，手上正在做的事也得停下来。
+     * 切到「只聊天」时用：Miya 不再接新活，手上正在做的事也得停下来。
      * **已经结束的任务不动**——它们的结果还在记录里，停不掉也没必要停。
      *
      * @returns {{stopped: number}} 停掉几个
@@ -398,6 +410,8 @@ export function createAgentTasks({
         ...brief(task),
         // 详情页要看到整句话，不是前 200 字。
         result: task.result?.text ? String(task.result.text) : '',
+        // 这一件事花了多少 token：用户要看得见「额度花在哪了」。
+        tokens: Number(task.result?.tokens) || 0,
         createdAt: task.createdAt,
         startedAt: task.startedAt,
         steps: stepLogs.get(task.id) || [],

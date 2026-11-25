@@ -48,3 +48,29 @@ test('空话不算承诺', () => {
   assert.equal(promisesAction(null), false);
   assert.equal(promisesAction(undefined), false);
 });
+
+test('答复本身在做的事，不算承诺', () => {
+  // Miya 说「我帮你总结一下：今天三件事」时，活已经干完了——
+  // 判成承诺会让整轮 agent 白跑一遍（最贵的一种误判）。
+  const notPromises = [
+    '我帮你总结一下：今天三件事——改 bug、回邮件、买牛奶。',
+    '我帮你理一下：先做 A，再做 B，最后 C。',
+    '我给你取个名字吧，就叫「Miya」好了。',
+    '我回复你：可以的，就这么办。',
+  ];
+  for (const text of notPromises) {
+    assert.ok(!promisesAction(text), `认错了：${text}`);
+  }
+});
+
+test('真要动手的，还是认得出来', () => {
+  const promises = [
+    '我帮你下载一下。',
+    '我帮你翻译这段。',
+    '我来截图。',
+    '我去查一下。',
+  ];
+  for (const text of promises) {
+    assert.ok(promisesAction(text), `没认出来：${text}`);
+  }
+});

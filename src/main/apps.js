@@ -320,7 +320,7 @@ async function loadOverride(file) {
         )
       );
   } catch (err) {
-    console.warn('[desk-pet] 程序清单覆盖文件读不了：', err?.message || err);
+    console.warn('[miya] 程序清单覆盖文件读不了：', err?.message || err);
     return [];
   }
 }
@@ -360,7 +360,7 @@ export function createAppIndex({
       try {
         cb(entries);
       } catch (err) {
-        console.warn('[desk-pet] 程序索引通知失败：', err?.message || err);
+        console.warn('[miya] 程序索引通知失败：', err?.message || err);
       }
     }
     return entries;
@@ -370,7 +370,7 @@ export function createAppIndex({
     if (!building) {
       building = build()
         .catch((err) => {
-          console.warn('[desk-pet] 本机程序索引失败：', err?.message || err);
+          console.warn('[miya] 本机程序索引失败：', err?.message || err);
           return entries;
         })
         .finally(() => {

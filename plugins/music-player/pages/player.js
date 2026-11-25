@@ -127,7 +127,7 @@ async function act(actionId, payload) {
     const res = await surface.act(actionId, payload);
     if (res?.state) applyState(res.state);
   } catch (err) {
-    console.warn('[desk-pet] 音乐播放器：', err?.message || err);
+    console.warn('[miya] 音乐播放器：', err?.message || err);
   }
 }
 

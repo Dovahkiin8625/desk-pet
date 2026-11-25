@@ -1,4 +1,4 @@
-# 桌宠的系统搜索助手：一个常驻的 PowerShell 进程。
+# Miya 的系统搜索助手：一个常驻的 PowerShell 进程。
 #
 # 它做两件事：
 # 1. 查 **Windows 搜索索引**（Win+S 用的就是它）——按文件名与文件内容找出本机的文件；
@@ -65,7 +65,7 @@ function Find-Files([string]$query, [int]$limit) {
     $row.match = 'name'
     $items += $row
   }
-  # 再找**内容里**有这个词的：Win+S 找得到文档里的字，桌宠也得找得到。
+  # 再找**内容里**有这个词的：Win+S 找得到文档里的字，Miya 也得找得到。
   $content = ConvertTo-ContentQuery $query
   if ($content -ne '') {
     $sql = "SELECT TOP $limit System.ItemNameDisplay, System.ItemUrl FROM SYSTEMINDEX WHERE " +

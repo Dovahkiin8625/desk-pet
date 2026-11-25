@@ -45,6 +45,10 @@ export const DEFAULT_SETTINGS = Object.freeze({
   debugMode: false,
   // 成长系统：默认开。关掉只是冻结（等级、徽章、已解锁的动作都保留）。
   growthEnabled: true,
+  // 外观：换过的头像 / 头像框 / 形象背景。空串 = 用默认。
+  avatarId: '',
+  avatarFrame: '',
+  avatarBackground: '',
 });
 
 const OPACITY_RANGE = { min: 0.2, max: 1.0 };
@@ -116,6 +120,10 @@ export function sanitizeSettings(raw) {
   if (DOCK_SIDES.includes(raw.dock)) out.dock = raw.dock;
   if (typeof raw.debugMode === 'boolean') out.debugMode = raw.debugMode;
   if (typeof raw.growthEnabled === 'boolean') out.growthEnabled = raw.growthEnabled;
+  // 外观 id：只认短字符串（是 id 不是路径），空串合法——空串就是「用默认」。
+  for (const key of ['avatarId', 'avatarFrame', 'avatarBackground']) {
+    if (typeof raw[key] === 'string' && raw[key].length <= 64) out[key] = raw[key].trim();
+  }
   if (typeof raw.version === 'number') out.version = raw.version;
 
   return out;
@@ -131,6 +139,9 @@ export async function saveSettings(userDataDir, settings) {
   // 原子写（先写临时文件再改名）：直接 writeFile 会先把目标文件**截断成 0 字节**，
   // 写到一半被强杀（任务管理器 / 断电）就留下一个 0 字节文件——
   // 下次启动读到空文件会静默重置位置、形象、缩放与透明度，用户毫无察觉。
-  await writeJson(userDataDir, 'settings.json', clean);
+  //
+  // 顺带留一份备份：主文件万一还是坏了，读侧能从备份恢复，
+  // 而不是把用户改过的设置全清回默认值。
+  await writeJson(userDataDir, 'settings.json', clean, { backup: true });
   return clean;
 }

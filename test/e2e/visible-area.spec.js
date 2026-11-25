@@ -1,4 +1,4 @@
-// 「可点击区域与拖动边界由桌宠形象决定」的端到端验证。
+// 「可点击区域与拖动边界由 Miya 形象决定」的端到端验证。
 //
 // 两个现象：
 //   1. 小模型往屏幕上方拖时**拖不到顶**——窗口的上半截是贴图的透明留白，
@@ -17,7 +17,7 @@ import { join } from 'node:path';
 const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-visible-area');
 
-/** 启动一个干净的桌宠。 */
+/** 启动一个干净的 Miya。 */
 async function launch() {
   return electron.launch({
     args: [ROOT],
@@ -61,7 +61,7 @@ async function findSolidPoint(pet) {
 /**
  * 等插件面板那个窗口出现。
  *
- * **不能**用「等任意一个新窗口」：点一下桌宠会冒出气泡窗口
+ * **不能**用「等任意一个新窗口」：点一下 Miya 会冒出气泡窗口
  *（念台词的那一行），它可能比面板先出现。认准地址栏。
  */
 async function waitForPanel(app, timeout = 15000) {
@@ -128,7 +128,7 @@ test.describe('形象决定可点击区域与拖动边界', () => {
       // **双击**：插件面板（带搜索框的那个窗口）被叫出来了。
       await pet.mouse.dblclick(solid.x, solid.y);
       const panel = await waitForPanel(app);
-      expect(panel, '双击桌宠应该弹出插件面板').toBeTruthy();
+      expect(panel, '双击 Miya 应该弹出插件面板').toBeTruthy();
       await panel.waitForLoadState('domcontentloaded');
       expect(await pet.evaluate(() => window.__pet.doubleTaps)).toBeGreaterThan(0);
     } finally {
@@ -146,11 +146,11 @@ test.describe('形象决定可点击区域与拖动边界', () => {
       await pet.mouse.move(2, 2);
       await pet.waitForFunction(() => window.__pet.clickThrough === true, null, { timeout: 10000 });
       // 主进程那边确实把窗口设成了「不吃鼠标事件」——
-      // 点击于是落到桌面上，而不是被桌宠窗口吃掉。
+      // 点击于是落到桌面上，而不是被 Miya 窗口吃掉。
       const state = await pet.evaluate(() => window.pet.getSystemState());
       expect(state.pixelClickThrough).toBe(true);
 
-      // 移回形象上 → 恢复可点（桌宠必须还能被点、被拖）。
+      // 移回形象上 → 恢复可点（Miya 必须还能被点、被拖）。
       const solid = await findSolidPoint(pet);
       await pet.mouse.move(solid.x, solid.y);
       await pet.waitForFunction(() => window.__pet.clickThrough === false, null, { timeout: 10000 });

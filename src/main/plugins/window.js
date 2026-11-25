@@ -23,7 +23,7 @@ import { PLUGIN_WINDOW_MODE } from '../../shared/plugin.js';
  * 用它就不用自己 `new BrowserWindow()`、自己写 preload 与 IPC。
  */
 
-/** 插件窗口与桌宠之间的间距（像素）。 */
+/** 插件窗口与 Miya 之间的间距（像素）。 */
 const GAP = 8;
 
 /** 主窗口（面板里「分离出去」的那个）的名字。 */
@@ -70,7 +70,7 @@ export function createPluginWindowController({
     return [...(windows.get(pluginId)?.values() ?? [])];
   }
 
-  /** 把插件窗口摆在桌宠旁边。 */
+  /** 把插件窗口摆在 Miya 旁边。 */
   function place(win) {
     if (!win || win.isDestroyed()) return;
     const [w, h] = win.getSize();
@@ -143,7 +143,7 @@ export function createPluginWindowController({
     win.webContents.on('will-navigate', (event) => event.preventDefault());
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('did-fail-load', (_e, code, desc) => {
-      console.error('[desk-pet] 插件窗口加载失败：', code, desc);
+      console.error('[miya] 插件窗口加载失败：', code, desc);
     });
 
     // 窗口的 webContents id **在这里就存下来**。
@@ -373,7 +373,7 @@ export function createPluginWindowController({
     surfaces?.attach(pluginId, entry.surface);
 
     win.once('ready-to-show', () => {
-      // 实心的窗口摆在桌宠旁边；透明遮罩由插件自己定位置（它要盖住选区）。
+      // 实心的窗口摆在 Miya 旁边；透明遮罩由插件自己定位置（它要盖住选区）。
       if (!transparent) place(win);
       win.show();
     });
@@ -633,7 +633,7 @@ export function createPluginWindowController({
       }
     },
     /**
-     * 桌宠动了：独立窗口跟着动。
+     * Miya 动了：独立窗口跟着动。
      *
      * 小部件不跟：它常驻桌面，用户拖到哪儿就待在哪儿。
      */

@@ -17,7 +17,7 @@ import { join } from 'node:path';
 const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-preset-models');
 
-/** 启动一个桌宠；userData 目录可以指定（不同用例各用各的，别互相污染）。 */
+/** 启动一个 Miya；userData 目录可以指定（不同用例各用各的，别互相污染）。 */
 async function launch(userData = USER_DATA) {
   return electron.launch({
     args: [ROOT],

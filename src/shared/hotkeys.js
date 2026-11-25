@@ -15,12 +15,14 @@
  * 槽位清单。
  *
  * `allowEmpty` 表示「空值是合法的」：空 = 这个快捷键**不设**。
- * 「呼出 / 隐藏桌宠」那个不允许空——空了等于没有召回手段。
+ * 「呼出 / 隐藏{name}」那个不允许空——空了等于没有召回手段。
+ *
+ * 槽位名里的 `{name}` 是人设名占位符（见 shared/personaName.js）。
  */
 export const HOTKEY_SLOTS = Object.freeze([
   Object.freeze({
     key: 'hotkey',
-    label: '呼出 / 隐藏桌宠',
+    label: '呼出 / 隐藏{name}',
     defaultValue: 'Control+Shift+D',
     allowEmpty: false,
   }),

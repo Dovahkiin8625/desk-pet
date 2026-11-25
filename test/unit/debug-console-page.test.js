@@ -10,7 +10,7 @@ import {
   parseTriggeredActions,
   stringifyJson,
   tokenText,
-} from '../../plugins/debug-console/lib/page.js';
+} from '../../src/shared/debug/page.js';
 
 test('调用来源文案', () => {
   assert.equal(callSourceLabel({ trigger: 'user' }), '用户触发');

@@ -43,7 +43,7 @@ async function writeAssistantState(dir, tts = {}) {
   );
 }
 
-/** 启动桌宠。 */
+/** 启动 Miya。 */
 async function launch(userData = USER_DATA) {
   return electron.launch({
     args: [ROOT],

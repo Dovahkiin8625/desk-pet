@@ -1,11 +1,11 @@
-// 「点桌宠时念台词」的端到端验证。
+// 「点 Miya 时念台词」的端到端验证。
 //
 // 这个功能最容易出的两个问题都在这里验：
 //
 //   1. **点击时不该再调接口**。台词的语音是**事先**合成好的，
 //      点击时只读本地缓存——所以点击之后，桩服务的调用次数不能变。
 //      （每次点击都调一次接口：慢、吵、还花钱。）
-//   2. **模型自带的声音要让位**。开了「点桌宠时说话」之后，
+//   2. **模型自带的声音要让位**。开了「点 Miya 时说话」之后，
 //      点击就该念生成的台词，模型自带的 wav 不该再响；
 //      把它放回随机池（设置里那个开关）之后，它才重新参与抽签。
 //
@@ -74,7 +74,7 @@ async function startStub() {
   return { calls, server, url: `http://127.0.0.1:${port}` };
 }
 
-/** 摆一份助理状态（点桌宠时说什么）。 */
+/** 摆一份助理状态（点 Miya 时说什么）。 */
 async function writeAssistantState(dir, tapTalk, tts = {}, { withKey = true } = {}) {
   await mkdir(dir, { recursive: true });
   if (withKey) {
@@ -106,7 +106,7 @@ async function writeAssistantState(dir, tapTalk, tts = {}, { withKey = true } = 
   );
 }
 
-/** 启动桌宠；语音接口指向桩服务。 */
+/** 启动 Miya；语音接口指向桩服务。 */
 async function launch(stubUrl, userData = USER_DATA) {
   return electron.launch({
     args: [ROOT],
@@ -163,7 +163,7 @@ async function waitUntil(fn, timeoutMs = 20000) {
   return false;
 }
 
-test.describe('点桌宠时念台词', () => {
+test.describe('点 Miya 时念台词', () => {
   test.beforeAll(async () => {
     await rm(USER_DATA, { recursive: true, force: true });
     await mkdir(USER_DATA, { recursive: true });
@@ -195,7 +195,7 @@ test.describe('点桌宠时念台词', () => {
       expect(stub.calls.length).toBeGreaterThan(0);
       const callsAfterPrewarm = stub.calls.length;
 
-      // 点一下桌宠。
+      // 点一下 Miya。
       const solid = await findSolidPoint(pet);
       expect(solid).toBeTruthy();
       await pet.mouse.click(solid.x, solid.y);
@@ -227,7 +227,7 @@ test.describe('点桌宠时念台词', () => {
         return files.filter((f) => f.endsWith('.mp3')).length > 0;
       });
 
-      // 桌宠默认在屏幕底部：那儿放不下「脚下」的气泡。
+      // Miya 默认在屏幕底部：那儿放不下「脚下」的气泡。
       // 把它挪到屏幕中间——上下都放得下，气泡摆哪边就只取决于
       // 「这条消息指定了摆脚下」这一条，而不是「别的边放不下」。
       await pet.evaluate(() => window.pet.moveWindowBy(0, -350));
@@ -243,7 +243,7 @@ test.describe('点桌宠时念台词', () => {
         null,
         { timeout: 15000 }
       );
-      // 摆在脚下：点桌宠时插件面板在头顶，两者不能重叠。
+      // 摆在脚下：点 Miya 时插件面板在头顶，两者不能重叠。
       await bubble.waitForFunction(() => !!document.getElementById('bubble')?.dataset.placement, null, {
         timeout: 10000,
       });
@@ -257,7 +257,7 @@ test.describe('点桌宠时念台词', () => {
     }
   });
 
-  test('「点击桌宠时说话」关着：模型自带的声音照旧（今天的行为）', async () => {
+  test('「点击 Miya 时说话」关着：模型自带的声音照旧（今天的行为）', async () => {
     const dir = join(ROOT, '.tmp-e2e-tap-talk-off');
     await rm(dir, { recursive: true, force: true });
     await writeAssistantState(dir, { enabled: false, modelSound: false, lines: ['你好呀'] });
@@ -280,7 +280,7 @@ test.describe('点桌宠时念台词', () => {
     }
   });
 
-  test('没配 API Key：模型自带的声音照旧，桌宠没有被「静音」', async () => {
+  test('没配 API Key：模型自带的声音照旧，Miya 没有被「静音」', async () => {
     const dir = join(ROOT, '.tmp-e2e-tap-talk-nokey');
     await rm(dir, { recursive: true, force: true });
     // 有状态、有台词，但**没有 Key**。
@@ -378,7 +378,7 @@ test.describe('点桌宠时念台词', () => {
     }
   });
 
-  test('双击桌宠不念台词：双击是「我要搜索」，不是「摸一下」', async () => {
+  test('双击 Miya 不念台词：双击是「我要搜索」，不是「摸一下」', async () => {
     const stub = await startStub();
     const app = await launch(stub.url);
     try {
@@ -451,7 +451,7 @@ test.describe('点桌宠时念台词', () => {
       });
       expect(saved, '设置没有落盘').toBeTruthy();
 
-      // 改完立刻生效：主进程把新的「池子成分」推给了桌宠窗口。
+      // 改完立刻生效：主进程把新的「池子成分」推给了 Miya 窗口。
       await pet.waitForFunction(() => window.__pet?.tapVoice?.modelSound === true, null, {
         timeout: 10000,
       });

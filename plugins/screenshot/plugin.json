@@ -46,7 +46,7 @@
       "label": "全局快捷键",
       "type": "text",
       "default": "Control+Shift+A",
-      "hint": "按下就直接开始截图（桌宠启动就生效）。Electron 的写法，例如 Control+Shift+A；留空 = 不设。"
+      "hint": "按下就直接开始截图（Miya 启动就生效）。Electron 的写法，例如 Control+Shift+A；留空 = 不设。"
     }
   ],
   "tools": [

@@ -1,7 +1,7 @@
 /**
  * 提示音：全部用 WebAudio **现场合成**，不引入任何音频素材。
  *
- * 为什么不放素材文件：桌宠的模型资源是官方样例（限非商业），
+ * 为什么不放素材文件：Miya 的模型资源是官方样例（限非商业），
  * 而提示音是我们自己的功能，加 mp3/wav 只会多出一堆二进制要维护；
  * 合成几个正弦波则一行素材都不用。
  *
@@ -16,7 +16,7 @@ import { createSpeechQueue } from './speechQueue.js';
 let ctx = null;
 let enabled = true;
 let masterGain = null;
-// 总音量：提示音与桌宠说话共用一个值（设置窗口的「音量」滑块）。
+// 总音量：提示音与 Miya 说话共用一个值（设置窗口的「音量」滑块）。
 let volume = DEFAULT_VOLUME;
 // 总音量变化的订阅者（视频形象的原声音量接在这里）。
 const masterVolumeListeners = new Set();
@@ -35,7 +35,7 @@ let speechMaxConcurrent = 0;
 
 // —— clip 原声折半 ——
 // 切 clip 时如果「别的声音」正在响，sound:true 的 clip 原声要折半。
-// 「别的声音」= 音乐插件在放歌 / 桌宠正在说话 / 提示音还在响。
+// 「别的声音」= 音乐插件在放歌 / Miya 正在说话 / 提示音还在响。
 // 音乐在另一个窗口里放，渲染层看不见，由主进程推过来。
 let musicPlaying = false;
 // 提示音预计还会响到什么时刻（performance.now() 的毫秒数）。
@@ -54,7 +54,7 @@ export function setMusicPlaying(value) {
 
 /**
  * 此刻除 clip 原声以外，有没有别的声音在响：
- * 音乐在放、桌宠在说话、或者一声提示音还没收完。
+ * 音乐在放、Miya 在说话、或者一声提示音还没收完。
  *
  * 切 clip 时靠它决定 sound:true 的原声要不要折半。
  */
@@ -106,7 +106,7 @@ export function isAudioEnabled() {
  *
  * 提示音与语音都接在 masterGain 上，所以这一个值管住两种声音。
  * 语音原来直连 ac.destination —— 那条路绕过了主增益，
- * 于是「提示音有音量控制、桌宠说话没有」。总音量要成立就得把它接回来。
+ * 于是「提示音有音量控制、Miya 说话没有」。总音量要成立就得把它接回来。
  */
 export function setMasterVolume(value) {
   const n = typeof value === 'number' && Number.isFinite(value)
@@ -138,7 +138,7 @@ export function onMasterVolumeChange(cb) {
 /**
  * 语音输出接到了哪个节点：'masterGain' / 'destination' / null（还没播过）。
  *
- * 有了它，「桌宠说话也受音量控制」才有可断言的出口——
+ * 有了它，「Miya 说话也受音量控制」才有可断言的出口——
  * 否则那只是一行 `source.connect(...)`，改了也没人看得出来。
  */
 export function getSpeechOutput() {
@@ -149,7 +149,7 @@ export function getSpeechOutput() {
 /**
  * 合成一个短音。
  *
- * 参数刻意保守：音量小、时长短。桌宠是常驻在桌面上的，
+ * 参数刻意保守：音量小、时长短。Miya 是常驻在桌面上的，
  * 一声刺耳的「叮」会毁掉整个体验。
  */
 function blip({
@@ -244,7 +244,7 @@ async function playSpeechNow(bytes, onAmplitude) {
     const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
     decoded = await ac.decodeAudioData(copy);
   } catch (err) {
-    console.warn('[desk-pet] 语音解码失败：', err?.message || err);
+    console.warn('[miya] 语音解码失败：', err?.message || err);
     onAmplitude?.(0);
     return;
   }

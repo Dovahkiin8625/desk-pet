@@ -13,7 +13,7 @@ const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-scheduler');
 
 /**
- * 启动桌宠。
+ * 启动 Miya。
  *
  * 每条用例一份自己的 userData：定时任务是**存盘**的，
  * 共用一个目录的话，前一条用例留下的任务会跑到下一条里去。
@@ -159,7 +159,7 @@ test.describe('定时任务插件', () => {
       await expect(frame.locator('#notifyOnFinish')).toBeVisible({ timeout: 10000 });
       await frame.locator('#notifyOnFinish').uncheck();
 
-      // 存进了宿主的 plugins.json（插件自己的配置，不在桌宠的【设置】里）。
+      // 存进了宿主的 plugins.json（插件自己的配置，不在 Miya 的【设置】里）。
       await expect
         .poll(async () => {
           const text = await readFile(

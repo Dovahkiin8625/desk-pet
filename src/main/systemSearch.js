@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 /**
  * 系统搜索：文件、图标、打开与定位。
  *
- * 桌宠的搜索框要覆盖 Win+S 能搜到的东西，于是这里管三件事：
+ * Miya 的搜索框要覆盖 Win+S 能搜到的东西，于是这里管三件事：
  *
  * 1. **文件**：查 Windows 搜索索引（`psHost` 里那个 PowerShell 助手）。
  *    索引不可用时（服务没开、机器上没有索引）退回到扫常用文件夹。
@@ -111,7 +111,7 @@ export function createSystemSearch({
         .filter((item) => item.name && item.path);
     } catch (err) {
       indexed = false;
-      console.warn('[desk-pet] 搜索索引用不了，改扫常用文件夹：', err?.message || err);
+      console.warn('[miya] 搜索索引用不了，改扫常用文件夹：', err?.message || err);
     }
     if (!indexed && fallbackDirs.length) {
       const all = await fallbackList();
@@ -151,7 +151,7 @@ export function createSystemSearch({
           iconCache.set(path, icon ? `data:image/png;base64,${icon}` : '');
         }
       } catch (err) {
-        console.warn('[desk-pet] 抽图标失败：', err?.message || err);
+        console.warn('[miya] 抽图标失败：', err?.message || err);
       }
     }
     const out = {};

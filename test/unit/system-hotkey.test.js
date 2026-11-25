@@ -80,7 +80,7 @@ function makeController({ settings: settingsOverrides = {}, occupied = [] } = {}
   return { controller, settings, registered, actions, statuses, init };
 }
 
-test('init：注册「呼出/隐藏桌宠」，不注册没设的「唤醒输入框」', () => {
+test('init：注册「呼出/隐藏 Miya」，不注册没设的「唤醒输入框」', () => {
   const { init, registered } = makeController();
   init();
   assert.equal(registered.has('Control+Shift+D'), true);
@@ -126,7 +126,7 @@ test('setHotkey：与另一个槽位撞组合要说清楚是被**自己人**占�
   const ok = controller.setHotkey('panelHotkey', 'Control+Shift+D');
   assert.equal(ok, false);
   assert.equal(statuses[statuses.length - 1].state, 'error');
-  assert.match(statuses[statuses.length - 1].error, /呼出 \/ 隐藏小桌/);
+  assert.match(statuses[statuses.length - 1].error, /呼出 \/ 隐藏 Miya/);
   // 没有落盘，也没有注册。
   assert.equal(settings.panelHotkey, '');
   assert.equal(registered.has('Control+Shift+D'), false);
@@ -175,7 +175,7 @@ test('setHotkey：换组合不会注销**另一个槽位**的组合', () => {
     dock: null,
   });
   controller.setHotkey('panelHotkey', 'Control+Shift+F');
-  // 旧的那个是「呼出/隐藏桌宠」的，不该被这次改动注销。
+  // 旧的那个是「呼出/隐藏 Miya」的，不该被这次改动注销。
   assert.equal(registered.has('Control+Shift+D'), true);
 });
 
@@ -189,7 +189,7 @@ test('clearHotkey：清掉「唤醒输入框」并注销', () => {
   assert.equal(registered.has('Control+Shift+F'), false);
 });
 
-test('clearHotkey：「呼出/隐藏桌宠」那个不许清空', () => {
+test('clearHotkey：「呼出/隐藏 Miya」那个不许清空', () => {
   const { controller, settings } = makeController();
   const ok = controller.clearHotkey('hotkey');
   assert.equal(ok, false);

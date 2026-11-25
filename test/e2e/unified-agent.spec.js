@@ -1,7 +1,7 @@
 // 统一 agent 的端到端验证。
 //
 // 盯的是四件事：
-//   1. **交出去 → 完成通知**：用户发一句要动手的话，桌宠先应一句，
+//   1. **交出去 → 完成通知**：用户发一句要动手的话，Miya 先应一句，
 //      做完再冒出一条结果；
 //   2. **中途搭话不丢结果**：任务跑着的时候用户又说话，
 //      两句答复都要在（这是旧版最硬的那条 bug）；
@@ -22,6 +22,8 @@ import { join } from 'node:path';
 //
 // **从源码里取**，不在这儿抄一份：抄的那份会跟改坏的那份一起悄悄过期。
 import { FALLBACK_NOTICE } from '../../src/main/assistant/layer/foreground.js';
+// 过程播报的短句也是从源码里取：抄的那份会跟改坏的那份一起悄悄过期。
+import { PROGRESS_LINES } from '../../src/shared/assistant.js';
 
 const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-two-layer');
@@ -133,8 +135,8 @@ async function writeAssistantState(dir) {
   );
 }
 
-/** 启动桌宠。 */
-async function launch(userData, baseUrl) {
+/** 启动 Miya。 */
+async function launch(userData, baseUrl, extraEnv = {}) {
   return electron.launch({
     args: [ROOT],
     env: {
@@ -143,6 +145,7 @@ async function launch(userData, baseUrl) {
       DESK_PET_E2E: '1',
       DESK_PET_LLM_BASE_URL: baseUrl,
       LLM_API_KEY: 'stub-key',
+      ...extraEnv,
     },
   });
 }
@@ -273,7 +276,7 @@ test.describe('统一 agent', () => {
   });
 
   test('问「那个怎么样了」：状态写在提示词里，模型不用调工具', async () => {
-    // 用户的要求就是「随时能问桌宠某某工作怎么样了」——
+    // 用户的要求就是「随时能问 Miya 某某工作怎么样了」——
     // 这道防线落在**提示词**上：状态块在提示词里，模型一眼就能答，
     // 一次工具往返都不用花。
     const stub = await startStubLlm({
@@ -333,9 +336,12 @@ test.describe('统一 agent', () => {
       const system = stub.seen.filter((r) => !r.isBackground).at(-1)?.body?.messages?.[0]?.content || '';
       expect(system, '提示词里没有状态块').toContain('你手头在做的事');
       expect(system, '状态块里没有那件事的标题').toContain('查视频');
-      // **提示词里要列出工具**：模型得知道自己能调什么，才会去调。
-      // （不许出现工具名的是**给用户的答复**，不是提示词。）
-      expect(system, '提示词里没有工具表').toContain('task.run');
+      // **工具在请求的 tools 字段里，不在提示词里**：
+      // 抄一份进提示词只是让每一步多花一份 token（而且抄的那份是丢信息的）。
+      const lastBody = stub.seen.filter((r) => !r.isBackground).at(-1)?.body || {};
+      const toolNames = (lastBody.tools || []).map((t) => t?.function?.name || '');
+      expect(toolNames, '请求里没有工具表').toContain('task.run');
+      expect(system, '提示词里不该再抄一遍工具表').not.toContain('task.run');
     } finally {
       await app.close();
       await stub.close();
@@ -646,6 +652,77 @@ test.describe('统一 agent', () => {
         seen.some((t) => t.includes('普通对话的答复')),
         `没有普通对话的答复：${JSON.stringify(seen)}`
       ).toBe(true);
+    } finally {
+      await app.close();
+      await stub.close();
+    }
+  });
+
+  test('干活的时候 Miya 有个样子，做完了就闲下来', async () => {
+    const stub = await startStubLlm({
+      foreground: (body) => {
+        // 第一轮动手（派出去），第二轮才把话说完。
+        const already = (body.messages || []).some((m) => m.role === 'tool');
+        return already
+          ? say('交出去了。')
+          : toolCall('task.run', { goal: '做点事', done_when: '做完' });
+      },
+      background: () => say('做完了。'),
+      // **慢一点**：够断言「模型还在跑的时候 Miya 在忙」。
+      delayMs: 2500,
+    });
+    await writeAssistantState(USER_DATA);
+    const app = await launch(USER_DATA, stub.baseUrl);
+    try {
+      const pet = await app.firstWindow();
+      await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
+      const panel = await openPanel(app, pet);
+
+      await panel.fill('#query', '做点事');
+      await panel.press('#query', 'Control+Enter');
+
+      // 模型还在跑、还没动手：Miya 在「在想」。
+      await pet.waitForFunction(() => window.__pet?.state === 'thinking', null, { timeout: 15000 });
+      // 动手了：Miya 换成「在动手」的样子。
+      await pet.waitForFunction(() => window.__pet?.state === 'working', null, { timeout: 15000 });
+      // 全都干完了：回到待机。
+      await pet.waitForFunction(() => window.__pet?.state === 'idle', null, { timeout: 30000 });
+    } finally {
+      await app.close();
+      await stub.close();
+    }
+  });
+
+  test('事情还在做：气泡上说一句「还在干嘛」', async () => {
+    const stub = await startStubLlm({
+      foreground: () => say('这条答复慢一点。'),
+      background: () => say('不该走到的后台。'),
+      delayMs: 4000,
+    });
+    await writeAssistantState(USER_DATA);
+    // 过程播报默认十分钟一句——等不起。测试里把它调密。
+    const app = await launch(USER_DATA, stub.baseUrl, { DESK_PET_PROGRESS_INTERVAL_MS: '600' });
+    try {
+      const pet = await app.firstWindow();
+      await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
+      const panel = await openPanel(app, pet);
+
+      await panel.fill('#query', '做点事');
+      await panel.press('#query', 'Control+Enter');
+
+      const bubble = await findWindow(app, '/src/renderer/bubble/index.html', 10000);
+      expect(bubble, '气泡窗口没有出现').toBeTruthy();
+      await bubble.waitForLoadState('domcontentloaded');
+      await recordBubble(bubble);
+
+      // **只认过程播报的那几句**：「先应一声」的话不算——
+      // 那是另一个机制（见 chat/ack.js），认错了就白测了。
+      const lines = [...PROGRESS_LINES.thinking, ...PROGRESS_LINES.working];
+      await bubble.waitForFunction(
+        (pool) => (window.__seen || []).some((t) => pool.includes(t.trim())),
+        lines,
+        { timeout: 30000 }
+      );
     } finally {
       await app.close();
       await stub.close();

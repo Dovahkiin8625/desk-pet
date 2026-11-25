@@ -80,7 +80,7 @@ function makeMp3WithCover() {
   return Buffer.concat([header, frame]);
 }
 
-/** 启动桌宠。 */
+/** 启动 Miya。 */
 async function launch(folder = MUSIC, files = '') {
   const app = await electron.launch({
     args: [ROOT],

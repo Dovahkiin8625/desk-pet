@@ -35,10 +35,10 @@
   "settings": [
     {
       "key": "effectEnabled",
-      "label": "桌宠天气效果",
+      "label": "Miya 天气效果",
       "type": "boolean",
       "default": false,
-      "hint": "开着时，桌宠会根据当前天气与季节，随机偶尔播一阵雨 / 风 / 雪 / 晴 / 落叶。",
+      "hint": "开着时，Miya 会根据当前天气与季节，随机偶尔播一阵雨 / 风 / 雪 / 晴 / 落叶。",
       "hidden": true
     },
     {

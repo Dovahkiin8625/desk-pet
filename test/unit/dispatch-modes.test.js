@@ -14,7 +14,7 @@ import { sanitizeAssistant } from '../../src/main/assistant/state.js';
  *
  * `llm.backend` 退役了，换成 `agent.dispatch`。
  * **迁移规则要精确**：给老用户平白发一个新能力（能派单、能动手），
- * 比不给要糟得多——用户会突然发现桌宠开始动他的文件。
+ * 比不给要糟得多——用户会突然发现 Miya 开始动他的文件。
  */
 
 /** 每个派单模式都有名字与说明。 */

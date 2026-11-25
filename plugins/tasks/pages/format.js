@@ -123,6 +123,15 @@ export function formatDuration(ms) {
   return `${Math.floor(m / 60)} 小时 ${m % 60} 分`;
 }
 
+/** 「1.2k」「34k」——token 数。 */
+export function formatTokens(count) {
+  const n = Number(count);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  if (n < 1000) return String(Math.round(n));
+  if (n < 10000) return `${(n / 1000).toFixed(1)}k`;
+  return `${Math.round(n / 1000)}k`;
+}
+
 /** 任务号的前几位（完整号放悬停提示里）。 */
 export function shortId(taskId) {
   const s = String(taskId || '');

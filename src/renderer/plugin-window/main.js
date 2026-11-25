@@ -37,7 +37,7 @@ hydrateIcons();
 // 主题：跟着主进程推来的那一套变。
 // 插件页面在 iframe 里（另一个文档），主题得转过去。
 bindTheme(window.plugin, () => applyThemeToFrame(frameEl));
-// 静态文案里的「{name}」与「桌宠」统统换成人设名（默认「小桌」）。
+// 静态文案里的「{name}」统统换成人设名（默认「Miya」）。
 initPersonaName();
 
 /**

@@ -16,7 +16,7 @@ const LEVEL_BADGES = [
   'lv5',
   'lv10',
   'lv20',
-  'lv30',
+  'lv25',
   'act10',
   'act30',
   'themes7',

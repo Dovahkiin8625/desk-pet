@@ -80,6 +80,94 @@ export function keyOutGreen({ width, height, data }) {
   return { width, height, data: out };
 }
 
+/**
+ * 抠白幕。
+ *
+ * 头像框是**环**：环中间那个洞在抠背景之后还是一块白，
+ * 白幕抠掉之后整个环就浮起来了。
+ *
+ * 光靠「白到什么程度」一刀切会留下两种毛病：
+ *   - 环下面那圈**投影**（灰的，不是纯白）留着一块灰云；
+ *   - 珠子上那点**高光**（纯白的）被当成背景，珠子上多了个洞。
+ *
+ * 所以这里按「连通块」分：挨着画面边缘、或者大到占画面一片的近白区域
+ * 是背景（小而封闭的近白块是身上的高光，留着）。
+ *
+ * 背景像素的不透明度按「白幕上有多暗」算：纯白全透，灰影留一点，
+ * 影子的浓淡就是它自己的深浅。
+ */
+export function keyOutWhite({ width, height, data }) {
+  /** 近白：最暗的那个通道到这个亮度就算候选。 */
+  const NEAR_WHITE = 170;
+  /** 灰度（无彩色）：白幕与投影都没有颜色。 */
+  const NEAR_GREY = 34;
+  /** 这么大一片的近白块当背景（环中间那个洞算在里面）。 */
+  const BIG_BLOCK = width * height * 0.08;
+
+  const total = width * height;
+  const cand = new Uint8Array(total);
+  for (let i = 0; i < total; i++) {
+    const s = i * 4;
+    const r = data[s];
+    const g = data[s + 1];
+    const b = data[s + 2];
+    const w = Math.min(r, g, b);
+    const chroma = Math.max(r, g, b) - w;
+    if (w >= NEAR_WHITE && chroma <= NEAR_GREY) cand[i] = 1;
+  }
+
+  // 连通块：找出每一片近白区域，并看它是不是背景。
+  const label = new Int32Array(total).fill(-1);
+  const stack = [];
+  const isBg = new Uint8Array(total);
+  for (let start = 0; start < total; start += 1) {
+    if (!cand[start] || label[start] !== -1) continue;
+    const id = start;
+    let size = 0;
+    let touchesEdge = false;
+    label[start] = id;
+    stack.push(start);
+    while (stack.length) {
+      const i = stack.pop();
+      size += 1;
+      const x = i % width;
+      const y = (i / width) | 0;
+      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) touchesEdge = true;
+      const push = (j) => {
+        if (cand[j] && label[j] === -1) {
+          label[j] = id;
+          stack.push(j);
+        }
+      };
+      if (x > 0) push(i - 1);
+      if (x < width - 1) push(i + 1);
+      if (y > 0) push(i - width);
+      if (y < height - 1) push(i + width);
+    }
+    if (touchesEdge || size >= BIG_BLOCK) {
+      for (let i = 0; i < total; i += 1) if (label[i] === id) isBg[i] = 1;
+    }
+  }
+
+  const out = Buffer.alloc(total * 4);
+  for (let i = 0; i < total; i += 1) {
+    const s = i * 4;
+    const r = data[s];
+    const g = data[s + 1];
+    const b = data[s + 2];
+    const a = data[s + 3];
+    out[s] = r;
+    out[s + 1] = g;
+    out[s + 2] = b;
+    out[s + 3] = a;
+    if (!isBg[i]) continue;
+    const w = Math.min(r, g, b);
+    // 影子的浓淡就是它自己的深浅：纯白全透，灰影留一点。
+    out[s + 3] = Math.round(a * ((255 - w) / 255));
+  }
+  return { width, height, data: out };
+}
+
 export async function main() {
   const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
   const MODEL_DIR = join(ROOT, 'assets', 'models', 'miya');

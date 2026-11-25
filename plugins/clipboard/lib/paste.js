@@ -115,7 +115,7 @@ function createPersistentHelper(scriptPath) {
       try {
         payload = JSON.parse(Buffer.from(line, 'base64').toString('utf8'));
       } catch (err) {
-        console.warn('[desk-pet] 粘贴助手的响应看不懂：', err?.message || err);
+        console.warn('[miya] 粘贴助手的响应看不懂：', err?.message || err);
         continue;
       }
       const job = pending.get(payload?.id);
@@ -142,7 +142,7 @@ function createPersistentHelper(scriptPath) {
     proc.stderr.setEncoding('utf8');
     proc.stderr.on('data', (data) => {
       const text = String(data || '').trim();
-      if (text) console.warn('[desk-pet] 粘贴助手：', text);
+      if (text) console.warn('[miya] 粘贴助手：', text);
     });
     proc.on('error', (err) => fail(err));
     proc.on('exit', () => fail(new Error('粘贴助手退出了')));

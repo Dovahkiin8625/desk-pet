@@ -152,6 +152,28 @@ test('扁平化后覆盖所有项：包括禁用的占位项', () => {
   assert.ok(labels.includes('b'));
 });
 
+test('调试模式开着时，菜单里多出「调试控制台」', () => {
+  const items = menuTemplate(
+    baseActions({
+      isDebugMode: () => true,
+      openDebugConsole() {},
+    }),
+  );
+  const labels = items.map((i) => i.label);
+  assert.ok(labels.includes('调试控制台…'));
+});
+
+test('调试模式没开时，菜单里没有「调试控制台」', () => {
+  const items = menuTemplate(
+    baseActions({
+      isDebugMode: () => false,
+      openDebugConsole() {},
+    }),
+  );
+  const labels = items.map((i) => i.label);
+  assert.equal(labels.includes('调试控制台…'), false);
+});
+
 test('带 category 的动作按分类分组到子菜单', () => {
   const played = [];
   const items = menuTemplate(

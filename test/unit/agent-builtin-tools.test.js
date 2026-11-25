@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, mkdir, writeFile, readFile, rm, symlink, stat } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm, symlink, stat, utimes } from 'node:fs/promises';
 import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -47,7 +47,11 @@ test('工具集：内置工具齐活，风险等级对得上', () => {
     'fs.read',
     'fs.list',
     'fs.search',
+    'fs.find',
     'fs.write',
+    'fs.delete',
+    'fs.move',
+    'pet.state',
     'shell.exec',
     'app.launch',
     'harness.run',
@@ -55,7 +59,12 @@ test('工具集：内置工具齐活，风险等级对得上', () => {
     assert.ok(names.includes(name), `少了 ${name}`);
   }
   assert.equal(pick(tools, 'fs.read').risk, 'read');
+  assert.equal(pick(tools, 'fs.find').risk, 'read');
+  assert.equal(pick(tools, 'pet.state').risk, 'read');
   assert.equal(pick(tools, 'fs.write').risk, 'write');
+  // 删文件与移动都是写：要走用户审批，用户看得见路径。
+  assert.equal(pick(tools, 'fs.delete').risk, 'write');
+  assert.equal(pick(tools, 'fs.move').risk, 'write');
   assert.equal(pick(tools, 'shell.exec').risk, 'exec');
   assert.equal(pick(tools, 'app.launch').risk, 'exec');
   assert.equal(pick(tools, 'harness.run').risk, 'exec');
@@ -64,7 +73,7 @@ test('工具集：内置工具齐活，风险等级对得上', () => {
 test('工具集：每个工具都能装进注册表', () => {
   const reg = createToolRegistry();
   const registered = reg.registerAll(createBuiltinTools({}));
-  assert.equal(registered.length, 7);
+  assert.equal(registered.length, 11);
   // 宿主下限把 shell.exec 抬成 exec。
   assert.equal(reg.get('shell.exec').risk, 'exec');
 });
@@ -96,7 +105,10 @@ test('fs.read：能只读一段行', async () => {
     await writeFile(join(dir, 'a.txt'), '1\n2\n3\n4\n5\n', 'utf8');
     const tools = createBuiltinTools({ getWorkspace: () => dir });
     const out = await pick(tools, 'fs.read').run({ path: 'a.txt', start: 2, end: 3 });
-    assert.equal(out.text.trim(), '2\n3');
+    // 正文是那两行，后面跟一句「这个文件一共多少行」——
+    // 不然模型以为文件就那么长。
+    assert.ok(out.text.startsWith('2\n3'), out.text);
+    assert.match(out.text, /共 6 行/);
     assert.equal(out.data.start, 2);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -348,4 +360,92 @@ test('fs.search：按字节算文件大小，不能按字数', async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('fs.find：按文件名通配找文件，按修改时间从新到旧', async () => {
+  const dir = await tmpDir();
+  try {
+    await mkdir(join(dir, 'sub'), { recursive: true });
+    await writeFile(join(dir, 'a.mp4'), 'x', 'utf8');
+    await writeFile(join(dir, 'b.mp4'), 'x', 'utf8');
+    await writeFile(join(dir, 'c.txt'), 'x', 'utf8');
+    await writeFile(join(dir, 'sub', 'd.mp4'), 'x', 'utf8');
+    // 让 a.mp4 变成最新的。
+    const future = new Date(Date.now() + 60_000);
+    await utimes(join(dir, 'a.mp4'), future, future);
+    const tools = createBuiltinTools({ getWorkspace: () => dir });
+    const out = await pick(tools, 'fs.find').run({ pattern: '*.mp4' });
+    assert.ok(out.text.includes('a.mp4'), out.text);
+    assert.ok(out.text.includes('d.mp4'), '子目录里的也要找到');
+    assert.ok(!out.text.includes('c.txt'), '不该匹配上别的扩展名');
+    // 最新的排最前。
+    assert.ok(out.data.matches[0].file.endsWith('a.mp4'), out.data.matches[0].file);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('fs.find：? 只配一个字符', async () => {
+  const dir = await tmpDir();
+  try {
+    await writeFile(join(dir, '报告1.docx'), 'x', 'utf8');
+    await writeFile(join(dir, '报告12.docx'), 'x', 'utf8');
+    const tools = createBuiltinTools({ getWorkspace: () => dir });
+    const out = await pick(tools, 'fs.find').run({ pattern: '报告?.docx' });
+    assert.equal(out.data.matches.length, 1, out.text);
+    assert.ok(out.data.matches[0].file.includes('报告1.docx'));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('fs.delete：删掉文件；目录不归它管', async () => {
+  const dir = await tmpDir();
+  try {
+    await writeFile(join(dir, 'a.txt'), 'x', 'utf8');
+    await mkdir(join(dir, 'd'), { recursive: true });
+    const tools = createBuiltinTools({ getWorkspace: () => dir });
+    await pick(tools, 'fs.delete').run({ path: 'a.txt' });
+    await assert.rejects(() => pick(tools, 'fs.delete').run({ path: 'a.txt' }), /删不了/);
+    // 目录：得说清楚，不许顺手删掉一整个目录。
+    await assert.rejects(() => pick(tools, 'fs.delete').run({ path: 'd' }), /目录/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('fs.move：移动文件，目标目录没有就建', async () => {
+  const dir = await tmpDir();
+  try {
+    await writeFile(join(dir, 'a.txt'), 'x', 'utf8');
+    const tools = createBuiltinTools({ getWorkspace: () => dir });
+    await pick(tools, 'fs.move').run({ from: 'a.txt', to: 'sub/b.txt' });
+    assert.equal(await readFile(join(dir, 'sub', 'b.txt'), 'utf8'), 'x');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('pet.state：把 Miya 知道的事一次说清', async () => {
+  const tools = createBuiltinTools({
+    getPetState: () => ({
+      todos: [
+        { label: '回邮件', done: false },
+        { label: '买牛奶', done: true },
+      ],
+      reminders: [{ label: '喝水', atText: '今天 15:00' }],
+      pomodoro: { phase: 'focus', remainingMs: 12 * 60 * 1000 },
+    }),
+  });
+  const out = await pick(tools, 'pet.state').run({});
+  assert.match(out.text, /回邮件/);
+  assert.match(out.text, /买牛奶（已完成）/);
+  assert.match(out.text, /喝水/);
+  assert.match(out.text, /专注中/);
+  assert.match(out.text, /720 秒/);
+});
+
+test('pet.state：宿主没接上时要说清楚', async () => {
+  const tools = createBuiltinTools({});
+  await assert.rejects(() => pick(tools, 'pet.state').run({}), /看不到 Miya 的状态/);
 });

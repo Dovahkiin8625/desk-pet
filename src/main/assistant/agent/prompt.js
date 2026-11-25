@@ -13,10 +13,13 @@ import { renderPrompt } from '../prompts.js';
  * 普通对话的提示词（chat/prompt.js）是「陪用户聊天」：
  * 1~3 句、80 字以内、别提工具。
  *
- * agent 的提示词要多三样东西：
- * - **工具表**：模型看不见没列出来的工具，就不会去调它；
+ * agent 的提示词要多两样东西：
  * - **工作区**：相对路径都相对它（绝对路径不限在哪）；
  * - **审批策略**：模型得知道「写文件可能要用户点头」，才不会以为调了就是成了。
+ *
+ * **工具表不在这里**：工具的名字、说明与参数 schema 都在请求的
+ * `tools` 字段里，抄一份进提示词只是让每一步多花一份 token
+ * （而且抄的那份是丢信息的）。这里只回答「有没有工具可用」。
  *
  * ## 上下文压缩为什么在这儿
  *
@@ -26,13 +29,31 @@ import { renderPrompt } from '../prompts.js';
  *
  * **压缩的单位是「轮」**：一轮 = assistant(带 tool_calls) + 后面连续的若干条 tool 消息。
  * 只丢 tool 消息而留着 assistant 那条，接口会因为「tool_calls 没有对应的结果」直接报错。
+ *
+ * 压的顺序是**摘要 → 抹结果 → 丢轮**：
+ * 摘要保住的是结论（模型忘了结论就得重做一遍），
+ * 抹结果保住的是「做过什么」（模型忘了做过什么就会重做一遍）。
  */
 
 /** 上下文里最多留几轮工具调用。 */
 export const MAX_AGENT_CONTEXT_STEPS = 8;
 
-/** 上下文里最多留多少字（工具结果 + 助手的话 + 工具参数）。 */
+/**
+ * 整个请求最多多少字（系统提示词 + 工具定义 + 对话）。
+ *
+ * **要算上系统提示词与工具定义**：它们往往比对话还大，
+ * 只算对话的话，请求会悄悄超出模型的上下文窗口——
+ * 那会直接 400，任务当场就死了（不是报错，是死）。
+ */
 export const MAX_AGENT_CONTEXT_CHARS = 24000;
+
+/**
+ * 最近几轮的工具结果原样保留（更早的抹成一句话）。
+ *
+ * 留 3 轮：够模型看着最近几步的结果接着往下做，
+ * 又不至于让上下文被几万字的工具输出占满。
+ */
+export const KEEP_RESULT_ROUNDS = 3;
 
 /** 一条工具结果最多进上下文多少字。 */
 export const MAX_AGENT_TOOL_RESULT_CHARS = 1500;
@@ -91,7 +112,7 @@ export function buildAgentSystemPrompt({
   canEscalate = false,
   now = new Date(),
 } = {}) {
-  const name = String(persona?.name || '小桌').trim() || '小桌';
+  const name = String(persona?.name || 'Miya').trim() || 'Miya';
   const style = String(persona?.style || '').trim();
   const backstory = String(persona?.backstory || '').trim();
   const list = Array.isArray(facts) ? facts.filter(Boolean) : [];
@@ -104,16 +125,15 @@ export function buildAgentSystemPrompt({
   const workDir = String(workspace || '').trim();
   const done = String(criteria || '').trim();
 
-  // 工具表：模型看不见没列出来的工具，就不会去调它。
-  let toolsSection = '你现在没有可用的工具，只能用聊天回答。';
-  if (toolList.length) {
-    const rows = toolList.map((tool) => {
-      const desc = String(tool.description || '').trim();
-      const params = describeParameters(tool.parameters);
-      return `- ${tool.name}：${desc}${params ? `（参数：${params}）` : ''}`;
-    });
-    toolsSection = ['你有的工具：', ...rows].join('\n');
-  }
+  // **工具表不进提示词**：请求的 tools 字段里已经有了（名字、说明、参数 schema），
+  // 再抄一遍只是让每一步多花一份 token——而且抄的那份还是**丢信息**的
+  // （参数只剩类型，没有说明，还可能与 schema 漂移）。
+  //
+  // 顺带少了一个泄漏口：提示词里不出现工具名，
+  // 「不要提任何工具名」那条规矩才好守。
+  //
+  // 这里只回答「有没有工具可用」。
+  const toolsSection = toolList.length ? '' : '你现在没有可用的工具，只能用聊天回答。';
 
   // 技能：**只列名字与说明**，正文不进提示词。
   // 模型觉得某个技能可能有用时，自己调 skill.read 去读。
@@ -126,7 +146,8 @@ export function buildAgentSystemPrompt({
     skillsSection = [
       '你会用的技能（每个技能是一份怎么用某个插件的说明书）：',
       ...rows,
-      '要用某个技能时，先读它的说明书（用 skill.read），再动手——没读过就不许调这个插件的工具。',
+      '要用某个技能时，先读它的说明书（用 skill.read）——读完它的动作才调得着，再动手。' +
+        '没读过就不许调这个插件的工具。',
     ].join('\n');
   }
 
@@ -151,28 +172,25 @@ export function buildAgentSystemPrompt({
 
   const rulesSection = [
     '做事的规矩：',
-    '- 动手之前先用一句话说清你要做什么（「你要我删的是 D:\\a.png，对吧」），说错了用户还能拦你。',
-    '- 需要工具才能回答的，就去调工具；不要编造工具的结果。',
-    '- 一轮里可以调多个工具，它们各自会给你结果。',
+    '- 动手之前先用一句话说清你要做什么（「你要我删的是 D:\\a.png，对吧」），说错了用户还能拦你。' +
+      '这句话是说给用户听的中间说明，不算最终答复。',
+    '- 需要工具才能回答的就去调工具，不要编造工具的结果；**不需要工具就直接答，别调工具**。',
+    '- 一轮里可以调多个工具，它们各自会给你结果；结果里可能有噪声，自己挑出有用的部分。',
     '- 工具报错时读懂错误，换个参数或换条路再试；同一个错连着出三次就别试了。',
-    '- 工具的结果里可能有噪声，自己挑出有用的部分。',
     '- 拿不准用户到底想要什么，就用问用户那个工具问一句：把犹豫的地方说清楚，给几个能挑的选项。别自己猜。',
     '- 做完了要说清**做了什么**与**依据是什么**（哪个文件、哪条命令），别只说「好了」。',
   ].join('\n');
 
   // 交出去继续做：**带着这段对话继续**，不是重写一遍。
+  // （工具本身怎么用，写在那个工具的说明里，这里不重复。）
   const escalateSection = canEscalate
-    ? [
-        '这件事要跑很久（要跑很久、要试很多次、用户等不了）的时候，' +
-          '调用「把这件事交出去继续做」那个工具：把目标与做完的标准写清楚。' +
-          '它会带着你现在的对话继续做，你跟用户说一句「我接着做」就行。',
-        '别为了省事就说「我去查一下」然后什么也不做——要么动手，要么交出去。',
-      ].join('\n')
+    ? '这件事要跑很久、用户等不了的时候，调用「把这件事交出去继续做」那个工具（目标与做完的标准写清楚）。' +
+      '别只说「我去查一下」就什么也不做——要么动手，要么交出去。'
     : '';
 
   const answerRulesSection = [
     '回答规则：',
-    '- 这是桌宠回给用户的一句话：中文口语，1~3 句，不超过 80 字（要报清单或进展时最多 300 字）。',
+    `- 这是 ${name} 回给用户的一句话：中文口语，1~3 句，不超过 80 字（要报清单或进展时最多 300 字）。`,
     '- 只说结果和要点（「找到了，F 盘里有 3 个视频」），不要复述过程。',
     '- 不要提任何工具名、函数名、插件名，也不要说「后台任务」「派单」「派发」这类词。',
     '- 拿不准就照实说，别编。',
@@ -250,32 +268,40 @@ export function stripMeta(text) {
 }
 
 /**
- * 把参数的 JSON Schema 说成一句话。
+ * 截到上限，**留头也留尾**。
  *
- * 只说「有哪些参数、分别是什么类型、哪些必填」——
- * 把整个 schema 塞进提示词既占地方，模型也用不上那么多细节。
+ * ## 为什么不能只留头
+ *
+ * 文件末尾往往正是要紧的地方：报错信息、结果的最后一行、
+ * 「一共多少行」那种交代。只留头的话，模型看到的是半句话，
+ * 会做出错误判断（比如以为文件读完了）。
+ *
+ * **截断必须留痕**：中间省了多少字要写出来，
+ * 不然模型以为那就是全部。
  */
-function describeParameters(parameters) {
-  const props = parameters?.properties;
-  if (!props || typeof props !== 'object') return '';
-  const required = Array.isArray(parameters.required) ? parameters.required : [];
-  const parts = Object.entries(props).map(([key, value]) => {
-    const type = value?.type || 'string';
-    return required.includes(key) ? `${key}(${type},必填)` : `${key}(${type})`;
-  });
-  return parts.join('、');
+export function truncateKeepEnds(text, max) {
+  const s = String(text ?? '');
+  const limit = Math.max(1, Number(max) || 0);
+  if (s.length <= limit) return s;
+  // 给标记留出位置（标记本身也要算进上限）。
+  const room = Math.max(0, limit - 24);
+  const head = Math.ceil(room * 0.6);
+  const tail = room - head;
+  const omitted = s.length - head - tail;
+  const marker = `\n…（中间省略了 ${omitted} 字）…\n`;
+  return `${s.slice(0, head)}${marker}${tail > 0 ? s.slice(s.length - tail) : ''}`;
 }
 
 /**
  * 工具结果进上下文前的截断。
  *
- * **截断必须留痕**：模型看到半句话会以为文件就这么多，
- * 于是做出错误判断（比如以为文件读完了）。
+ * **留头也留尾**：模型要看见结果的两头（开头与结论），
+ * 中间省掉多少要写清楚。
  */
 export function truncateToolResult(text) {
   const s = String(text ?? '');
   if (s.length <= MAX_AGENT_TOOL_RESULT_CHARS) return s;
-  return `${s.slice(0, MAX_AGENT_TOOL_RESULT_CHARS)}…（已截断）`;
+  return truncateKeepEnds(s, MAX_AGENT_TOOL_RESULT_CHARS);
 }
 
 /**
@@ -283,27 +309,60 @@ export function truncateToolResult(text) {
  *
  * 规则（按顺序）：
  * 1. 轮数超上限 → 丢最老的轮；
- * 2. 字数还超 → 继续丢轮（至少留一轮：最后一轮通常正是推进中的那轮）；
- * 3. 还是超 → 把剩下的工具结果再截短（单轮就特别大时才轮得到这一步）。
+ * 2. 字数还超 → **抹老轮的结果**（留着「做过什么」的痕迹，扔掉结果本身）；
+ * 3. 还超 → 继续丢轮（至少留一轮：最后一轮通常正是推进中的那轮）；
+ * 4. 还是超 → 把剩下的工具结果再截短（单轮就特别大时才轮得到这一步）。
+ *
+ * ## 为什么是「抹结果」而不是「丢整轮」
+ *
+ * 丢整轮的话，模型连「自己已经查过什么」都看不见了，
+ * 于是把同样的活儿再做一遍。抹结果只扔掉内容，
+ * 「调了哪个工具、传了什么参数」还在——那正是模型需要的部分。
+ *
+ * ## 抹结果只在「有压力」时才做
+ *
+ * 平常不动它：结果还在，模型自己看得见。
+ * 真正把旧结果收起来的是**摘要**（见 loop.js 的 summarizeOldRounds）——
+ * 那一份连结论都保住了，比抹掉强得多。
+ *
+ * ## `reserve` 是系统提示词与工具定义占掉的字数
+ *
+ * 对话本身没超，整个请求却超了——那更糟：
+ * 超了就是 400，任务当场就死。所以预算要按**整个请求**算。
  *
  * @returns {{messages: object[], dropped: number}} dropped 是丢掉的轮数
  */
 export function compactAgentMessages(
   messages,
-  { maxSteps = MAX_AGENT_CONTEXT_STEPS, maxChars = MAX_AGENT_CONTEXT_CHARS } = {}
+  {
+    maxSteps = MAX_AGENT_CONTEXT_STEPS,
+    maxChars = MAX_AGENT_CONTEXT_CHARS,
+    reserve = 0,
+  } = {}
 ) {
   let list = Array.isArray(messages) ? messages.slice() : [];
   let dropped = 0;
+  const budget = Math.max(1000, maxChars - Math.max(0, Number(reserve) || 0));
 
+  // 1) 轮数超上限 → 丢最老的轮。
   while (countRounds(list) > maxSteps) {
-    list = dropOldestRound(list);
+    const next = dropOldestRound(list);
+    if (next.length === list.length) break;
+    list = next;
     dropped += 1;
   }
-  while (charsOf(list) > maxChars && countRounds(list) > 1) {
-    list = dropOldestRound(list);
+  // 2) 字数还超 → 先抹老轮的结果（留着做过什么的痕迹），再丢轮。
+  if (charsOf(list) > budget) {
+    list = eraseOldResults(list, KEEP_RESULT_ROUNDS);
+  }
+  while (charsOf(list) > budget && countRounds(list) > 1) {
+    const next = dropOldestRound(list);
+    if (next.length === list.length) break;
+    list = next;
     dropped += 1;
   }
-  if (charsOf(list) > maxChars) {
+  // 3) 还是超 → 把剩下的工具结果再截短（单轮就特别大时才轮得到这一步）。
+  if (charsOf(list) > budget) {
     list = list.map((m) =>
       m.role === 'tool' ? { ...m, content: truncateText(m.content, 400) } : m
     );
@@ -312,21 +371,85 @@ export function compactAgentMessages(
 }
 
 /**
+ * 把老轮的工具结果抹成一句话。
+ *
+ * **留着 assistant 那条**（它记着调了哪个工具、传了什么参数），
+ * 只把 tool 消息的正文换成一句「这一步的结果已省略」。
+ * 结构仍然合法（每个 tool_calls 都有对应的 tool 消息），
+ * 模型也还记得自己做过什么。
+ */
+function eraseOldResults(messages, keepRounds) {
+  const ranges = roundRanges(messages);
+  const eraseBefore = ranges.length - Math.max(0, Number(keepRounds) || 0);
+  if (eraseBefore <= 0) return messages;
+  // tool_call_id → 工具名：抹的时候要写清是哪个工具的结果没了。
+  const names = toolNamesByCallId(messages);
+  const out = messages.slice();
+  for (let i = 0; i < eraseBefore; i += 1) {
+    const { start, end } = ranges[i];
+    for (let j = start + 1; j < end; j += 1) {
+      if (out[j]?.role !== 'tool') continue;
+      const name = names.get(String(out[j].tool_call_id || '')) || '工具';
+      out[j] = { ...out[j], content: `（${name} 的结果已省略，别重复做这一步）` };
+    }
+  }
+  return out;
+}
+
+/**
+ * 每一轮的范围：{start, end}。
+ *
+ * 一轮 = assistant(带 tool_calls) + 后面连续的若干条 tool 消息。
+ * `end` 是开区间（end 指向下一条不是 tool 的消息）。
+ */
+export function roundRanges(messages) {
+  const list = Array.isArray(messages) ? messages : [];
+  const ranges = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const m = list[i];
+    if (m?.role !== 'assistant' || !Array.isArray(m.tool_calls) || !m.tool_calls.length) continue;
+    let end = i + 1;
+    while (end < list.length && list[end]?.role === 'tool') end += 1;
+    ranges.push({ start: i, end });
+    i = end - 1;
+  }
+  return ranges;
+}
+
+/** tool_call_id → 工具名。 */
+function toolNamesByCallId(messages) {
+  const map = new Map();
+  for (const m of Array.isArray(messages) ? messages : []) {
+    if (m?.role !== 'assistant' || !Array.isArray(m.tool_calls)) continue;
+    for (const c of m.tool_calls) {
+      const id = String(c?.id || '');
+      if (id) map.set(id, String(c?.function?.name || '工具'));
+    }
+  }
+  return map;
+}
+
+/**
  * 压缩之后要在系统提示词里补的一句说明。
  *
  * 没有它，模型会以为自己没做过那些事，于是把同样的活儿再做一遍。
+ *
+ * @param {number} dropped 丢掉的轮数
+ * @param {number} summarized 总结成笔记的段数（笔记里是有结论的）
  */
-export function compactionNote(dropped) {
+export function compactionNote(dropped, summarized = 0) {
   const n = Number(dropped) || 0;
-  if (n <= 0) return '';
-  return `（前面 ${n} 轮工具调用已从上下文里省略，它们的结果你看不到；别重复做已经做过的事）`;
+  const s = Number(summarized) || 0;
+  if (n <= 0 && s <= 0) return '';
+  const parts = [];
+  if (s > 0) parts.push(`前面 ${s} 段已经总结成笔记`);
+  if (n > 0) parts.push(`另有 ${n} 轮工具调用已从上下文里省略，它们的结果你看不到`);
+  return `（${parts.join('；')}；别重复做已经做过的事）`;
 }
 
 /** 一轮 = assistant(带 tool_calls) + 后面连续的若干条 tool 消息。 */
 function countRounds(messages) {
-  return messages.filter(
-    (m) => m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length > 0
-  ).length;
+  return roundRanges(messages).length;
 }
 
 /** 丢掉最老的一轮（assistant 与它的 tool 结果必须一起丢）。 */

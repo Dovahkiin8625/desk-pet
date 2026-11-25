@@ -1,7 +1,7 @@
 import { app, screen, dialog, BrowserWindow, shell, globalShortcut, nativeTheme } from 'electron';
-import { join, dirname, basename } from 'node:path';
+import { join, dirname, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stat } from 'node:fs/promises';
+import { stat, copyFile, mkdir, readdir, unlink } from 'node:fs/promises';
 import { mkdirSync } from 'node:fs';
 import { registerSchemePrivileges, registerAppProtocol, appUrl } from './protocol.js';
 import { appIconPath } from './appIcon.js';
@@ -20,18 +20,28 @@ import { createTray } from './tray.js';
 import { buildContextMenu, buildTrayMenu } from './menu.js';
 import { registerIpc } from './ipc.js';
 import { loadSettings, saveSettings, sanitizeSettings } from './settings.js';
+import { readJson, writeJson } from './store.js';
 import { createBubbleController } from './bubble.js';
 import { createPanelController } from './panel.js';
 import { createPluginHost } from './plugins/host.js';
 import { createPluginWindowController } from './plugins/window.js';
 import { createSurfaceController } from './plugins/surface.js';
+import { createDebugConsole } from '../debug/console.js';
+import { createDebugWindowController } from '../debug/window.js';
 import { createAppIndex } from './apps.js';
 import { createPsHost } from './psHost.js';
 import { createSystemSearch } from './systemSearch.js';
 import { createAssistant } from './assistant/index.js';
 import { createGrowth, unlockedMotionList, themeList, canPlayMotion } from './growth.js';
 import { createGrowthWindowController } from './growthWindow.js';
-import { QUIZ_CARD_TTL_MS, QUIZ_THROTTLE_MS, isQuizCorrect } from '../shared/growth.js';
+import {
+  QUIZ_CARD_TTL_MS,
+  QUIZ_THROTTLE_MS,
+  appearanceList,
+  isAppearanceUnlocked,
+  isBuiltinMiyaClip,
+  isQuizCorrect,
+} from '../shared/growth.js';
 import { createSystemController } from './system.js';
 import { visibleRectOnScreen } from '../shared/petRect.js';
 import { normalizeMode, resolveMode, MODE_SYSTEM, DEFAULT_THEME } from '../shared/theme.js';
@@ -57,6 +67,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
  * （`app://bundle/__clipboard-images__/img-xxx.png`）。
  */
 const CLIPBOARD_IMAGES_URL_PREFIX = '/__clipboard-images__';
+
+/**
+ * 用户自己上传的头像放在 userData 里（`userData/avatars/avatar-<时间戳>.*`），
+ * 同样给它一个虚拟根：渲染层用 `app://bundle/__avatars__/<文件名>` 去取。
+ */
+const USER_AVATARS_URL_PREFIX = '/__avatars__';
 
 if (process.env.DESK_PET_USER_DATA) {
   // setPath 要求目标目录已存在，否则会抛错（Task 1 的 E2E 用例依赖这一点）。
@@ -86,8 +102,11 @@ let lastScheme = null;
 // 气泡窗口与桌面助理：第二、三部分（交互与动作系统 / 桌面助理功能）。
 let bubble = null;
 let growth = null;
-// 「{人设名} 的信息」窗口的控制器（窗口本身由它管着）。
+// 「{人设名} 的小日子」窗口的控制器（窗口本身由它管着）。
 let growthWindow = null;
+// 调试控制台：宿主自己的模块（不是插件），右键菜单里进。
+let debugConsole = null;
+let debugWindow = null;
 let assistant = null;
 // 插件面板与插件注册表：双击 Miya 弹出来的那个搜索框。
 let panel = null;
@@ -211,13 +230,13 @@ async function readModelRegistry() {
 let modelRegistry = [];
 
 /**
- * 当前形象的头像 URL（成长页与面板的圆形头像）。
+ * 当前形象自己的头像 URL（没换过外观时用的那张）。
  *
  * 注册表条目里没有 avatar 字段时退回形象根目录下的 avatar.png：
  * 内置的 Miya 有这张图，导入的形象则可能没有——那就没有头像，
  * 界面画一个占位圆，而不是画一张裂开的图。
  */
-function currentAvatarUrl() {
+function currentModelAvatarUrl() {
   const list = Array.isArray(modelRegistry) ? modelRegistry : [];
   const entry = list.find((m) => m.id === settings?.modelId) || list[0];
   if (!entry) return '';
@@ -230,6 +249,168 @@ function currentAvatarUrl() {
   }
   // 没有头像字段：内置形象退回它自己的 avatar.png，导入的形象没有就算了。
   return entry.source === 'bundled' ? `${base}/${entry.id}/avatar.png` : '';
+}
+
+/**
+ * 用户上传的头像放在 `userData/avatars/` 下，可以上传多张。
+ *
+ * 只认 png 与 jpg——别的后缀 app:// 没有对应的 MIME。
+ */
+const CUSTOM_AVATAR_DIR = 'avatars';
+
+/** 上传过的头像：[{ id, file, url, label }]。id 是文件名（不含扩展名）。 */
+let customAvatars = [];
+
+/** 上传头像的目录。 */
+function customAvatarDir() {
+  return join(app.getPath('userData'), CUSTOM_AVATAR_DIR);
+}
+
+/** 某张上传头像的 URL。 */
+function customAvatarUrl(id) {
+  const hit = customAvatars.find((a) => a.id === id);
+  return hit ? hit.url : '';
+}
+
+/**
+ * 上传头像的原文件名。
+ *
+ * 存的是拷贝过去的名字（`avatar-<时间戳>.png`），原名另记在
+ * `avatars/index.json` 里——界面上要显示「这是哪个文件」。
+ */
+async function customAvatarLabels(dir) {
+  const map = await readJson(dir, 'index.json', {});
+  return map && typeof map === 'object' ? map : {};
+}
+
+/** 启动时把之前上传过的头像都找出来。 */
+async function loadCustomAvatars() {
+  const dir = customAvatarDir();
+  let names = [];
+  try {
+    names = await readdir(dir);
+  } catch {
+    return;
+  }
+  const labels = await customAvatarLabels(dir);
+  customAvatars = names
+    .filter((n) => /^avatar-\d+\.(png|jpg)$/.test(n))
+    .sort()
+    .map((n) => ({
+      id: n.replace(/\.(png|jpg)$/, ''),
+      file: n,
+      url: `${USER_AVATARS_URL_PREFIX}/${n}`,
+      label: typeof labels[n] === 'string' ? labels[n] : n.replace(/\.(png|jpg)$/, ''),
+    }));
+}
+
+/**
+ * 选一张本地图片当头像。
+ *
+ * 头像没有等级门槛（谁都能换），但换完要落盘、要广播。
+ * 可以上传多张：每张存成自己的文件，一起列在头像那一格里。
+ */
+async function pickCustomAvatar() {
+  const res = await dialog.showOpenDialog({
+    properties: ['openFile'],
+    filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg'] }],
+  });
+  const file = res?.filePaths?.[0];
+  if (!file) return null;
+  const ext = extname(file).toLowerCase() === '.png' ? 'png' : 'jpg';
+  const id = `avatar-${Date.now()}`;
+  const name = `${id}.${ext}`;
+  const label = basename(file, extname(file));
+  const dir = customAvatarDir();
+  await mkdir(dir, { recursive: true });
+  await copyFile(file, join(dir, name));
+  customAvatars.push({ id, file: name, url: `${USER_AVATARS_URL_PREFIX}/${name}`, label });
+  const labels = await customAvatarLabels(dir);
+  labels[name] = label;
+  await writeJson(dir, 'index.json', labels);
+  const next = persist({ avatarId: id });
+  broadcastSettings(next);
+  broadcastGrowth();
+  panel?.sendAvatar?.();
+  return customAvatarUrl(id);
+}
+
+/** 删掉一张上传的头像：文件删掉，正在用的那头像回到默认。 */
+async function deleteCustomAvatar(id) {
+  const hit = customAvatars.find((a) => a.id === id);
+  if (!hit) return false;
+  const dir = customAvatarDir();
+  await unlink(join(dir, hit.file)).catch(() => {});
+  const labels = await customAvatarLabels(dir);
+  delete labels[hit.file];
+  await writeJson(dir, 'index.json', labels);
+  customAvatars = customAvatars.filter((a) => a.id !== hit.id);
+  if (String(settings?.avatarId || '') === hit.id) {
+    const next = persist({ avatarId: '' });
+    broadcastSettings(next);
+  }
+  broadcastGrowth();
+  panel?.sendAvatar?.();
+  return true;
+}
+
+/**
+ * 当前生效的头像 URL（成长页与面板的圆形头像）。
+ *
+ * 用户在成长页换过头像就用换的那张（外观是全局的，跟形象无关）；
+ * 没换过才用形象自己的头像。
+ */
+function currentAvatarUrl() {
+  const picked = pickedAppearance('avatar');
+  if (picked) return picked.image;
+  return currentModelAvatarUrl();
+}
+
+/**
+ * 用户选中的那一项外观（解锁表里的条目）。
+ *
+ * 没选、选中的 id 不在表里、或者等级不够，都当没选——
+ * 界面与运行时看到的永远是「当前真的能用」的那一个。
+ */
+function pickedAppearance(kind) {
+  const key = kind === 'avatar' ? 'avatarId' : kind === 'frame' ? 'avatarFrame' : 'avatarBackground';
+  const id = String(settings?.[key] || '');
+  if (!id) return null;
+  if (kind === 'avatar' && id.startsWith('avatar-')) {
+    const hit = customAvatars.find((a) => a.id === id);
+    return hit ? { id, label: hit.label, level: 1, image: hit.url } : null;
+  }
+  const item = appearanceList(kind).find((a) => a.id === id);
+  if (!item) return null;
+  if (!isAppearanceUnlocked(growth?.state?.(), item)) return null;
+  return item;
+}
+
+/** 选中的头像框 URL。没选就没有。 */
+function currentFrameUrl() {
+  return pickedAppearance('frame')?.image || '';
+}
+
+/** 选中的形象背景 URL。没选就没有。 */
+function currentBackgroundUrl() {
+  return pickedAppearance('background')?.image || '';
+}
+
+/**
+ * 当前形象的全身像 URL（成长页「总览」用）。
+ *
+ * 注册表条目里的 portrait 字段指向一张透明底的全身 PNG。
+ * 没有这一项的形象就没有全身像——界面不画那张图，而不是画一张裂开的。
+ */
+function currentPortraitUrl() {
+  const list = Array.isArray(modelRegistry) ? modelRegistry : [];
+  const entry = list.find((m) => m.id === settings?.modelId) || list[0];
+  if (!entry) return '';
+  const base = typeof entry.base === 'string' && entry.base ? entry.base : '/assets/models';
+  const raw = typeof entry.portrait === 'string' ? entry.portrait.trim() : '';
+  if (!raw) return '';
+  const rel = raw.startsWith(`${entry.id}/`) ? raw.slice(entry.id.length + 1) : raw;
+  return `${base}/${entry.id}/${rel}`;
 }
 
 function persist(patch) {
@@ -267,9 +448,10 @@ function persist(patch) {
   // 主题变了：所有窗口都要跟着换（面板、插件窗口、气泡……）。
   if (settings.theme !== prevTheme || settings.mode !== prevMode) applyTheme();
   if (settings.debugMode !== prevDebugMode) {
-    plugins?.visibilityChanged?.();
-    // 调试模式关了时，别把调试页留在面板当前视图里。
-    if (!settings.debugMode) panel?.hide?.();
+    // 调试模式关了：调试台就收起来（它只在该开着的时候存在）。
+    if (!settings.debugMode) debugWindow?.close?.();
+    // 菜单里那一项跟着来去（托盘菜单只在启动时构建一次，得重建）。
+    refreshTrayMenu();
     void assistant?.debug?.record?.(
       {
         type: 'settings.debugMode',
@@ -329,6 +511,7 @@ function broadcastPersonaName(name) {
   bubble?.send?.('pet:personaName', payload);
   panel?.send?.('pet:personaName', payload);
   pluginWindows?.broadcast?.('pet:personaName', payload);
+  debugWindow?.send?.('pet:personaName', payload);
   // 托盘图标的 tooltip 与菜单里有指代它的项，一起换
   if (tray) tray.setToolTip(payload.name);
   refreshTrayMenu();
@@ -1247,6 +1430,17 @@ function actionLabel(id) {
   return petClips.find((c) => c.id === id)?.label || id;
 }
 
+/**
+ * 动作 id → 预览图地址。
+ *
+ * 预览图是内置 Miya 的片段截成的小 GIF（`scripts/gen-action-previews.mjs` 生成的），
+ * 放在模型目录里。别的形象没有预览图。
+ */
+function actionPreviewUrl(id) {
+  if (!isBuiltinMiyaClip(id)) return '';
+  return `/assets/models/miya/preview/${id}.gif`;
+}
+
 /** 把已解锁的动作集合推给宠物渲染层（播放层的门禁）。 */
 function broadcastUnlockedActions() {
   if (!win || win.isDestroyed()) return;
@@ -1290,15 +1484,85 @@ async function askQuiz(quiz) {
 function growthPayload() {
   const view = growth?.view();
   if (!view) return null;
+  const state = growth.state();
   return {
     ...view,
     personaName: currentPersonaName(),
     age: 18,
     avatar: currentAvatarUrl(),
+    // 形象自己那张头像：换过外观之后，「原头像」那一格还得指着它。
+    modelAvatar: currentModelAvatarUrl(),
+    portrait: currentPortraitUrl(),
+    // 外观：解锁表 + 当前选中的那几样。
+    appearance: {
+      avatars: appearanceItems('avatar', state),
+      frames: appearanceItems('frame', state),
+      backgrounds: appearanceItems('background', state),
+      avatarId: String(settings?.avatarId || ''),
+      frameId: String(settings?.avatarFrame || ''),
+      backgroundId: String(settings?.avatarBackground || ''),
+      frame: currentFrameUrl(),
+      background: currentBackgroundUrl(),
+    },
     // 「收藏」页用：已解锁的动作与主题的解锁状态。
-    motions: unlockedMotionList(petMotions, isActionUnlocked),
+    motions: unlockedMotionList(petMotions, isActionUnlocked).map((m) => ({
+      ...m,
+      preview: actionPreviewUrl(m.group),
+    })),
     themes: themeList(themes, (id) => growth?.isThemeUnlocked(id) !== false),
   };
+}
+
+/** 一类外观的清单：带上解锁状态与还差几级。 */
+function appearanceItems(kind, state) {
+  const list = appearanceList(kind).map((item) => ({
+    id: item.id,
+    label: item.label,
+    image: item.image,
+    unlockLevel: item.level,
+    unlocked: isAppearanceUnlocked(state, item),
+  }));
+  // 用户自己上传的那几张头像也列进去。
+  if (kind === 'avatar') {
+    customAvatars.forEach((a) => {
+      list.push({
+        id: a.id,
+        label: a.label,
+        image: a.url,
+        unlockLevel: 1,
+        unlocked: true,
+        custom: true,
+      });
+    });
+  }
+  return list;
+}
+
+/**
+ * 换外观（头像 / 头像框 / 形象背景）。
+ *
+ * 渲染层不是可信边界：等级不够的一律不换，空 id 是「用默认」。
+ */
+function setGrowthAppearance(kind, id) {
+  const key =
+    kind === 'avatar' ? 'avatarId' : kind === 'frame' ? 'avatarFrame' : kind === 'background' ? 'avatarBackground' : '';
+  if (!key) return false;
+  const value = String(id || '').trim();
+  if (value) {
+    if (kind === 'avatar' && value.startsWith('avatar-') && customAvatarUrl(value)) {
+      // 用户自己上传的头像：没有等级门槛。
+    } else {
+      const item = appearanceList(kind).find((a) => a.id === value);
+      if (!item) return false;
+      if (!isAppearanceUnlocked(growth?.state?.(), item)) return false;
+    }
+  }
+  const next = persist({ [key]: value });
+  broadcastSettings(next);
+  broadcastGrowth();
+  // 面板输入框左侧那颗头像也用它：换完立刻生效。
+  panel?.sendAvatar?.();
+  return true;
 }
 
 /** 把成长数据推给设置页与成长页。 */
@@ -1334,6 +1598,11 @@ function menuActions() {
     openGrowth: () => {
       if (settings?.growthEnabled === false) return;
       growthWindow?.open?.();
+    },
+    // 调试台：调试模式开着时才有这一项（见 src/main/menuTemplate.js）。
+    isDebugMode: () => Boolean(settings?.debugMode),
+    openDebugConsole: () => {
+      debugWindow?.open?.();
     },
     playMotion: playMenuMotion,
   };
@@ -1414,8 +1683,10 @@ app.whenReady().then(async () => {
     [USER_MODELS_URL_PREFIX]: userModelsDir(app.getPath('userData')),
     [USER_PLUGINS_URL_PREFIX]: userPluginsDir(app.getPath('userData')),
     [CLIPBOARD_IMAGES_URL_PREFIX]: join(app.getPath('userData'), 'clipboard-images'),
+    [USER_AVATARS_URL_PREFIX]: join(app.getPath('userData'), 'avatars'),
   }, () => themeState());
   settings = await loadSettings(app.getPath('userData'));
+  await loadCustomAvatars();
   // 主题清单：themes 目录里的 css 文件（设置页来问的时候会现读一遍）。
   themes = await loadThemeList(ROOT);
   // 主题要在窗口起来之前就定好：原生控件（滚动条、菜单）也跟它走。
@@ -1618,9 +1889,16 @@ app.whenReady().then(async () => {
     getPersonaName: () => personaNameOf(assistant?.getState?.()),
     getGrowthView: () => growthPayload(),
     onOpenGrowth: () => growthWindow?.open?.(),
+    // 调试台：调试模式没开时，窗口控制器自己会拒开。
+    onOpenDebugConsole: () => debugWindow?.open?.(),
     checkinGrowth: async () => {
       const r = await growth?.checkin?.();
       return { ...(r || { ok: false, gained: 0 }), view: growthPayload() };
+    },
+    // 日记：写今天的（已有就不重写）。
+    writeGrowthDiary: async () => {
+      const r = await growth?.writeDiary?.();
+      return { ...(r || { ok: false, message: '没写成' }), view: growthPayload() };
     },
     // 成长页「收藏」点了某个动作：让它播出来。
     playGrowthMotion: (payload) => {
@@ -1640,6 +1918,13 @@ app.whenReady().then(async () => {
       broadcastSettings(next);
       return true;
     },
+    // 成长页「形象」：换头像 / 头像框 / 形象背景。
+    // 渲染层不是可信边界：等级没到的外观一律不接。
+    setGrowthAppearance: (kind, id) => setGrowthAppearance(kind, id),
+    // 成长页「形象」里那个加号：挑一张本地图片当头像。
+    pickGrowthAvatar: () => pickCustomAvatar(),
+    // 成长页里删掉一张上传的头像。
+    deleteGrowthAvatar: (id) => deleteCustomAvatar(id),
   });
 
   // 显示器拓扑变化时缓存失效：拖拽夹紧必须按当前屏幕算。
@@ -1740,8 +2025,14 @@ app.whenReady().then(async () => {
   // 成长系统：等级、签到、答题，以及动作与主题的解锁门禁都在这儿。
   growth = createGrowth({
     userDataDir: app.getPath('userData'),
+    rootDir: ROOT,
+    getWeather: () => assistant?.weatherView?.() || null,
+    getPersonaName: () => currentPersonaName(),
+    // 日记是一次单发调用：不走向 agent、不进聊天记录。
+    llmComplete: (prompt, options) => assistant?.complete?.(prompt, options),
     isEnabled: () => settings?.growthEnabled !== false,
     getClips: () => petClips,
+    getThemeId: () => settings?.theme || '',
     onChange: () => broadcastGrowth(),
     onUnlock: () => {
       // 升级后菜单里要多出新动作：托盘菜单是启动时建的，得重建。
@@ -1754,7 +2045,6 @@ app.whenReady().then(async () => {
         text: names.length
           ? `升级啦！现在是 Lv.${level}，解锁了「${names.join('、')}」`
           : `升级啦！现在是 Lv.${level}`,
-        level,
         ttlMs: 8000,
       });
     },
@@ -1763,6 +2053,18 @@ app.whenReady().then(async () => {
         const badge = growth?.view().achievements.find((a) => a.id === id);
         if (badge) bubble?.show?.({ text: `解锁了徽章「${badge.name}」`, ttlMs: 6000 });
       }
+    },
+    // 送礼：新解锁的东西，Miya 当面送给你。
+    onGift: (gifts) => {
+      const list = Array.isArray(gifts) ? gifts : [];
+      const received = growth?.view().gifts?.received || [];
+      for (const g of list) {
+        const card = received.find((x) => x.id === g.id);
+        if (card) bubble?.show?.({ text: card.line, ttlMs: 8000 });
+      }
+      const last = list[list.length - 1];
+      const card = received.find((x) => x.id === last?.id);
+      if (card) growthWindow?.sendGift?.(card);
     },
   });
   await growth.init();
@@ -1860,10 +2162,28 @@ app.whenReady().then(async () => {
     // 插件要「吃」面板输入框里的字时，从这儿取（面板还没建好也没关系：
     // 取值是等到插件真的去问的时候才发生的）。
     getInputText: () => panel?.getInputText?.() || '',
-    // 调试模式关着时，内置调试插件不出现在面板/页面里。
-    isDebugMode: () => Boolean(settings?.debugMode),
   });
   await plugins.load();
+
+  // 调试控制台：宿主自己的模块，不是插件。
+  //
+  // 它不进插件清单，也不进面板的搜索框——调试模式开着时从右键菜单进。
+  // 成长系统的调试接口在这儿接上：调试台的「成长」分区靠它改数据。
+  debugConsole = createDebugConsole({
+    assistant,
+    plugins,
+    growthDebug: {
+      view: () => growth?.debug?.view?.() || null,
+      apply: (patch) => growth?.debug?.apply?.(patch) || { ok: false, error: '成长系统未就绪' },
+      reset: () => growth?.debug?.reset?.() || { ok: false, error: '成长系统未就绪' },
+    },
+  });
+  debugWindow = createDebugWindowController({
+    rootDir: ROOT,
+    console: debugConsole,
+    assistant,
+    isDebugMode: () => Boolean(settings?.debugMode),
+  });
   // 渲染层可能比插件宿主更早 ready（页面加载就报，这边还在扫盘），
   // 补推一次当前音乐状态：迟到的折半也好过从不恢复。
   pushMusicPlaying();
@@ -1981,11 +2301,12 @@ app.whenReady().then(async () => {
     plugins,
     apps,
     systemSearch,
-    openSettings,
     // 界面路由：面板工作台里的插件页面，数据经它送进来。
     surfaces: pluginSurfaces,
     // 输入框左侧那颗头像：当前形象的头像，没有就退回程序图标。
     getAvatarUrl: () => currentAvatarUrl() || '/assets/icons/icon.png',
+    // 头像框：换过就套在面板那颗头像上。
+    getAvatarFrameUrl: () => currentFrameUrl(),
     // 成长系统关着时那颗头像收起来（它没有可看的东西）。
     isGrowthEnabled: () => settings?.growthEnabled !== false,
     // 输入框里的话直接发给 Miya（不走插件动作通道）。

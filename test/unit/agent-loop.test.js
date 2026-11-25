@@ -61,12 +61,13 @@ function fakeModel(script) {
 }
 
 /** 把一次调用接成循环。 */
-function loop(model, { tools = [], gate = null, maxSteps = 20 } = {}) {
+function loop(model, { tools = [], gate = null, maxSteps = 20, summarize = true } = {}) {
   return createAgentLoop({
     callModel: model.callModel,
     resolveTool: (name) => tools.find((t) => t.name === name) || null,
     gate,
     maxSteps,
+    summarize,
   });
 }
 
@@ -79,7 +80,7 @@ test('多步循环：调工具 → 拿结果 → 再调 → 出结论', async ()
     { text: '两个文件都读完了' },
   ]);
   const result = await loop(model, { tools: [tool] }).run({
-    system: '你是小桌',
+    system: '你是 Miya',
     messages: [{ role: 'user', content: '读一下' }],
   });
 
@@ -178,7 +179,61 @@ test('步数用尽：停下来，且没有结论', async () => {
   });
   assert.equal(result.outcome, AGENT_OUTCOME.MAX_STEPS);
   assert.equal(result.text, '');
-  assert.equal(result.steps, 3);
+  // 三步活干完，多出来的那一轮是「最后的机会」——
+  // 模型还要动手的话，这一步就被跳过（交给后台接着做）。
+  assert.equal(result.steps, 4);
+});
+
+test('步数只算干活的：读说明书不占预算', async () => {
+  // 「读说明书」是协议的一部分：模型用不用这个插件都要走这一步。
+  // 它不该把干活的预算吃掉——不然一步的预算还没动手就没了。
+  const runs = [];
+  const model = fakeModel([
+    { toolCalls: [call('skill.read', { skill: 'weather' })] },
+    { toolCalls: [call('fs.read', { path: 'a.txt' })] },
+    { text: '好了' },
+  ]);
+  const result = await loop(
+    model,
+    { tools: [readTool((args) => runs.push(args))], maxSteps: 1, summarize: false }
+  ).run({
+    system: 's',
+    messages: [{ role: 'user', content: 'u' }],
+  });
+  assert.equal(result.outcome, AGENT_OUTCOME.DONE);
+  assert.equal(runs.length, 1, '读说明书之后还有一步干活的预算');
+  assert.equal(result.text, '好了');
+});
+
+test('步数只算干活的：给用户的那句话不占预算', async () => {
+  // 「好了」是收尾，不是干活——它不该算进预算里。
+  const runs = [];
+  const model = fakeModel([
+    { toolCalls: [call('fs.read', { path: 'a.txt' })] },
+    { toolCalls: [call('fs.read', { path: 'b.txt' })] },
+    { text: '都读完了' },
+  ]);
+  const result = await loop(
+    model,
+    { tools: [readTool((args) => runs.push(args))], maxSteps: 2, summarize: false }
+  ).run({
+    system: 's',
+    messages: [{ role: 'user', content: 'u' }],
+  });
+  assert.equal(result.outcome, AGENT_OUTCOME.DONE);
+  assert.equal(runs.length, 2, '两步活都干完了');
+  assert.equal(result.text, '都读完了');
+});
+
+test('读说明书读个没完：停下来', async () => {
+  // 定位轮有它自己的上限：不然模型可以一直读说明书，预算形同虚设。
+  const model = fakeModel([{ toolCalls: [call('skill.read', { skill: 'weather' })] }]);
+  const result = await loop(model, { tools: [readTool()], maxSteps: 5 }).run({
+    system: 's',
+    messages: [{ role: 'user', content: 'u' }],
+  });
+  assert.equal(result.outcome, AGENT_OUTCOME.MAX_STEPS);
+  assert.equal(result.text, '');
 });
 
 test('没有审批闸门时：只读工具照常执行', async () => {
@@ -330,7 +385,7 @@ test('步骤事件：工具调用会发事件', async () => {
 });
 
 test('步骤事件：带上工具的人话标签', async () => {
-  // 提示词里不能出现工具名——桌宠嘴上要说的是「列目录」，不是「fs.list」。
+  // 提示词里不能出现工具名——Miya 嘴上要说的是「列目录」，不是「fs.list」。
   const events = [];
   const model = fakeModel([{ toolCalls: [call('fs.list', { path: 'a' })] }, { text: '好了' }]);
   const l = createAgentLoop({
@@ -423,13 +478,75 @@ test('同一个错连着出三次停下时：这一轮剩下的调用也要有 t
   const model = fakeModel([{ toolCalls: calls }]);
   const l = createAgentLoop({
     callModel: model.callModel,
-    resolveTool: () => brokenTool(),
+    // **要确认的工具**：它们串行跑，「连错三次就停」才来得及生效
+    // （只读的那些是并发跑的，一次就全跑完了）。
+    resolveTool: () => ({ ...brokenTool(), risk: 'exec' }),
+    gate: { request: async () => ({ decision: 'allow' }) },
     onEvent: (e) => events.push(e),
   });
   const result = await l.run({ system: 's', messages: [{ role: 'user', content: 'u' }] });
   assert.equal(result.outcome, AGENT_OUTCOME.REPEATED_ERRORS);
   const skipped = events.filter((e) => e.type === 'step' && /已跳过/.test(e.error || ''));
   assert.equal(skipped.length, 1, '跳过的调用没有发事件');
+});
+
+test('只读的调用并发跑：要确认的串行', async () => {
+  // 模型一轮里常同时要读几个文件：串行就是几倍的等待。
+  // 但要用户点头的必须串行——审批气泡一次只能弹一张，
+  // 运行时的挂起接口也只认一个等待者。
+  const marks = [];
+  const slow = (name, risk) => ({
+    name,
+    label: name,
+    risk,
+    async run() {
+      marks.push({ name, at: Date.now() });
+      await new Promise((r) => setTimeout(r, 60));
+      return { text: `${name} 好了` };
+    },
+  });
+  const asked = [];
+  const model = fakeModel([
+    {
+      toolCalls: [
+        call('fs.read', { path: 'a' }, 'c1'),
+        call('fs.read', { path: 'b' }, 'c2'),
+        call('fs.write', { path: 'c' }, 'c3'),
+        call('fs.read', { path: 'd' }, 'c4'),
+      ],
+    },
+    { text: '都好了' },
+  ]);
+  const l = createAgentLoop({
+    callModel: model.callModel,
+    resolveTool: (name) =>
+      ({
+        'fs.read': slow('fs.read', 'read'),
+        'fs.write': slow('fs.write', 'write'),
+      })[name] || null,
+    gate: {
+      wouldAsk: ({ tool }) => tool.risk !== 'read',
+      request: async ({ tool }) => {
+        // 只读的按「问一声」那档策略直接放行，不打扰用户。
+        if (tool.risk === 'read') return { decision: 'allow' };
+        asked.push(tool.name);
+        return { decision: 'allow' };
+      },
+    },
+  });
+  const result = await l.run({ system: 's', messages: [{ role: 'user', content: 'u' }] });
+  assert.equal(result.outcome, AGENT_OUTCOME.DONE);
+  // 前两个只读的一起起跑（第二个开始时第一个还没结束）。
+  const readMarks = marks.filter((m) => m.name === 'fs.read');
+  assert.equal(readMarks.length, 3);
+  assert.ok(readMarks[1].at - readMarks[0].at < 50, '两个只读的工具没有并发');
+  // 要确认的那个单独问。
+  assert.deepEqual(asked, ['fs.write']);
+  // 结果按原顺序回填。
+  const toolMsgs = model.seen[1].filter((m) => m.role === 'tool');
+  assert.equal(toolMsgs.length, 4);
+  assert.ok(toolMsgs[0].content.includes('fs.read'));
+  assert.ok(toolMsgs[2].content.includes('fs.write'));
 });
 
 test('没有闸门而工具要确认时：给模型的话与给用户的话不是同一句', async () => {
@@ -537,7 +654,8 @@ test('只调工具的那一轮照样交出来：正文是空串', async () => {
     onRound: (r) => rounds.push(r),
   });
   await loop.run({ system: '', messages: [{ role: 'user', content: '在吗' }] });
-  assert.equal(rounds.length, 1);
+  // 两轮：干活的那一轮 + 预算用完后的「最后的机会」那一轮。
+  assert.equal(rounds.length, 2);
   assert.equal(rounds[0].text, '');
   assert.deepEqual(rounds[0].toolCalls, ['clipboard.read']);
 });
@@ -686,4 +804,161 @@ test('answerFromTool：一个回合里多个工具给了答复：都收，最多
   assert.equal(run.toolCalls, 3, '这一轮剩下的调用不能被跳过');
   assert.equal(run.text, '甲 乙');
   assert.equal(run.outcome, AGENT_OUTCOME.DONE);
+});
+
+test('上下文太长时：让模型把做过的事总结成一段笔记', async () => {
+  // 轮数多了以后，模型会忘掉「查到了什么」，只能重做一遍。
+  // 所以要把旧的几轮换成一段笔记——笔记里留着结论。
+  const calls = [];
+  let round = 0;
+  const model = {
+    async callModel({ messages, tools, system }) {
+      calls.push({ messages, tools, system });
+      // 总结那一轮：系统提示词里带着「总结成一段笔记」那句话。
+      if (String(system || '').includes('总结成一段笔记')) {
+        return { text: '查了三个文件，都在 D:\a', toolCalls: [] };
+      }
+      round += 1;
+      if (round > 8) return { text: '做完了', toolCalls: [] };
+      return {
+        text: '',
+        toolCalls: [call('fs.read', { path: `f${round}.txt` }, `c${round}`)],
+      };
+    },
+  };
+  const agent = loop(model, { tools: [readTool()] });
+  const run = await agent.run({
+    system: '系统提示词',
+    messages: [{ role: 'user', content: '帮我看看' }],
+  });
+
+  const summaryCalls = calls.filter((c) => String(c.system || '').includes('总结成一段笔记'));
+  assert.equal(summaryCalls.length, 1, '该总结一次');
+  assert.deepEqual(summaryCalls[0].tools, [], '总结时不能再调工具');
+  assert.ok(run.convo.some((m) => m.content?.includes('（前面几步的笔记）')), '旧的几轮要换成笔记');
+  assert.ok(run.convo.some((m) => m.content?.includes('查了三个文件')), '笔记里要留着结论');
+  assert.equal(run.summarized, 1);
+});
+
+test('工具表可以是取值函数：每一步重新算', async () => {
+  // 插件工具按需披露：读完说明书，那个插件的动作才进请求。
+  const seen = [];
+  let revealed = false;
+  const model = {
+    async callModel({ tools }) {
+      seen.push(tools.map((t) => t.name).join(','));
+      if (!revealed) {
+        revealed = true;
+        return { text: '', toolCalls: [call('skill.read', { skill: 'weather' }, 'c1')] };
+      }
+      return { text: '好了', toolCalls: [] };
+    },
+  };
+  const agent = createAgentLoop({
+    callModel: model.callModel,
+    resolveTool: (name) =>
+      [
+        { name: 'skill.read', risk: 'read', run: async () => ({ text: '说明书' }) },
+        { name: 'weather.get', risk: 'read', run: async () => ({ text: '晴' }) },
+      ].find((t) => t.name === name) || null,
+    maxSteps: 3,
+  });
+  await agent.run({
+    system: 's',
+    messages: [{ role: 'user', content: '天气' }],
+    tools: () =>
+      revealed
+        ? [{ name: 'skill.read' }, { name: 'weather.get' }]
+        : [{ name: 'skill.read' }],
+  });
+  assert.deepEqual(seen, ['skill.read', 'skill.read,weather.get']);
+});
+
+test('token 预算用完就停下来', async () => {
+  // 以前 `maxTokensPerTask` 是个没人读的死配置。
+  // 现在记账是真的：预算花完就停（在步骤边界停，不留悬空的 tool_calls）。
+  let calls = 0;
+  const model = {
+    async callModel() {
+      calls += 1;
+      return {
+        text: '',
+        toolCalls: [call('fs.read', { path: 'a.txt' }, `c${calls}`)],
+        usage: { total_tokens: 60 },
+      };
+    },
+  };
+  const l = createAgentLoop({
+    callModel: model.callModel,
+    resolveTool: () => readTool(),
+    maxTokens: 100,
+  });
+  const run = await l.run({ system: 's', messages: [{ role: 'user', content: 'u' }] });
+  assert.equal(run.outcome, AGENT_OUTCOME.BUDGET);
+  assert.equal(run.tokens, 120, '用掉的 token 要记在账上');
+  assert.equal(calls, 2, '预算够就继续，不够就停');
+});
+
+test('token 预算不限时：不会因为用量停下', async () => {
+  let calls = 0;
+  const model = {
+    async callModel() {
+      calls += 1;
+      if (calls > 2) return { text: '做完了', toolCalls: [], usage: { total_tokens: 9999 } };
+      return {
+        text: '',
+        toolCalls: [call('fs.read', { path: 'a.txt' }, `c${calls}`)],
+        usage: { total_tokens: 9999 },
+      };
+    },
+  };
+  const l = createAgentLoop({
+    callModel: model.callModel,
+    resolveTool: () => readTool(),
+    maxTokens: 0,
+  });
+  const run = await l.run({ system: 's', messages: [{ role: 'user', content: 'u' }] });
+  assert.equal(run.outcome, AGENT_OUTCOME.DONE);
+  assert.equal(run.tokens, 9999 * 3);
+});
+
+test('要等用户回话的工具：不跟别的调用并发', async () => {
+  // `ask.user` 等的时候会让出并发槽，而挂起接口只认一个等待者——
+  // 两个一起等，后一个会把前一个的「叫醒」盖掉，任务永远挂着。
+  const marks = [];
+  const ask = (name) => ({
+    name,
+    label: name,
+    risk: 'read',
+    waitsForUser: name === 'ask.user',
+    async run() {
+      marks.push({ name, at: Date.now() });
+      await new Promise((r) => setTimeout(r, 60));
+      return { text: `${name} 好了` };
+    },
+  });
+  const model = fakeModel([
+    {
+      toolCalls: [
+        call('fs.read', { path: 'a' }, 'c1'),
+        call('ask.user', { question: 'q' }, 'c2'),
+        call('fs.read', { path: 'b' }, 'c3'),
+      ],
+    },
+    { text: '好了' },
+  ]);
+  const l = createAgentLoop({
+    callModel: model.callModel,
+    resolveTool: (name) => ask(name),
+  });
+  const result = await l.run({ system: 's', messages: [{ role: 'user', content: 'u' }] });
+  assert.equal(result.outcome, AGENT_OUTCOME.DONE);
+  assert.equal(marks.length, 3);
+  const readA = marks[0];
+  const askAt = marks[1].at;
+  const readB = marks[2].at;
+  console.log("MARKS", JSON.stringify(marks.map(m=>m.name+"@"+m.at)), "diff1", askAt-readA.at, "diff2", readB.at-askAt);
+  // 前一个只读的工具跑完（60ms）才轮到 ask.user：没有重叠。
+  assert.ok(askAt - readA.at >= 40, 'ask.user 跟前面的调用重叠了');
+  assert.ok(readB - askAt >= 40, 'ask.user 跟后面的调用重叠了');
 });

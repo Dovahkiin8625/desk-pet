@@ -1,6 +1,33 @@
 import { chatCompletionStreamWithProbe } from '../llm/openai.js';
 
 /**
+ * 一次调用用了多少 token。
+ *
+ * **不同服务端的字段名不一样**（OpenAI 那一套 `total_tokens`，
+ * Anthropic 那一套 `input_tokens`/`output_tokens`），都认一下。
+ * 都认不出来就当 0——宁可不算，也不能把预算算歪。
+ *
+ * @param {object} usage 接口返回的 usage
+ * @returns {number}
+ */
+export function usageTokens(usage) {
+  if (!usage || typeof usage !== 'object') return 0;
+  const pick = (...keys) => {
+    for (const key of keys) {
+      const n = Number(usage[key]);
+      if (Number.isFinite(n) && n >= 0) return n;
+    }
+    return 0;
+  };
+  const total = pick('total_tokens', 'totalTokens');
+  if (total) return total;
+  return (
+    pick('prompt_tokens', 'input_tokens', 'promptTokens', 'inputTokens') +
+    pick('completion_tokens', 'output_tokens', 'completionTokens', 'outputTokens')
+  );
+}
+
+/**
  * 造一个「带着工具调一次模型」的函数（给 agent 循环用）。
  *
  * ## 为什么要单独一个文件
@@ -64,7 +91,14 @@ export function createModelCaller({ fetchImpl = fetch, minMaxTokens = 0, onTrace
           },
         });
       } catch {}
-      return { text: result.text, toolCalls: result.toolCalls, baseUrl: result.baseUrl };
+      return {
+        text: result.text,
+        toolCalls: result.toolCalls,
+        baseUrl: result.baseUrl,
+        // **用量要带出去**：不带走的话，外头（循环、看板）
+        // 就没法知道这件事花了多少 token，也就没法卡预算。
+        usage: result.usage || null,
+      };
     } catch (err) {
       try {
         await onTrace?.({

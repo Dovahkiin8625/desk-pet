@@ -1,7 +1,7 @@
 /**
  * Spine 运行时（官方 spine-core + spine-pixi + pixi 7）的按需加载。
  *
- * 为什么单独一个模块：spine-pixi 要求 pixi 7，而桌宠的 Live2D 用的是
+ * 为什么单独一个模块：spine-pixi 要求 pixi 7，而 Miya 的 Live2D 用的是
  * pixi 6。两套 pixi 不能塞进同一份代码（各自带一整套基类），
  * 所以 Spine 走**另一块画布**、另一套运行时。
  *

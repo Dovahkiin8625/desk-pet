@@ -16,7 +16,7 @@ import { createDrawer } from '/src/renderer/ui/drawer.js';
 import { hydrateIcons } from '/src/renderer/ui/icons.js';
 import { initPersonaName } from '/src/renderer/ui/persona.js';
 
-// 页面里凡是写死「桌宠」的地方，换成人设名（默认「小桌」）。
+// 页面里凡是写了 {name} 占位符的地方，换成人设名（默认「Miya」）。
 initPersonaName();
 
 const surface = bindSurface();
@@ -289,7 +289,7 @@ notifyField.append(notifyName, notifyOnFinish);
 
 const notifyHint = document.createElement('p');
 notifyHint.className = 'dp-field-hint';
-notifyHint.textContent = '命令跑完（或没跑成）时，桌宠在气泡里说一声。';
+notifyHint.textContent = '命令跑完（或没跑成）时，{name}在气泡里说一声。';
 
 const timeoutField = document.createElement('label');
 timeoutField.className = 'dp-field';

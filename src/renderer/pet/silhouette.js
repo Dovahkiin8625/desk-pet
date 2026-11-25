@@ -4,9 +4,9 @@
  * 为什么不能拿模型的自然包围盒凑合：Live2D 贴图四周通常留着一大片
  * 透明边，自然包围盒把那些空白也算进去了。于是小模型会出两个问题：
  *
- *   1. 桌宠窗口的上半截是空的，但**窗口本身**仍占着那块地方。
+ *   1. Miya 窗口的上半截是空的，但**窗口本身**仍占着那块地方。
  *      主进程按窗口夹紧位置 → 角色往上拖也拖不到屏幕顶。
- *   2. 点在那片空白上照样算「点到桌宠」→ 输入框弹出来。
+ *   2. 点在那片空白上照样算「点到 Miya」→ 输入框弹出来。
  *
  * 这个模块从**渲染结果**里量：把舞台离屏渲染一遍，读回 alpha，
  * 扫出可见矩形，再存一张缩小的 alpha 掩膜供逐点命中判定。
@@ -127,7 +127,7 @@ export function createSilhouette({ app, refreshIntervalMs = DEFAULT_REFRESH_MS, 
       region = { ...app.stage.getLocalBounds(null, true) };
       el = withoutFaceCulling(renderer, () => extract.canvas(app.stage));
     } catch (err) {
-      console.warn('[desk-pet] 轮廓测量失败：', err?.message || err);
+      console.warn('[miya] 轮廓测量失败：', err?.message || err);
       return null;
     }
     if (!el || el.width <= 0 || el.height <= 0) return null;
@@ -136,7 +136,7 @@ export function createSilhouette({ app, refreshIntervalMs = DEFAULT_REFRESH_MS, 
     try {
       data = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
     } catch (err) {
-      console.warn('[desk-pet] 轮廓像素读取失败：', err?.message || err);
+      console.warn('[miya] 轮廓像素读取失败：', err?.message || err);
       return null;
     }
 

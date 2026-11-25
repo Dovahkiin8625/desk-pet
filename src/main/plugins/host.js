@@ -125,18 +125,8 @@ export async function createPluginHost({
    * 省略就是没有：插件拿到的是空串。
    */
   getInputText = null,
-  /**
-   * 调试模式是否开启：开启后才显示/允许使用仅调试可见的内置插件。
-   *
-   * 省略时视为关闭。
-   */
-  isDebugMode = null,
 }) {
-  const debugModeOn = () => Boolean(typeof isDebugMode === 'function' ? isDebugMode() : isDebugMode);
-  /** 仅在调试模式开启时才可见的内置插件。 */
-  const DEBUG_ONLY_PLUGIN_IDS = new Set(['debug-console']);
-  const isDebugOnly = (id) => DEBUG_ONLY_PLUGIN_IDS.has(String(id || ''));
-  const isVisible = (id) => records.has(String(id || '')) && (!isDebugOnly(id) || debugModeOn());
+  const isVisible = (id) => records.has(String(id || ''));
   /** id → 插件记录。 */
   const records = new Map();
   /** 插件启用状态的变化（有人把某个插件关了/开了）。 */
@@ -223,7 +213,7 @@ export async function createPluginHost({
     try {
       await writeJson(userDataDir, PREFS_FILE, prefs);
     } catch (err) {
-      console.warn('[desk-pet] 插件配置保存失败：', err?.message);
+      console.warn('[miya] 插件配置保存失败：', err?.message);
       return { ok: false, message: `保存失败：${err?.message || err}` };
     }
     notifyChange();
@@ -348,7 +338,7 @@ export async function createPluginHost({
     try {
       await writeJson(userDataDir, PREFS_FILE, prefs);
     } catch (err) {
-      console.warn('[desk-pet] 窗口尺寸保存失败：', err?.message);
+      console.warn('[miya] 窗口尺寸保存失败：', err?.message);
       return false;
     }
     return true;
@@ -373,7 +363,7 @@ export async function createPluginHost({
     try {
       await writeJson(userDataDir, PREFS_FILE, prefs);
     } catch (err) {
-      console.warn('[desk-pet] 插件的使用记录保存失败：', err?.message);
+      console.warn('[miya] 插件的使用记录保存失败：', err?.message);
     }
     return true;
   }
@@ -381,14 +371,14 @@ export async function createPluginHost({
   /**
    * 插件自己的配置项（清单里声明的那些），配上当前值。
    *
-   * 配置项**只出现在插件自己的页面里**——不在桌宠的【设置】里，
+   * 配置项**只出现在插件自己的页面里**——不在 Miya 的【设置】里，
    * 也不在别的地方。宿主按清单的声明渲染控件。
    */
   /**
    * 插件**自己**声明的配置项（清单里那些），配上当前值。
    *
    * `hidden: true` 的项**不进抽屉**：值照样存盘、`getConfig` 照样读得到，
-   * 只是不画在设置抽屉里——天气面板把「桌宠天气效果」直接放在正文里画，
+   * 只是不画在设置抽屉里——天气面板把「Miya 天气效果」直接放在正文里画，
    * 清单里还挂着这些项只是为了让宿主照旧管它们的读写。
    */
   function settingsItems(record) {
@@ -409,7 +399,7 @@ export async function createPluginHost({
    * 把插件的配置控件挂到它自己的页面上。
    *
    * **插件的页面就是它自己的配置页**：清单里声明了配置项，
-   * 宿主就把它画在那个插件的界面里——桌宠的【设置】不管这件事。
+   * 宿主就把它画在那个插件的界面里——Miya 的【设置】不管这件事。
    *
    * 配置控件画在**右边的抽屉**里，不占正文：
    * 正文留给内容，设置收起来，要改再点齿轮（与剪贴板插件一个样子）。
@@ -646,7 +636,7 @@ export async function createPluginHost({
       try {
         text = sanitizeStatusText(fn());
       } catch (err) {
-        console.warn(`[desk-pet] 插件「${record.manifest.id}」的 status() 出错：`, err?.message);
+        console.warn(`[miya] 插件「${record.manifest.id}」的 status() 出错：`, err?.message);
         continue;
       }
       if (!text) continue;
@@ -699,7 +689,7 @@ export async function createPluginHost({
     try {
       await writeJson(userDataDir, PREFS_FILE, prefs);
     } catch (err) {
-      console.warn('[desk-pet] 插件的 agent 开关保存失败：', err?.message);
+      console.warn('[miya] 插件的 agent 开关保存失败：', err?.message);
     }
     await syncPluginTools();
     await syncPluginSkills();
@@ -717,7 +707,7 @@ export async function createPluginHost({
     try {
       await writeJson(userDataDir, PREFS_FILE, prefs);
     } catch (err) {
-      console.warn('[desk-pet] 插件启用状态保存失败：', err?.message);
+      console.warn('[miya] 插件启用状态保存失败：', err?.message);
     }
     // 关掉的插件，它的窗口也要跟着关：窗口还开着、插件却「不在」了。
     // 附加窗口一起关——它们跑的也是这个插件的代码。
@@ -741,7 +731,7 @@ export async function createPluginHost({
       try {
         cb(meta);
       } catch (err) {
-        console.warn('[desk-pet] 插件清单变更的回调出错：', err?.message);
+        console.warn('[miya] 插件清单变更的回调出错：', err?.message);
       }
     }
   }
@@ -778,7 +768,7 @@ export async function createPluginHost({
       const page = await instance.page?.(ctx);
       return page ? withSettingsBlock(record, page) : null;
     } catch (err) {
-      console.warn(`[desk-pet] 插件「${id}」打开失败：`, err?.message);
+      console.warn(`[miya] 插件「${id}」打开失败：`, err?.message);
       return null;
     }
   }
@@ -838,7 +828,7 @@ export async function createPluginHost({
       const page = await record.instance.action?.(ctx, actionId, value);
       return page ? withSettingsBlock(record, page) : null;
     } catch (err) {
-      console.warn(`[desk-pet] 插件「${id}」的动作失败：`, err?.message);
+      console.warn(`[miya] 插件「${id}」的动作失败：`, err?.message);
       return null;
     }
   }
@@ -851,7 +841,7 @@ export async function createPluginHost({
     try {
       return (await record.instance.data?.(ctx)) ?? null;
     } catch (err) {
-      console.warn(`[desk-pet] 插件「${id}」取数据失败：`, err?.message);
+      console.warn(`[miya] 插件「${id}」取数据失败：`, err?.message);
       return null;
     }
   }
@@ -866,7 +856,7 @@ export async function createPluginHost({
     try {
       return await record.instance.tick(ctx);
     } catch (err) {
-      console.warn(`[desk-pet] 插件「${id}」刷新失败：`, err?.message);
+      console.warn(`[miya] 插件「${id}」刷新失败：`, err?.message);
       return undefined;
     }
   }
@@ -879,7 +869,7 @@ export async function createPluginHost({
     try {
       return (await record.instance.act?.(ctx, actionId, payload)) ?? null;
     } catch (err) {
-      console.warn(`[desk-pet] 插件「${id}」的动作失败：`, err?.message);
+      console.warn(`[miya] 插件「${id}」的动作失败：`, err?.message);
       throw err;
     }
   }
@@ -974,7 +964,7 @@ export async function createPluginHost({
       await mkdir(dir, { recursive: true });
       await writeFile(marker, JSON.stringify({ type: 'module' }, null, 2), 'utf8');
     } catch (err) {
-      console.warn('[desk-pet] 用户插件目录的模块标记写不了：', err?.message);
+      console.warn('[miya] 用户插件目录的模块标记写不了：', err?.message);
     }
   }
 
@@ -994,14 +984,14 @@ export async function createPluginHost({
     try {
       list = await instance.tools(makeContext(record, null));
     } catch (err) {
-      console.warn(`[desk-pet] 插件「${record.manifest.id}」的工具列表取不到：`, err?.message);
+      console.warn(`[miya] 插件「${record.manifest.id}」的工具列表取不到：`, err?.message);
       return new Map();
     }
     const map = new Map();
     for (const impl of Array.isArray(list) ? list : []) {
       const name = String(impl?.name || '').trim();
       if (!name || typeof impl?.run !== 'function') {
-        console.warn(`[desk-pet] 插件「${record.manifest.id}」给了一个不像工具的实现，丢掉`);
+        console.warn(`[miya] 插件「${record.manifest.id}」给了一个不像工具的实现，丢掉`);
         continue;
       }
       map.set(name, impl);
@@ -1039,7 +1029,7 @@ export async function createPluginHost({
         const impl = impls.get(decl.name);
         if (!impl) {
           console.warn(
-            `[desk-pet] 插件「${id}」声明了工具「${decl.name}」但没有提供实现，这个工具不注册`
+            `[miya] 插件「${id}」声明了工具「${decl.name}」但没有提供实现，这个工具不注册`
           );
           continue;
         }
@@ -1048,7 +1038,7 @@ export async function createPluginHost({
       for (const name of impls.keys()) {
         if (!declared.some((d) => d.name === name)) {
           console.warn(
-            `[desk-pet] 插件「${id}」实现了工具「${name}」但清单里没有声明，不注册`
+            `[miya] 插件「${id}」实现了工具「${name}」但清单里没有声明，不注册`
           );
         }
       }
@@ -1187,15 +1177,15 @@ export async function createPluginHost({
         const toolErrors = record.manifest.toolErrors || [];
         if (toolErrors.length) {
           console.warn(
-            `[desk-pet] 插件「${record.manifest.id}」的工具声明有问题：${toolErrors.join('；')}`
+            `[miya] 插件「${record.manifest.id}」的工具声明有问题：${toolErrors.join('；')}`
           );
         }
       } catch (err) {
-        console.warn(`[desk-pet] 插件「${record.manifest.id}」加载失败：`, err?.message);
+        console.warn(`[miya] 插件「${record.manifest.id}」加载失败：`, err?.message);
       }
     }
     console.log(
-      `[desk-pet] 已加载 ${records.size} 个插件：${[...records.keys()].join('、')}`
+      `[miya] 已加载 ${records.size} 个插件：${[...records.keys()].join('、')}`
     );
     // 插件提供的工具挂进 agent 的工具表。
     await syncPluginTools();
@@ -1231,6 +1221,10 @@ export async function createPluginHost({
     getConfig,
     /** 改某个插件的配置值并落盘。 */
     setConfig,
+    /** 读某个插件的技能正文（skill.md）。 */
+    readPluginSkill,
+    /** 写某个插件的技能正文（skill.md）。 */
+    writePluginSkill,
     /** 记一次插件的使用（打开）。 */
     recordUse,
     open,
@@ -1296,7 +1290,7 @@ export async function createPluginHost({
         try {
           cb(pluginId, open);
         } catch (err) {
-          console.warn('[desk-pet] 界面开合的回调出错：', err?.message);
+          console.warn('[miya] 界面开合的回调出错：', err?.message);
         }
       }
     },
@@ -1346,19 +1340,5 @@ export async function createPluginHost({
     getWindowSize,
     /** 记住一个插件的窗口尺寸，并落盘。 */
     setWindowSize,
-    /**
-     * 调试模式等因素导致插件可见性变化时，刷新可见插件清单与窗口状态。
-     */
-    visibilityChanged: () => {
-      if (!debugModeOn()) {
-        for (const id of DEBUG_ONLY_PLUGIN_IDS) {
-          windowOpener?.closeAll?.(id);
-          // 藏起来的插件不该还占着全局快捷键。
-          hotkeys.clear(id);
-        }
-      }
-      invalidatePageUrls();
-      notifyChange();
-    },
   };
 }

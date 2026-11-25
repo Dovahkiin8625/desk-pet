@@ -56,7 +56,7 @@ const MODIFIER_KEYS = new Set([
  * 返回空串表示「还不算一个组合」（纯修饰键，或没有修饰键的裸键）。
  *
  * **必须至少一个修饰键**：Windows 的 RegisterHotKey 允许注册裸键，
- * 那意味着全局劫持用户的字母键——「按 D 一下」会同时被桌宠吃掉。
+ * 那意味着全局劫持用户的字母键——「按 D 一下」会同时被 Miya 吃掉。
  */
 export function buildAccelerator(input) {
   if (!input || typeof input.key !== 'string' || input.key === '') return '';
@@ -78,7 +78,7 @@ export function buildAccelerator(input) {
  * 系统级开关的控制器：开机自启、全局快捷键、鼠标穿透、边缘吸附与贴边停靠。
  *
  * 全局快捷键有**两个**（见 shared/hotkeys.js 的槽位清单）：
- * 一个呼出/隐藏桌宠，一个唤醒输入框。它们共用同一套录制与注册流程，
+ * 一个呼出/隐藏 Miya，一个唤醒输入框。它们共用同一套录制与注册流程，
  * 差别只在按下去之后做什么——由 `hotkeyActions` 按槽位名注入。
  *
  * **这个文件以及它的依赖（edgeDock.js / display.js）都不得 import Electron**：
@@ -89,7 +89,7 @@ export function buildAccelerator(input) {
  *
  * 为什么要一个控制器而不是四个小模块：这四个开关共享同一套流程
  * ——落盘 → 启动恢复 → 变更生效。放在一起，它们能互相看见
- * （比如「关掉贴边隐藏时要把停靠中的桌宠取回来」）。
+ * （比如「关掉贴边隐藏时要把停靠中的 Miya 取回来」）。
  */
 export function createSystemController({
   getWindow,
@@ -125,9 +125,9 @@ export function createSystemController({
   let autoLaunchRollback = false;
   // 当前停靠在哪条边（null = 没停靠）。
   let dock = null;
-  // 桌宠**本体**的可见矩形（窗口内坐标）：窗口里真正画着形象的那一块。
+  // Miya**本体**的可见矩形（窗口内坐标）：窗口里真正画着形象的那一块。
   //
-  // 桌宠窗口是一块固定大小的画布，Live2D 贴图四周通常有透明留白。
+  // Miya 窗口是一块固定大小的画布，Live2D 贴图四周通常有透明留白。
   // 夹紧、吸附、停靠一律按**本体**算：小模型的上半截窗口是空的，
   // 按窗口算的话它永远差一截才贴得到屏幕边，往上拖也拖不到顶。
   //
@@ -196,7 +196,7 @@ export function createSystemController({
   }
 
   /**
-   * 桌宠**本体**在屏幕上的位置与大小。
+   * Miya**本体**在屏幕上的位置与大小。
    *
    * 量不出可见矩形时（模型刚加载、还没量过）退回整块窗口：
    * 那是最保守的做法（与旧行为一致），只是拖不到那么贴边。
@@ -238,7 +238,7 @@ export function createSystemController({
       return;
     }
     visibleRect = next;
-    // 停靠中的桌宠要按新的本体矩形重新摆一次：
+    // 停靠中的 Miya 要按新的本体矩形重新摆一次：
     // 藏起来的是**形象**，不是那块画布。
     // （拖拽进行中不重摆——那会把用户正在拖的东西挪走。）
     if (dock && !desired) {
@@ -266,7 +266,7 @@ export function createSystemController({
     applyClickThrough(applied?.clickThrough);
   }
 
-  /** 取消停靠：把桌宠放回完全可见的贴齐位。 */
+  /** 取消停靠：把 Miya 放回完全可见的贴齐位。 */
   function undock() {
     if (!dock) return;
     const win = getWindow();
@@ -286,7 +286,7 @@ export function createSystemController({
     onStateChanged?.();
   }
 
-  /** 「取回桌宠」：停靠中的桌宠回到完全可见。 */
+  /** 「取回 Miya」：停靠中的 Miya 回到完全可见。 */
   function retrievePet() {
     undock();
   }
@@ -295,7 +295,7 @@ export function createSystemController({
   function applyDockAtStartup() {
     // 没开「贴边隐藏」就不该藏起来——
     // 磁盘被手改成这种组合时（dock 有值但 dockEnabled 是 false），
-    // 桌宠会一直藏到下一次设置变更才被取回。
+    // Miya 会一直藏到下一次设置变更才被取回。
     if (!getSettings().dockEnabled) return;
     const side = getSettings().dock;
     if (!side) return;
@@ -363,7 +363,7 @@ export function createSystemController({
             //   另一轴 snapped === appliedPos，差值是 0，累加值原样保留。
             //
             // 整体覆盖会把另一轴上尚未被夹紧的累加值一起扔掉——
-            // 那会让桌宠在跨轴吸附时与光标脱开，
+            // 那会让 Miya 在跨轴吸附时与光标脱开，
             // 而「被边缘吃掉的增量不能永久丢失」是拖拽的老不变量。
             desired = {
               x: desired.x + (snapped.x - appliedPos.x),
@@ -434,11 +434,11 @@ export function createSystemController({
       }
       // 被拽出来了：取消停靠，**并把位置夹回工作区内**。
       //
-      // 不夹的话会存下一个在屏幕外的坐标——桌宠还有一大半在屏幕外，
+      // 不夹的话会存下一个在屏幕外的坐标——Miya 还有一大半在屏幕外，
       // 而重启时 restorePosition 会判定它「不在任何显示器内」，
-      // 悄悄回落到主显示器右下角。用户上次把桌宠放在哪就丢了。
+      // 悄悄回落到主显示器右下角。用户上次把 Miya 放在哪就丢了。
       //
-      // 夹回去之后桌宠是「完整可见、贴着那条边」的状态——
+      // 夹回去之后 Miya 是「完整可见、贴着那条边」的状态——
       // 也就是「完整滑回」，与预览里那条一致。
       const pulled = clampToDisplays(x, y, w, h, getDisplays());
       const pulledWin = windowRectForVisible(pulled, visibleRect);
@@ -454,7 +454,7 @@ export function createSystemController({
     const wa = displayForPoint(x, y, displays)?.workArea;
     if (!wa) return;
     const gaps = edgeGaps(x, y, w, h, wa);
-    // 净位移用**期望位置**的：桌宠贴边后就被夹住不动了，
+    // 净位移用**期望位置**的：Miya 贴边后就被夹住不动了，
     // 实际位移恒为 0，表达不了「我往右推」这个意图。
     const side = chooseDockSide(gaps, net);
     if (!side) return;
@@ -490,7 +490,7 @@ export function createSystemController({
     } catch (err) {
       // 失败必须留痕：否则用户勾了「开机自启」而系统里根本没有注册项，
       // 而且没有任何线索可查。
-      console.warn('[desk-pet] 开机自启设置失败：', err?.message || err);
+      console.warn('[miya] 开机自启设置失败：', err?.message || err);
       // 返回原因而不只是成败：界面上要告诉用户「是什么事、为什么」。
       return err?.message || '未知原因';
     }
@@ -510,7 +510,7 @@ export function createSystemController({
       if (!state || typeof state.openAtLogin !== 'boolean') return null;
       return state.openAtLogin;
     } catch (err) {
-      console.warn('[desk-pet] 读不到开机自启的登录项：', err?.message || err);
+      console.warn('[miya] 读不到开机自启的登录项：', err?.message || err);
       return null;
     }
   }
@@ -536,17 +536,17 @@ export function createSystemController({
     if (typeof action !== 'function') {
       // 没有动作可绑定：注册了也白注册（按下去什么也不发生）。
       // 这是接线漏了，不是用户能改的东西——所以只留痕，不报给用户。
-      console.error('[desk-pet] 快捷键没有对应的动作：', slotKey);
+      console.error('[miya] 快捷键没有对应的动作：', slotKey);
       return 'invalid';
     }
     try {
       if (shortcuts.register(accelerator, action)) return 'ok';
       // taken 也要留痕：被别的程序占用时 register **不抛错**，
       // 不留痕的话终端里什么都没有，用户只看到界面上一句提示。
-      console.warn('[desk-pet] 快捷键注册失败：', shortcutErrorText('taken'));
+      console.warn('[miya] 快捷键注册失败：', shortcutErrorText('taken'));
       return 'taken';
     } catch (err) {
-      console.warn('[desk-pet] 快捷键注册失败：', err?.message || err);
+      console.warn('[miya] 快捷键注册失败：', err?.message || err);
       return 'invalid';
     }
   }
@@ -644,7 +644,7 @@ export function createSystemController({
       } catch (err) {
         // 注销失败不该把新组合也搭进去：新组合已经注册成功了，
         // 仍然要落盘——否则用户按新键有用、重启后失效。
-        console.warn('[desk-pet] 旧快捷键注销失败：', err?.message || err);
+        console.warn('[miya] 旧快捷键注销失败：', err?.message || err);
       }
     }
     applySettings({ [slot.key]: accelerator });
@@ -656,7 +656,7 @@ export function createSystemController({
   /**
    * 清除一个快捷键（= 不设它）。
    *
-   * 只有允许为空的槽位能清：「呼出/隐藏桌宠」那个空了就没有召回手段，
+   * 只有允许为空的槽位能清：「呼出/隐藏 Miya」那个空了就没有召回手段，
    * 界面上也不给「清除」按钮。
    */
   function clearHotkey(slotKey) {
@@ -669,7 +669,7 @@ export function createSystemController({
       } catch (err) {
         // 注销失败也要往下走：设置必须改成「不设」，
         // 否则界面上写着已清除，重启后那个组合又回来了。
-        console.warn('[desk-pet] 快捷键注销失败：', err?.message || err);
+        console.warn('[miya] 快捷键注销失败：', err?.message || err);
       }
     }
     applySettings({ [slot.key]: '' });
@@ -785,7 +785,7 @@ export function createSystemController({
           ? '设置里关着「开机自启」，但系统里还留着登录项：重新打开再关闭一次即可清掉'
           : '设置里开着「开机自启」，但系统里没有登录项：重新打开再关闭一次即可修复';
         // 留痕也要有：终端里一条说得清原因的警告。
-        console.warn('[desk-pet] 开机自启与系统登录项不一致：', message);
+        console.warn('[miya] 开机自启与系统登录项不一致：', message);
         lastError = message;
       }
     }
@@ -803,7 +803,7 @@ export function createSystemController({
       if (!hasModifier(value)) {
         // 磁盘上的组合没有修饰键：注册它会劫持用户的字母键。
         // 宁可先不注册，也不能把用户的键抢走。
-        console.warn('[desk-pet] 设置里的快捷键没有修饰键，已跳过注册：', value);
+        console.warn('[miya] 设置里的快捷键没有修饰键，已跳过注册：', value);
         setHotkeyStatus(slot.key, {
           state: 'error',
           accelerator: value,
@@ -837,7 +837,7 @@ export function createSystemController({
     // 但取或的结果一样，不会打架。
     //
     // forward: true 让 mousemove 继续送到渲染层——
-    // 桌宠仍然能跟着光标转头，但点击落到桌面上。
+    // Miya 仍然能跟着光标转头，但点击落到桌面上。
     if (enabled || pixelClickThrough) win.setIgnoreMouseEvents(true, { forward: true });
     else win.setIgnoreMouseEvents(false);
   }
@@ -922,8 +922,8 @@ export function createSystemController({
       onStateChanged?.();
     }
 
-    // 「贴边隐藏」被关掉时，正在停靠的桌宠要立刻取回来：
-    // 不然用户关了开关、桌宠还赖在屏幕外，开关看起来没生效。
+    // 「贴边隐藏」被关掉时，正在停靠的 Miya 要立刻取回来：
+    // 不然用户关了开关、Miya 还赖在屏幕外，开关看起来没生效。
     if (settings.dockEnabled === false && dock) {
       undock();
     }
@@ -954,7 +954,7 @@ export function createSystemController({
     dragEnd,
     retrievePet,
     undock,
-    // —— 桌宠本体的可见矩形 ——
+    // —— Miya 本体的可见矩形 ——
     // 渲染层量出来的：窗口里真正画着形象的那一块。
     // 夹紧、吸附、停靠都按它算（见 setVisibleRect）。
     setVisibleRect,

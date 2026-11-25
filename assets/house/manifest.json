@@ -1,0 +1,309 @@
+{
+  "rooms": [
+    {
+      "id": "living",
+      "label": "客厅",
+      "level": 1,
+      "variants": [
+        {
+          "id": "spring-morning-clear",
+          "label": "春 · 清晨 · 晴",
+          "season": "spring",
+          "phase": "morning",
+          "weather": "clear",
+          "file": "house/living/spring-morning-clear.mp4",
+          "cover": "house/living/spring-morning-clear.jpg"
+        },
+        {
+          "id": "summer-noon-clear",
+          "label": "夏 · 正午 · 晴",
+          "season": "summer",
+          "phase": "noon",
+          "weather": "clear",
+          "file": "house/living/summer-noon-clear.mp4",
+          "cover": "house/living/summer-noon-clear.jpg"
+        },
+        {
+          "id": "autumn-dusk-rain",
+          "label": "秋 · 黄昏 · 雨",
+          "season": "autumn",
+          "phase": "dusk",
+          "weather": "rain",
+          "file": "house/living/autumn-dusk-rain.mp4",
+          "cover": "house/living/autumn-dusk-rain.jpg"
+        },
+        {
+          "id": "winter-night-snow",
+          "label": "冬 · 夜 · 雪",
+          "season": "winter",
+          "phase": "night",
+          "weather": "snow",
+          "file": "house/living/winter-night-snow.mp4",
+          "cover": "house/living/winter-night-snow.jpg"
+        },
+        {
+          "id": "cloudy-afternoon-overcast",
+          "label": "阴 · 午后 · 多云",
+          "season": "spring",
+          "phase": "afternoon",
+          "weather": "overcast",
+          "file": "house/living/cloudy-afternoon-overcast.mp4",
+          "cover": "house/living/cloudy-afternoon-overcast.jpg"
+        },
+        {
+          "id": "summer-night-clear",
+          "label": "夏 · 夜 · 晴",
+          "season": "summer",
+          "phase": "night",
+          "weather": "clear",
+          "file": "house/living/summer-night-clear.mp4",
+          "cover": "house/living/summer-night-clear.jpg"
+        }
+      ]
+    },
+    {
+      "id": "bedroom",
+      "label": "卧室",
+      "level": 5,
+      "variants": [
+        {
+          "id": "spring-morning-clear",
+          "label": "春 · 清晨 · 晴",
+          "season": "spring",
+          "phase": "morning",
+          "weather": "clear",
+          "file": "house/bedroom/spring-morning-clear.mp4",
+          "cover": "house/bedroom/spring-morning-clear.jpg"
+        },
+        {
+          "id": "summer-noon-clear",
+          "label": "夏 · 正午 · 晴",
+          "season": "summer",
+          "phase": "noon",
+          "weather": "clear",
+          "file": "house/bedroom/summer-noon-clear.mp4",
+          "cover": "house/bedroom/summer-noon-clear.jpg"
+        },
+        {
+          "id": "autumn-dusk-rain",
+          "label": "秋 · 黄昏 · 雨",
+          "season": "autumn",
+          "phase": "dusk",
+          "weather": "rain",
+          "file": "house/bedroom/autumn-dusk-rain.mp4",
+          "cover": "house/bedroom/autumn-dusk-rain.jpg"
+        },
+        {
+          "id": "winter-night-snow",
+          "label": "冬 · 夜 · 雪",
+          "season": "winter",
+          "phase": "night",
+          "weather": "snow",
+          "file": "house/bedroom/winter-night-snow.mp4",
+          "cover": "house/bedroom/winter-night-snow.jpg"
+        },
+        {
+          "id": "cloudy-afternoon-overcast",
+          "label": "阴 · 午后 · 多云",
+          "season": "spring",
+          "phase": "afternoon",
+          "weather": "overcast",
+          "file": "house/bedroom/cloudy-afternoon-overcast.mp4",
+          "cover": "house/bedroom/cloudy-afternoon-overcast.jpg"
+        },
+        {
+          "id": "summer-night-clear",
+          "label": "夏 · 夜 · 晴",
+          "season": "summer",
+          "phase": "night",
+          "weather": "clear",
+          "file": "house/bedroom/summer-night-clear.mp4",
+          "cover": "house/bedroom/summer-night-clear.jpg"
+        }
+      ]
+    },
+    {
+      "id": "study",
+      "label": "书房",
+      "level": 9,
+      "variants": [
+        {
+          "id": "spring-morning-clear",
+          "label": "春 · 清晨 · 晴",
+          "season": "spring",
+          "phase": "morning",
+          "weather": "clear",
+          "file": "house/study/spring-morning-clear.mp4",
+          "cover": "house/study/spring-morning-clear.jpg"
+        },
+        {
+          "id": "summer-noon-clear",
+          "label": "夏 · 正午 · 晴",
+          "season": "summer",
+          "phase": "noon",
+          "weather": "clear",
+          "file": "house/study/summer-noon-clear.mp4",
+          "cover": "house/study/summer-noon-clear.jpg"
+        },
+        {
+          "id": "autumn-dusk-rain",
+          "label": "秋 · 黄昏 · 雨",
+          "season": "autumn",
+          "phase": "dusk",
+          "weather": "rain",
+          "file": "house/study/autumn-dusk-rain.mp4",
+          "cover": "house/study/autumn-dusk-rain.jpg"
+        },
+        {
+          "id": "winter-night-snow",
+          "label": "冬 · 夜 · 雪",
+          "season": "winter",
+          "phase": "night",
+          "weather": "snow",
+          "file": "house/study/winter-night-snow.mp4",
+          "cover": "house/study/winter-night-snow.jpg"
+        },
+        {
+          "id": "cloudy-afternoon-overcast",
+          "label": "阴 · 午后 · 多云",
+          "season": "spring",
+          "phase": "afternoon",
+          "weather": "overcast",
+          "file": "house/study/cloudy-afternoon-overcast.mp4",
+          "cover": "house/study/cloudy-afternoon-overcast.jpg"
+        },
+        {
+          "id": "summer-night-clear",
+          "label": "夏 · 夜 · 晴",
+          "season": "summer",
+          "phase": "night",
+          "weather": "clear",
+          "file": "house/study/summer-night-clear.mp4",
+          "cover": "house/study/summer-night-clear.jpg"
+        }
+      ]
+    },
+    {
+      "id": "kitchen",
+      "label": "厨房",
+      "level": 14,
+      "variants": [
+        {
+          "id": "spring-morning-clear",
+          "label": "春 · 清晨 · 晴",
+          "season": "spring",
+          "phase": "morning",
+          "weather": "clear",
+          "file": "house/kitchen/spring-morning-clear.mp4",
+          "cover": "house/kitchen/spring-morning-clear.jpg"
+        },
+        {
+          "id": "summer-noon-clear",
+          "label": "夏 · 正午 · 晴",
+          "season": "summer",
+          "phase": "noon",
+          "weather": "clear",
+          "file": "house/kitchen/summer-noon-clear.mp4",
+          "cover": "house/kitchen/summer-noon-clear.jpg"
+        },
+        {
+          "id": "autumn-dusk-rain",
+          "label": "秋 · 黄昏 · 雨",
+          "season": "autumn",
+          "phase": "dusk",
+          "weather": "rain",
+          "file": "house/kitchen/autumn-dusk-rain.mp4",
+          "cover": "house/kitchen/autumn-dusk-rain.jpg"
+        },
+        {
+          "id": "winter-night-snow",
+          "label": "冬 · 夜 · 雪",
+          "season": "winter",
+          "phase": "night",
+          "weather": "snow",
+          "file": "house/kitchen/winter-night-snow.mp4",
+          "cover": "house/kitchen/winter-night-snow.jpg"
+        },
+        {
+          "id": "cloudy-afternoon-overcast",
+          "label": "阴 · 午后 · 多云",
+          "season": "spring",
+          "phase": "afternoon",
+          "weather": "overcast",
+          "file": "house/kitchen/cloudy-afternoon-overcast.mp4",
+          "cover": "house/kitchen/cloudy-afternoon-overcast.jpg"
+        },
+        {
+          "id": "summer-night-clear",
+          "label": "夏 · 夜 · 晴",
+          "season": "summer",
+          "phase": "night",
+          "weather": "clear",
+          "file": "house/kitchen/summer-night-clear.mp4",
+          "cover": "house/kitchen/summer-night-clear.jpg"
+        }
+      ]
+    },
+    {
+      "id": "garden",
+      "label": "花园",
+      "level": 20,
+      "variants": [
+        {
+          "id": "spring-morning-clear",
+          "label": "春 · 清晨 · 晴",
+          "season": "spring",
+          "phase": "morning",
+          "weather": "clear",
+          "file": "house/garden/spring-morning-clear.mp4",
+          "cover": "house/garden/spring-morning-clear.jpg"
+        },
+        {
+          "id": "summer-noon-clear",
+          "label": "夏 · 正午 · 晴",
+          "season": "summer",
+          "phase": "noon",
+          "weather": "clear",
+          "file": "house/garden/summer-noon-clear.mp4",
+          "cover": "house/garden/summer-noon-clear.jpg"
+        },
+        {
+          "id": "autumn-dusk-rain",
+          "label": "秋 · 黄昏 · 雨",
+          "season": "autumn",
+          "phase": "dusk",
+          "weather": "rain",
+          "file": "house/garden/autumn-dusk-rain.mp4",
+          "cover": "house/garden/autumn-dusk-rain.jpg"
+        },
+        {
+          "id": "winter-night-snow",
+          "label": "冬 · 夜 · 雪",
+          "season": "winter",
+          "phase": "night",
+          "weather": "snow",
+          "file": "house/garden/winter-night-snow.mp4",
+          "cover": "house/garden/winter-night-snow.jpg"
+        },
+        {
+          "id": "cloudy-afternoon-overcast",
+          "label": "阴 · 午后 · 多云",
+          "season": "spring",
+          "phase": "afternoon",
+          "weather": "overcast",
+          "file": "house/garden/cloudy-afternoon-overcast.mp4",
+          "cover": "house/garden/cloudy-afternoon-overcast.jpg"
+        },
+        {
+          "id": "summer-night-clear",
+          "label": "夏 · 夜 · 晴",
+          "season": "summer",
+          "phase": "night",
+          "weather": "clear",
+          "file": "house/garden/summer-night-clear.mp4",
+          "cover": "house/garden/summer-night-clear.jpg"
+        }
+      ]
+    }
+  ]
+}

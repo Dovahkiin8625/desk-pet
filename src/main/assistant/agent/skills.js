@@ -59,17 +59,17 @@ export function createSkillRegistry({ logger = console } = {}) {
     const name = String(raw?.name || '').trim();
     const description = String(raw?.description || '').trim();
     if (!name) {
-      logger.warn?.('[desk-pet] 技能注册失败：没有名字');
+      logger.warn?.('[miya] 技能注册失败：没有名字');
       return null;
     }
     if (typeof raw?.read !== 'function') {
-      logger.warn?.(`[desk-pet] 技能「${name}」注册失败：没有 read`);
+      logger.warn?.(`[miya] 技能「${name}」注册失败：没有 read`);
       return null;
     }
     if (entries.has(name)) {
       const prev = entries.get(name);
       logger.warn?.(
-        `[desk-pet] 技能「${name}」已经注册过了（来自${prev.owner || '内置'}），这次的不注册`
+        `[miya] 技能「${name}」已经注册过了（来自${prev.owner || '内置'}），这次的不注册`
       );
       return null;
     }
@@ -109,11 +109,15 @@ export function createSkillRegistry({ logger = console } = {}) {
      * 给系统提示词用的清单：**只有名字与说明**。
      *
      * 这就是渐进式披露的第一级：正文不进提示词。
+     *
+     * `owner` 也在里面（是哪个插件的技能）：宿主按它决定
+     * 「这个插件的动作什么时候才放进请求」（见 tools/reveal.js）。
      */
     list() {
       return [...entries.values()].map((e) => ({
         name: e.name,
         description: e.description,
+        owner: e.owner,
       }));
     },
     get size() {
@@ -134,8 +138,13 @@ export function createSkillRegistry({ logger = console } = {}) {
  * @param {object} options
  * @param {object} options.registry 技能表
  * @param {Function} [options.getDisabledTools] 被关掉的工具（名与说明）
+ * @param {Function} [options.getOwnerActions] 这个技能的动作名（读完就能调的那些）
  */
-export function createSkillTools({ registry, getDisabledTools = () => [] }) {
+export function createSkillTools({
+  registry,
+  getDisabledTools = () => [],
+  getOwnerActions = () => [],
+}) {
   return [
     {
       name: 'skill.read',
@@ -163,12 +172,26 @@ export function createSkillTools({ registry, getDisabledTools = () => [] }) {
         const clipped =
           text.length > MAX_SKILL_CHARS ? `${text.slice(0, MAX_SKILL_CHARS)}…（已截断）` : text;
         return {
-          text: appendDisabledNote(clipped, getDisabledTools()),
+          text: appendDisabledNote(withActions(clipped, name, getOwnerActions), getDisabledTools()),
           data: { skill: name, path: String(args?.path || '') },
         };
       },
     },
   ];
+}
+
+/**
+ * 在正文末尾补一句「现在可以调哪些动作」。
+ *
+ * **为什么要补**：插件的动作是**读过说明书才调得着**的
+ * （见 tools/reveal.js）。模型读完说明书，得知道接下来能调什么——
+ * 正文里写的是散文（`weather.get(city)`），这里给一遍清单，
+ * 模型就不用从散文里抠名字了。
+ */
+export function withActions(text, skillName, getOwnerActions) {
+  const actions = (getOwnerActions?.(skillName) || []).filter(Boolean);
+  if (!actions.length) return text;
+  return `${text}\n\n（现在可以调用的动作：${actions.join('、')}）`;
 }
 
 /**

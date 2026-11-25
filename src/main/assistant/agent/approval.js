@@ -79,6 +79,32 @@ export function createApprovalGate({
 
   return {
     /**
+     * 这个工具要不要问用户（**只问，不等**）。
+     *
+     * **为什么要单独问一句**：agent 循环要把「确定不用问用户的」那几个
+     * 工具并发跑（模型一轮里常同时要读几个文件）。
+     * 并发跑两个要审批的工具会出事——审批气泡一次只能弹一张，
+     * 运行时的挂起接口也只认一个等待者。
+     *
+     * 判据跟 `request` 一样：永久放行的、本任务内点过「自动」的、
+     * 以及策略上直接放行的，都不用问。
+     */
+    wouldAsk({ tool = {}, risk = '' } = {}) {
+      const level = String(risk || tool?.risk || TOOL_RISK.READ);
+      // 本任务里点过「自动」：同风险等级的直接放行。
+      if (autoRisks.has(level)) return false;
+      const verdict = decideApproval({
+        policy: getPolicy(),
+        allowAlways: getAllowAlways(),
+        tool,
+        risk: level,
+      });
+      // 没有问用户的渠道时，request 会一律拒绝——那也算「要问」。
+      if (verdict === 'allow') return false;
+      return typeof ask === 'function';
+    },
+
+    /**
      * 问一次：这个工具要不要放行。
      *
      * @returns {Promise<{allowed: boolean, reason?: string, userReason?: string}>}

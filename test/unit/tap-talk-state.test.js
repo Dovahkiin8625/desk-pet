@@ -6,13 +6,13 @@ import { DEFAULT_TAP_LINES } from '../../src/shared/assistant.js';
 import { MAX_TAP_LINES, MAX_TAP_LINE_LENGTH } from '../../src/shared/tapVoice.js';
 
 /**
- * 「点桌宠时说话」这一组偏好的清洗规则。
+ * 「点 Miya 时说话」这一组偏好的清洗规则。
  *
  * 磁盘上的 assistant.json 是用户与旧版本写出来的：
  * 形状可能对不上、台词可能超长超多——这里保证内存里的状态永远是合法的。
  */
 
-test('默认：点桌宠时说话开着，模型自带声音关着，台词是内置的那几句', () => {
+test('默认：点 Miya 时说话开着，模型自带声音关着，台词是内置的那几句', () => {
   const state = sanitizeAssistant({});
   assert.equal(state.tapTalk.enabled, true);
   assert.equal(state.tapTalk.modelSound, false);

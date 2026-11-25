@@ -1,0 +1,95 @@
+{
+  "_note": "「家」场景的生成计划：房间 × 变体。prompt 由 scripts/gen-house-video.mjs 拼装，这里只写素材与措辞的零件。",
+  "rooms": [
+    {
+      "id": "living",
+      "label": "客厅",
+      "level": 1,
+      "scene": "Wide establishing shot of the interior of a cosy loft room at night, the whole room visible from one corner, warm wooden floor, a large open window taking up the far wall, a paper lantern glowing warm, a linen sofa with cushions, a low table with a teacup, a bookshelf, a small potted plant on the windowsill. No people, empty room. Painterly anime illustration, cinematic wide angle, deep shadows, film still.",
+      "place": "The girl stands in the foreground on the right side of the frame, close to the camera, full body visible from head to feet, her figure filling about two thirds of the height of the frame, three-quarter view, holding a warm mug with both hands at her chest, looking toward the window.",
+      "act": "She lifts the mug a little, steam curls up from the cup, she blinks, breathes, her long white hair and the loose sleeves of her sweater drift in a faint breeze, she turns her eyes toward the window and smiles softly."
+    },
+    {
+      "id": "bedroom",
+      "label": "卧室",
+      "level": 5,
+      "scene": "Wide establishing shot of a small cosy bedroom, the whole room visible from one corner, a low bed with soft blankets and many cushions, a bedside table with a lamp and a cup, a round rug, a wooden wardrobe, a window with sheer curtains, potted plants on the sill. No people, empty room. Painterly anime illustration, cinematic wide angle, soft light, deep shadows, film still.",
+      "place": "The girl stands in the foreground on the left side of the frame, close to the camera, full body visible from head to feet, her figure filling about two thirds of the height of the frame, three-quarter view, one hand on the bed blanket, the small white cat plush tucked under her other arm.",
+      "act": "She smooths the blanket with her hand, leans a little towards the cat plush and nuzzles it, her long white hair and the loose sleeves of her sweater drift gently, she blinks and smiles down at the plush."
+    },
+    {
+      "id": "study",
+      "label": "书房",
+      "level": 9,
+      "scene": "Wide establishing shot of a quiet study, the whole room visible from one corner, a tall wooden desk with a lamp, a stack of books and an open notebook, floor to ceiling bookshelves, a ladder to the shelves, an armchair, a round rug, a window with a view of trees. No people, empty room. Painterly anime illustration, cinematic wide angle, deep shadows, film still.",
+      "place": "The girl stands in the foreground on the right side of the frame, close to the camera, full body visible from head to feet, her figure filling about two thirds of the height of the frame, three-quarter view, holding an open book in both hands, reading.",
+      "act": "She turns a page with one finger, reads on, looks up towards the window and thinks for a moment, her long white hair and the loose sleeves of her sweater drift gently, she blinks and smiles."
+    },
+    {
+      "id": "kitchen",
+      "label": "厨房",
+      "level": 14,
+      "scene": "Wide establishing shot of a warm little kitchen, the whole room visible from one corner, wooden counters, a stove with a kettle, hanging pans, open shelves with jars, a small dining table with two chairs, a window above the sink, herbs on the sill. No people, empty room. Painterly anime illustration, cinematic wide angle, warm light, deep shadows, film still.",
+      "place": "The girl stands in the foreground on the left side of the frame, close to the camera, full body visible from head to feet, her figure filling about two thirds of the height of the frame, three-quarter view, holding a small whisk in one hand and a mixing bowl in the other.",
+      "act": "She stirs the bowl slowly, whisks lift and fall, she looks down at the bowl and then up with a small smile, her long white hair and the loose sleeves of her sweater drift gently, she blinks."
+    },
+    {
+      "id": "garden",
+      "label": "花园",
+      "level": 20,
+      "scene": "Wide establishing shot of a small garden terrace, the whole terrace visible from one side, a stone path, a wooden bench, potted flowers and climbing vines, a low stone wall, a small wooden fence, a hanging lantern, big clouds over an open sky, distant hills. No people, empty place. Painterly anime illustration, cinematic wide angle, deep shadows, film still.",
+      "place": "The girl stands in the foreground on the left side of the frame, close to the camera, full body visible from head to feet, her figure filling about two thirds of the height of the frame, three-quarter view, holding a small watering can, tending the flowers.",
+      "act": "She tips the watering can and water pours out onto the flowers, she looks up at the sky, her long white hair and the loose sleeves of her sweater drift in the breeze, she blinks and smiles softly."
+    }
+  ],
+  "variants": [
+    {
+      "id": "spring-morning-clear",
+      "label": "春 · 清晨 · 晴",
+      "season": "spring",
+      "phase": "morning",
+      "weather": "clear",
+      "light": "early spring morning, soft pale gold sunlight coming through the window at a low angle, fresh cool air, a few pale blossom petals drifting in the light"
+    },
+    {
+      "id": "summer-noon-clear",
+      "label": "夏 · 正午 · 晴",
+      "season": "summer",
+      "phase": "noon",
+      "weather": "clear",
+      "light": "high summer noon, bright white sunlight and hard shadows, warm hazy air, brilliant clear sky beyond the window, heat shimmer near the glass"
+    },
+    {
+      "id": "autumn-dusk-rain",
+      "label": "秋 · 黄昏 · 雨",
+      "season": "autumn",
+      "phase": "dusk",
+      "weather": "rain",
+      "light": "autumn dusk, low orange light fading to deep blue, rain streaming down the window, wet grey light outside, a few amber leaves blowing past"
+    },
+    {
+      "id": "winter-night-snow",
+      "label": "冬 · 夜 · 雪",
+      "season": "winter",
+      "phase": "night",
+      "weather": "snow",
+      "light": "winter night, cold blue moonlight and warm lamp light inside, snow falling past the window, frost on the glass, breath faintly visible in the cold air"
+    },
+    {
+      "id": "cloudy-afternoon-overcast",
+      "label": "阴 · 午后 · 多云",
+      "season": "spring",
+      "phase": "afternoon",
+      "weather": "overcast",
+      "light": "overcast afternoon, flat grey daylight with no direct sun, heavy grey clouds outside, muted colours, a thin drizzle in the air"
+    },
+    {
+      "id": "summer-night-clear",
+      "label": "夏 · 夜 · 晴",
+      "season": "summer",
+      "phase": "night",
+      "weather": "clear",
+      "light": "summer night, deep blue sky with a bright moon and a dense field of stars, cool moonlight through the window, warm lamp light inside, a few fireflies drifting outside"
+    }
+  ]
+}

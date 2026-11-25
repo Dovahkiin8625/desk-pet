@@ -50,7 +50,7 @@ export function createWindows({ pluginDir, preloadPath }) {
       height: 480,
       webPreferences: {
         // 独立的 session 分区：displayMedia 的 handler 装在这里，
-        // 不会影响桌宠本体的 defaultSession。
+        // 不会影响 Miya 本体的 defaultSession。
         partition: 'persist:screen-recorder',
         preload: preloadPath,
         contextIsolation: true,
@@ -71,7 +71,7 @@ export function createWindows({ pluginDir, preloadPath }) {
   function destroyCapture() {
     // **close() 而不是 destroy()**：destroy() 是硬拆窗口，
     // 窗口里的屏幕捕获会话还没松手，硬拆会把主进程堵住一两分钟
-    // （实测：录完屏之后点桌宠弹面板要等 180 秒）。
+    // （实测：录完屏之后点 Miya 弹面板要等 180 秒）。
     // close() 先让渲染进程自己收尾（页面会停掉轨道），拆得干净。
     if (windows.capture && !windows.capture.isDestroyed()) windows.capture.close();
     windows.capture = null;
@@ -80,7 +80,7 @@ export function createWindows({ pluginDir, preloadPath }) {
   /**
    * 开遮罩：铺满一块显示器，等用户框一块区域。
    *
-   * 遮罩是**独立窗口**而不是画在桌宠上：它要盖住整块屏幕，
+   * 遮罩是**独立窗口**而不是画在 Miya 上：它要盖住整块屏幕，
    * 并且始终置顶（'screen-saver' 这一档比 'floating' 更靠前）。
    *
    * **窗口是透明的**：底下就是真实的桌面，用户框到哪里，

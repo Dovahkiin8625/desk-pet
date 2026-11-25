@@ -1,0 +1,32 @@
+{
+  "gifts": [
+    {
+      "id": "offer",
+      "label": "双手奉上",
+      "line": "给你的，收好。",
+      "file": "gifts/offer.mp4",
+      "cover": "gifts/offer.jpg"
+    },
+    {
+      "id": "push",
+      "label": "推到面前",
+      "line": "喏，给你的。",
+      "file": "gifts/push.mp4",
+      "cover": "gifts/push.jpg"
+    },
+    {
+      "id": "lift",
+      "label": "举高高",
+      "line": "今天有好东西！",
+      "file": "gifts/lift.mp4",
+      "cover": "gifts/lift.jpg"
+    },
+    {
+      "id": "bow",
+      "label": "鞠躬奉上",
+      "line": "请收下。",
+      "file": "gifts/bow.mp4",
+      "cover": "gifts/bow.jpg"
+    }
+  ]
+}

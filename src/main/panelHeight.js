@@ -1,7 +1,7 @@
 import { displayForPoint } from './display.js';
 
 /**
- * 面板高度的上限：按**桌宠所在那块屏**的工作区算。
+ * 面板高度的上限：按**Miya 所在那块屏**的工作区算。
  *
  * 面板的窗口是按内容撑开的（插件页面报多高，窗口就开多高），
  * 所以总得有个上限——不然一个长页面能把窗口顶到屏幕外面去。
@@ -20,7 +20,7 @@ import { displayForPoint } from './display.js';
  *
  * @param {object} options
  * @param {Array} [options.displays] 显示器列表（Electron 的 screen.getAllDisplays()）
- * @param {object} [options.petRect] 桌宠本体的矩形（屏幕坐标）
+ * @param {object} [options.petRect] Miya 本体的矩形（屏幕坐标）
  * @param {number} [options.fallback] 拿不到显示器信息时的兜底
  * @param {number} [options.minimum] 再小也要留这么多（面板自己的下限）
  * @param {number} [options.margin] 上下留的余量（别贴着屏幕边）
@@ -36,7 +36,7 @@ export function maxPanelHeight({
   const list = (displays || []).filter((d) => d && d.workArea);
   if (!list.length) return fallback;
 
-  // 跟着桌宠走：桌宠在第二块屏上，面板就按那块屏算上限。
+  // 跟着 Miya 走：Miya 在第二块屏上，面板就按那块屏算上限。
   let display = list[0];
   if (petRect && Number.isFinite(petRect.x) && Number.isFinite(petRect.y)) {
     const cx = petRect.x + (Number(petRect.width) || 0) / 2;

@@ -1,7 +1,5 @@
 import { bindTheme } from '../ui/theme.js';
 import { initPersonaName } from '../ui/persona.js';
-import { iconSvg } from '../ui/icons.js';
-import { levelIconName } from '../../shared/growth.js';
 
 const bubble = document.getElementById('bubble');
 const titleEl = document.getElementById('title');
@@ -115,14 +113,7 @@ function render(message) {
   bubble.classList.remove('streaming');
   bubble.dataset.kind = message.kind || 'say';
   titleEl.textContent = message.title || '';
-  if (message.level) {
-    const icon = document.createElement('span');
-    icon.className = 'lv-icon';
-    icon.append(iconSvg(levelIconName(message.level)));
-    textEl.replaceChildren(icon, document.createTextNode(message.text || ''));
-  } else {
-    textEl.textContent = message.text || '';
-  }
+  textEl.textContent = message.text || '';
   reportSize(true);
 }
 

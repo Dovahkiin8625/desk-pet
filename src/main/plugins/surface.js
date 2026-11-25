@@ -37,7 +37,7 @@ export function createSurfaceController({ host, onChange }) {
     try {
       onChange?.(pluginId, open);
     } catch (err) {
-      console.warn('[desk-pet] 界面开合的回调出错：', err?.message);
+      console.warn('[miya] 界面开合的回调出错：', err?.message);
     }
   }
 
@@ -69,7 +69,7 @@ export function createSurfaceController({ host, onChange }) {
       // 自带页面的插件推**数据**，声明式界面推**重算过的页面**。
       payload = await host?.refresh?.(pluginId, mode);
     } catch (err) {
-      console.warn(`[desk-pet] 插件「${pluginId}」刷新失败：`, err?.message);
+      console.warn(`[miya] 插件「${pluginId}」刷新失败：`, err?.message);
       return;
     }
     if (!payload) return;
@@ -90,7 +90,7 @@ export function createSurfaceController({ host, onChange }) {
       try {
         surface.deliver(kind, { pluginId, data: payload });
       } catch (err) {
-        console.warn(`[desk-pet] 插件「${pluginId}」的界面收数据失败：`, err?.message);
+        console.warn(`[miya] 插件「${pluginId}」的界面收数据失败：`, err?.message);
       }
     }
   }

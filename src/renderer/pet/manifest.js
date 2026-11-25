@@ -182,7 +182,7 @@ async function fetchRegistry() {
     const list = await window.pet?.listModels?.();
     if (Array.isArray(list) && list.length > 0) return list;
   } catch (err) {
-    console.warn('[desk-pet] 形象注册表读取失败（IPC）：', err?.message);
+    console.warn('[miya] 形象注册表读取失败（IPC）：', err?.message);
   }
   try {
     const registryRes = await fetch('/assets/models/index.json');
@@ -193,7 +193,7 @@ async function fetchRegistry() {
     // 好让后面的拼 URL 逻辑只有一套。
     return list.map((m) => ({ ...m, base: BUNDLED_MODELS_BASE, source: 'bundled' }));
   } catch (err) {
-    console.warn('[desk-pet] 形象注册表读取失败：', err?.message);
+    console.warn('[miya] 形象注册表读取失败：', err?.message);
     return [];
   }
 }

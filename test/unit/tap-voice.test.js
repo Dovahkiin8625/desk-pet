@@ -11,7 +11,7 @@ import {
 } from '../../src/shared/tapVoice.js';
 
 /**
- * 「点桌宠时的声音」的池子逻辑。
+ * 「点 Miya 时的声音」的池子逻辑。
  *
  * 池子里有两种东西：
  * - **生成台词**：设置里那几行字，用设置中的音色预先合成好；
@@ -115,7 +115,7 @@ test('不能念台词时（没 Key / 没开）：退回模型自带的声音', (
     random: () => 0.999,
   };
   // 模型自带的声音是**兜底**：生成的语音顶不上来时，它照旧响。
-  // （不然没配 Key 的用户点了桌宠就没声音了——那是平白少一个声音。）
+  // （不然没配 Key 的用户点了 Miya 就没声音了——那是平白少一个声音。）
   assert.equal(decideTapVoice({ ...base, modelSound: true }), 'model');
   assert.equal(decideTapVoice({ ...base, modelSound: false }), 'model');
 });
@@ -182,7 +182,7 @@ test('推给渲染层的池子成分：能不能念台词取决于开关与 Key'
     buildTapVoicePayload({ tapTalk, ttsEnabled: false, hasKey: true }).voiceEnabled,
     false
   );
-  // 「点击桌宠时说话」关着 → 念不了。
+  // 「点击 Miya 时说话」关着 → 念不了。
   assert.equal(
     buildTapVoicePayload({
       tapTalk: { ...tapTalk, enabled: false },

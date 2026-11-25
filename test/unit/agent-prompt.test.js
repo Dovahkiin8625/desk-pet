@@ -62,23 +62,35 @@ function assertToolMessagesMatch(messages) {
   }
 }
 
-test('提示词：工具表、工作区、审批策略、人设、记忆都在里面', () => {
+test('提示词：工作区、审批策略、人设、记忆都在里面', () => {
   const prompt = buildAgentSystemPrompt({
-    persona: { name: '小桌', style: '活泼、亲切', backstory: '' },
+    persona: { name: 'Miya', style: '活泼、亲切', backstory: '' },
     facts: ['用户喜欢喝美式'],
     tools: TOOLS,
     workspace: 'E:/project/desk-pet',
     approval: { policy: 'graded', allowAlways: ['fs.read'] },
     now: new Date('2026-11-07T10:00:00'),
   });
-  assert.match(prompt, /小桌/);
+  assert.match(prompt, /Miya/);
   assert.match(prompt, /活泼、亲切/);
-  assert.match(prompt, /fs\.read/);
-  assert.match(prompt, /shell\.exec/);
   assert.match(prompt, /E:\/project\/desk-pet/);
   assert.match(prompt, /graded/);
   assert.match(prompt, /用户喜欢喝美式/);
   assert.match(prompt, /<<META>>/);
+});
+
+test('提示词：工具表不进提示词（请求的 tools 字段里已经有了）', () => {
+  // 抄一遍只是让每一步多花一份 token，抄的那份还比 schema 丢信息。
+  // 顺带少一个泄漏口：提示词里没有工具名，「不要提工具名」才好守。
+  const prompt = buildAgentSystemPrompt({ tools: TOOLS });
+  assert.doesNotMatch(prompt, /fs\.read/, '工具名不该出现在系统提示词里');
+  assert.doesNotMatch(prompt, /shell\.exec/);
+  assert.doesNotMatch(prompt, /你有的工具/);
+});
+
+test('提示词：一个工具都没有时要说清楚', () => {
+  const prompt = buildAgentSystemPrompt({ tools: [] });
+  assert.match(prompt, /没有可用的工具/);
 });
 
 test('提示词：工作区为空时说清楚是用户主目录', () => {
@@ -114,7 +126,16 @@ test('提示词：没有技能就不提技能', () => {
 test('工具结果超长要截断，而且要留痕', () => {
   const out = truncateToolResult('x'.repeat(MAX_AGENT_TOOL_RESULT_CHARS + 200));
   assert.ok(out.length < MAX_AGENT_TOOL_RESULT_CHARS + 200);
-  assert.match(out, /已截断/);
+  // 中间省了多少要写出来：不然模型以为那就是全部。
+  assert.match(out, /中间省略了/);
+});
+
+test('工具结果超长时：头尾都留着', () => {
+  // 末尾往往正是要紧的地方（结论、报错都在那儿）。
+  const text = `开头${'x'.repeat(4000)}结尾`;
+  const out = truncateToolResult(text);
+  assert.ok(out.startsWith('开头'), '开头没了');
+  assert.ok(out.endsWith('结尾'), '结尾没了');
 });
 
 test('工具结果不长就原样返回', () => {
@@ -154,14 +175,44 @@ test('上下文压缩：本来就不超就什么都不动', () => {
   assert.equal(out.length, messages.length);
 });
 
+test('上下文压缩：系统提示词与工具定义占掉的要算进预算', () => {
+  // 只算对话的话，整个请求会悄悄超窗——超窗是 400，任务当场就死。
+  const messages = [{ role: 'user', content: 'x' }, ...round(1, 5000), ...round(2, 5000)];
+  const budget = 6000;
+  const plain = compactAgentMessages(messages, { maxChars: budget, reserve: 0 });
+  const reserved = compactAgentMessages(messages, { maxChars: budget, reserve: 4000 });
+  const chars = (list) => list.reduce((n, m) => n + String(m.content || '').length, 0);
+  assert.ok(chars(plain.messages) <= budget);
+  assert.ok(chars(reserved.messages) <= budget - 4000, '预留的字数要从对话的预算里扣掉');
+});
+
+test('上下文压缩：字太多时抹掉老轮的结果，但留着「做过什么」', () => {
+  // 抹结果不是丢整轮：assistant 那条（调了哪个工具、传了什么参数）要留着，
+  // 模型才知道自己已经做过什么，不会重做一遍。
+  const messages = [
+    { role: 'user', content: 'x' },
+    ...round(1, 5000),
+    ...round(2, 5000),
+    ...round(3, 5000),
+    ...round(4, 5000),
+  ];
+  const { messages: out, dropped } = compactAgentMessages(messages, { maxChars: 18000 });
+  assert.equal(dropped, 0, '抹结果就够了，不该丢轮');
+  const toolMessages = out.filter((m) => m.role === 'tool');
+  assert.ok(toolMessages.some((m) => m.content.includes('已省略')), '老轮的结果该被抹掉');
+  const calls = out.filter((m) => m.role === 'assistant' && m.tool_calls?.length);
+  assert.equal(calls.length, 4, '调用痕迹要留着');
+  assertToolMessagesMatch(out);
+});
+
 test('压缩说明：丢了几轮就说几轮', () => {
   assert.equal(compactionNote(0), '');
   assert.match(compactionNote(3), /3/);
 });
 
-test('执行层提示词：答复按桌宠口吻，不许提工具名', () => {
+test('执行层提示词：答复按 Miya 口吻，不许提工具名', () => {
   const sys = buildAgentSystemPrompt({ persona: {}, tools: [], skills: [] });
-  assert.ok(sys.includes('这是桌宠回给用户的一句话'), sys);
+  assert.ok(sys.includes('这是 Miya 回给用户的一句话'), sys);
   assert.ok(sys.includes('不要提任何工具名'), sys);
   // 旧的 agent 口径（「做了什么事、结果如何」）要换掉。
   assert.ok(!sys.includes('120 字'), sys);

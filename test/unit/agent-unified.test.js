@@ -203,7 +203,10 @@ test('步数用尽：交给后台继续做，并带上这段对话', async () =>
   assert.equal(handed.length, 1, '没有替用户把事交出去');
   assert.equal(result.escalated, true);
   assert.equal(result.taskId, 't-9');
-  assert.equal(calls.length, 2, '前台不该多跑一轮总结');
+  // **三轮**：两轮干活 + 交出去之前的「最后的机会」。
+  // 那一轮不是总结（前台不做总结），是让模型把话说完——
+  // 答得出来就不用交出去了，省得白起一个后台任务。
+  assert.equal(calls.length, 3, '前台不该多跑一轮总结');
   const convo = handed[0].convo;
   assert.equal(convo[0].role, 'user');
   assert.equal(convo[0].content, 'F 盘有什么');
@@ -211,7 +214,7 @@ test('步数用尽：交给后台继续做，并带上这段对话', async () =>
 
 test('说了要做却没动手：替它交出去', async () => {
   // 模型只回了一句「好嘞，我去给你放一首」，一个字都没交出去——
-  // 用户那边一点动静都没有。桌宠不能拿一句空话糊弄用户。
+  // 用户那边一点动静都没有。Miya 不能拿一句空话糊弄用户。
   const { fetchImpl } = fakeFetch([say('好嘞，我去给你放一首，别切窗口啦。')]);
   const handed = [];
   const backend = createAgentBackend({
@@ -228,7 +231,7 @@ test('说了要做却没动手：替它交出去', async () => {
       return { ok: true, taskId: 't-9', answer: '' };
     },
   });
-  assert.equal(handed.length, 1, '桌宠说要去做，却没把事交出去');
+  assert.equal(handed.length, 1, 'Miya 说要去做，却没把事交出去');
   assert.equal(result.escalated, true);
 });
 

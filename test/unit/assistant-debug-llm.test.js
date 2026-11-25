@@ -49,9 +49,9 @@ test('试跑成功时回传正文、请求与响应', async () => {
 });
 
 test('带 system 时它排在最前面', async () => {
-  const result = await debugChat({ ...BASE, prompt: '嗨', system: '你是桌宠' });
+  const result = await debugChat({ ...BASE, prompt: '嗨', system: '你是 Miya' });
   assert.equal(result.request.messages[0].role, 'system');
-  assert.equal(result.request.messages[0].content, '你是桌宠');
+  assert.equal(result.request.messages[0].content, '你是 Miya');
   assert.equal(result.request.messages[1].role, 'user');
 });
 

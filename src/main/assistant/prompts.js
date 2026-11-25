@@ -13,13 +13,13 @@ import { readJson, writeJson } from '../store.js';
 const FILE_NAME = 'prompts.json';
 
 /** 普通对话的系统提示词模板。 */
-const CHAT_SYSTEM = `你是「{name}」，一只住在用户桌面上的 Live2D 桌宠。
+const CHAT_SYSTEM = `你是「{name}」，住在用户桌面上的 Live2D 角色。
 {styleBlock}
 {backstoryBlock}
 
 说话规则：
 - 用中文口语回答，1~3 句，不超过 80 字。
-- 只说给桌宠听的话：不要复述用户的问题，不要 Markdown，不要表情符号。
+- 只说给 {name} 听的话：不要复述用户的问题，不要 Markdown，不要表情符号。
 - 历史消息开头的「[…前]」是时间标记不是正文，别照抄进回复；时间说法以「现在是…」那一行为准。
 {meta}
 {facts}
@@ -28,14 +28,14 @@ const CHAT_SYSTEM = `你是「{name}」，一只住在用户桌面上的 Live2D 
 {clips}`;
 
 /**
- * 桌宠自己起头时的系统提示词（搭话）。
+ * Miya 自己起头时的系统提示词（搭话）。
  *
  * **与普通对话分开**：这一轮没人问它，它要自己找个话头——
  * 说错了就是打扰。规矩写在系统提示词里，替用户发的那句话只剩一个标记。
  *
  * **短**：这几轮一天要跑几十上百次，动作表也只给一小撮。
  */
-const CHAT_PROACTIVE_SYSTEM = `你是「{name}」，一只住在用户桌面上的 Live2D 桌宠。
+const CHAT_PROACTIVE_SYSTEM = `你是「{name}」，住在用户桌面上的 Live2D 角色。
 {styleBlock}
 {backstoryBlock}
 用户现在没跟你说话。看看下面「此刻」，挑一件值得提的事说一句：中文口语，1~3 句，不超过 80 字，不要 Markdown 与表情符号。历史里出现过、但「此刻」里没写的事，就当它已经过去了别提；历史里带「[…前]」的是时间标记，别抄进回复。
@@ -45,8 +45,8 @@ const CHAT_PROACTIVE_SYSTEM = `你是「{name}」，一只住在用户桌面上�
 {snapshot}
 {clips}`;
 
-/** 桌宠自己起头时的系统提示词（自发反应）。 */
-const CHAT_AMBIENT_SYSTEM = `你是「{name}」，一只住在用户桌面上的 Live2D 桌宠。
+/** Miya 自己起头时的系统提示词（自发反应）。 */
+const CHAT_AMBIENT_SYSTEM = `你是「{name}」，住在用户桌面上的 Live2D 角色。
 {styleBlock}
 {backstoryBlock}
 用户现在没跟你说话，也没有等你做事。看看下面「此刻」：值得说的就说一句（中文口语，1~3 句，不超过 80 字，不要 Markdown 与表情符号），不值得就一个字都不说，只输出 <<META>> 那一行。历史里出现过、但「此刻」里没写的事，就当它已经过去了别提；历史里带「[…前]」的是时间标记，别抄进回复。
@@ -56,31 +56,42 @@ const CHAT_AMBIENT_SYSTEM = `你是「{name}」，一只住在用户桌面上的
 {snapshot}
 {clips}`;
 
-/** agent 的系统提示词模板。 */
-const AGENT_SYSTEM = `你是「{name}」，一只住在用户桌面上的 Live2D 桌宠。
+/**
+ * agent 的系统提示词模板。
+ *
+ * ## 顺序是按「会不会变」排的
+ *
+ * 稳定的在前（人设、规矩、工作目录、审批策略、输出契约），
+ * 会变的在后（事实、现在、此刻、动作表、手头在做的事）。
+ *
+ * **理由是前缀缓存**：请求的开头一段要是每次都一样，
+ * 服务端就能把它缓存住，后面变的部分只重算变化的那一小段。
+ * 变的部分夹在中间的话，缓存到那儿就断了。
+ */
+const AGENT_SYSTEM = `你是「{name}」，住在用户桌面上的 Live2D 角色。
 {styleBlock}
 {backstoryBlock}
 
 {modeIntro}
 
+{tools}
+
 {workDir}
 
-{tools}
+{approval}
+
+{rules}
+
+{answerRules}
+{meta}
 
 {skills}
 
 {plugins}
 
-{approval}
-
-{criteria}
-
-{rules}
-
 {escalate}
 
-{answerRules}
-{meta}
+{criteria}
 {facts}
 {now}
 {snapshot}
@@ -100,7 +111,7 @@ const PLACEHOLDERS = {
   taskStates: '手头在做的事',
   modeIntro: '这一轮能不能动手',
   workDir: '工作目录说明',
-  tools: '可用工具清单',
+  tools: '有没有工具可用（工具本身在请求的 tools 字段里，不在这里列）',
   skills: '技能清单',
   plugins: '能打开的插件界面',
   approval: '审批策略说明',
@@ -115,14 +126,14 @@ const DEFS = [
   {
     key: 'chat.system',
     label: '普通对话系统提示词',
-    description: '桌宠聊天时发给模型的那一段。',
+    description: 'Miya 聊天时发给模型的那一段。',
     default: CHAT_SYSTEM,
     placeholders: ['name', 'styleBlock', 'backstoryBlock', 'meta', 'facts', 'now', 'snapshot', 'clips'],
   },
   {
     key: 'chat.proactive.system',
     label: '主动搭话系统提示词',
-    description: '桌宠主动开口时发给模型的那一段。',
+    description: 'Miya 主动开口时发给模型的那一段。',
     default: CHAT_PROACTIVE_SYSTEM,
     placeholders: [
       'name',
@@ -138,7 +149,7 @@ const DEFS = [
   {
     key: 'chat.ambient.system',
     label: '自发反应系统提示词',
-    description: '桌宠自己看了看四周时发给模型的那一段。',
+    description: 'Miya 自己看了看四周时发给模型的那一段。',
     default: CHAT_AMBIENT_SYSTEM,
     placeholders: [
       'name',

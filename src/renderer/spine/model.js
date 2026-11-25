@@ -158,7 +158,7 @@ export function disposeSpineModel(model) {
       released += 1;
     }
   } catch (err) {
-    console.warn('[desk-pet] Spine 纹理释放失败：', err?.message);
+    console.warn('[miya] Spine 纹理释放失败：', err?.message);
   }
   return released;
 }

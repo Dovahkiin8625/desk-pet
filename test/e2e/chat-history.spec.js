@@ -48,7 +48,7 @@ async function seedChat() {
       version: 1,
       llm: {
         enabled: true,
-        // 别让桌宠「先应一声」：那句话会多出一条记录，干扰断言。
+        // 别让 Miya「先应一声」：那句话会多出一条记录，干扰断言。
         ackEnabled: false,
       },
       chat: {
@@ -130,9 +130,9 @@ async function seedChatSimple() {
 }
 
 /**
- * 摆一份「只有后台任务」的记录：桌宠这边一行都没有。
+ * 摆一份「只有后台任务」的记录：Miya 这边一行都没有。
  *
- * 用来验「桌宠这边」那一段空的时候也不画。
+ * 用来验「Miya 这边」那一段空的时候也不画。
  */
 async function seedChatBackOnly() {
   const base = todayBase();
@@ -199,10 +199,10 @@ async function seedChatOrphanDispatch() {
 }
 
 /**
- * 摆一份带「没有对应的那句话」的块与桌宠自己起头的块。
+ * 摆一份带「没有对应的那句话」的块与 Miya 自己起头的块。
  *
  * - 开头那条模型记录没有用户的话接着它 → 一块「没有对应的那句话」；
- * - 最后那条是桌宠主动搭话 → 一块「桌宠自己起的头」。
+ * - 最后那条是 Miya 主动搭话 → 一块「Miya 自己起的头」。
  */
 async function seedChatFlags() {
   const base = todayBase();
@@ -238,7 +238,7 @@ async function seedChatFlags() {
 }
 
 /**
- * 摆一份「用户问了一句、桌宠答了、过一会儿又主动搭话」的记录。
+ * 摆一份「用户问了一句、Miya 答了、过一会儿又主动搭话」的记录。
  *
  * 主动搭话不写用户那句话：它的模型原话与工具调用都夹在前一次答复之后，
  * 那些过程记录要归**主动搭话自己那一块**。
@@ -473,7 +473,7 @@ test.describe('聊天记录插件', () => {
       await expect(frame.locator('.turn-title')).toHaveText('在吗');
 
       // 块里分两段
-      await expect(frame.locator('.lane-front .lane-title')).toHaveText('小桌这边');
+      await expect(frame.locator('.lane-front .lane-title')).toHaveText('Miya 这边');
       await expect(frame.locator('.lane-back .lane-title')).toHaveText('后台那边');
 
       // 交底默认折起，展开看得到原文
@@ -564,7 +564,7 @@ test.describe('聊天记录插件', () => {
 
       const winFrame = pluginWin.frameLocator('#plugin-frame');
       await expect(winFrame.locator('.turn-title')).toHaveText('在吗');
-      await expect(winFrame.locator('.lane-front .lane-title')).toHaveText('小桌这边');
+      await expect(winFrame.locator('.lane-front .lane-title')).toHaveText('Miya 这边');
       await expect(winFrame.locator('.lane-back .lane-title')).toHaveText('后台那边');
     } finally {
       await app.close();
@@ -588,7 +588,7 @@ test.describe('聊天记录插件', () => {
       });
 
       const frame = panel.frameLocator('#plugin-frame');
-      await expect(frame.locator('.lane-front .lane-title')).toHaveText('小桌这边');
+      await expect(frame.locator('.lane-front .lane-title')).toHaveText('Miya 这边');
       await expect(frame.locator('.lane-back')).toHaveCount(0);
       // 旧记录既没有模型记录，答复上也没带轮数与模型名——不画「问过模型」那一行。
       await expect(frame.locator('#list')).not.toContainText('问模型');
@@ -597,7 +597,7 @@ test.describe('聊天记录插件', () => {
     }
   });
 
-  test('只有后台任务的时候：「桌宠这边」那一段整个不画', async () => {
+  test('只有后台任务的时候：「Miya 这边」那一段整个不画', async () => {
     await seedChatBackOnly();
     const { app, pet } = await launch();
     try {
@@ -648,7 +648,7 @@ test.describe('聊天记录插件', () => {
     }
   });
 
-  test('块上标着它的来路：没有对应的那句话 / 桌宠自己起的头', async () => {
+  test('块上标着它的来路：没有对应的那句话 / Miya 自己起的头', async () => {
     await seedChatFlags();
     const { app, pet } = await launch();
     try {
@@ -667,7 +667,7 @@ test.describe('聊天记录插件', () => {
       const frame = panel.frameLocator('#plugin-frame');
       const flags = frame.locator('.turn-flag');
       await expect(flags).toHaveCount(2);
-      await expect(flags).toHaveText(['小桌自己起的头', '没有对应的那句话']);
+      await expect(flags).toHaveText(['Miya 自己起的头', '没有对应的那句话']);
     } finally {
       await app.close();
     }
@@ -740,12 +740,12 @@ test.describe('聊天记录插件', () => {
 
       const frame = panel.frameLocator('#plugin-frame');
 
-      // 用户问了一句、桌宠答了；过一会儿桌宠主动搭话 → 两块。
+      // 用户问了一句、Miya 答了；过一会儿 Miya 主动搭话 → 两块。
       await expect(frame.locator('.turn')).toHaveCount(2);
 
       // 主动搭话那块：它自己的模型原话与工具调用都在里面。
       const petTurn = frame.locator('.turn').first();
-      await expect(petTurn.locator('.turn-flag')).toHaveText('小桌自己起的头');
+      await expect(petTurn.locator('.turn-flag')).toHaveText('Miya 自己起的头');
       await expect(petTurn.locator('.turn-title')).toHaveText('早上好');
       await expect(petTurn.locator('.lane-front')).toContainText('我看下时间');
       await expect(petTurn.locator('.lane-front')).toContainText('问了时间');

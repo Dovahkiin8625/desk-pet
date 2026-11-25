@@ -2,9 +2,9 @@ import { displayForPoint } from './display.js';
 import { hasVisibleRect } from '../shared/petRect.js';
 
 /**
- * 「贴在桌宠旁边」的摆位算法。
+ * 「贴在 Miya 旁边」的摆位算法。
  *
- * 气泡与插件面板共用它：两者都是桌宠旁边的小窗口，
+ * 气泡与插件面板共用它：两者都是 Miya 旁边的小窗口，
  * 摆位规则完全一样（头顶 → 脚下 → 左侧 → 右侧，
  * 取第一个**完整落在工作区内**的位置）。
  *
@@ -29,9 +29,9 @@ export function placeBesidePet({
   }
   const [px, py] = petWindow.getPosition();
   const [pw, ph] = petWindow.getSize();
-  // 贴着的是桌宠**本体**，不是那块画布。
+  // 贴着的是 Miya**本体**，不是那块画布。
   //
-  // 桌宠窗口的上半截常常是空的（Live2D 贴图四周的透明留白），
+  // Miya 窗口的上半截常常是空的（Live2D 贴图四周的透明留白），
   // 按窗口摆的话气泡会浮在角色头顶几百像素的地方，
   // 甚至直接被顶到屏幕外。
   const rect = hasVisibleRect(petRect)

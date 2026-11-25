@@ -4,7 +4,7 @@ import { applyPersonaName } from './persona.js';
 /**
  * 插件页面里「块」的画法。
  *
- * 面板（双击桌宠弹出来的那个）与插件的独立窗口共用这一份：
+ * 面板（双击 Miya 弹出来的那个）与插件的独立窗口共用这一份：
  * 同一个插件在两个地方必须长一个样——抄一份迟早会漂移，
  * 而漂移出来的样子用户一眼就能看出不对。
  *
@@ -320,7 +320,7 @@ function startPreview(canvas, effect) {
   requestAnimationFrame(frame);
 }
 
-/** 桌宠天气效果：开关 + 一排带小方框预览的选项。 */
+/** Miya 天气效果：开关 + 一排带小方框预览的选项。 */
 function renderEffectsBlock(block, { onAction } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'block-effects';
@@ -338,10 +338,10 @@ function renderEffectsBlock(block, { onAction } = {}) {
   headText.className = 'effects-toggle-text';
   const headTitle = document.createElement('span');
   headTitle.className = 'effects-toggle-title';
-  headTitle.textContent = '桌宠天气效果';
+  headTitle.textContent = '{name}天气效果';
   const headHint = document.createElement('span');
   headHint.className = 'effects-toggle-hint';
-  headHint.textContent = block.hint || '开着时桌宠会随机偶尔播一阵雨 / 风 / 雪 / 晴 / 落叶';
+  headHint.textContent = block.hint || '开着时{name}会随机偶尔播一阵雨 / 风 / 雪 / 晴 / 落叶';
   headText.append(headTitle, headHint);
   head.append(toggle, headText);
   wrap.append(head);
@@ -665,7 +665,7 @@ export function renderBlock(block, { onAction } = {}) {
         const role = document.createElement('span');
         role.className = 'role';
         role.textContent =
-          item.role === 'user' ? '你' : item.proactive ? '桌宠（主动）' : '桌宠';
+          item.role === 'user' ? '你' : item.proactive ? '{name}（主动）' : '{name}';
         const text = document.createElement('span');
         text.className = 'text';
         text.textContent = item.text || '';
@@ -767,7 +767,7 @@ export function renderPage(page, { body, drawer, onAction } = {}) {
     const node = renderBlock(block, { onAction });
     if (node) target.append(node);
   }
-  // 页面里凡是「桌宠 / 桌面宠物」的文字，换成人设名（默认「小桌」）。
+  // 页面里凡是「{name}」的文字，换成人设名（默认「Miya」）。
   applyPersonaName(body);
   if (target !== body) applyPersonaName(target);
 }

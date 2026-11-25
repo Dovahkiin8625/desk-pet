@@ -68,11 +68,11 @@ export function attachInteraction({
       const model = getModel();
       const manifest = getManifest();
       if (!model || !manifest) return;
-      // 可点击区域由**形象**决定：点在形象的透明留白上不算点到桌宠。
+      // 可点击区域由**形象**决定：点在形象的透明留白上不算点到 Miya。
       //
       // 判定用渲染结果的 alpha（见 pet/silhouette.js），不是包围盒——
       // 包围盒里也有一大片透明。返回 null 表示「量不出来」，
-      // 那时按旧行为处理，不能因为测量失败就让桌宠点不动。
+      // 那时按旧行为处理，不能因为测量失败就让 Miya 点不动。
       const onFigure = isOnFigure?.(x, y);
       if (onFigure === false) return;
       const zone = hitZoneAt(model, x, y);
@@ -110,7 +110,7 @@ export function attachInteraction({
     reportDragState();
     const { x, y } = local(e.clientX, e.clientY);
     // 悬停也算交互：空闲动画是给「用户走开了」的场景准备的，
-    // 鼠标还在桌宠身上动的时候，桌宠正被看着，不该自说自话。
+    // 鼠标还在 Miya 身上动的时候，Miya 正被看着，不该自说自话。
     onInteract?.();
     onHover?.(x, y);
   };
@@ -122,11 +122,11 @@ export function attachInteraction({
   };
 
   const handleWheel = (e) => {
-    // 只有按住 Ctrl 才响应：普通滚轮留给桌宠自己（目前没有别的用途），
+    // 只有按住 Ctrl 才响应：普通滚轮留给 Miya 自己（目前没有别的用途），
     // 按住 Ctrl 是「调整大小」这个手势的明确标记。
     if (!e.ctrlKey) return;
     // 必须拦掉默认行为：在 Chromium 里 Ctrl+滚轮是**页面缩放**，
-    // 不拦的话整个桌宠窗口会被浏览器放大，而不是模型变大。
+    // 不拦的话整个 Miya 窗口会被浏览器放大，而不是模型变大。
     e.preventDefault();
     onInteract?.();
     onZoom?.(e.deltaY);
@@ -135,7 +135,7 @@ export function attachInteraction({
   const handleDown = (e) => {
     // 指针捕获：没有它，光标一旦移出画布，pointermove/pointerup 就不再送达——
     // 拖拽会丢失增量、onDragEnd 永不触发。
-    // 桌宠窗口是跟着光标走的（差一个 IPC 往返），快速移动时光标会跑出窗口。
+    // Miya 窗口是跟着光标走的（差一个 IPC 往返），快速移动时光标会跑出窗口。
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch (err) {
@@ -146,7 +146,7 @@ export function attachInteraction({
       // 其它错误（例如环境根本没有 setPointerCapture）才是真问题。
       const unknownPointerId = err?.name === 'NotFoundError';
       console.warn(
-        `[desk-pet] 指针捕获失败${unknownPointerId ? '（未知的 pointer id）' : ''}，拖拽移出窗口后可能丢事件：`,
+        `[miya] 指针捕获失败${unknownPointerId ? '（未知的 pointer id）' : ''}，拖拽移出窗口后可能丢事件：`,
         err?.message || err
       );
     }

@@ -105,7 +105,7 @@ export function createHotkeyManager({ electron = null } = {}) {
           failed.push(accel);
         }
       } catch (err) {
-        console.warn(`[desk-pet] 插件「${owner}」的快捷键注册不了：`, err?.message);
+        console.warn(`[miya] 插件「${owner}」的快捷键注册不了：`, err?.message);
         failed.push(accel);
       }
     }

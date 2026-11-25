@@ -47,7 +47,7 @@ export function createStage(container, { onFit } = {}) {
     );
     fitted = { model, manifest };
     // 每次重新适配都要通知外面：形象在画布里的**可见范围**变了，
-    // 而可见范围决定着「哪里点得到桌宠」与「桌宠能拖到哪」。
+    // 而可见范围决定着「哪里点得到 Miya」与「Miya 能拖到哪」。
     // （见 pet/silhouette.js 与主进程的可见矩形。）
     onFit?.(model, manifest);
     return { naturalWidth: nw, naturalHeight: nh, scale: model.scale.x };

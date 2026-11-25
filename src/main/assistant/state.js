@@ -35,10 +35,10 @@ export const DEFAULT_ASSISTANT = Object.freeze({
   clipboard: { enabled: false },
   chime: { enabled: true },
   greeting: { enabled: true },
-  // sound.volume 是**总音量**：提示音与桌宠说话共用一个值。
+  // sound.volume 是**总音量**：提示音与 Miya 说话共用一个值。
   sound: { enabled: true, volume: DEFAULT_VOLUME },
   hotAlert: { enabled: true },
-  // 点桌宠时说的话。
+  // 点 Miya 时说的话。
   // `modelSound` 默认**关**：模型自带的声音要用户自己点名才加进随机池。
   tapTalk: {
     enabled: true,
@@ -148,7 +148,7 @@ export function sanitizeAssistant(raw) {
             .slice(0, MAX_TAP_LINES);
     out.tapTalk = {
       // 字段缺了（老版本写出来的文件）就沿用默认值——
-      // 「点桌宠时说话」默认是**开**的，Boolean(undefined) 会把它关掉。
+      // 「点 Miya 时说话」默认是**开**的，Boolean(undefined) 会把它关掉。
       enabled:
         raw.tapTalk.enabled === undefined ? out.tapTalk.enabled : Boolean(raw.tapTalk.enabled),
       modelSound: Boolean(raw.tapTalk.modelSound),

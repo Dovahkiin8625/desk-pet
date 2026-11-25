@@ -7,7 +7,7 @@
  * 任务到哪一步了。散着看是一堆噪音；按「用户发了一次话」合起来，
  * 才是「这件事干到哪了」。
  *
- * 一块里分两段：**桌宠这边**（前台这一回合的过程）与**后台那边**（派出去的任务）。
+ * 一块里分两段：**Miya 这边**（前台这一回合的过程）与**后台那边**（派出去的任务）。
  * 后台任务晚完成时，结果要回到**派单它的那一块**——用户是按「我那句话说的事」
  * 找结果的，不是按完成那一刻。
  *
@@ -218,7 +218,7 @@ function cardOf(cards, entry, kind) {
   return card;
 }
 
-/** 「桌宠这边」的一行行。 */
+/** 「Miya 这边」的一行行。 */
 function frontLines(block) {
   const models = block.entries.filter((entry) => chatKindOf(entry) === CHAT_KIND.MODEL);
   const lines = [];

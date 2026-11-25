@@ -85,7 +85,7 @@ export function createDebugRecorder({ userDataDir, isEnabled = () => false } = {
         events = Array.isArray(parsed?.events) ? parsed.events.slice(-MAX_EVENTS) : [];
       } catch (err) {
         if (err?.code !== 'ENOENT') {
-          console.warn('[desk-pet] 调试事件读取失败：', err?.message);
+          console.warn('[miya] 调试事件读取失败：', err?.message);
         }
         events = [];
       } finally {
@@ -104,7 +104,7 @@ export function createDebugRecorder({ userDataDir, isEnabled = () => false } = {
         await mkdir(dir, { recursive: true });
         await writeJsonAtomic(file, { version: 1, events: events.slice(-MAX_EVENTS) });
       } catch (err) {
-        console.warn('[desk-pet] 调试事件保存失败：', err?.message);
+        console.warn('[miya] 调试事件保存失败：', err?.message);
       }
     }, SAVE_DELAY_MS);
   }
@@ -114,7 +114,7 @@ export function createDebugRecorder({ userDataDir, isEnabled = () => false } = {
       try {
         cb(event);
       } catch (err) {
-        console.warn('[desk-pet] 调试事件订阅回调出错：', err?.message);
+        console.warn('[miya] 调试事件订阅回调出错：', err?.message);
       }
     }
   }

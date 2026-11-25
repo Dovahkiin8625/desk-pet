@@ -5,7 +5,8 @@
       "name": "Miya",
       "type": "video",
       "manifest": "miya/avatar.json",
-      "avatar": "miya/avatar-head.png"
+      "avatar": "miya/avatar-head.png",
+      "portrait": "miya/avatar-full.png"
     }
   ]
 }

@@ -1,9 +1,9 @@
-// 桌宠天气特效。
+// Miya 天气特效。
 //
-// 天气插件的「桌宠天气效果」：开关与效果选择放在正文里（不在设置抽屉里），
-// 每个效果选项带一个小方框预览；点正文里的「预览效果」按钮，桌宠那边盖一层画布演粒子。
+// 天气插件的「Miya 天气效果」：开关与效果选择放在正文里（不在设置抽屉里），
+// 每个效果选项带一个小方框预览；点正文里的「预览效果」按钮，Miya 那边盖一层画布演粒子。
 // 这里钉两件事：
-//   1. 「桌宠天气效果」开关与效果选项（带小方框预览）出现在正文里，改完落盘；
+//   1. 「Miya 天气效果」开关与效果选项（带小方框预览）出现在正文里，改完落盘；
 //   2. 点「预览效果」后 window.__pet.weatherEffect 记下正在播的效果——
 //      选「下雪」时播的就是下雪。
 import { test, expect, _electron as electron } from '@playwright/test';
@@ -12,7 +12,7 @@ import { join } from 'node:path';
 const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-weather-effect');
 
-/** 启动桌宠。 */
+/** 启动 Miya。 */
 async function launch() {
   const app = await electron.launch({
     args: [ROOT],
@@ -55,7 +55,7 @@ async function openWeatherPage(app, pet) {
   return panel;
 }
 
-test.describe('桌宠天气特效', () => {
+test.describe('Miya 天气特效', () => {
   test.beforeAll(async () => {
     await rm(USER_DATA, { recursive: true, force: true });
   });
@@ -63,7 +63,7 @@ test.describe('桌宠天气特效', () => {
     await rm(USER_DATA, { recursive: true, force: true });
   });
 
-  test('正文里有开关与带小方框预览的效果选项；改完落盘；点预览桌宠会播', async () => {
+  test('正文里有开关与带小方框预览的效果选项；改完落盘；点预览 Miya 会播', async () => {
     const { app, pet } = await launch();
     try {
       const panel = await openWeatherPage(app, pet);
@@ -78,7 +78,7 @@ test.describe('桌宠天气特效', () => {
       await expect(preview).toBeVisible();
       await expect(preview).toHaveText(/预览/);
 
-      // 先点一次预览：默认「自动」——具体哪种按当时的天气/季节，只要桌宠上播了。
+      // 先点一次预览：默认「自动」——具体哪种按当时的天气/季节，只要 Miya 上播了。
       await preview.click();
       await pet.waitForFunction(() => window.__pet?.weatherEffect?.active === true, null, {
         timeout: 5000,
@@ -86,7 +86,7 @@ test.describe('桌宠天气特效', () => {
       const auto = await pet.evaluate(() => window.__pet.weatherEffect);
       expect(['rain', 'wind', 'snow', 'sun', 'leaves']).toContain(auto.name);
 
-      // 正文里有「桌宠天气效果」区：开关 + 六个效果选项，每个选项带小方框预览画布。
+      // 正文里有「Miya 天气效果」区：开关 + 六个效果选项，每个选项带小方框预览画布。
       const effects = effects0;
       const toggle = effects.locator('.effects-toggle input[type="checkbox"]');
       await expect(toggle).toBeVisible();
@@ -114,10 +114,10 @@ test.describe('桌宠天气特效', () => {
       // 等「下雪」那次重渲染彻底落定，再点开关（否则点击可能落在被换掉的旧节点上）。
       await panel.waitForTimeout(400);
 
-      // 打开「桌宠天气效果」开关 → 落盘到 plugins.json。
+      // 打开「Miya 天气效果」开关 → 落盘到 plugins.json。
       await toggle.check();
       const enabled = await readChoice('weather', 'effectEnabled');
-      expect(enabled, '「桌宠天气效果」开关没有落盘').toBe(true);
+      expect(enabled, '「Miya 天气效果」开关没有落盘').toBe(true);
 
       // 再点预览 → 播的就是下雪。
       await preview.click();

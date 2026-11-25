@@ -265,7 +265,7 @@ test('中枢：任务列表带上了步数与出错原因', async () => {
 });
 
 test('任务清单：给的是人话标签（lastStepLabel），工具名照旧留在 lastStep', async () => {
-  // 提示词里不能有工具名——桌宠嘴里说的是「列目录」，不是「fs.list」。
+  // 提示词里不能有工具名——Miya 嘴里说的是「列目录」，不是「fs.list」。
   // 但看板是排查用的调试面板，lastStep 照旧留工具名。
   const tasks = createAgentTasks({
     backend: {
@@ -429,8 +429,8 @@ test('中枢：排队的任务不算「已排队」，跑着的才算', async ()
   assert.equal(first.position, 1, '第一个任务就是第 1 位');
 });
 
-test('任务做完了：通知里带着情绪与记忆（桌宠自己要接住）', async () => {
-  // 后台任务学到的东西，桌宠自己得知道：
+test('任务做完了：通知里带着情绪与记忆（Miya 自己要接住）', async () => {
+  // 后台任务学到的东西，Miya 自己得知道：
   // 情绪决定表情，记忆进长期记忆。
   const notices = [];
   const tasks = createAgentTasks({
@@ -472,6 +472,31 @@ test('任务没做成：通知里没有情绪也没有记忆', async () => {
   assert.equal(notices[0].ok, false);
   assert.equal(notices[0].emotion, '');
   assert.deepEqual(notices[0].memories, []);
+});
+
+test('任务没交卷：通知按失败报，不按成功报', async () => {
+  // 模型一个有用的字都没吐（工具调了半天，最后什么也没说）。
+  // 兜底句「我没能完成这件事」是说给用户听的话，**不是成果**——
+  // 报成成功的话，用户看到的是一句自认失败的话配着「做完了」的口气。
+  const notices = [];
+  const tasks = createAgentTasks({
+    backend: {
+      id: 'agent',
+      chat: async () => ({
+        text: '我没能完成这件事。',
+        ok: false,
+        reason: '模型没有给出答复',
+      }),
+    },
+    notify: (n) => notices.push(n),
+  });
+  const t = tasks.submit({ prompt: '放首歌', messages: [] });
+  await t.done;
+  await tick();
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].ok, false, '没交卷就不是做成了');
+  assert.equal(notices[0].reason, '模型没有给出答复');
+  assert.equal(notices[0].summary, '', '失败没有结论');
 });
 
 test('cancelAll：未结束的任务全被停掉', async () => {

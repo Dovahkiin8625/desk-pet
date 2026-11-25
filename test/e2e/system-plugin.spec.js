@@ -12,7 +12,7 @@ import { join } from 'node:path';
 const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-system');
 
-/** 启动桌宠。 */
+/** 启动 Miya。 */
 async function launch() {
   const app = await electron.launch({
     args: [ROOT],

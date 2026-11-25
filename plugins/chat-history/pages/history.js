@@ -28,7 +28,7 @@ import {
  *
  * 页面按**三层折叠**画：
  * - 块：一次发话（什么时候开的、有没有后台任务在跑）；
- * - 段：桌宠这边 / 后台那边；
+ * - 段：Miya 这边 / 后台那边；
  * - 明细：模型每一轮、工具参数与结果、交底、后台步骤。
  *
  * **不用 innerHTML**：记录里全是用户与模型的原话，
@@ -36,7 +36,7 @@ import {
  */
 
 const surface = bindSurface();
-// 页面里凡是写死「桌宠」的地方，换成人设名（默认「小桌」）。
+// 页面里凡是写了 {name} 占位符的地方，换成人设名（默认「Miya」）。
 initPersonaName();
 
 // 面板里与独立窗口里，高度策略是**相反**的（见 pluginPage.js）。
@@ -157,10 +157,10 @@ function restoreView(view) {
   });
 }
 
-/** 桌宠这边的一行行。 */
+/** Miya 这边的一行行。 */
 function renderFront(turn) {
   const lane = el('section', 'lane lane-front');
-  lane.appendChild(el('h3', 'lane-title', '桌宠这边'));
+  lane.appendChild(el('h3', 'lane-title', '{name}这边'));
 
   const replies = turn.front.filter((line) => line.type === 'reply');
   const replyText = replies.length ? String(replies[replies.length - 1].text || '') : '';
@@ -309,7 +309,7 @@ function renderTask(card) {
  *
  * 孤儿块（没有对应的那句话）不能直接用记录原文当标题——
  * 原文里带着工具名与内部编号（「task.submit 派了个任务：查视频 （任务 t-1）」）。
- * 那种块的第一行是**桌宠那边**的记录，改用它的**人话**当标题：
+ * 那种块的第一行是**Miya 那边**的记录，改用它的**人话**当标题：
  * 说的是那件事，不是记录的样子。
  */
 function turnTitle(turn) {

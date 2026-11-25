@@ -4,18 +4,16 @@ import { appUrl } from './protocol.js';
 import { appIconPath } from './appIcon.js';
 import { placeBesidePet } from './placement.js';
 
-/** 成长页的尺寸。窄屏上 480 宽会摆不下，所以有下限。 */
-const WIDTH = 480;
+/** 成长页的尺寸。固定大小：内容按这个宽排好，窗口不可改。 */
+const WIDTH = 640;
 const HEIGHT = 640;
-const MIN_WIDTH = 420;
-const MIN_HEIGHT = 480;
 
 /**
- * 「{人设名} 的信息」窗口：等级、徽章墙、签到、奖励预告。
+ * 「{人设名} 的小日子」窗口：等级、徽章墙、签到、奖励预告。
  *
  * **单例**：重复打开只把已有窗口叫到前面来。
  * 摆位沿用插件面板那套（placeBesidePet）——贴在 Miya 旁边，
- * 不然 480×640 的窗口盖住角色就很难看了。
+ * 不然这扇窗盖住角色就很难看了。
  */
 export function createGrowthWindowController({
   rootDir,
@@ -50,12 +48,10 @@ export function createGrowthWindowController({
     win = new BrowserWindow({
       width: WIDTH,
       height: HEIGHT,
-      minWidth: MIN_WIDTH,
-      minHeight: MIN_HEIGHT,
-      resizable: true,
+      resizable: false,
       minimizable: false,
       maximizable: false,
-      title: `${getPersonaName?.() || 'Miya'} 的信息`,
+      title: `${getPersonaName?.() || 'Miya'} 的小日子`,
       autoHideMenuBar: true,
       icon: appIconPath(rootDir),
       // 先藏着，等页面画好再显示：窗口自己的底色是白的，
@@ -93,10 +89,16 @@ export function createGrowthWindowController({
     win.webContents.send('pet:growthData', view);
   }
 
+  /** 送到一份礼物：页面把它播出来。 */
+  function sendGift(gift) {
+    if (!win || win.isDestroyed() || !gift) return;
+    win.webContents.send('pet:growthGift', gift);
+  }
+
   /** 页面准备好了没有——没准备好时数据推过去会被丢弃。 */
   function isOpen() {
     return Boolean(win && !win.isDestroyed());
   }
 
-  return { open, close, send, isOpen, place, get window() { return win; } };
+  return { open, close, send, sendGift, isOpen, place, get window() { return win; } };
 }

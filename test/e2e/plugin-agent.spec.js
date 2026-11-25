@@ -166,9 +166,23 @@ test.describe('插件接给后台任务的 agent', () => {
       expect(stub.seen.length, '执行层一次请求都没发').toBeGreaterThan(0);
 
       const first = stub.seen[0];
-      const names = (first.tools || []).map((t) => t?.function?.name || '');
-      expect(names, '插件的工具没进执行层的工具表').toContain('todos.add');
-      expect(names, '内置的读技能工具不在工具表里').toContain('skill.read');
+      const firstNames = (first.tools || []).map((t) => t?.function?.name || '');
+      // **插件的动作默认不在请求里**：模型要先读这个插件的说明书（skill.read），
+      // 读过之后那些动作才进来（渐进式披露）。
+      expect(firstNames, '内置的读技能工具不在工具表里').toContain('skill.read');
+      expect(firstNames, '没读过说明书的插件动作不该在请求里').not.toContain('todos.add');
+      // 读过说明书之后，那个插件的动作就进请求了。
+      // **要等**：读完说明书那一步之后的下一次请求才带着它，
+      // 两次请求之间只隔几十毫秒——不等就是撞运气。
+      const revealDeadline = Date.now() + 30000;
+      let revealed = null;
+      while (Date.now() < revealDeadline && !revealed) {
+        revealed = stub.seen.find((req) =>
+          (req.tools || []).some((t) => t?.function?.name === 'todos.add')
+        );
+        if (!revealed) await new Promise((r) => setTimeout(r, 50));
+      }
+      expect(revealed, '读过说明书之后插件的动作还没进请求').toBeTruthy();
 
       // 技能清单进提示词，但**只有名字与说明**。
       const system = first.messages?.[0]?.content || '';
@@ -233,8 +247,9 @@ test.describe('插件接给后台任务的 agent', () => {
       const system = first.messages?.[0]?.content || '';
       // 状态写进提示词：问「某某怎么样了」不用调工具。
       expect(system, '提示词里没有状态块').toContain('你手头在做的事');
-      // 提示词里要列出工具：模型得知道自己能调什么。
-      expect(system, '提示词里没有工具表').toContain('task.run');
+      // **工具在请求的 tools 字段里，不在提示词里**：抄一份进提示词
+      // 只是让每一步多花一份 token（而且抄的那份是丢信息的）。
+      expect(system, '提示词里不该再抄一遍工具表').not.toContain('task.run');
     } finally {
       await app.close();
       await stub.close();

@@ -168,7 +168,7 @@ export function createAgentFacade({
         try {
           cb(entry);
         } catch (err) {
-          console.warn('[desk-pet] agent 事件的订阅者出错：', err?.message);
+          console.warn('[miya] agent 事件的订阅者出错：', err?.message);
         }
       }
     },

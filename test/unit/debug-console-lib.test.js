@@ -7,15 +7,15 @@ import {
   mergeDraft,
   resetDraft,
   diffDraft,
-} from '../../plugins/debug-console/lib/drafts.js';
+} from '../../src/shared/debug/drafts.js';
 import {
   filterEvents,
   sortEventsDesc,
   collectTypes,
   toExportJson,
-} from '../../plugins/debug-console/lib/events.js';
-import { fieldsFromSchema, argsFromInputs } from '../../plugins/debug-console/lib/schema.js';
-import { searchText, makeSearchIndex } from '../../plugins/debug-console/lib/events.js';
+} from '../../src/shared/debug/events.js';
+import { fieldsFromSchema, argsFromInputs } from '../../src/shared/debug/schema.js';
+import { searchText, makeSearchIndex } from '../../src/shared/debug/events.js';
 
 /**
  * 调试台的纯函数层。

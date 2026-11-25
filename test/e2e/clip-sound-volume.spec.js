@@ -44,7 +44,7 @@ function makeWav(seconds = 6, rate = 8000) {
   return Buffer.concat([header, data]);
 }
 
-/** 启动桌宠。 */
+/** 启动 Miya。 */
 async function launch() {
   const app = await electron.launch({
     args: [ROOT],

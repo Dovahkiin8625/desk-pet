@@ -30,7 +30,7 @@ export function pickModelClass(cubismVersion) {
     if (cls) return cls;
     // 走到这里说明老 SDK 那套没加载上：退回 Cubism 4 的类，
     // 结果是模型加载失败并给出明确错误——比静默崩溃好。
-    console.warn('[desk-pet] Cubism 2 运行时没有加载，老模型可能加载不了');
+    console.warn('[miya] Cubism 2 运行时没有加载，老模型可能加载不了');
   }
   return window.PIXI?.live2d?.Live2DModel;
 }

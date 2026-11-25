@@ -14,7 +14,7 @@ import { hydrateIcons, iconSvg } from '/src/renderer/ui/icons.js';
 import { formatNetworkShort } from '/src/shared/network.js';
 import { initPersonaName } from '/src/renderer/ui/persona.js';
 
-// 页面里凡是写死「桌宠」的地方，换成人设名（默认「小桌」）。
+// 页面里凡是写了 {name} 占位符的地方，换成人设名（默认「Miya」）。
 initPersonaName();
 
 const surface = bindSurface();
@@ -104,7 +104,7 @@ field.append(fieldName, hotAlert);
 
 const hint = document.createElement('p');
 hint.className = 'dp-field-hint';
-hint.textContent = '机器热到不行时，桌宠在气泡里说一声。';
+hint.textContent = '机器热到不行时，{name}在气泡里说一声。';
 
 drawer.body.append(field, hint);
 

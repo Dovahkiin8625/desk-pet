@@ -9,7 +9,7 @@
   </style>
 
   <!-- Spine 骨骼动画用的是官方运行时（spine-core + spine-pixi），
-       它要求 pixi 7，而桌宠的 Live2D 用的是 pixi 6。两套 pixi 不能共存于
+       它要求 pixi 7，而 Miya 的 Live2D 用的是 pixi 6。两套 pixi 不能共存于
        同一份代码里（各自带一整套基类），所以这里用 import map 把
        @pixi/* 全部指到 pixi 7 的单文件构建上：spine-pixi 拿到的
        每一个 @pixi/* 都是同一个实例。它是按需加载的——

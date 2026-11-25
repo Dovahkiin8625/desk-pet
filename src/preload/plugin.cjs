@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
  * 插件窗口**专用**的 preload。
  *
  * 为什么不给它复用 src/preload/index.cjs：那份挂着 moveWindowBy /
- * switchModel / saveSettings 这些能力——那是桌宠自己的，不该给插件。
+ * switchModel / saveSettings 这些能力——那是 Miya 自己的，不该给插件。
  * 插件只需要「显示什么」「用户按了什么」和「控制我这个窗口」。
  */
 

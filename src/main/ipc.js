@@ -15,6 +15,7 @@ export function registerIpc({
   onShowContextMenu,
   onOpenPanel,
   onOpenGrowth,
+  onOpenDebugConsole,
   onTap,
   onMoveBy,
   onDragStart,
@@ -46,8 +47,12 @@ export function registerIpc({
   getPersonaName,
   getGrowthView,
   checkinGrowth,
+  writeGrowthDiary,
   playGrowthMotion,
   setGrowthTheme,
+  setGrowthAppearance,
+  pickGrowthAvatar,
+  deleteGrowthAvatar,
 }) {
   ipcMain.handle('pet:getSettings', () => getSettings());
   // 当前的主题：刚打开的窗口靠它知道自己该用哪一套配色。
@@ -69,8 +74,10 @@ export function registerIpc({
   ipcMain.handle('pet:openSettings', () => onOpenSettings());
   // 双击 Miya → 弹出插件面板。
   ipcMain.handle('pet:openPanel', () => onOpenPanel());
-  // 打开「{人设名} 的信息」窗口（成长页）。
+  // 打开「{人设名} 的小日子」窗口（成长页）。
   ipcMain.handle('pet:openGrowth', () => onOpenGrowth?.());
+  // 打开调试控制台（调试模式开着时才有这个窗口）。
+  ipcMain.handle('pet:openDebugConsole', () => onOpenDebugConsole?.());
   // Miya 被点了 → 主进程据此念一句台词。
   //
   // 单向通道：点 Miya 是最高频的交互，等回执只会拖慢反应。
@@ -145,10 +152,20 @@ export function registerIpc({
   // 成长页的第一份数据与签到。
   ipcMain.handle('pet:growthView', () => getGrowthView?.());
   ipcMain.handle('pet:growthCheckin', () => checkinGrowth?.());
+  // 成长页「日记」：让 Miya 写今天那一条。
+  ipcMain.handle('pet:growthDiary', () => writeGrowthDiary?.());
   // 成长页的「收藏」点了某个已解锁的动作：让它播出来。
   ipcMain.handle('pet:growthPlayMotion', (_e, payload) => playGrowthMotion?.(payload));
   // 成长页的「收藏」点了某个已解锁的主题：切过去。
   ipcMain.handle('pet:growthSetTheme', (_e, id) => setGrowthTheme?.(id));
+  // 成长页的「形象」：换头像 / 头像框 / 形象背景。等级不够主进程不接。
+  ipcMain.handle('pet:growthSetAppearance', (_e, payload) =>
+    setGrowthAppearance?.(payload?.kind, payload?.id),
+  );
+  // 成长页「形象」里那个加号：挑一张本地图片当头像。
+  ipcMain.handle('pet:growthPickAvatar', () => pickGrowthAvatar?.());
+  // 成长页里删掉一张上传的头像。
+  ipcMain.handle('pet:growthDeleteAvatar', (_e, id) => deleteGrowthAvatar?.(id));
   // —— 插件 ——
   // 设置窗口的「插件」分区用它列出插件、开关插件。
   // 插件的启用状态存在 userData/plugins.json，宿主负责落盘。

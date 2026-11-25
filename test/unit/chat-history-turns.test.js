@@ -20,7 +20,7 @@ test('一次发话收成一块', () => {
   assert.equal(groups[0].turns[0].id, 'turn:user:在吗');
 });
 
-test('桌宠这边与后台那边分开', () => {
+test('Miya 这边与后台那边分开', () => {
   const groups = buildTurns([
     entry('user', '查视频', { at: AT('10:00') }),
     entry('dispatch', '派了个任务：查视频', { at: AT('10:01'), meta: { tool: 'task.submit', taskId: 't-1', brief: '看看 video 下有什么' } }),
@@ -149,7 +149,7 @@ test('一块里的话按时间升序', () => {
   assert.deepEqual(front.map((l) => l.type), ['model', 'reply']);
 });
 
-test('桌宠主动搭话：自己开一块', () => {
+test('Miya 主动搭话：自己开一块', () => {
   const groups = buildTurns([
     entry('reply', '早上好', { at: AT('10:00'), proactive: true }),
   ], { now: NOW });
@@ -158,7 +158,7 @@ test('桌宠主动搭话：自己开一块', () => {
   assert.equal(groups[0].turns[0].title, '早上好');
 });
 
-test('桌宠说了两次话：两块', () => {
+test('Miya 说了两次话：两块', () => {
   const groups = buildTurns([
     entry('reply', '早上好', { at: AT('10:00'), proactive: true }),
     entry('reply', '要出门吗', { at: AT('10:05'), proactive: true }),
@@ -177,7 +177,7 @@ test('徽标：任务失败了也是失败', () => {
   assert.equal(groups[0].turns[0].badge, 'failed');
 });
 
-test('交互层的快工具：桌宠这边多一行', () => {
+test('交互层的快工具：Miya 这边多一行', () => {
   const groups = buildTurns([
     entry('user', '几点了', { at: AT('10:00') }),
     entry('step', 'clock.now', { at: AT('10:01'), meta: { layer: 'interaction', tool: 'clock.now' } }),
@@ -218,7 +218,7 @@ test('没有 kind 的旧记录：按 role 兜底，不丢', () => {
   assert.equal(groups[0].turns[0].front.length, 1);
 });
 
-test('没有 taskId 的 task / approval：留在桌宠这边，不丢', () => {
+test('没有 taskId 的 task / approval：留在 Miya 这边，不丢', () => {
   const groups = buildTurns([
     entry('user', '查视频', { at: AT('10:00') }),
     entry('task', '完成 · 查视频', { at: AT('10:01'), meta: { status: 'done', title: '查视频' } }),
@@ -230,7 +230,7 @@ test('没有 taskId 的 task / approval：留在桌宠这边，不丢', () => {
 });
 
 test('主动搭话的过程记录归它自己那一块', () => {
-  // 用户发话 → 模型 → 答复；过一会儿桌宠主动搭话 → 模型 → 工具 → proactive 答复。
+  // 用户发话 → 模型 → 答复；过一会儿 Miya 主动搭话 → 模型 → 工具 → proactive 答复。
   // 后半段的过程记录归主动搭话那块，前半段的仍归用户那块。
   const groups = buildTurns([
     entry('user', '在吗', { at: AT('10:00') }),
@@ -256,7 +256,7 @@ test('主动搭话的过程记录归它自己那一块', () => {
 });
 
 test('主动搭话派了单：派单与后台卡都在主动搭话那块', () => {
-  // 桌宠主动搭话，顺手派了个后台任务——这件事从头到尾都在它自己那块。
+  // Miya 主动搭话，顺手派了个后台任务——这件事从头到尾都在它自己那块。
   const groups = buildTurns([
     entry('user', '在吗', { at: AT('10:00') }),
     entry('reply', '在呢', { at: AT('10:01') }),

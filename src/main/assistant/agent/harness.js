@@ -6,7 +6,7 @@ import { join } from 'node:path';
  * 外部 harness 适配器（规格 §9）。
  *
  * 外部 harness（claude code CLI 等）是**另一个会自己干活的 agent**：
- * 桌宠把一件活儿交给它，它自己跑，中间还会调它自己的工具。
+ * Miya 把一件活儿交给它，它自己跑，中间还会调它自己的工具。
  *
  * ## 三个必须记住的事实
  *
@@ -40,10 +40,10 @@ export const HARNESS_AGENTS = Object.freeze({
 });
 
 /**
- * 桌宠的审批档位 → CLI 的权限模式。
+ * Miya 的审批档位 → CLI 的权限模式。
  *
  * headless 运行里**没有人能回答 CLI 的权限提问**——
- * 与其让它去问一个不会有人答的问题，不如把桌宠的档位翻译过去。
+ * 与其让它去问一个不会有人答的问题，不如把 Miya 的档位翻译过去。
  *
  * - `auto`（都不问）：用户自己选的“什么都能做”。
  * - `graded`（问一声）：读与改文件自动过（它们要的就是这个），
@@ -220,7 +220,7 @@ export function createHarnessRunner({
       writeChain = writeChain
         .then(() => mkdir(logDir, { recursive: true }))
         .then(() => appendFile(logPath, line, 'utf8'))
-        .catch((err) => logger?.warn?.('[desk-pet] harness 日志写不进去：', err?.message));
+        .catch((err) => logger?.warn?.('[miya] harness 日志写不进去：', err?.message));
     };
 
     const args = [...spec.args, '--permission-mode', String(permissionMode || 'acceptEdits')];
@@ -249,7 +249,7 @@ export function createHarnessRunner({
       try {
         onEvent?.(event);
       } catch (err) {
-        logger?.warn?.('[desk-pet] harness 事件的订阅者出错：', err?.message);
+        logger?.warn?.('[miya] harness 事件的订阅者出错：', err?.message);
       }
     };
 
@@ -267,7 +267,7 @@ export function createHarnessRunner({
       });
       child.stdin?.end(text, 'utf8');
     } catch (err) {
-      logger?.warn?.('[desk-pet] harness 的提示词没送进去：', err?.message);
+      logger?.warn?.('[miya] harness 的提示词没送进去：', err?.message);
     }
 
     // stdout：按行切，逐行解析。

@@ -1,7 +1,10 @@
 import { TOOL_RISK } from '../../../shared/assistant.js';
+import { toRequestTools } from '../llm/openai.js';
+import { usageTokens } from '../chat/caller.js';
 import {
   compactAgentMessages,
   compactionNote,
+  roundRanges,
   stripMeta,
   truncateToolResult,
 } from './prompt.js';
@@ -39,12 +42,60 @@ export const AGENT_OUTCOME = Object.freeze({
   MAX_STEPS: 'max_steps',
   /** 同一个错误连着出太多次，停下来。 */
   REPEATED_ERRORS: 'repeated_errors',
+  /** token 预算用完，停下来。 */
+  BUDGET: 'budget',
   /** 被取消。 */
   ABORTED: 'aborted',
 });
 
 /** 同一个错误连着出几次就停。 */
 export const MAX_SAME_ERRORS = 3;
+
+/**
+ * 读说明书的轮次最多几轮。
+ *
+ * **定位轮不算干活的预算**（模型用不用这个插件都要走这一步），
+ * 但它自己也得有个上限：不然模型可以一直读说明书，预算形同虚设。
+ */
+export const MAX_ORIENTATION_ROUNDS = 2;
+
+/**
+ * 这一轮是不是**只在读说明书**。
+ *
+ * 「读说明书」是定位：模型要先知道这个插件怎么用，才谈得上动手。
+ * 它不是干活，不该占干活的预算。
+ *
+ * @param {Array} calls 这一轮的工具调用
+ * @returns {boolean}
+ */
+function isOrientationOnly(calls) {
+  const list = Array.isArray(calls) ? calls : [];
+  if (!list.length) return false;
+  return list.every((c) => String(c?.function?.name || '') === 'skill.read');
+}
+
+/**
+ * 轮数超过这个数就把最老的几轮总结成一段笔记。
+ *
+ * **为什么不是「丢了就算」**：丢了的话，模型忘了「查到了什么」，
+ * 只能把活儿重做一遍。笔记里留着结论，它就能接着往下做。
+ */
+export const SUMMARY_TRIGGER_ROUNDS = 6;
+
+/** 总结之后，最近这几轮原样保留。 */
+export const KEEP_ROUNDS_AFTER_SUMMARY = 3;
+
+/**
+ * 上下文到点时，给模型的那句话。
+ *
+ * **要它写结论，不要它写过程**：结论是模型后面用得上的东西。
+ */
+const CONTEXT_SUMMARY_INSTRUCTION =
+  '把上面已经做过的事总结成一段笔记，不超过 300 字：做了什么、查到了什么（结论原样写出来）、还差什么。' +
+  '只写笔记，不要调用工具，也不要客套。';
+
+/** 总结那一轮的用户消息（对话从 assistant 开始的话，接口不认）。 */
+const CONTEXT_SUMMARY_ASK = '把上面这些已经做过的事总结成一段笔记。';
 
 /**
  * 步数用尽时，让模型用当前上下文给个总结时加的一句。
@@ -61,6 +112,14 @@ const SUMMARY_INSTRUCTION =
  * 少一条 tool 消息，接口就会因为「tool_calls 没有对应的结果」直接报错。
  */
 const SKIPPED_TEXT = '（已跳过：这个工具连着出错，任务已经停下了）';
+
+/**
+ * 干活预算用完时，给没执行的调用留的话。
+ *
+ * **说清是「没做」而不是「做坏了」**：后台接着做的时候，
+ * 看到的是「前台没走这一步」，不是「这一步出错了」。
+ */
+const BUDGET_SKIPPED_TEXT = '（这一步前台没做：步数用完了，剩下的交给后台接着做）';
 
 /**
  * 把一段对话修成**可以直接发出去**的样子。
@@ -111,6 +170,8 @@ export function safeConvo(convo) {
  * @param {Function} [options.resolveTool] (name) → 工具描述符 | null
  * @param {object} [options.gate] 审批闸门 {request({tool, args, risk, signal}) → {decision}}
  * @param {number} [options.maxSteps]
+ *   **干活轮数的预算**：只有真正动手的轮次算它。
+ *   读说明书的轮次（定位）与给用户的那句话（回答）都不算。
  * @param {number} [options.maxSameErrors]
  * @param {Function} [options.onEvent] 步骤事件
  * @param {Function} [options.onRound] 每一轮模型调用的正文
@@ -127,6 +188,13 @@ export function createAgentLoop({
   gate = null,
   maxSteps = 20,
   maxSameErrors = MAX_SAME_ERRORS,
+  /**
+   * 这个任务最多用多少 token（0 = 不限）。
+   *
+   * **在步骤边界卡**：已经发出去的那一步算它自己的账，
+   * 不会半路掐断——半路掐断会留下悬空的 tool_calls，接口直接 400。
+   */
+  maxTokens = 0,
   onEvent = null,
   /**
    * 每轮模型调用之后，把这一轮的正文交出来。
@@ -182,6 +250,22 @@ export function createAgentLoop({
   /**
    * 跑一次任务。
    *
+   * `tools` 可以是数组，也可以是**取值函数**：
+   * 插件的工具是按需披露的（读过说明书才带上），每一步都可能不一样，
+   * 所以要每一步重新问一次。
+   *
+   * ## 步数怎么算
+   *
+   * 一次任务里的轮次分三类，**只有一类算预算**：
+   *
+   * - **定位轮**（只调 `skill.read`）：模型用不用这个插件都要走这一步，
+   *   它是协议的一部分，不是干活。不算预算，但有它自己的上限。
+   * - **干活轮**（调别的工具）：**这才是预算**。
+   * - **回答轮**（没有工具调用）：就是给用户的那句话。不算预算。
+   *
+   * 以前三种都算，于是「读说明书 + 查一下 + 做一下 + 说一句」正好用完，
+   * 稍微绕一点（多查一次）就得停下——而这时活儿其实只干了一半。
+   *
    * @returns {Promise<{text: string, steps: number, outcome: string, toolCalls: number, error: string, baseUrl: string}>}
    */
   async function run({
@@ -193,8 +277,14 @@ export function createAgentLoop({
     onDelta = null,
   } = {}) {
     let convo = Array.isArray(messages) ? messages.slice() : [];
-    const toolList = Array.isArray(tools) ? tools : [];
+    // **模型轮数**：对外报的是它（「问模型 X · N 轮」）。
     let steps = 0;
+    // **干活轮数**：**预算算的是它**（见 run 的说明）。
+    let work = 0;
+    // **定位轮数**（读说明书那种）：不算预算，但有它自己的上限。
+    let orientation = 0;
+    // 总轮数（硬上限）：防止模型一直在两类轮次之间打转。
+    let rounds = 0;
     // 默认按「步数用尽」算：循环跑完还没给出答复，就是没做完。
     let outcome = AGENT_OUTCOME.MAX_STEPS;
     let finalText = '';
@@ -202,16 +292,62 @@ export function createAgentLoop({
     let baseUrl = '';
     let toolCallCount = 0;
     let droppedTotal = 0;
+    // 总结了几次（笔记替掉了多少段旧对话）。
+    let summarizedTotal = 0;
+    // 这个任务已经用了多少 token。
+    let tokensUsed = 0;
+    // token 预算（0 = 不限）。
+    const tokenBudget = Math.max(0, Number(maxTokens) || 0);
     // 同一个错误连着出几次的计数。
     let errorKey = '';
     let errorCount = 0;
+    // 干活预算（0 = 一步都不许走）。
+    const budget = Math.max(0, Number(maxSteps) || 0);
+    // 轮次的硬上限：干活预算 + 定位额度 + 收尾的几轮。
+    const maxRounds = budget + MAX_ORIENTATION_ROUNDS + 3;
 
-    while (steps < maxSteps) {
+    while (rounds < maxRounds) {
       if (signal?.aborted) {
         outcome = AGENT_OUTCOME.ABORTED;
         break;
       }
       steps += 1;
+      rounds += 1;
+
+      // 这一步的工具：**每一步重新算**。
+      // 插件的工具是按需披露的（读过说明书才带上），所以它会变。
+      const toolList = typeof tools === 'function' ? tools() : Array.isArray(tools) ? tools : [];
+
+      // **token 预算用完了**：这一步就别再开始了。
+      // （在步骤边界卡：已经发出去的那一步算它自己的账，
+      //   半路掐断会留下悬空的 tool_calls，接口直接 400。）
+      if (tokenBudget > 0 && tokensUsed >= tokenBudget) {
+        outcome = AGENT_OUTCOME.BUDGET;
+        break;
+      }
+
+      // 轮数太多了：让模型把做过的事总结成一段笔记。
+      //
+      // **要在压缩之前**：压缩会把老轮的结果抹掉，
+      // 抹过之后总结出来的笔记就只剩「做过什么」，没有结论了。
+      if (roundRanges(convo).length > SUMMARY_TRIGGER_ROUNDS) {
+        const summarized = await summarizeOldRounds(convo, system, signal);
+        if (summarized) {
+          convo = summarized.messages;
+          summarizedTotal += 1;
+          tokensUsed += summarized.tokens;
+        }
+      }
+
+      // 上下文压一压（**在发出去之前**）。
+      // 预算按整个请求算：系统提示词与工具定义也得算进去，
+      // 只算对话的话，请求会悄悄超窗——超窗是 400，任务当场就死。
+      const overhead = requestOverhead(system, toolList);
+      const compacted = compactAgentMessages(convo, { reserve: overhead });
+      convo = compacted.messages;
+      droppedTotal += compacted.dropped;
+      // 压缩换了新的数组：交出去的那份也要跟着换。
+      onState?.({ convo });
 
       // 这一轮里工具带回的答复（每轮重新收集）。
       const answers = [];
@@ -229,12 +365,26 @@ export function createAgentLoop({
         }
       }
 
+      // **最后一轮**：干活预算用完了，模型还能再说一句话——
+      // 回答不占步数。
+      //
+      // - **后台**（summarize）：这句话就是**总结**。不给工具，
+      //   它只能总结当前做到哪一步（与规格 §12 一样）。
+      // - **前台**：工具照常带着。它要是还想动手，那就是这件事还没做完
+      //   （交给后台接着做）；它要是直接回答，那就是做完了。
+      const lastRound = work >= budget;
+      const summarizing = lastRound && summarize;
+
       let call;
       try {
+        const baseSystem =
+          droppedTotal > 0 || summarizedTotal > 0
+            ? `${system}\n${compactionNote(droppedTotal, summarizedTotal)}`
+            : system;
         call = await callModel({
-          system: droppedTotal > 0 ? `${system}\n${compactionNote(droppedTotal)}` : system,
+          system: summarizing ? `${baseSystem}\n${SUMMARY_INSTRUCTION}` : baseSystem,
           messages: convo,
-          tools: toolList,
+          tools: summarizing ? [] : toolList,
           onDelta,
           signal,
         });
@@ -249,6 +399,8 @@ export function createAgentLoop({
 
       const text = String(call?.text || '');
       if (call?.baseUrl) baseUrl = call.baseUrl;
+      // **用量记账**：预算要靠它卡。
+      tokensUsed += usageTokens(call?.usage);
       const calls = Array.isArray(call?.toolCalls) ? call.toolCalls : [];
 
       // **每轮都交出去**：模型这一轮说了什么，是前台那部分记录的全部内容。
@@ -261,10 +413,26 @@ export function createAgentLoop({
       });
 
       // 没有工具调用 → 这就是最终答复。
+      //
+      // **这一轮不占预算**：它就是给用户的那句话，
+      // 不是「干了一步活」。
       if (!calls.length) {
         finalText = text;
-        outcome = AGENT_OUTCOME.DONE;
+        // 总结轮不算「做完了」：步数确实用尽了，只是把话说明白了。
+        outcome = summarizing ? AGENT_OUTCOME.MAX_STEPS : AGENT_OUTCOME.DONE;
         break;
+      }
+
+      // **这一轮是「定位」还是「干活」**：
+      // 只读说明书的轮次是协议的一部分，不占干活的预算；别的都算。
+      if (isOrientationOnly(calls)) {
+        orientation += 1;
+        if (orientation > MAX_ORIENTATION_ROUNDS) {
+          outcome = AGENT_OUTCOME.MAX_STEPS;
+          break;
+        }
+      } else {
+        work += 1;
       }
 
       // **id 要算一次、两处共用**。
@@ -292,79 +460,111 @@ export function createAgentLoop({
       // **这一轮的对话交出去**：工具可能要在这一刻把这件事继续做下去。
       onState?.({ convo });
 
+      // **干活预算用完了，它还要动手**：这些调不通。
+      //
+      // **不执行，但要有 tool 消息**：少一条，接口就因为
+      // 「tool_calls 没有对应的结果」直接 400。
+      // 消息里说清是「前台没做这一步」——后台接着做的时候看得懂。
+      if (work > budget) {
+        for (const id of ids) {
+          convo.push({ role: 'tool', tool_call_id: id, content: BUDGET_SKIPPED_TEXT });
+        }
+        outcome = AGENT_OUTCOME.MAX_STEPS;
+        break;
+      }
+
       // 这一轮提前停下时，剩下的调用就「跳过」——
       // 但**它们仍然要有 tool 消息**，否则这一轮的 tool_calls 悬空。
       let stopped = false;
 
-      for (let i = 0; i < calls.length; i += 1) {
-        const c = calls[i];
-        const callId = ids[i];
-        toolCallCount += 1;
-
+      // **只读的连续调用并发跑**：模型一轮里常同时要读几个文件，
+      // 串行就是几倍的等待。
+      //
+      // **要问用户的必须串行**：审批气泡一次只能弹一张，
+      // 而运行时的挂起接口只认一个等待者——两个一起等，
+      // 后一个会把前一个的「叫醒」盖掉，任务就永远挂着。
+      //
+      // **中间夹着要问用户的就断开**：读在写之前才有意义，
+      // 写完了再读，才是模型要的顺序。
+      for (const segment of splitSegments(calls, ids)) {
         if (stopped) {
-          convo.push({ role: 'tool', tool_call_id: callId, content: SKIPPED_TEXT });
-          onEvent?.({
-            type: 'step',
-            index: toolCallCount,
-            tool: String(c?.function?.name || ''),
-            label: '',
-            args: null,
-            result: '',
-            error: SKIPPED_TEXT,
-          });
+          for (const item of segment) {
+            toolCallCount += 1;
+            convo.push({ role: 'tool', tool_call_id: item.id, content: SKIPPED_TEXT });
+            onEvent?.({
+              type: 'step',
+              index: toolCallCount,
+              tool: String(item.call?.function?.name || ''),
+              label: '',
+              args: null,
+              result: '',
+              error: SKIPPED_TEXT,
+            });
+          }
           continue;
         }
 
-        const one = await runOne(c, { signal, index: toolCallCount, taskId });
+        // 这一段里的调用并发跑。
+        const outs = await Promise.all(
+          segment.map((item) => runOne(item.call, { signal, index: item.index + 1, taskId }))
+        );
 
-        // 工具自己带回了一句给用户的话：这句就是这一轮的最终答复。
-        if (answerFromTool && one.ok) {
-          const answer = String(one.data?.answer || '').trim();
-          if (answer) answers.push(answer);
-        }
+        // 结果按**原顺序**处理：接口靠 tool_call_id 对号，
+        // 界面上步骤的顺序也得跟模型说的一样。
+        for (let k = 0; k < segment.length; k += 1) {
+          const item = segment[k];
+          const one = outs[k];
+          toolCallCount += 1;
 
-        // 错误计数：**同一个**错误连着出三次就停——
-        // 换个错重试是模型在换路，那该继续；同一个错反复就是死循环。
-        if (one.ok) {
-          errorKey = '';
-          errorCount = 0;
-        } else {
-          const key = `${one.tool || ''}:${one.error || ''}`;
-          if (key === errorKey) errorCount += 1;
-          else {
-            errorKey = key;
-            errorCount = 1;
+          // 工具自己带回了一句给用户的话：这句就是这一轮的最终答复。
+          if (answerFromTool && one.ok) {
+            const answer = String(one.data?.answer || '').trim();
+            if (answer) answers.push(answer);
           }
-          lastError = one.userError || one.error || lastError;
-          // 留一行日志：工具出错时，用户只会看到「我停下了」，
-          // 真正的原因在这里（agent 自己的日志，不进气泡）。
-          // 被拒绝不算出错——那是用户的意思，不用报警。
-          if (!one.denied) {
-            logger?.warn?.(`[agent] 工具「${one.tool || ''}」出错：${one.error || ''}`);
+
+          // 错误计数：**同一个**错误连着出三次就停——
+          // 换个错重试是模型在换路，那该继续；同一个错反复就是死循环。
+          if (one.ok) {
+            errorKey = '';
+            errorCount = 0;
+          } else {
+            const key = `${one.tool || ''}:${one.error || ''}`;
+            if (key === errorKey) errorCount += 1;
+            else {
+              errorKey = key;
+              errorCount = 1;
+            }
+            lastError = one.userError || one.error || lastError;
+            // 留一行日志：工具出错时，用户只会看到「我停下了」，
+            // 真正的原因在这里（agent 自己的日志，不进气泡）。
+            // 被拒绝不算出错——那是用户的意思，不用报警。
+            if (!one.denied) {
+              logger?.warn?.(`[agent] 工具「${one.tool || ''}」出错：${one.error || ''}`);
+            }
           }
-        }
 
-        // **每个 tool_call 都要有一条 tool 消息**（哪怕内容是错误说明）。
-        convo.push({
-          role: 'tool',
-          tool_call_id: callId,
-          content: truncateToolResult(one.text),
-        });
+          // **每个 tool_call 都要有一条 tool 消息**（哪怕内容是错误说明）。
+          convo.push({
+            role: 'tool',
+            tool_call_id: item.id,
+            content: truncateToolResult(one.text),
+          });
 
-        onEvent?.({
-          type: 'step',
-          index: toolCallCount,
-          tool: one.tool || '',
-          label: one.label || '',
-          args: one.args || null,
-          result: one.ok ? one.text : '',
-          error: one.ok ? '' : one.error || '',
-          data: one.data ?? null,
-        });
+          onEvent?.({
+            type: 'step',
+            index: toolCallCount,
+            tool: one.tool || '',
+            label: one.label || '',
+            args: one.args || null,
+            result: one.ok ? one.text : '',
+            error: one.ok ? '' : one.error || '',
+            data: one.data ?? null,
+          });
 
-        if (!one.ok && errorCount >= maxSameErrors) {
-          outcome = AGENT_OUTCOME.REPEATED_ERRORS;
-          stopped = true;
+          if (!one.ok && errorCount >= maxSameErrors) {
+            outcome = AGENT_OUTCOME.REPEATED_ERRORS;
+            stopped = true;
+          }
         }
       }
       // 工具给了答复：这一轮就是最终答复，不再问模型。
@@ -374,13 +574,6 @@ export function createAgentLoop({
         break;
       }
       if (outcome === AGENT_OUTCOME.REPEATED_ERRORS) break;
-
-      // 上下文压缩：工具结果越滚越大，不压迟早撑爆。
-      const compacted = compactAgentMessages(convo, {});
-      convo = compacted.messages;
-      droppedTotal += compacted.dropped;
-      // 压缩换了新的数组：交出去的那份也要跟着换。
-      onState?.({ convo });
     }
 
     // 步数用尽：让模型用现在的上下文给个总结（规格 §12）。
@@ -409,6 +602,10 @@ export function createAgentLoop({
       toolCalls: toolCallCount,
       error: outcome === AGENT_OUTCOME.REPEATED_ERRORS ? lastError : '',
       baseUrl,
+      /** 总结了几次（笔记替掉了多少段旧对话）。 */
+      summarized: summarizedTotal,
+      /** 这个任务用了多少 token。 */
+      tokens: tokensUsed,
       /**
        * 这一轮走完时的对话。
        *
@@ -418,6 +615,110 @@ export function createAgentLoop({
        */
       convo,
     };
+  }
+
+  /**
+   * 把最老的几轮换成一段笔记。
+   *
+   * **笔记是模型自己写的**：它记得「查到了什么」，
+   * 那比只留「做过什么」有用得多——
+   * 只留做过什么的话，模型会忘了结论，只能把活儿重做一遍。
+   *
+   * @param {object[]} convo 当前对话
+   * @param {string} system 系统提示词
+   * @param {object} signal 取消信号
+   * @returns {Promise<{messages: object[], tokens: number}|null>} 新的对话；总结不出来就返回 null（照旧往下走）
+   */
+  async function summarizeOldRounds(convo, system, signal) {
+    const ranges = roundRanges(convo);
+    if (ranges.length <= SUMMARY_TRIGGER_ROUNDS) return null;
+    // 最近这几轮原样保留：它们是「正在推进中的那部分」。
+    const keepFrom = ranges[ranges.length - KEEP_ROUNDS_AFTER_SUMMARY].start;
+    const older = convo.slice(ranges[0].start, keepFrom);
+    if (!older.length) return null;
+    let note = '';
+    let call = null;
+    try {
+      call = await callModel({
+        system: `${system}\n${CONTEXT_SUMMARY_INSTRUCTION}`,
+        // 前面补一句用户消息：对话是从 assistant 开始的，接口不认。
+        messages: [{ role: 'user', content: CONTEXT_SUMMARY_ASK }, ...older],
+        // 总结时不能再调工具：否则就成了又一轮循环。
+        tools: [],
+        signal,
+      });
+      note = String(call?.text || '').trim();
+    } catch {
+      // 总结失败不算错：老路（抹结果、丢轮）也能撑住。
+      return null;
+    }
+    if (!note) return null;
+    return {
+      messages: [
+        ...convo.slice(0, ranges[0].start),
+        { role: 'user', content: `（前面几步的笔记）\n${note}` },
+        ...convo.slice(keepFrom),
+      ],
+      // 总结也是一次模型调用：算进预算。
+      tokens: usageTokens(call?.usage),
+    };
+  }
+
+  /**
+   * 把这一轮的调用切成一段段：**连续的、确定不用问用户的**为一段。
+   *
+   * 段内的调用可以并发；段与段之间按顺序来
+   * （写完了再读，才是模型要的顺序）。
+   */
+  function splitSegments(calls, ids) {
+    const segments = [];
+    let current = [];
+    calls.forEach((call, i) => {
+      const item = {
+        call,
+        id: ids[i],
+        index: i,
+        tool: resolveTool(String(call?.function?.name || '')),
+      };
+      // 不能并发的自己一段：它必须等前面那段跑完。
+      if (mustRunAlone(item.tool)) {
+        if (current.length) {
+          segments.push(current);
+          current = [];
+        }
+        segments.push([item]);
+        return;
+      }
+      current.push(item);
+    });
+    if (current.length) segments.push(current);
+    return segments;
+  }
+
+  /**
+   * 这个工具**能不能跟别的调用并发跑**。
+   *
+   * 不能并发的两类：
+   * - **要等用户回话的**（`ask.user`）：等的时候会让出并发槽，
+   *   运行时的挂起接口只认一个等待者——两个一起等，
+   *   后一个会把前一个的「叫醒」盖掉，任务就永远挂着；
+   * - **要问用户的**（要审批）：审批气泡一次只能弹一张。
+   *
+   * 闸门说不清就当要问：保守地串行。
+   */
+  function mustRunAlone(tool) {
+    // 没有这个工具：直接回一句「没有这个工具」，不用问用户。
+    if (!tool) return false;
+    // 要等用户回话的：它自己占一段。
+    if (tool.waitsForUser) return true;
+    // 没有闸门：只读放行，其余一律拒绝（见 askApproval）。
+    if (!gate) return tool.risk !== TOOL_RISK.READ;
+    // 闸门说得清：问它。
+    if (typeof gate.wouldAsk === 'function') {
+      return Boolean(gate.wouldAsk({ tool, risk: tool.risk }));
+    }
+    // 闸门说不清：保守，都串行。
+    return true;
   }
 
   /**
@@ -433,7 +734,7 @@ export function createAgentLoop({
   async function runOne(call, { signal, index = 0, taskId = '' }) {
     const name = String(call?.function?.name || '');
     const tool = resolveTool(name);
-    // 工具的**人话标签**：提示词里不许出现工具名，桌宠嘴里说的是这个。
+    // 工具的**人话标签**：提示词里不许出现工具名，Miya 嘴里说的是这个。
     const label = String(tool?.label || '');
     if (!tool) {
       const msg = `没有这个工具：${name}`;
@@ -446,7 +747,10 @@ export function createAgentLoop({
       try {
         args = JSON.parse(rawArgs);
       } catch {
-        const msg = `工具「${name}」的参数不是合法的 JSON`;
+        // **把刚写的那一串回给它**：模型得看见自己写了什么，
+        // 才知道该改哪儿。只说「不是合法 JSON」，它只能瞎猜重试。
+        const shown = rawArgs.length > 200 ? `${rawArgs.slice(0, 200)}…` : rawArgs;
+        const msg = `工具「${name}」的参数不是合法的 JSON：${shown}`;
         return { ok: false, tool: name, args: null, text: msg, error: msg, label };
       }
     }
@@ -535,4 +839,24 @@ export function createAgentLoop({
   }
 
   return { run };
+}
+
+/**
+ * 这次请求里「不是对话」的部分有多大（字）。
+ *
+ * **系统提示词与工具定义都要算**：它们与对话一起进上下文，
+ * 预算只看对话的话，请求会悄悄超窗——
+ * 超窗是 400，任务当场就死，连报错都来不及给用户看。
+ */
+function requestOverhead(system, toolList) {
+  const systemChars = String(system || '').length;
+  let toolChars = 0;
+  try {
+    toolChars = JSON.stringify(toRequestTools(toolList)).length;
+  } catch {
+    // 工具表有问题也不能因此算不出预算：先按 0 算，
+    // 真超窗了会有 400 兜着。
+    toolChars = 0;
+  }
+  return systemChars + toolChars;
 }

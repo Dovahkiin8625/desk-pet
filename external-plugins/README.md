@@ -17,7 +17,7 @@
 
 把 `batch-rename/` 整个目录复制到 `<userData>/plugins/` 下：
 
-- Windows：`%APPDATA%\desk-pet\plugins\batch-rename\`
+- Windows：`%APPDATA%\miya\plugins\batch-rename\`
 - 重启应用后，面板里搜「批量重命名」就能看到。
 
 改了源码要重新复制一遍才生效（用户插件盖掉同名内置插件，跟内置的不是一回事）。

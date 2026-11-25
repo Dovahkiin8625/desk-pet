@@ -61,7 +61,7 @@ test.describe('Cubism 2 老模型', () => {
 
       await settings.click('#importModel');
 
-      // 导入后自动切到新模型，桌宠跑的就是它。
+      // 导入后自动切到新模型，Miya 跑的就是它。
       await pet.waitForFunction(() => window.__pet?.modelId === 'dsr50', null, { timeout: 30000 });
 
       const info = await pet.evaluate(() => ({

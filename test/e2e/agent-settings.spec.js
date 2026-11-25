@@ -101,7 +101,7 @@ async function writeAssistantState(dir, { policy = 'auto', allowAlways = [] } = 
   );
 }
 
-/** 启动桌宠。 */
+/** 启动 Miya。 */
 async function launch(userData, baseUrl) {
   return electron.launch({
     args: [ROOT],
@@ -472,7 +472,7 @@ test.describe('切到「只聊天」', () => {
         };
       });
       const settings = await openSettings(app);
-      // 「桌宠能做什么」在「对话」分区的「模型」这一页里（openSettings 默认停在「后台任务」）。
+      // 「Miya 能做什么」在「对话」分区的「模型」这一页里（openSettings 默认停在「后台任务」）。
       await settings.click('#tab-chat');
       await settings.click('#chat-tab-model');
       await settings.waitForSelector('#chat-sub-model:not([hidden])', { timeout: 10000 });
@@ -508,7 +508,7 @@ test.describe('切到「只聊天」', () => {
           Promise.resolve({ response: 1, checkboxChecked: false });
       });
       const settings = await openSettings(app);
-      // 「桌宠能做什么」在「对话」分区的「模型」这一页里（openSettings 默认停在「后台任务」）。
+      // 「Miya 能做什么」在「对话」分区的「模型」这一页里（openSettings 默认停在「后台任务」）。
       await settings.click('#tab-chat');
       await settings.click('#chat-tab-model');
       await settings.waitForSelector('#chat-sub-model:not([hidden])', { timeout: 10000 });

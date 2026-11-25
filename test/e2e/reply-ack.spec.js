@@ -1,7 +1,7 @@
 // 「先应一声」的端到端验证。
 //
 // 这个功能解决的是用户的真实抱怨：问一句之后要等好几秒，
-// 那几秒里桌宠一声不吭，像是坏了。
+// 那几秒里 Miya 一声不吭，像是坏了。
 //
 // 所以这里盯住一件事：**用户先看到的必须是那声应答，不是答案**。
 // 单元测试盯的是应答控制器自己的时序；这里盯的是整条链路
@@ -55,7 +55,7 @@ async function writeAssistantState(dir) {
   );
 }
 
-/** 启动桌宠。 */
+/** 启动 Miya。 */
 async function launch(userData, baseUrl) {
   return electron.launch({
     args: [ROOT],
@@ -109,7 +109,7 @@ test.describe('先应一声', () => {
       await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
       const panel = await openPanel(app, pet);
 
-      // 发一句话：Ctrl+Enter 永远是「发给桌宠」。
+      // 发一句话：Ctrl+Enter 永远是「发给 Miya」。
       await panel.fill('#query', 'F 盘 video 下有什么');
       await panel.press('#query', 'Control+Enter');
 

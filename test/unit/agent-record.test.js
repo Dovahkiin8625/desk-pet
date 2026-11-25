@@ -108,7 +108,7 @@ test('记录：规整旧数据——补 id、补 kind、认 role', () => {
 test('喂模型：只有 user 与 reply 进上下文', () => {
   const history = [
     entry('user', '用户说的话'),
-    entry('reply', '桌宠的回复'),
+    entry('reply', 'Miya 的回复'),
     entry('task', '任务：排队'),
     entry('step', '步骤：fs.list src/'),
     entry('approval', '审批：shell.exec'),
@@ -116,7 +116,7 @@ test('喂模型：只有 user 与 reply 进上下文', () => {
   const messages = buildChatMessages({ history, userText: '现在这句' });
   assert.deepEqual(messages, [
     { role: 'user', content: '用户说的话' },
-    { role: 'assistant', content: '桌宠的回复' },
+    { role: 'assistant', content: 'Miya 的回复' },
     { role: 'user', content: '现在这句' },
   ]);
 });

@@ -110,3 +110,30 @@ test('找歌：什么都不给就是全部', () => {
   assert.equal(searchTracks(tracks, {}).length, 1);
   assert.equal(searchTracks(tracks, { song: '', artist: '' }).length, 1);
 });
+
+test('找歌：写法不同也算对得上（撇号、空格、大小写）', () => {
+  const tracks = [
+    { title: "Don't be shy", artist: "Girl's Day" },
+    { title: '稻香', artist: '周杰伦' },
+  ];
+  assert.deepEqual(
+    searchTracks(tracks, { artist: 'girlsday' }).map((t) => t.title),
+    ["Don't be shy"],
+    '库里的 Girl\'s Day，用户说的 girlsday'
+  );
+  assert.deepEqual(
+    searchTracks(tracks, { artist: 'Girls Day' }).map((t) => t.title),
+    ["Don't be shy"]
+  );
+  assert.deepEqual(searchTracks(tracks, { song: 'dontbeshy' }).map((t) => t.title), ["Don't be shy"]);
+  assert.deepEqual(searchTracks(tracks, { artist: 'girl' }).map((t) => t.title), ["Don't be shy"]);
+});
+
+test('找歌：归一化不会把不相干的歌凑上来', () => {
+  const tracks = [
+    { title: '稻香', artist: '周杰伦' },
+    { title: '夜曲', artist: '林俊杰' },
+  ];
+  assert.deepEqual(searchTracks(tracks, { artist: 'girlsday' }), []);
+  assert.deepEqual(searchTracks(tracks, { song: 'girlsday' }), []);
+});

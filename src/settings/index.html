@@ -457,8 +457,7 @@
     .dropdown-item.current { color: var(--accent); }
     .dropdown-item:disabled { color: var(--muted-2); cursor: default; }
     .dropdown-item .state { margin-left: auto; font-size: 12px; color: var(--muted); }
-    .lv-icon { display: inline-flex; align-items: center; }
-    .lv-icon svg { width: 1em; height: 1em; }
+    .lv-text { font-size: 12px; color: var(--muted); margin-left: 6px; }
     /* 数字框：跟别的输入框一个样子。
        上下那对小箭头是浏览器画的（聚焦时才出现），
        它的颜色跟 accent-color 走——所以也归 accent 管。 */
@@ -715,7 +714,7 @@
                 <label for="growthEnabled"><span class="t-label">启用成长系统</span></label>
               </div>
             </div>
-            <p class="hint">开着的时候，{name} 会因为被陪伴而长大：挂机攒经验、每天签到、
+            <p class="hint">开着的时候，{name} 会因为被陪伴而长大：挂机攒经验、每天打卡、
               被考问答对。等级到了会解锁新的动作和主题。关掉只是暂停，
               已经有的等级、徽章和动作都留着。</p>
           </div>

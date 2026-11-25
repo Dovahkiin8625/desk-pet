@@ -35,7 +35,7 @@ export function disposePetModel(model) {
     try {
       released = disposeSpineModel(model);
     } catch (err) {
-      console.warn('[desk-pet] Spine 模型释放失败：', err?.message);
+      console.warn('[miya] Spine 模型释放失败：', err?.message);
     }
     try {
       if (model.parent) model.parent.removeChild(model);
@@ -50,7 +50,7 @@ export function disposePetModel(model) {
     try {
       return disposeVideoModel(model);
     } catch (err) {
-      console.warn('[desk-pet] 视频形象释放失败：', err?.message);
+      console.warn('[miya] 视频形象释放失败：', err?.message);
       return 0;
     }
   }
@@ -58,11 +58,11 @@ export function disposePetModel(model) {
   try {
     released = disposeTextures(model);
     if (released === 0) {
-      console.warn('[desk-pet] 未释放任何模型纹理，显存可能持续增长');
+      console.warn('[miya] 未释放任何模型纹理，显存可能持续增长');
     }
   } catch (err) {
     // 释放失败不应阻断切换，但必须留痕——否则显存泄漏完全不可见。
-    console.warn('[desk-pet] 模型纹理释放失败：', err?.message);
+    console.warn('[miya] 模型纹理释放失败：', err?.message);
   }
   // 注意：释放数量要等模型销毁完再返回。提前 return 会跳过下面的
   // removeChild/destroy，模型就永远留在 stage 上——那比重启更糟。

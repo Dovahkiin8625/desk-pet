@@ -2,67 +2,140 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <title>{name} 的信息</title>
+  <title>{name} 的小日子</title>
   <link rel="stylesheet" href="/src/renderer/ui/theme.css">
   <style>
     html, body {
       margin: 0;
       height: 100%;
+      overflow: hidden;
       background: var(--dp-bg);
       color: var(--dp-text);
       font: var(--dp-font);
     }
-    body { overflow-y: auto; }
 
     #page {
       box-sizing: border-box;
-      min-height: 100%;
+      height: 100%;
       padding: 16px 18px 20px;
       display: flex;
       flex-direction: column;
       gap: 14px;
+      overflow: hidden;
     }
 
-    /* ---- 顶栏：头像 + 名字 + 等级 ---- */
+    /* ---- 顶栏：头像 + 名字 + 等级 + 打卡 ---- */
     #top {
       display: flex;
       align-items: flex-start;
       gap: 12px;
     }
+    #avatar-wrap {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      flex: none;
+      cursor: zoom-in;
+    }
     #avatar {
-      width: 46px;
-      height: 46px;
+      width: 100%;
+      height: 100%;
       border-radius: 50%;
       object-fit: cover;
-      object-position: top center;
+      object-position: center 30%;
       background: var(--dp-surface-2);
       border: 1px solid var(--dp-border);
-      flex: none;
     }
-    #who { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
-    #name { font-size: 16px; font-weight: 600; }
-    #meta { color: var(--dp-text-soft); font-size: 13px; }
-
-    .lv-icon {
-      display: inline-flex;
-      align-items: center;
-      vertical-align: -0.15em;
-      margin-right: 3px;
+    /* 头像框：中心透明的环，套在头像外面。 */
+    #avatar-frame {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 128%;
+      height: 128%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
     }
-    .lv-icon svg { width: 1em; height: 1em; }
-
-    /* ---- 已解锁徽章条 ---- */
-    #unlocked-badges {
+    #who { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+    /* 名字右边是等级、年龄与陪伴时长。 */
+    #title-row {
       display: flex;
-      gap: 4px;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+    }
+    #name { font-size: 16px; font-weight: 600; }
+    #level {
+      color: var(--dp-text);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    #age, #runtime {
+      color: var(--dp-text-soft);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .sep { color: var(--dp-text-faint); font-size: 12px; }
+    /* 再下面一行：最近一次打卡抽到的那句话。 */
+    #quote {
+      color: var(--dp-text-soft);
+      font-size: 12px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #quote:empty { display: none; }
+
+    /* 打卡按钮：右上角一个文字按钮。 */
+    .head-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+    #checkin {
+      flex: none;
+      padding: 6px 14px;
+      border: 1px solid var(--dp-border-soft);
+      border-radius: var(--dp-radius);
+      background: var(--dp-surface);
+      color: var(--dp-text);
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+    }
+    #checkin:hover { background: var(--dp-surface-hover); }
+    #checkin:disabled {
+      cursor: default;
+      color: var(--dp-text-faint);
+      background: var(--dp-surface-2);
+    }
+    /* 换形象那个按钮：就在打卡左边。 */
+    #appearance-toggle {
+      width: 30px;
+      height: 30px;
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--dp-border-soft);
+      border-radius: var(--dp-radius);
+      background: var(--dp-surface);
+      color: var(--dp-text-soft);
+      cursor: pointer;
+    }
+    #appearance-toggle:hover { background: var(--dp-surface-hover); color: var(--dp-text); }
+    #appearance-toggle .dp-icon { width: 16px; height: 16px; }
+
+    /* ---- 已解锁的徽章条（头像右边、句子下面） ---- */
+    .icon-row {
+      display: flex;
+      gap: 5px;
       overflow-x: auto;
-      padding-top: 5px;
       scrollbar-width: none;
     }
-    #unlocked-badges:empty { display: none; }
+    .icon-row::-webkit-scrollbar { display: none; }
+    .icon-row:empty { display: none; }
     #unlocked-badges img {
-      width: 18px;
-      height: 18px;
+      width: 20px;
+      height: 20px;
       flex: none;
       cursor: pointer;
     }
@@ -87,32 +160,63 @@
       border-bottom-color: var(--dp-accent-strong);
     }
 
+    /* 头部、徽章条、tab 栏都不动，滚动条只出现在 tab 下方的内容区。 */
+    #top, #unlocked-badges, .tabs { flex: none; }
+
     .panel {
+      flex: 1;
+      min-height: 0;
       display: flex;
       flex-direction: column;
       gap: 14px;
+      overflow-y: auto;
+      overflow-x: hidden;
     }
     .panel[hidden] { display: none; }
 
-    /* ---- 经验条 ---- */
-    #exp-box { display: flex; flex-direction: column; gap: 6px; }
-    #exp-bar {
-      height: 10px;
-      border-radius: 6px;
-      background: var(--dp-surface-2);
+    /* ---- 总览：左边形象，右边打卡日历 ---- */
+    #panel-overview { position: relative; overflow: hidden; }
+    .overview-top {
+      display: flex;
+      align-items: stretch;
+      gap: 14px;
+    }
+    .calendar-card {
+      flex: 1;
+      min-width: 0;
+      height: 360px;
       overflow: hidden;
     }
-    #exp-fill {
-      height: 100%;
-      width: 0;
-      border-radius: 6px;
-      background: var(--dp-accent-strong);
-      transition: width 0.35s ease;
+    .portrait-card {
+      flex: none;
+      width: 200px;
+      height: 360px;
+      padding: 8px;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
     }
-    #exp-text { color: var(--dp-text-soft); font-size: 13px; }
+    /* 形象背景：贴在全身像后面。 */
+    #portrait-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    #portrait {
+      display: block;
+      position: relative;
+      height: 320px;
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+    }
 
     /* ---- 卡片 ---- */
     .card {
+      box-sizing: border-box;
       background: var(--dp-surface);
       border: 1px solid var(--dp-border-soft);
       border-radius: var(--dp-radius-lg);
@@ -120,6 +224,12 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+    }
+    /* 藏品页里那几张卡片：动作与主题之间要留空隙。 */
+    #collection-body {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
     .card-title {
       font-weight: 600;
@@ -146,7 +256,8 @@
     }
     .badge-grid {
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
+      grid-template-columns: repeat(auto-fill, 40px);
+      justify-content: start;
       gap: 8px;
     }
     .badge {
@@ -157,6 +268,9 @@
       cursor: pointer;
     }
     .badge img { width: 100%; height: 100%; }
+    .badge[data-tier='gold'] img { filter: drop-shadow(0 0 3px rgba(227, 180, 85, 0.5)); }
+    .badge[data-tier='diamond'] img { filter: drop-shadow(0 0 3px rgba(150, 215, 240, 0.65)); }
+    .badge[data-tier='king'] img { filter: drop-shadow(0 0 4px rgba(139, 92, 246, 0.7)); }
     .badge.locked img { opacity: 0.42; filter: grayscale(1); }
     .badge.missing {
       border-radius: 50%;
@@ -172,10 +286,44 @@
     #badge-detail { display: flex; flex-direction: column; gap: 4px; }
     #badge-detail:empty { display: none; }
     #badge-detail .detail-name { font-weight: 600; font-size: 14px; }
+    .tier-chip {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 1px 7px;
+      border-radius: 9px;
+      margin-left: 6px;
+      vertical-align: 1px;
+    }
+    .tier-iron { background: #4b4b54; color: #e8e8ee; }
+    .tier-silver { background: #c9cdd6; color: #383d45; }
+    .tier-gold { background: #e3b455; color: #4a3310; }
+    .tier-diamond { background: #a5dcf0; color: #123c4d; }
+    .tier-king { background: #8b5cf6; color: #f6f1ff; }
     #badge-detail .detail-hint { color: var(--dp-text-soft); font-size: 13px; }
 
     /* ---- 收藏 ---- */
+    .collection-list { display: flex; flex-direction: column; gap: 8px; }
     .collection-group { display: flex; flex-direction: column; gap: 6px; }
+    .collection-group > summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      user-select: none;
+    }
+    .collection-group > summary::-webkit-details-marker { display: none; }
+    .collection-group > summary::before {
+      content: '';
+      width: 0;
+      height: 0;
+      border-left: 5px solid currentColor;
+      border-top: 4px solid transparent;
+      border-bottom: 4px solid transparent;
+      opacity: 0.6;
+      transition: transform 0.15s ease;
+    }
+    .collection-group[open] > summary::before { transform: rotate(90deg); }
     .action-list {
       display: flex;
       flex-wrap: wrap;
@@ -192,79 +340,663 @@
       cursor: pointer;
     }
     .action-item:hover { background: var(--dp-surface-hover); }
-    .theme-list { display: flex; flex-direction: column; gap: 6px; }
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      gap: 8px;
+    }
+    .action-card {
+      font: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 4px;
+      border-radius: var(--dp-radius-lg);
+      border: 1px solid var(--dp-border-soft);
+      background: var(--dp-surface);
+      color: var(--dp-text);
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .action-card:hover { background: var(--dp-surface-hover); }
+    .action-card img {
+      width: 100%;
+      height: 112px;
+      object-fit: contain;
+    }
+    .action-card.no-preview { min-height: 40px; justify-content: center; }
+    .action-name {
+      font-size: 12px;
+      line-height: 1.3;
+      max-width: 100%;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      word-break: break-all;
+    }
+    .theme-list { display: flex; flex-direction: column; gap: 8px; }
     .theme-item {
       display: flex;
-      justify-content: space-between;
+      align-items: center;
       gap: 10px;
       font-size: 13px;
     }
-    .theme-item .state { color: var(--dp-text-faint); }
+    .theme-body {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .theme-name { color: var(--dp-text); }
+    .theme-swatch {
+      display: flex;
+      gap: 4px;
+      flex: none;
+    }
+    .swatch-pane {
+      width: 62px;
+      height: 40px;
+      border-radius: var(--dp-radius);
+      border: 1px solid var(--dp-border-soft);
+      padding: 4px;
+      box-sizing: border-box;
+    }
+    .swatch-card {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      height: 100%;
+      border-radius: 3px;
+      border: 1px solid transparent;
+      padding: 4px;
+      box-sizing: border-box;
+    }
+    .swatch-bar {
+      height: 4px;
+      border-radius: 2px;
+      width: 70%;
+    }
+    .swatch-bar.faint { width: 45%; }
+    .swatch-pill {
+      height: 6px;
+      width: 24px;
+      border-radius: 3px;
+      margin-top: auto;
+    }
+    .theme-item .state { color: var(--dp-text-faint); font-size: 12px; }
     .theme-item.unlocked .state { color: var(--dp-accent-strong); }
     .theme-item.switchable { cursor: pointer; }
-    .theme-item.switchable:hover { color: var(--dp-accent-strong); }
+    .theme-item.switchable:hover .theme-name { color: var(--dp-accent-strong); }
 
     /* ---- 奖励预告 ---- */
     #rewards { display: flex; flex-direction: column; gap: 6px; }
     .reward { display: flex; justify-content: space-between; gap: 10px; }
     .reward .lv { color: var(--dp-text-faint); font-variant-numeric: tabular-nums; }
 
-    #checkin {
-      font: inherit;
-      padding: 5px 14px;
-      border-radius: var(--dp-radius);
-      border: 1px solid var(--dp-accent-strong);
-      background: var(--dp-accent);
-      color: var(--dp-accent-ink);
-      cursor: pointer;
+    /* ---- 日记 ---- */
+    .diary-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-    #checkin:disabled {
-      cursor: default;
-      background: var(--dp-surface-2);
-      border-color: var(--dp-border);
+    #diary-write {
+      font: inherit;
+      font-size: 13px;
+      padding: 6px 14px;
+      cursor: pointer;
+      color: var(--dp-text);
+      background: var(--dp-surface);
+      border: 1px solid var(--dp-border-soft);
+      border-radius: var(--dp-radius);
+    }
+    #diary-write:disabled {
       color: var(--dp-text-faint);
+      cursor: default;
+    }
+    .diary-entry {
+      padding: 10px 12px;
+      background: var(--dp-surface);
+      border: 1px solid var(--dp-border-soft);
+      border-radius: var(--dp-radius);
+    }
+    .diary-date {
+      font-size: 12px;
+      color: var(--dp-text-faint);
+      margin-bottom: 4px;
+    }
+    .diary-text {
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--dp-text);
+      white-space: pre-wrap;
     }
 
-    #foot { color: var(--dp-text-faint); font-size: 12px; }
+    /* ---- 礼物 ---- */
+    .gift-list { display: flex; flex-direction: column; gap: 8px; }
+    .gift-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+      background: var(--dp-surface);
+      border: 1px solid var(--dp-border-soft);
+      border-radius: var(--dp-radius);
+      cursor: pointer;
+    }
+    .gift-item:hover { background: var(--dp-surface-hover); }
+    .gift-thumb {
+      width: 76px;
+      height: 51px;
+      flex: none;
+      border-radius: var(--dp-radius-sm);
+      overflow: hidden;
+      background: var(--dp-surface-2);
+    }
+    .gift-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .gift-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .gift-name { font-size: 13px; color: var(--dp-text); }
+    .gift-when { font-size: 11px; color: var(--dp-text-faint); }
+
+    /* ---- 礼物卡片：Miya 送礼的那一段 ---- */
+    #gift-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.5);
+    }
+    #gift-modal[hidden] { display: none; }
+    .gift-card {
+      position: relative;
+      width: min(420px, 88%);
+      border-radius: var(--dp-radius-lg);
+      overflow: hidden;
+      background: var(--dp-surface);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+    }
+    #gift-video {
+      display: block;
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      background: var(--dp-surface-2);
+    }
+    .gift-card-body {
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #gift-title { margin: 0; font-size: 14px; color: var(--dp-text); }
+    #gift-line { font-size: 13px; color: var(--dp-text-soft); }
+    #gift-close {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    #gift-close:hover { background: rgba(0, 0, 0, 0.55); }
+
+    /* ---- 家：场景视频 ---- */
+    .house-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--dp-surface-2);
+      border: 1px solid var(--dp-border-soft);
+      border-radius: var(--dp-radius-lg);
+      overflow: hidden;
+      min-height: 180px;
+    }
+    #house-video {
+      display: block;
+      width: 100%;
+      max-height: 320px;
+      aspect-ratio: 3 / 2;
+      object-fit: cover;
+      background: var(--dp-surface-2);
+    }
+    #house-video[hidden] { display: none; }
+    #house-empty { padding: 40px 16px; text-align: center; }
+    .house-rooms, .house-variants {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .house-chip {
+      font: inherit;
+      font-size: 12px;
+      padding: 5px 12px;
+      cursor: pointer;
+      color: var(--dp-text-soft);
+      background: var(--dp-surface);
+      border: 1px solid var(--dp-border-soft);
+      border-radius: 999px;
+    }
+    .house-chip[aria-pressed='true'] {
+      color: var(--dp-text);
+      border-color: var(--dp-accent-strong);
+    }
+    .house-chip.locked {
+      color: var(--dp-text-faint);
+      cursor: default;
+      border-style: dashed;
+    }
+
+    /* ---- 形象：头像 / 头像框 / 背景 ---- */
+    .subtabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--dp-border-soft);
+    }
+    .subtab {
+      font: inherit;
+      font-size: 13px;
+      padding: 4px 10px;
+      cursor: pointer;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--dp-text-soft);
+    }
+    .subtab[aria-selected='true'] {
+      color: var(--dp-text);
+      border-bottom-color: var(--dp-accent-strong);
+    }
+    .appearance-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-auto-rows: min-content;
+      align-content: start;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .appearance-grid[hidden] { display: none; }
+    /* 藏品页里的外观：横着一排排。 */
+    .collect-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .collect-grid .appearance-item { width: 72px; flex: none; }
+    .appearance-item {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .appearance-pick {
+      font: inherit;
+      padding: 0;
+      border: none;
+      background: none;
+      color: var(--dp-text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+    }
+    /* 上传的那几张头像右上角有个删除按钮。 */
+    .appearance-del {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid var(--dp-border-soft);
+      background: var(--dp-surface-2);
+      color: var(--dp-text-soft);
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .appearance-del:hover { color: var(--dp-text); background: var(--dp-surface-hover); }
+    .appearance-item .thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: var(--dp-surface-2);
+      border: 1px solid var(--dp-border-soft);
+    }
+    .appearance-item .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    /* 头像框与背景是方的，不切圆。 */
+    .appearance-item.square .thumb { border-radius: var(--dp-radius); }
+    .appearance-item .thumb.empty {
+      border-style: dashed;
+      color: var(--dp-text-faint);
+      font-size: 12px;
+    }
+    .appearance-item .thumb.add {
+      border: none;
+      color: var(--dp-text-soft);
+      font-size: 20px;
+    }
+    .appearance-item .name {
+      font-size: 12px;
+      color: var(--dp-text-soft);
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .appearance-item .lv {
+      font-size: 11px;
+      color: var(--dp-text-faint);
+      font-variant-numeric: tabular-nums;
+    }
+    .appearance-item.locked .thumb img { opacity: 0.35; filter: grayscale(1); }
+    .appearance-item.locked .name { color: var(--dp-text-faint); }
+    .appearance-item.selected .thumb {
+      border-color: var(--dp-accent-strong);
+      box-shadow: 0 0 0 2px var(--dp-accent);
+    }
+    .appearance-item.selected .name { color: var(--dp-accent-strong); }
+
+    /* ---- 抽屉：换形象用的（抽屉本体是共用的 .dp-drawer） ---- */
+    #appearance-holder {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      height: 100%;
+      min-height: 0;
+    }
+    #appearance-holder[hidden] { display: none; }
+
+    /* ---- 日历 ---- */
+    .cal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .cal-stats {
+      display: flex;
+      gap: 18px;
+      font-size: 13px;
+      color: var(--dp-text-soft);
+    }
+    .cal-stats b {
+      color: var(--dp-text);
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+      margin-right: 3px;
+    }
+    .cal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .cal-head .month { font-weight: 600; font-size: 13px; }
+    .cal-head button {
+      width: 26px;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      border-radius: var(--dp-radius-sm);
+      background: transparent;
+      color: var(--dp-text-soft);
+      cursor: pointer;
+      font-size: 15px;
+    }
+    .cal-head button:hover { background: var(--dp-surface-active); color: var(--dp-text); }
+    .cal-week {
+      display: grid;
+      grid-template-columns: repeat(7, 44px);
+      justify-content: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--dp-text-faint);
+      text-align: center;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 44px);
+      justify-content: center;
+      gap: 4px;
+    }
+    .cal-cell {
+      height: 38px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      border-radius: var(--dp-radius-sm);
+      font-size: 12px;
+      color: var(--dp-text-soft);
+      font-variant-numeric: tabular-nums;
+    }
+    .cal-cell.out { color: var(--dp-text-faint); opacity: 0.5; }
+    .cal-cell.on {
+      background: var(--dp-accent-soft);
+      color: var(--dp-accent-strong);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cal-cell.today { box-shadow: inset 0 0 0 1px var(--dp-accent-strong); }
+    /* 打过卡的那天：底下点一个小点。 */
+    .cal-cell .mark {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--dp-accent-strong);
+      opacity: 0;
+    }
+    .cal-cell.on .mark { opacity: 1; }
+
+    /* ---- 打卡卡片：一张背景图配一句话 ---- */
+    #card-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.45);
+    }
+    #card-modal[hidden] { display: none; }
+    .modal-card {
+      position: relative;
+      width: min(280px, 70%);
+      aspect-ratio: 3 / 4;
+      border-radius: var(--dp-radius-lg);
+      overflow: hidden;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+      display: flex;
+      align-items: flex-end;
+    }
+    .modal-card > img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .modal-card .card-body {
+      position: relative;
+      width: 100%;
+      padding: 30px 14px 12px;
+      background: linear-gradient(transparent, rgba(0, 0, 0, 0.68));
+      color: #fff;
+    }
+    #card-text {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    #card-source {
+      margin-top: 6px;
+      font-size: 12px;
+      opacity: 0.8;
+      text-align: right;
+    }
+    #card-close {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    #card-close:hover { background: rgba(0, 0, 0, 0.55); }
+
+    /* ---- 头像大图 ---- */
+    #avatar-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.55);
+      cursor: zoom-out;
+    }
+    #avatar-modal[hidden] { display: none; }
+    #avatar-large-wrap {
+      position: relative;
+      width: min(320px, 62vw);
+      aspect-ratio: 1;
+    }
+    #avatar-large {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      object-position: center 30%;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+    #avatar-large-frame {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 128%;
+      height: 128%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    #avatar-modal-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    #avatar-modal-close:hover { background: rgba(0, 0, 0, 0.55); }
   </style>
 </head>
 <body>
   <div id="page">
     <div id="top">
-      <img id="avatar" alt="">
+      <div id="avatar-wrap">
+        <img id="avatar" alt="">
+        <img id="avatar-frame" alt="" hidden>
+      </div>
       <div id="who">
-        <div id="name">{name}</div>
-        <div id="meta"></div>
-        <div id="unlocked-badges"></div>
+        <div id="title-row">
+          <span id="name">{name}</span>
+          <span id="level"></span>
+          <span class="sep">·</span>
+          <span id="age"></span>
+          <span class="sep">·</span>
+          <span id="runtime"></span>
+        </div>
+        <div id="quote"></div>
+        <div id="unlocked-badges" class="icon-row"></div>
+      </div>
+      <div class="head-actions">
+        <button id="appearance-toggle" type="button" title="更换形象">
+          <span class="icon" data-icon="image"></span>
+        </button>
+        <button id="checkin" type="button">打卡</button>
       </div>
     </div>
 
     <div class="tabs" role="tablist">
-      <button type="button" class="tab" role="tab" data-tab="overview" aria-selected="true" aria-controls="panel-overview">概览</button>
+      <button type="button" class="tab" role="tab" data-tab="overview" aria-selected="true" aria-controls="panel-overview">总览</button>
       <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false" aria-controls="panel-badges">徽章</button>
-      <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false" aria-controls="panel-collection">收藏</button>
+      <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false" aria-controls="panel-collection">藏品</button>
+      <button type="button" class="tab" role="tab" data-tab="house" aria-selected="false" aria-controls="panel-house">家</button>
+      <button type="button" class="tab" role="tab" data-tab="diary" aria-selected="false" aria-controls="panel-diary">日记</button>
     </div>
 
     <section id="panel-overview" class="panel" role="tabpanel">
-      <div id="exp-box">
-        <div id="exp-bar"><div id="exp-fill"></div></div>
-        <div id="exp-text"></div>
-      </div>
+      <div class="overview-top">
+        <div class="card portrait-card" id="portrait-card" hidden>
+          <img id="portrait-bg" alt="" hidden>
+          <img id="portrait" alt="">
+        </div>
 
-      <div class="card">
-        <div class="card-title">签到</div>
-        <div class="row">
-          <div id="streak" class="muted"></div>
-          <button id="checkin" type="button">签到</button>
+        <div class="card calendar-card">
+          <div class="cal-top">
+            <div class="cal-stats">
+              <span><b id="cal-streak">0</b>天连续</span>
+              <span><b id="cal-total">0</b>天累计</span>
+            </div>
+          </div>
+          <div class="cal-head">
+            <button type="button" id="cal-prev" title="上个月"><span class="icon" data-icon="back"></span></button>
+            <div class="month" id="cal-title"></div>
+            <button type="button" id="cal-next" title="下个月"><span class="icon" data-icon="forward"></span></button>
+          </div>
+          <div class="cal-week">
+            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+          </div>
+          <div class="cal-grid" id="cal-grid"></div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-title">奖励预告</div>
-        <div id="rewards"></div>
+      <div id="appearance-holder" hidden>
+        <div class="subtabs" id="appearance-tabs" role="tablist">
+          <button type="button" class="subtab" role="tab" data-appear="avatar" aria-selected="true">头像</button>
+          <button type="button" class="subtab" role="tab" data-appear="frame" aria-selected="false">头像框</button>
+          <button type="button" class="subtab" role="tab" data-appear="background" aria-selected="false">背景</button>
+        </div>
+        <div class="appearance-grid" id="appearance-avatars"></div>
+        <div class="appearance-grid" id="appearance-frames" hidden></div>
+        <div class="appearance-grid" id="appearance-backgrounds" hidden></div>
       </div>
-
-      <div id="foot"></div>
     </section>
 
     <section id="panel-badges" class="panel" role="tabpanel" hidden>
@@ -272,7 +1004,69 @@
       <div id="badge-groups"></div>
     </section>
 
-    <section id="panel-collection" class="panel" role="tabpanel" hidden></section>
+    <section id="panel-collection" class="panel" role="tabpanel" hidden>
+      <div class="card">
+        <div class="card-title">奖励预告</div>
+        <div id="rewards"></div>
+      </div>
+      <div class="card">
+        <div class="subtabs" id="collection-tabs" role="tablist">
+          <button type="button" class="subtab" role="tab" data-collect="gifts" aria-selected="true">礼物</button>
+          <button type="button" class="subtab" role="tab" data-collect="motions" aria-selected="false">动作</button>
+          <button type="button" class="subtab" role="tab" data-collect="themes" aria-selected="false">主题</button>
+          <button type="button" class="subtab" role="tab" data-collect="avatars" aria-selected="false">头像</button>
+          <button type="button" class="subtab" role="tab" data-collect="frames" aria-selected="false">头像框</button>
+          <button type="button" class="subtab" role="tab" data-collect="backgrounds" aria-selected="false">背景</button>
+        </div>
+        <div id="collection-body"></div>
+      </div>
+    </section>
+
+    <section id="panel-house" class="panel" role="tabpanel" hidden>
+      <div class="house-stage">
+        <video id="house-video" muted loop playsinline></video>
+        <div id="house-empty" class="muted">还没有解锁的房间</div>
+      </div>
+      <div id="house-rooms" class="house-rooms"></div>
+      <div id="house-variants" class="house-variants"></div>
+    </section>
+
+    <section id="panel-diary" class="panel" role="tabpanel" hidden>
+      <div class="diary-head">
+        <button type="button" id="diary-write">写今天的日记</button>
+        <span id="diary-status" class="muted"></span>
+      </div>
+      <div id="diary-list"></div>
+    </section>
+
+    <div id="avatar-modal" hidden>
+      <div id="avatar-large-wrap">
+        <img id="avatar-large" alt="">
+        <img id="avatar-large-frame" alt="" hidden>
+      </div>
+      <button id="avatar-modal-close" type="button" title="关闭">×</button>
+    </div>
+
+    <div id="card-modal" hidden>
+      <div class="modal-card">
+        <img id="card-image" alt="">
+        <button id="card-close" type="button" title="关闭">×</button>
+        <div class="card-body">
+          <p id="card-text"></p>
+          <div id="card-source"></div>
+        </div>
+      </div>
+    </div>
+    <div id="gift-modal" hidden>
+      <div class="gift-card">
+        <video id="gift-video" controls playsinline></video>
+        <button id="gift-close" type="button" title="关闭">×</button>
+        <div class="gift-card-body">
+          <p id="gift-title"></p>
+          <div id="gift-line"></div>
+        </div>
+      </div>
+    </div>
   </div>
   <script type="module" src="/src/renderer/growth/main.js"></script>
 </body>

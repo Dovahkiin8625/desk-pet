@@ -1,7 +1,7 @@
-// 「桌宠能做什么」下拉框的端到端验证。
+// 「Miya 能做什么」下拉框的端到端验证。
 //
 // 这个下拉框是两层 agent 的**能力开关**：
-// 用户在这里选「只聊天」，桌宠就不派后台任务了。
+// 用户在这里选「只聊天」，Miya 就不派后台任务了。
 //
 // 所以这里钉住两件事：
 //   1. 下拉框里的选项来自 shared/assistant.js 的 DISPATCH_MODES（只有一份定义）；
@@ -34,7 +34,7 @@ async function writeAssistantState(dir, agent = {}) {
   );
 }
 
-/** 启动桌宠。 */
+/** 启动 Miya。 */
 async function launch(userData = USER_DATA) {
   return electron.launch({
     args: [ROOT],
@@ -84,7 +84,7 @@ async function readStoredDispatch(dir) {
   return raw.agent?.dispatch;
 }
 
-test.describe('桌宠能做什么下拉框', () => {
+test.describe('Miya 能做什么下拉框', () => {
   test.beforeAll(async () => {
     await rm(USER_DATA, { recursive: true, force: true });
   });

@@ -151,13 +151,13 @@ export function createToolRegistry({
     const src = source || (owner ? 'plugin' : 'builtin');
     const tool = normalizeTool(raw, { source: src, allowAlways: getAllowAlways() || [] });
     if (!tool) {
-      logger.warn?.('[desk-pet] 工具注册失败：描述符不合法');
+      logger.warn?.('[miya] 工具注册失败：描述符不合法');
       return null;
     }
     if (entries.has(tool.name)) {
       const prev = entries.get(tool.name);
       logger.warn?.(
-        `[desk-pet] 工具「${tool.name}」已经注册过了（来自${prev.owner || '内置'}），这次的不注册`
+        `[miya] 工具「${tool.name}」已经注册过了（来自${prev.owner || '内置'}），这次的不注册`
       );
       return null;
     }

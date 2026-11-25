@@ -35,6 +35,49 @@ function labelOf(css) {
   return m ? m[1].trim() : '';
 }
 
+/** 预览图要用的颜色变量（顺序即画出来的顺序）。 */
+const PALETTE_VARS = Object.freeze([
+  'bg',
+  'surface',
+  'surface-2',
+  'border',
+  'text',
+  'text-soft',
+  'accent',
+  'accent-strong',
+  'ok',
+  'danger',
+]);
+
+/**
+ * 一段颜色值 → 明暗两色。
+ *
+ * 主题 css 里浅色与深色并排写在 `light-dark()` 里；
+ * 不是 `light-dark()` 的值两边一样。
+ */
+function parseColorValue(value) {
+  const text = String(value || '').trim();
+  const m = text.match(/^light-dark\(\s*(.+?)\s*,\s*(.+?)\s*\)$/);
+  if (!m) return { light: text, dark: text };
+  return { light: m[1].trim(), dark: m[2].trim() };
+}
+
+/**
+ * 主题 css → 一组颜色（给「主题预览」画色板用）。
+ *
+ * 只取预览要用的那几个变量；取不到的就不给。
+ */
+export function themePalette(css) {
+  const text = String(css || '');
+  const out = {};
+  for (const name of PALETTE_VARS) {
+    const m = text.match(new RegExp(`--dp-${name}\\s*:\\s*([^;]+);`));
+    if (!m) continue;
+    out[name] = parseColorValue(m[1]);
+  }
+  return out;
+}
+
 /**
  * 读出全部主题。
  *
@@ -60,10 +103,11 @@ export async function readThemes(rootDir) {
  */
 export async function listThemes(rootDir, opts = {}) {
   const list = await readThemes(rootDir);
-  return list.map(({ id, label, unlockLevel }) => ({
+  return list.map(({ id, label, css, unlockLevel }) => ({
     id,
     label,
     unlockLevel,
+    palette: themePalette(css),
     unlocked: typeof opts.unlocked === 'function' ? opts.unlocked(id) !== false : true,
   }));
 }

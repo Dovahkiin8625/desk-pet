@@ -11,7 +11,7 @@ import { createDrawer } from '/src/renderer/ui/drawer.js';
 import { initPersonaName } from '/src/renderer/ui/persona.js';
 import { accelFromEvent, describeAccel } from '../lib/accelerator.js';
 
-// 页面里凡是写死「桌宠」的地方，换成人设名（默认「小桌」）。
+// 页面里凡是写了 {name} 占位符的地方，换成人设名（默认「Miya」）。
 initPersonaName();
 
 const surface = bindSurface();
@@ -92,7 +92,7 @@ hotkeyRow.append(hotkeyKey, recordHotkeyBtn, clearHotkeyBtn);
 
 const hotkeyHint = document.createElement('p');
 hotkeyHint.className = 'dp-field-hint';
-hotkeyHint.textContent = '按下就直接开始截图（桌宠启动就生效）。';
+hotkeyHint.textContent = '按下就直接开始截图（{name}启动就生效）。';
 
 const hotkeyError = document.createElement('p');
 hotkeyError.className = 'hotkey-error';

@@ -21,8 +21,8 @@ async function tempDir() {
 }
 
 test('renderTemplate：占位符换成值，没给值的原样留着', () => {
-  const out = renderTemplate('你好，{name}。\n未知的：{nope}', { name: '小桌' });
-  assert.equal(out, '你好，小桌。\n未知的：{nope}');
+  const out = renderTemplate('你好，{name}。\n未知的：{nope}', { name: 'Miya' });
+  assert.equal(out, '你好，Miya。\n未知的：{nope}');
 });
 
 test('renderTemplate：空的行去掉', () => {
@@ -48,17 +48,17 @@ test('提示词清单：四条都带着默认文本与占位符说明', async ()
 
 test('覆盖：改过的提示词立刻生效', async () => {
   await loadPrompts(await tempDir());
-  await savePrompt('chat.system', '你叫{name}。');
-  const system = buildSystemPrompt({ persona: { name: '小桌' } });
-  assert.equal(system, '你叫小桌。');
+  await savePrompt('chat.system', '你叫「{name}」。');
+  const system = buildSystemPrompt({ persona: { name: 'Miya' } });
+  assert.equal(system, '你叫「Miya」。');
   assert.equal(listPrompts().find((item) => item.key === 'chat.system').overridden, true);
 });
 
 test('覆盖：agent 的提示词也走同一套模板', async () => {
   await loadPrompts(await tempDir());
   await savePrompt('agent.system', '干活去，{name}。');
-  const system = buildAgentSystemPrompt({ persona: { name: '小桌' } });
-  assert.equal(system, '干活去，小桌。');
+  const system = buildAgentSystemPrompt({ persona: { name: 'Miya' } });
+  assert.equal(system, '干活去，Miya。');
 });
 
 test('覆盖：写盘后重开还在，恢复默认就回去了', async () => {

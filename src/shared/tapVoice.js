@@ -1,5 +1,5 @@
 /**
- * 「点桌宠时的声音」的池子。
+ * 「点 Miya 时的声音」的池子。
  *
  * 池子里有两种东西：
  * - **生成台词**：设置里那几行字，用设置中的音色**预先**合成好（见
@@ -59,7 +59,7 @@ export function pickTapLine(lines, random = Math.random) {
  * 这一次点击该出什么声。
  *
  * **模型自带的声音是兜底**：只有生成的语音顶上来时，它才可能被替换掉。
- * 没配 Key、语音没开、台词为空——这些情况下桌宠的行为和这个功能
+ * 没配 Key、语音没开、台词为空——这些情况下 Miya 的行为和这个功能
  * 存在之前一模一样（模型自己出声），不让用户平白少一个声音。
  *
  * @param {object} opts
@@ -82,7 +82,7 @@ export function decideTapVoice({
   random = Math.random,
 } = {}) {
   // 生成的语音顶不上来（没 Key / 语音没开 / 没有台词）：
-  // 桌宠照旧用模型自带的声音——这个功能不该让人平白少一个声音。
+  // Miya 照旧用模型自带的声音——这个功能不该让人平白少一个声音。
   if (!voiceEnabled || lineCount <= 0) return 'model';
 
   // 冷却期内不念台词：语音会叠在一起。
@@ -138,7 +138,7 @@ export function buildTapVoicePayload({
 } = {}) {
   const lines = Array.isArray(tapTalk?.lines) ? tapTalk.lines : [];
   return {
-    // 三个条件缺一不可：语音总开关开、有 Key、「点击桌宠时说话」开着。
+    // 三个条件缺一不可：语音总开关开、有 Key、「点击 Miya 时说话」开着。
     voiceEnabled: Boolean(tapTalk?.enabled) && Boolean(ttsEnabled) && Boolean(hasKey),
     modelSound: Boolean(tapTalk?.modelSound),
     lineCount: lines.length,

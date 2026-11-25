@@ -113,7 +113,7 @@ export function snapToEdge(
 /**
  * 停靠位置：沿 side 滑出屏幕，只留 slip 宽可见。
  *
- * 垂直于停靠轴的那个坐标**原样保留**：桌宠停靠在右边时，
+ * 垂直于停靠轴的那个坐标**原样保留**：Miya 停靠在右边时，
  * 它在屏幕上的上下位置不该因为停靠而改变。
  */
 export function dockPosition(side, x, y, width, height, workArea, slip = DOCK_SLIP) {
@@ -137,7 +137,7 @@ export function flushPosition(side, x, y, width, height, workArea) {
  * 停靠时沿该轴允许的位置区间（含两端）。
  *
  * 区间是 **藏匿区 ∪ 普通可见区**：从「完全藏起」一路盖到「工作区另一头的
- * 完全可见位」。只给藏匿区是不够的——那样「把停靠中的桌宠挪到屏幕中间」
+ * 完全可见位」。只给藏匿区是不够的——那样「把停靠中的 Miya 挪到屏幕中间」
  * 根本做不到：往里拖 400px，它只走（窗宽 − 24）就停在藏匿区边界不动，
  * 光标还在它右边 124px，用户得再拖一次。
  *

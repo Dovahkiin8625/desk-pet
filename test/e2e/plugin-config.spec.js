@@ -1,7 +1,7 @@
 // 插件自己的配置。
 //
 // 配置归插件自己的页面管：声明了配置项的插件，它的页面上有那些控件，
-// 桌宠的【设置】里没有。这里钉两件事：
+// Miya 的【设置】里没有。这里钉两件事：
 //   1. 配置控件出现在**插件自己的页面**上；
 //   2. 改完的值落盘（plugins.json 的 config 段），重开还在。
 import { test, expect, _electron as electron } from '@playwright/test';
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-plugin-config');
 
-/** 启动桌宠。 */
+/** 启动 Miya。 */
 async function launch() {
   const app = await electron.launch({
     args: [ROOT],
@@ -136,14 +136,14 @@ test.describe('插件自己的配置', () => {
     }
   });
 
-  test('桌宠的【设置】里没有插件的配置', async () => {
+  test('Miya 的【设置】里没有插件的配置', async () => {
     const { app, pet } = await launch();
     try {
       const settings = await openPlugins(app, pet);
       const count = await settings.evaluate(
         () => document.querySelectorAll('#pluginList .plugin-config, #pluginList .config-row').length
       );
-      expect(count, '插件的配置不该出现在桌宠的设置里').toBe(0);
+      expect(count, '插件的配置不该出现在 Miya 的设置里').toBe(0);
     } finally {
       await app.close();
     }

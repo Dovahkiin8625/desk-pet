@@ -28,22 +28,6 @@ export const ICONS = Object.freeze({
   dot: '<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"></circle>',
   ring: '<circle cx="12" cy="12" r="5"></circle>',
 
-  // —— 等级档位（生长线）——
-  'level-seed':
-    '<ellipse cx="12" cy="12" rx="4.2" ry="5"></ellipse><path d="M12 7.4c-1.7 1.5-1.7 3.1 0 4.6s1.7 3.1 0 4.6"></path>',
-  'level-sprout':
-    '<path d="M4 19.5h16"></path><path d="M12 19.5c0-4.6 1.1-7.6 3.2-9.5"></path><path d="M15.2 10c2.7.3 4.5-1 4.9-3.5-2.7-.2-4.5 1-4.9 3.5z"></path>',
-  'level-leaves':
-    '<path d="M4 19.5h16"></path><path d="M12 19.5v-9.4"></path><path d="M12 12.9c-2.7.3-4.6-1-5-3.6 2.7-.2 4.6 1 5 3.6z"></path><path d="M12 11.4c2.7.3 4.6-1 5-3.6-2.7-.2-4.6 1-5 3.6z"></path>',
-  'level-bud':
-    '<path d="M4 19.5h16"></path><path d="M12 19.5v-5.1"></path><path d="M12 14.4c-2.3-2.2-3.5-4.4-3.3-6.6 2.6.2 3.8 1 3.3 2.4.5-1.4 1.7-2.2 3.3-2.4.2 2.2-1 4.4-3.3 6.6z"></path>',
-  'level-bloom':
-    '<circle cx="12" cy="5.9" r="2.1"></circle><circle cx="15" cy="8.1" r="2.1"></circle><circle cx="13.9" cy="11.6" r="2.1"></circle><circle cx="10.1" cy="11.6" r="2.1"></circle><circle cx="9" cy="8.1" r="2.1"></circle><circle cx="12" cy="9" r="1" fill="currentColor" stroke="none"></circle><path d="M12 12.8V19.5"></path><path d="M4 19.5h16"></path>',
-  'level-fruit':
-    '<path d="M4 19.5h16"></path><path d="M12 19.5v-9.3"></path><circle cx="12" cy="7.3" r="3.3"></circle><path d="M12 4v1.9"></path><path d="M12 14.2c-2.7.3-4.6-1-5-3.6 2.7-.2 4.6 1 5 3.6z"></path><path d="M12 12.8c2.7.3 4.6-1 5-3.6-2.7-.2-4.6 1-5 3.6z"></path>',
-  'level-tree':
-    '<path d="M10.4 19.5v-4.1"></path><path d="M13.6 19.5v-4.1"></path><path d="M6.4 13.4a3.3 3.3 0 0 1 .9-6.5 4.1 4.1 0 0 1 7.5-1.5 3.3 3.3 0 0 1 2.9 4.3c.3 2.1-1.5 3.7-3.7 3.7z"></path><circle cx="8.3" cy="15.6" r="1.8"></circle><path d="M8.9 14l1.1-1"></path><circle cx="16" cy="14.6" r="1.5"></circle><path d="M15.5 13.2l-.7-1.2"></path>',
-
   // —— 方向 ——
   back: '<polyline points="15 18 9 12 15 6"></polyline>',
   forward: '<polyline points="9 18 15 12 9 6"></polyline>',

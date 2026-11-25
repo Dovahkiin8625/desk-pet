@@ -202,7 +202,7 @@ test.describe('剪贴板插件', () => {
       const panel = await openPanel(app, pet);
       const frame = await openClipboardPlugin(panel);
 
-      // 设置抽屉在剪贴板**自己的页面**里（不是桌宠的设置窗口）。
+      // 设置抽屉在剪贴板**自己的页面**里（不是 Miya 的设置窗口）。
       await frame.locator('#gearBtn').click();
       await expect(frame.locator('#drawer')).toBeVisible();
 

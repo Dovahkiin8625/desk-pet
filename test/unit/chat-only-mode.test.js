@@ -32,7 +32,7 @@ test('普通对话：一次请求、一次答复、一轮', async () => {
   const { calls, fetchImpl } = fakeFetch('你好呀。');
   const backend = createPlainBackend({ fetchImpl });
   const result = await backend.chat({
-    system: '你是小桌',
+    system: '你是 Miya',
     messages: [{ role: 'user', content: '你好呀' }],
     config: CONFIG,
   });
@@ -43,7 +43,7 @@ test('普通对话：一次请求、一次答复、一轮', async () => {
 });
 
 test('普通对话的系统提示词：没有技能，也没有工具', () => {
-  const system = buildSystemPrompt({ persona: { name: '小桌' } });
+  const system = buildSystemPrompt({ persona: { name: 'Miya' } });
   assert.doesNotMatch(system, /技能/);
   assert.doesNotMatch(system, /工具/);
 });
@@ -57,7 +57,7 @@ test('搭话与自发反应：一个工具都不给，提示词里也不提工�
   }
 });
 
-test('后端选择：桌宠自己起头永远走普通对话', () => {
+test('后端选择：Miya 自己起头永远走普通对话', () => {
   const registry = createBackendRegistry();
   registry.register('chat', { id: 'chat' });
   registry.register('agent', { id: 'agent' });

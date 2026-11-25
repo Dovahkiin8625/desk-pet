@@ -111,8 +111,8 @@ export const TOOL_ERROR_LABEL = '这个工具这次没调成';
 /** 孤儿块（没有对应的那句话）。 */
 export const ORPHAN_LABEL = '没有对应的那句话';
 
-/** 桌宠自己起的头。 */
-export const PET_LABEL = '桌宠自己起的头';
+/** Miya 自己起的头。 */
+export const PET_LABEL = '{name}自己起的头';
 
 /**
  * 快工具的人话。

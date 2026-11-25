@@ -24,7 +24,7 @@ import {
  *    知道反而会分心。
  */
 
-/** 造一段历史：用户的话、桌宠的话、一次派单、一条任务状态。 */
+/** 造一段历史：用户的话、Miya 的话、一次派单、一条任务状态。 */
 function sampleHistory() {
   let list = [];
   list = appendMessage(list, { kind: CHAT_KIND.USER, role: 'user', text: 'F 盘 video 下有什么' });

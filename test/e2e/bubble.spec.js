@@ -1,4 +1,4 @@
-// 桌宠气泡的端到端验证。
+// Miya 气泡的端到端验证。
 //
 // 气泡是**透明**窗口：影子与小尾巴都画在气泡盒子的外面，
 // 靠窗口四周那一圈留白（body 的内边距）撑着。
@@ -29,7 +29,7 @@ async function launch() {
 /**
  * 在所有窗口里按 URL 找某一个。
  *
- * **不能**用 `waitForEvent('window')`：桌宠打招呼时会冒出一个气泡窗口，
+ * **不能**用 `waitForEvent('window')`：Miya 打招呼时会冒出一个气泡窗口，
  * 那个事件可能先到。
  */
 async function findWindow(app, part) {
@@ -43,7 +43,7 @@ async function findWindow(app, part) {
   return null;
 }
 
-test.describe('桌宠气泡', () => {
+test.describe('Miya 气泡', () => {
   test.beforeAll(async () => {
     await rm(USER_DATA, { recursive: true, force: true });
     await mkdir(USER_DATA, { recursive: true });
@@ -100,7 +100,7 @@ test.describe('桌宠气泡', () => {
       expect(geo.shadow.bottom, '影子的下沿被切了').toBeLessThanOrEqual(geo.innerHeight + 0.5);
       expect(geo.shadow.right, '影子的右沿被切了').toBeLessThanOrEqual(geo.innerWidth + 0.5);
 
-      // 小尾巴整个落在窗口里：它是指向桌宠的那根箭头，缺一截就不好看了。
+      // 小尾巴整个落在窗口里：它是指向 Miya 的那根箭头，缺一截就不好看了。
       expect(geo.tail.top, '小尾巴的上沿被切了').toBeGreaterThanOrEqual(-0.5);
       expect(geo.tail.left, '小尾巴的左沿被切了').toBeGreaterThanOrEqual(-0.5);
       expect(geo.tail.bottom, '小尾巴的下沿被切了').toBeLessThanOrEqual(geo.innerHeight + 0.5);

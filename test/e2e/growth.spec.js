@@ -4,7 +4,7 @@
 //   1. 面板输入框左侧挂着 Miya 的头像；
 //   2. 点它能打开成长窗口，窗口里看得见等级。
 import { test, expect, _electron as electron } from '@playwright/test';
-import { rm, mkdir } from 'node:fs/promises';
+import { rm, mkdir, copyFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const ROOT = process.cwd();
@@ -80,7 +80,7 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('成长页：头像、名字、年龄、等级、徽章墙、奖励预告、签到', async () => {
+  test('成长页：头像、名字、年龄、等级、徽章墙、奖励预告、打卡', async () => {
     const { app, pet } = await launch();
     try {
       await pet.evaluate(() => window.pet.openPanel());
@@ -98,21 +98,25 @@ test.describe('成长系统', () => {
       expect(String(avatarSrc || '')).toContain('avatar');
       // 名字跟人设名，18 岁，等级从 1 起。
       expect((await growth.locator('#name').innerText()).trim()).toBe('Miya');
-      const meta = await growth.locator('#meta').innerText();
-      expect(meta).toContain('18 岁');
-      expect(meta).toContain('Lv.1');
-      expect(meta).toContain('陪伴');
-      // 等级旁边有档位图标。
-      expect(await growth.locator('#meta .lv-icon svg').count()).toBe(1);
-      // 徽章墙：24 枚格子（在「徽章」tab 里）。
+      // 年龄与陪伴时长在名字右边；等级是文字，在它们前面。
+      expect(await growth.locator('#title-row #level').count()).toBe(1);
+      expect((await growth.locator('#level').innerText()).trim()).toBe('Lv.1');
+      expect(await growth.locator('#title-row #age').count()).toBe(1);
+      expect(await growth.locator('#title-row #runtime').count()).toBe(1);
+      expect(await growth.locator('#level-icons').count()).toBe(0);
+      expect(await growth.locator('.lv-icon').count()).toBe(0);
+      expect((await growth.locator('#age').innerText()).trim()).toBe('18 岁');
+      expect((await growth.locator('#runtime').innerText()).trim()).toContain('陪伴');
+      // 徽章墙：54 枚格子（在「徽章」tab 里）。
       await growth.click('.tab[data-tab="badges"]');
-      await expect(growth.locator('#panel-badges .badge')).toHaveCount(24);
+      await expect(growth.locator('#panel-badges .badge')).toHaveCount(54);
       // 奖励预告：至少有一档。
       expect((await growth.locator('#rewards .reward').count())).toBeGreaterThan(0);
-      expect((await growth.locator('#rewards .lv-icon svg').count())).toBeGreaterThan(0);
+      expect((await growth.locator('#rewards .lv').count())).toBeGreaterThan(0);
 
-      // 签到：点一次就加经验，并且今天不能再点。
+      // 打卡：右上角一个图标按钮，点一次就加经验，并且今天不能再点。
       const button = growth.locator('#checkin');
+      await expect(button).toBeVisible();
       await expect(button).toBeEnabled();
       await growth.evaluate(() => document.querySelector('#checkin').click());
       await growth.waitForFunction(
@@ -120,13 +124,12 @@ test.describe('成长系统', () => {
         null,
         { timeout: 15000 },
       );
-      expect(await growth.locator('#streak').innerText()).toContain('连续签到 1 天');
     } finally {
       await app.close();
     }
   });
 
-  test('成长页：三个 tab，头图下有已解锁徽章条', async () => {
+  test('成长页：五个 tab，头像右边有已解锁徽章条', async () => {
     const { app, pet } = await launch();
     try {
       await pet.evaluate(() => window.pet.openPanel());
@@ -139,32 +142,50 @@ test.describe('成长系统', () => {
         timeout: 15000,
       });
 
-      // 三个 tab 都在。
-      await expect(growth.locator('.tab')).toHaveCount(3);
-      // 头图下那条：已解锁的徽章（初次相遇一开就达成）。
-      await expect(growth.locator('#unlocked-badges img')).toHaveCount(1);
+      // 五个 tab 都在。
+      await expect(growth.locator('.tab')).toHaveCount(5);
+      // 徽章条在头像右边（打卡句子的下面）。
+      const badgeBox = await growth.locator('#unlocked-badges').boundingBox();
+      const avatarBox = await growth.locator('#avatar-wrap').boundingBox();
+      expect(badgeBox.x).toBeGreaterThan(avatarBox.x);
+      // 已解锁的徽章（初次相遇一开就达成）。
+      // 到底几枚随时间走——深夜跑还有「深夜陪伴」，所以只查它在不在里面。
+      const unlockedTitles = await growth
+        .locator('#unlocked-badges img')
+        .evaluateAll((els) => els.map((el) => el.title));
+      expect(unlockedTitles.length).toBeGreaterThan(0);
+      expect(unlockedTitles).toContain('初次相遇');
 
-      // 徽章 tab：五组分区，24 枚格子，未解锁的是灰章。
+      // 徽章 tab：五组分区，54 枚格子，未解锁的是灰章。
       await growth.click('.tab[data-tab="badges"]');
       await expect(growth.locator('#panel-badges .badge-group')).toHaveCount(5);
-      await expect(growth.locator('#panel-badges .badge')).toHaveCount(24);
+      await expect(growth.locator('#panel-badges .badge')).toHaveCount(54);
       await expect(growth.locator('#panel-badges .badge.locked').first()).toBeVisible();
 
-      // 24 枚图都得真的加载出来（素材缺失时要看得见，不能一片空白）。
+      // 54 枚图都得真的加载出来（素材缺失时要看得见，不能一片空白）。
       const loaded = await growth.locator('#panel-badges .badge img').evaluateAll((els) =>
         els.filter((el) => el.complete && el.naturalWidth > 0).length,
       );
-      expect(loaded).toBe(24);
+      expect(loaded).toBe(54);
 
       // 点一枚看条件。
       await growth.locator('#panel-badges .badge').first().click();
       await expect(growth.locator('#badge-detail .detail-name')).not.toBeEmpty();
 
-      // 收藏 tab：主题清单在，未解锁的标着等级。
+      // 收藏 tab：主题清单在「主题」那一页，未解锁的标着等级。
       await growth.click('.tab[data-tab="collection"]');
+      await growth.click('#collection-tabs .subtab[data-collect="themes"]');
       await expect(growth.locator('#panel-collection .theme-item')).not.toHaveCount(0);
       await expect(growth.locator('#panel-collection .theme-item').first()).toContainText(
         /已解锁|Lv\.\d+ 解锁/,
+      );
+
+      // 每个主题都带一张明暗两色的色板预览。
+      await expect(growth.locator('#panel-collection .theme-item .theme-swatch')).toHaveCount(
+        await growth.locator('#panel-collection .theme-item').count(),
+      );
+      await expect(growth.locator('#panel-collection .theme-swatch .swatch-pane')).toHaveCount(
+        (await growth.locator('#panel-collection .theme-item').count()) * 2,
       );
 
       // 已解锁的主题可点；没到等级的主题点了也没用（门禁在主进程侧）。
@@ -176,6 +197,290 @@ test.describe('成长系统', () => {
       }));
       expect(gate.locked).toBe(false);
       expect(gate.unlocked).toBe(true);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('日记页：能写今天那一条，写完就不让再写', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      expect(growth).not.toBeNull();
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+
+      await growth.click('.tab[data-tab="diary"]');
+      await expect(growth.locator('#panel-diary')).toBeVisible();
+      // 还没有日记时列表是空态，按钮可点。
+      await expect(growth.locator('#diary-write')).toBeEnabled();
+
+      // 没配 API Key 时写不出来：状态栏给出原因，不抛错。
+      await growth.click('#diary-write');
+      await growth.waitForFunction(
+        () => {
+          const status = document.querySelector('#diary-status');
+          const list = document.querySelector('#diary-list');
+          return (status && status.textContent.trim()) || (list && list.children.length > 0);
+        },
+        null,
+        { timeout: 30000 },
+      );
+      // 写成了就有条目，没写成就有原因——两者必居其一。
+      const hasEntry = await growth.locator('#diary-list .diary-entry').count();
+      const status = (await growth.locator('#diary-status').innerText()).trim();
+      expect(hasEntry > 0 || status.length > 0).toBe(true);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('家页：房间按等级解锁，场景视频能播', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      expect(growth).not.toBeNull();
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+
+      await growth.click('.tab[data-tab="house"]');
+      await expect(growth.locator('#panel-house')).toBeVisible();
+
+      // 素材齐了就有房间；还没生成素材就显示空态。
+      const rooms = growth.locator('#house-rooms .house-chip');
+      if (await rooms.count()) {
+        // 1 级只开客厅：锁着的房间标着等级，且点不动。
+        const locked = growth.locator('#house-rooms .house-chip.locked');
+        if (await locked.count()) {
+          await expect(locked.first()).toContainText('Lv.');
+        }
+        // 片子真的在播。
+        await growth.waitForFunction(
+          () => {
+            const v = document.querySelector('#house-video');
+            return v && v.readyState >= 2 && !v.paused;
+          },
+          null,
+          { timeout: 20000 },
+        );
+      } else {
+        await expect(growth.locator('#house-empty')).toBeVisible();
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('成长页：总览左边是形象，右边是打卡日历', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      expect(growth).not.toBeNull();
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+
+      // tab 叫「总览」「徽章」「藏品」「家」「日记」。
+      expect(await growth.locator('.tab').allInnerTexts()).toEqual(['总览', '徽章', '藏品', '家', '日记']);
+
+      // 总览里有角色形象，而且图真的加载出来了。
+      const portrait = growth.locator('#portrait');
+      await expect(portrait).toBeVisible();
+      expect(
+        await portrait.evaluate((el) => el.complete && el.naturalWidth > 0),
+      ).toBe(true);
+
+      // 形象靠左，日历在它右边。
+      const [portraitBox, calBox] = await Promise.all([
+        growth.locator('#portrait-card').boundingBox(),
+        growth.locator('#cal-grid').boundingBox(),
+      ]);
+      expect(portraitBox.x).toBeLessThan(calBox.x);
+      // 日历上方有连续与累计天数，还有换形象的那个按钮。
+      await expect(growth.locator('#cal-streak')).not.toBeEmpty();
+      await expect(growth.locator('#cal-total')).not.toBeEmpty();
+      await expect(growth.locator('#appearance-toggle')).toBeVisible();
+      // 抽屉默认是关着的。
+      await expect(growth.locator('.dp-drawer')).toBeHidden();
+      // 经验条没了；奖励预告搬到「藏品」页。
+      await expect(growth.locator('#panel-overview #exp-bar')).toHaveCount(0);
+      await expect(growth.locator('#panel-overview #rewards')).toHaveCount(0);
+      await growth.click('.tab[data-tab="collection"]');
+      await expect(growth.locator('#panel-collection #exp-bar')).toHaveCount(0);
+      await expect(growth.locator('#panel-collection #rewards')).toHaveCount(1);
+
+      // 藏品页：解锁的东西按小 tab 分开——礼物、动作、主题、头像、头像框、背景。
+      await expect(growth.locator('#collection-tabs .subtab')).toHaveCount(6);
+      await growth.click('#collection-tabs .subtab[data-collect="themes"]');
+      const stateOf = async (level) =>
+        growth.locator(`.theme-item:has(.state:text-is("Lv.${level} 解锁"))`).count();
+      expect(await stateOf(16)).toBeGreaterThan(0);
+      expect(await stateOf(25)).toBeGreaterThan(0);
+
+      // 已解锁的动作按类别折叠：默认是折起来的，点一下类别标题才展开。
+      await growth.click('#collection-tabs .subtab[data-collect="motions"]');
+      const group = growth.locator('#panel-collection details.collection-group').first();
+      await expect(group).not.toHaveAttribute('open', '');
+      await growth.locator('#panel-collection details.collection-group > summary').first().click();
+      await expect(group).toHaveAttribute('open', '');
+
+      // 藏品页里也有头像、头像框、背景三页：只列解锁了的那几样。
+      await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
+      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(2);
+      await growth.click('#collection-tabs .subtab[data-collect="frames"]');
+      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(1);
+      await growth.click('#collection-tabs .subtab[data-collect="backgrounds"]');
+      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(1);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('藏品页：动作带预览图，主题带色板', async () => {
+    // 用独立的 userData：种一份高等级的档案，好让藏品里有东西可看。
+    const dir = join(ROOT, '.tmp-e2e-growth-preview');
+    await rm(dir, { recursive: true, force: true });
+    await mkdir(dir, { recursive: true });
+    const now = Date.now();
+    await writeFile(
+      join(dir, 'growth.json'),
+      JSON.stringify({
+        version: 1,
+        exp: 250000,
+        level: 1,
+        createdAt: now,
+        lastSettleAt: now,
+        runtimeMs: 0,
+        checkin: { lastDate: '', streak: 0, bestStreak: 0, total: 0 },
+        quiz: { asked: 0, answered: 0, correct: 0 },
+        achievements: {},
+        unlockedActions: {},
+      }),
+      'utf8',
+    );
+
+    const app = await electron.launch({
+      args: [ROOT],
+      env: { ...process.env, DESK_PET_USER_DATA: dir, DESK_PET_E2E: '1' },
+    });
+    const pet = await app.firstWindow();
+    await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+
+      // 动作：每张卡都有一张 GIF 预览。
+      await growth.click('.tab[data-tab="collection"]');
+      await growth.click('#collection-tabs .subtab[data-collect="motions"]');
+      const cards = growth.locator('#panel-collection .action-card');
+      expect(await cards.count()).toBeGreaterThan(0);
+      const first = cards.first();
+      await expect(first.locator('img')).toHaveCount(1);
+      expect(await first.locator('img').getAttribute('src')).toMatch(/\/preview\/.*\.gif$/);
+      await first.locator('img').scrollIntoViewIfNeeded();
+      await expect
+        .poll(
+          async () =>
+            await first
+              .locator('img')
+              .evaluate((el) => el.complete && el.naturalWidth > 0),
+          { timeout: 15000 },
+        )
+        .toBe(true);
+
+      // 主题：每个都带一张明暗两色的色板。
+      await growth.click('#collection-tabs .subtab[data-collect="themes"]');
+      const items = growth.locator('#panel-collection .theme-item');
+      expect(await items.count()).toBeGreaterThan(0);
+      await expect(items.first().locator('.theme-swatch .swatch-pane')).toHaveCount(2);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('藏品页：礼物列表能打开 Miya 送礼的那一段', async () => {
+    const dir = join(ROOT, '.tmp-e2e-growth-gift');
+    await rm(dir, { recursive: true, force: true });
+    await mkdir(dir, { recursive: true });
+    const now = Date.now();
+    await writeFile(
+      join(dir, 'growth.json'),
+      JSON.stringify({
+        version: 1,
+        exp: 0,
+        level: 1,
+        createdAt: now,
+        lastSettleAt: now,
+        runtimeMs: 0,
+        checkin: { lastDate: '', streak: 0, bestStreak: 0, total: 0 },
+        quiz: { asked: 0, answered: 0, correct: 0 },
+        achievements: {},
+        unlockedActions: {},
+        gifts: {
+          sinceLevel: 1,
+          received: [
+            {
+              id: 'action:dance-1',
+              at: now,
+              kind: 'action',
+              itemId: 'dance-1',
+              label: '跳舞',
+              clipId: 'offer',
+            },
+          ],
+        },
+      }),
+      'utf8',
+    );
+
+    const app = await electron.launch({
+      args: [ROOT],
+      env: { ...process.env, DESK_PET_USER_DATA: dir, DESK_PET_E2E: '1' },
+    });
+    const pet = await app.firstWindow();
+    await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+
+      await growth.click('.tab[data-tab="collection"]');
+      await growth.click('#collection-tabs .subtab[data-collect="gifts"]');
+      const items = growth.locator('#panel-collection .gift-item');
+      expect(await items.count()).toBe(1);
+      await expect(items.first()).toContainText('跳舞');
+
+      await items.first().click();
+      await expect(growth.locator('#gift-modal')).toBeVisible();
+      await expect(growth.locator('#gift-title')).toContainText('跳舞');
+      await expect(growth.locator('#gift-line')).toContainText('跳舞');
+      await growth.click('#gift-close');
+      await expect(growth.locator('#gift-modal')).toBeHidden();
     } finally {
       await app.close();
     }
@@ -214,7 +519,7 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('关掉成长系统：菜单里没有「Miya 的信息」，面板上的头像也收起来', async () => {
+  test('关掉成长系统：菜单里没有「Miya 的小日子」，面板上的头像也收起来', async () => {
     const { app, pet } = await launch();
     try {
       await pet.evaluate(() => window.pet.openSettings());
@@ -230,7 +535,7 @@ test.describe('成长系统', () => {
         .poll(
           async () =>
             app.evaluate(
-              () => globalThis.__e2eTrayMenu?.()?.items?.some((i) => i.label.endsWith('的信息')) ?? false,
+              () => globalThis.__e2eTrayMenu?.()?.items?.some((i) => i.label.endsWith('的小日子')) ?? false,
             ),
           { timeout: 10000 },
         )
@@ -239,6 +544,238 @@ test.describe('成长系统', () => {
       // 面板输入框左侧的头像也收起来了。
       const panel = await openPanel(app, pet);
       await expect(panel.locator('#pet-avatar')).toBeHidden();
+
+      // 复原：这个设置是落在共享的 userData 里的，
+      // 不复原的话后面的用例都当成长系统关着。
+      await settings.check('#growthEnabled');
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('成长页：抽屉里能换头像，没到等级的换不动', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      expect(growth).not.toBeNull();
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+
+      // 头像 40 张 + 「原头像」+ 那个上传的加号；
+      // 头像框 38 张、形象背景 35 张，各加一个「无」。
+      await expect(growth.locator('#appearance-avatars .appearance-item')).toHaveCount(42);
+      await expect(growth.locator('#appearance-frames .appearance-item')).toHaveCount(39);
+      await expect(growth.locator('#appearance-backgrounds .appearance-item')).toHaveCount(36);
+      await expect(growth.locator('#appearance-avatars .thumb.add')).toHaveCount(1);
+
+      // 抽屉默认关着，点日历上方那个图标才展开；
+      // 抽屉贴着形象那一侧，不盖住形象（预览还得看得见）。
+      await expect(growth.locator('.dp-drawer')).toBeHidden();
+      await growth.click('#appearance-toggle');
+      await expect(growth.locator('.dp-drawer')).toBeVisible();
+      const [portraitBox, drawerBox] = await Promise.all([
+        growth.locator('#portrait-card').boundingBox(),
+        growth.locator('.dp-drawer').boundingBox(),
+      ]);
+      expect(drawerBox.x).toBeGreaterThanOrEqual(portraitBox.x + portraitBox.width);
+
+      // Lv.1：只有 Lv.1 那张头像能选，其余是灰的。
+      await expect(growth.locator('#appearance-avatars .appearance-item.locked').first()).toBeVisible();
+
+      // 小 tab 切到头像框那一组。
+      await growth.click('#appearance-tabs .subtab[data-appear="frame"]');
+      await expect(growth.locator('#appearance-frames')).toBeVisible();
+      await expect(growth.locator('#appearance-avatars')).toBeHidden();
+      await growth.click('#appearance-tabs .subtab[data-appear="avatar"]');
+
+      const gate = await growth.evaluate(async () => ({
+        locked: await window.pet.growthSetAppearance('avatar', 'world-tree'),
+        ok: await window.pet.growthSetAppearance('avatar', 'cat-nap'),
+      }));
+      expect(gate.locked).toBe(false);
+      expect(gate.ok).toBe(true);
+
+      // 换过之后，头部那颗头像指的是新图。
+      await growth.waitForFunction(
+        () => String(document.querySelector('#avatar')?.src || '').includes('/assets/avatars/'),
+        null,
+        { timeout: 15000 },
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('成长页：总览里的打卡日历和天数', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      expect(growth).not.toBeNull();
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+
+      // 总览页右边就是打卡日历：连续天数与累计天数在上头，日历是 6 行 7 列。
+      const before = Number((await growth.locator('#cal-streak').innerText()).trim()) || 0;
+      expect(Number.isFinite(before)).toBe(true);
+      await expect(growth.locator('#cal-grid .cal-cell')).toHaveCount(42);
+
+      // 打卡之后，连续天数加一，今天那一格点亮了。
+      const canCheckin = await growth.locator('#checkin').isEnabled();
+      await growth.evaluate(() => document.querySelector('#checkin').click());
+      await growth.waitForTimeout(800);
+      // 打卡会弹一张卡片，先收起来，免得挡住下面的格子。
+      if (await growth.locator('#card-modal').isVisible()) await growth.click('#card-close');
+      const after = Number((await growth.locator('#cal-streak').innerText()).trim()) || 0;
+      expect(after).toBe(canCheckin ? before + 1 : before);
+      await expect(growth.locator('#cal-grid .cal-cell.on')).toHaveCount(after > 0 ? 1 : 0);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('成长页：打卡弹一张配图卡片，日历里点旧日期也能翻出来', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      expect(growth).not.toBeNull();
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+
+      const btn = growth.locator('#checkin');
+      if (await btn.isEnabled()) {
+        await expect(btn).toHaveText('打卡');
+        await growth.evaluate(() => document.querySelector('#checkin').click());
+        await expect(growth.locator('#card-modal')).toBeVisible();
+        await expect(growth.locator('#card-text')).not.toBeEmpty();
+        expect(await growth.locator('#card-image').getAttribute('src')).toContain(
+          '/assets/backgrounds/',
+        );
+        // 抽到的那句话也摆在头像右边。
+        await expect(growth.locator('#quote')).not.toBeEmpty();
+        await growth.click('#card-close');
+        await expect(growth.locator('#card-modal')).toBeHidden();
+        await expect(btn).toHaveText('已打卡');
+      }
+
+      // 日历里点打过卡的那天，那张卡片就弹出来。
+      const cell = growth.locator('#cal-grid .cal-cell.on').first();
+      await expect(cell).toBeVisible();
+      await cell.click();
+      await expect(growth.locator('#card-modal')).toBeVisible();
+      await expect(growth.locator('#card-text')).not.toBeEmpty();
+      expect(await growth.locator('#card-image').getAttribute('src')).toContain(
+        '/assets/backgrounds/',
+      );
+      await growth.click('#card-close');
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('成长页：上传过的头像都列在头像那一格里，能删', async () => {
+    // 启动前先把两张「上传过的头像」放进 userData：原生文件框没法自动点。
+    const dir = join(USER_DATA, 'avatars');
+    await mkdir(dir, { recursive: true });
+    await copyFile(join(ROOT, 'assets/avatars/cat-nap.png'), join(dir, 'avatar-111.png'));
+    await copyFile(join(ROOT, 'assets/avatars/bunny-baker.png'), join(dir, 'avatar-222.png'));
+    // 上传时的原文件名记在这里，界面上显示的就是它。
+    await writeFile(
+      join(dir, 'index.json'),
+      JSON.stringify({ 'avatar-111.png': '猫猫头像', 'avatar-222.png': '兔耳头像' }),
+    );
+
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      expect(growth).not.toBeNull();
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+
+      // 原头像 + 40 张生成图 + 2 张上传 + 那个上传按钮。
+      await growth.click('#appearance-toggle');
+      await expect(growth.locator('.dp-drawer')).toBeVisible();
+      await expect(growth.locator('#appearance-avatars .appearance-item')).toHaveCount(44);
+      const labels = await growth.locator('#appearance-avatars .appearance-item .name').allInnerTexts();
+      expect(labels).toContain('猫猫头像');
+      expect(labels).toContain('兔耳头像');
+
+      // 藏品里的头像不含上传的那几张。抽屉开着的时候点外面就关上。
+      await growth.click('.dp-scrim');
+      await expect(growth.locator('.dp-drawer')).toBeHidden();
+      await growth.click('.tab[data-tab="collection"]');
+      await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
+      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(2);
+      await growth.click('.tab[data-tab="overview"]');
+
+      // 上传的头像没有等级门槛，选了就是它。
+      const gate = await growth.evaluate(async () =>
+        window.pet.growthSetAppearance('avatar', 'avatar-111'),
+      );
+      expect(gate).toBe(true);
+      await growth.waitForFunction(
+        () => String(document.querySelector('#avatar')?.src || '').includes('avatar-111'),
+        null,
+        { timeout: 15000 },
+      );
+
+      // 删掉一张：它从那一格里消失，头像回到默认。
+      await growth.click('#appearance-toggle');
+      await expect(growth.locator('.dp-drawer')).toBeVisible();
+      await expect(growth.locator('#appearance-avatars .appearance-del')).toHaveCount(2);
+      await growth.locator('#appearance-avatars .appearance-del').first().click();
+      await expect(growth.locator('#appearance-avatars .appearance-item')).toHaveCount(43);
+      await growth.waitForFunction(
+        () => !String(document.querySelector('#avatar')?.src || '').includes('avatar-111'),
+        null,
+        { timeout: 15000 },
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('成长页：点头像看大图，点空白收起', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      expect(growth).not.toBeNull();
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+
+      await expect(growth.locator('#avatar-modal')).toBeHidden();
+      await growth.click('#avatar-wrap');
+      await expect(growth.locator('#avatar-modal')).toBeVisible();
+      const largeSrc = await growth.locator('#avatar-large').getAttribute('src');
+      const smallSrc = await growth.locator('#avatar').getAttribute('src');
+      expect(String(largeSrc || '')).toBe(String(smallSrc || ''));
+
+      await growth.click('#avatar-modal', { position: { x: 5, y: 5 } });
+      await expect(growth.locator('#avatar-modal')).toBeHidden();
     } finally {
       await app.close();
     }

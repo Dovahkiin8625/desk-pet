@@ -56,7 +56,7 @@ export const BLOCK_KIND = Object.freeze({
   SETTINGS: 'settings',
   /** 天气主卡：图标 + 大字温度 + 湿度/风等（天气插件用）。 */
   WEATHER: 'weather',
-  /** 桌宠天气效果：开关 + 带小方框预览的效果选择（天气插件用）。 */
+  /** Miya 天气效果：开关 + 带小方框预览的效果选择（天气插件用）。 */
   EFFECTS: 'effects',
   /** 倒计时：圆环 + 大字剩余时间（番茄钟用）。 */
   TIMER: 'timer',
@@ -198,7 +198,7 @@ export function weatherBlock({ city = '', text = '', icon = 'cloud', temperature
 }
 
 /**
- * 桌宠天气效果：开关 + 一排带小方框预览的效果选项。
+ * Miya 天气效果：开关 + 一排带小方框预览的效果选项。
  *
  * `options` 里的每一项：`{ value, label, icon, effect, sub }` ——
  * `value` 是写盘用的值（「自动」「下雨」……），

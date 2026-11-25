@@ -222,7 +222,7 @@ export function createCaptureSession({ windows, getOutputDir, onState }) {
    * 装好捕获窗用的 session。
    *
    * handler 只认**这一次**选好的源：用户选哪个窗口就录哪个，
-   * 不是弹一个系统的选择框（那会把桌宠的界面也列进去）。
+   * 不是弹一个系统的选择框（那会把 Miya 的界面也列进去）。
    */
   function prepareSession() {
     if (captureSession) return captureSession;

@@ -127,15 +127,20 @@ src/renderer/ui/theme.css        结构（圆角、间距、按钮）+ 把主题
 ## 一页速查：成长系统
 
 ```
-src/shared/growth.js       经验曲线、解锁表、成就判定、签到与答题（纯函数，无 electron）
+src/shared/growth.config.json 外观（头像/头像框/背景）、徽章、动作解锁的配置
+src/shared/growthConfig.js   读那份配置，规整成冻结的表
+src/shared/growth.js       经验曲线、解锁表、成就判定、打卡与答题（纯函数，无 electron）
 src/main/growth.js         运行时：读盘、结算、升级事件（userData/growth.json）
 src/main/growthWindow.js   「{人设名} 的信息」窗口
-src/renderer/growth/       成长页：等级、徽章墙、签到、奖励预告
-src/renderer/growth/badges.js 24 枚徽章的 SVG
+src/renderer/growth/       成长页：等级、徽章墙、打卡日历、奖励预告
+src/renderer/growth/badges.js 徽章图片路径与分组顺序（取自配置）
 ```
 
-挂机长经验、每日签到、搭话里出题答题；等级解锁动作片段与主题；
-成就即徽章。成长页是独立窗口（480×640），
+外观与徽章的清单、动作的解锁等级都写在 `src/shared/growth.config.json` 里，
+改内容不用动代码。
+
+挂机长经验、每日打卡、搭话里出题答题；等级解锁动作片段与主题；
+成就即徽章。成长页是独立窗口（640×640），
 从面板输入框左侧的头像或 Miya 的右键菜单进入。
 设置页里可以关掉成长系统——关掉只是冻结，不惩罚。
 

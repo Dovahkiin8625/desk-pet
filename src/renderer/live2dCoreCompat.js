@@ -30,7 +30,7 @@
 export function applyLive2DCoreCompat() {
   const Core = window.Live2DCubismCore;
   if (!Core?.Model?.fromMoc) {
-    console.warn('[desk-pet] Cubism Core 没有加载，兼容补丁跳过');
+    console.warn('[miya] Cubism Core 没有加载，兼容补丁跳过');
     return false;
   }
   if (Core.Model.fromMoc.__deskPetCompat) return true;
@@ -43,7 +43,7 @@ export function applyLive2DCoreCompat() {
         model.drawables.renderOrders = model.renderOrders;
       }
     } catch (err) {
-      console.warn('[desk-pet] Cubism Core 兼容补丁失败：', err?.message || err);
+      console.warn('[miya] Cubism Core 兼容补丁失败：', err?.message || err);
     }
     return model;
   };

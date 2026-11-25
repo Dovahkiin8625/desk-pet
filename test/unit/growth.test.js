@@ -9,22 +9,25 @@ import {
   MAX_OFFLINE_MINUTES,
   QUIZ_CORRECT_EXP,
   QUIZ_WRONG_EXP,
+  achievementGoal,
   buildActionUnlockPlan,
   defaultGrowthState,
   doCheckin,
   evaluateAchievements,
+  expMultiplierOf,
   grantQuiz,
   isThemeUnlocked,
   levelFromExp,
   levelThreshold,
   parseQuizMeta,
+  sanitizeGrowthState,
   settleIdle,
   unlockedActionIds,
 } from '../../src/shared/growth.js';
 
 test('等级门槛：L1→2 要 100 点，之后逐级递增', () => {
   assert.equal(levelThreshold(1), 100);
-  assert.equal(levelThreshold(2), 160);
+  assert.equal(levelThreshold(2), 225);
   assert.ok(levelThreshold(10) > levelThreshold(9));
 });
 
@@ -84,19 +87,82 @@ test('签到：连续第二天多拿 5，漏一天后连续归零、累计不减
   assert.equal(c.state.checkin.total, 3);
 });
 
+test('打卡：抽到的那句话被记在今天名下', () => {
+  const day = new Date(2026, 10, 23, 10, 0, 0).getTime();
+  const r = doCheckin(defaultGrowthState(0), day, day, {
+    text: '一句话',
+    source: '出处',
+    image: '/a.png',
+  });
+  assert.equal(r.state.checkin.records.length, 1);
+  assert.deepEqual(r.state.checkin.records[0], {
+    date: '2026-11-23',
+    text: '一句话',
+    source: '出处',
+    image: '/a.png',
+  });
+});
+
+test('老存档：只有打卡日期时，给每一天补一句', () => {
+  const s = sanitizeGrowthState(
+    { checkin: { lastDate: '2026-11-23', streak: 2, total: 2, days: ['2026-11-22', '2026-11-23'] } },
+    0,
+  );
+  assert.equal(s.checkin.records.length, 2);
+  assert.deepEqual(
+    s.checkin.records.map((r) => r.date),
+    ['2026-11-22', '2026-11-23'],
+  );
+  assert.ok(s.checkin.records[0].text);
+});
+
+test('老存档：连日期都没了，按连续天数反推最近几天', () => {
+  const s = sanitizeGrowthState({ checkin: { lastDate: '2026-11-23', streak: 2, total: 2 } }, 0);
+  assert.deepEqual(
+    s.checkin.records.map((r) => r.date),
+    ['2026-11-22', '2026-11-23'],
+  );
+});
+
 test('答题：答对 +20，答错 +5', () => {
   assert.equal(grantQuiz(defaultGrowthState(0), true, 0).gained, QUIZ_CORRECT_EXP);
   assert.equal(grantQuiz(defaultGrowthState(0), false, 0).gained, QUIZ_WRONG_EXP);
 });
 
-test('成就：24 枚，每枚有名字与指标；达成才解锁', () => {
-  assert.equal(ACHIEVEMENTS.length, 24);
+test('经验倍数：挂机、打卡、答题都按倍数给经验', () => {
+  const s = { ...defaultGrowthState(0), expMultiplier: 10 };
+  const idle = settleIdle({ ...s, lastSettleAt: 0 }, 10 * 60 * 1000);
+  assert.equal(idle.gained, 20 * 10);
+  const ci = doCheckin(s, 1000, 1000);
+  assert.equal(ci.gained, CHECKIN_EXP * 10);
+  assert.equal(grantQuiz(s, true, 0).gained, QUIZ_CORRECT_EXP * 10);
+});
+
+test('经验倍数：非法值按 1 算，上限 50', () => {
+  assert.equal(expMultiplierOf({}), 1);
+  assert.equal(expMultiplierOf({ expMultiplier: 0 }), 1);
+  assert.equal(expMultiplierOf({ expMultiplier: 999 }), 50);
+  assert.equal(expMultiplierOf({ expMultiplier: 3 }), 3);
+});
+
+test('经验倍数：老存档没有这一项时按 1 读', () => {
+  const s = sanitizeGrowthState({ exp: 50, level: 1 }, 0);
+  assert.equal(s.expMultiplier, 1);
+});
+
+test('成就：每枚有名字、指标与档位；达成才解锁', () => {
+  assert.equal(ACHIEVEMENTS.length, 54);
   for (const a of ACHIEVEMENTS) {
-    assert.ok(a.id && a.name && a.hint && a.metric && a.goal > 0);
+    assert.ok(a.id && a.name && a.hint && a.metric && a.tier);
   }
   const s = { ...defaultGrowthState(0), checkin: { lastDate: '', streak: 7, bestStreak: 7, total: 7 } };
   const r = evaluateAchievements(s, 0);
   assert.ok(r.unlocked.includes('streak7'));
+});
+
+test('成就：全徽章收集的目标是目录总数减自己', () => {
+  const all = ACHIEVEMENTS.find((a) => a.metric === 'allBadges');
+  assert.equal(achievementGoal(all), ACHIEVEMENTS.length - 1);
 });
 
 test('动作解锁表：Lv.1 只放 3 个待机，其余按级排开', () => {
@@ -113,19 +179,21 @@ test('动作解锁表：Lv.1 只放 3 个待机，其余按级排开', () => {
   assert.equal(plan.levels.h1, 2);
 });
 
-test('动作解锁表：前 18 个每级 2 个，之后每级 3 个', () => {
-  const clips = Array.from({ length: 24 }, (_, i) => ({
+test('动作解锁表：前 30 个每级 3 个，再 24 个每级 2 个，之后每级 1 个', () => {
+  const clips = Array.from({ length: 60 }, (_, i) => ({
     id: `c${i}`,
     category: '舞蹈与律动',
     semantic: '',
   }));
   const plan = buildActionUnlockPlan(clips);
   assert.equal(plan.levels.c0, 2);
-  assert.equal(plan.levels.c1, 2);
-  assert.equal(plan.levels.c17, 10);
-  assert.equal(plan.levels.c18, 11);
-  assert.equal(plan.levels.c20, 11);
-  assert.equal(plan.levels.c21, 12);
+  assert.equal(plan.levels.c2, 2);
+  assert.equal(plan.levels.c3, 3);
+  assert.equal(plan.levels.c29, 11);
+  assert.equal(plan.levels.c30, 12);
+  assert.equal(plan.levels.c32, 13);
+  assert.equal(plan.levels.c54, 24);
+  assert.equal(plan.levels.c59, 29);
 });
 
 test('动作解锁表：不是内置 Miya 的模型全部可用', () => {
@@ -133,11 +201,11 @@ test('动作解锁表：不是内置 Miya 的模型全部可用', () => {
   assert.deepEqual(ids, ['x']);
 });
 
-test('主题解锁：warm 默认，cool 要 Lv.5', () => {
+test('主题解锁：warm 默认，cool 要 Lv.8', () => {
   const s = defaultGrowthState(0);
   assert.equal(isThemeUnlocked(s, 'warm'), true);
   assert.equal(isThemeUnlocked(s, 'cool'), false);
-  assert.equal(isThemeUnlocked({ ...s, level: 5 }, 'cool'), true);
+  assert.equal(isThemeUnlocked({ ...s, level: 8 }, 'cool'), true);
 });
 
 test('答题元数据：格式对了才认，缺项一律不认', () => {

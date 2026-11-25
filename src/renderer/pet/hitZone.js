@@ -11,8 +11,8 @@ export function normalizeZone(name) {
  * 模型没有命中区时的几何兜底：包围盒上 35% 视为头部。
  *
  * 点必须落在包围盒**内**才返回 head/body，否则一律 other：
- * 桌宠周围的空白处点击也会触发反应是很糟的体验——
- * 用户点了桌子，结果桌宠摸头卖萌。
+ * Miya 周围的空白处点击也会触发反应是很糟的体验——
+ * 用户点了桌子，结果 Miya 摸头卖萌。
  */
 export function geometricZone(bounds, x, y) {
   if (!bounds) return 'other';

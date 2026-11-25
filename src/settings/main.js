@@ -22,7 +22,6 @@ import { hydrateIcons, iconSvg } from '../renderer/ui/icons.js';
 import { bindTheme } from '../renderer/ui/theme.js';
 import { initPersonaName } from '../renderer/ui/persona.js';
 import { normalizeMode } from '../shared/theme.js';
-import { levelIconName } from '../shared/growth.js';
 
 const modelSelect = document.getElementById('model');
 const importModelBtn = document.getElementById('importModel');
@@ -509,20 +508,20 @@ function setMode(mode) {
   modeSent = value;
 }
 
-/** 等级档位图标。 */
-function themeLevelIcon(level) {
+/** 主题的解锁等级。 */
+function themeLevelText(level) {
   const span = document.createElement('span');
-  span.className = 'lv-icon';
-  span.append(iconSvg(levelIconName(level)));
+  span.className = 'lv-text';
+  span.textContent = `Lv.${level || 1}`;
   return span;
 }
 
-/** 按钮上显示当前主题：图标 + 名字。 */
+/** 按钮上显示当前主题：名字 + 解锁等级。 */
 function renderThemeButton() {
   const theme = themeList.find((t) => t.id === themeCurrent);
   themeButton.replaceChildren(
-    themeLevelIcon(theme?.unlockLevel || 1),
-    document.createTextNode(theme?.label || '')
+    document.createTextNode(theme?.label || ''),
+    themeLevelText(theme?.unlockLevel || 1)
   );
 }
 
@@ -546,7 +545,7 @@ function fillThemeMenu() {
     const state = document.createElement('span');
     state.className = 'state';
     state.textContent = t.unlocked === false ? `Lv.${t.unlockLevel} 解锁` : '';
-    item.append(themeLevelIcon(t.unlockLevel || 1), document.createTextNode(t.label), state);
+    item.append(themeLevelText(t.unlockLevel || 1), document.createTextNode(t.label), state);
     item.addEventListener('click', () => void chooseTheme(t.id));
     themeMenu.appendChild(item);
   }

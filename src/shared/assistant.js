@@ -35,6 +35,58 @@ export const MESSAGE_KIND = Object.freeze({
 export const DEFAULT_TTL_MS = 6000;
 
 /**
+ * 任务结果的显示时长（毫秒）。
+ *
+ * **比默认的长，但有尽头**：结果可能等用户回来才看得到，
+ * 六秒就没了等于没送到；可是一直挂着不走更糟——
+ * Miya 在屏幕上杵着一个气泡，用户赶不走它。
+ *
+ * **只有「等用户点一下」的东西才配一直挂着**（审批卡、选择卡），
+ * 那是阻塞，不是不知会一声。
+ */
+export const TASK_RESULT_TTL_MS = 60000;
+
+/**
+ * Miya 的忙闲状态。
+ *
+ * **状态只有一个来源：它在做什么。**
+ * 「在想」（模型正在生成）与「在动手」（正在调工具）是两回事：
+ * 前者 Miya 该托腮，后者该搓手——混成一个「忙」，
+ * Miya 就只会一直做同一个动作，用户看了两遍就麻木了。
+ */
+export const PET_STATE = Object.freeze({
+  /** 没事干。 */
+  IDLE: 'idle',
+  /** 在想：模型正在生成，还没动手。 */
+  THINKING: 'thinking',
+  /** 在动手：正在调工具、跑任务。 */
+  WORKING: 'working',
+});
+
+/**
+ * Miya 现在该是哪个状态。
+ *
+ * @param {number} busyCount 同时在干几件事（前台这一轮 + 后台任务）
+ * @param {boolean} working 有没有哪件事已经动手了
+ * @returns {string} PET_STATE 里的一个
+ */
+export function petStateFor(busyCount, working) {
+  if (!(Number(busyCount) > 0)) return PET_STATE.IDLE;
+  return working ? PET_STATE.WORKING : PET_STATE.THINKING;
+}
+
+/**
+ * 过程播报的短句（事情还在做的时候，隔一会儿说一句「还在干嘛」）。
+ *
+ * **按状态分**：在想的时候说「让我想想」，在动手的时候说「我还在弄」——
+ * 一句话就把进度告诉用户了。
+ */
+export const PROGRESS_LINES = Object.freeze({
+  [PET_STATE.THINKING]: Object.freeze(['让我想想…', '稍等，我想想看…', '我想想怎么办…']),
+  [PET_STATE.WORKING]: Object.freeze(['我还在弄…', '让我再看看…', '别急，在弄了…', '快好了…']),
+});
+
+/**
  * MiniMax TTS 的接口域名探测顺序。
  *
  * `minimaxi` = 中国大陆，`minimax` = 国际；`.chat` 是旧版平台
@@ -67,7 +119,7 @@ export const LLM_BASE_URLS = Object.freeze([
 ]);
 
 /**
- * 桌宠能做什么（规格 §10.3）。
+ * Miya 能做什么（规格 §10.3）。
  *
  * 前台恒定会调工具，没有「换后端」这个选择——
  * 取而代之的是**能不能派后台任务**。
@@ -85,11 +137,11 @@ export const DISPATCH_MODES = Object.freeze(['auto', 'off']);
 export const DISPATCH_MODE_INFO = Object.freeze({
   auto: Object.freeze({
     label: '能派活',
-    hint: '桌宠能派后台任务：查本机、翻文件、跑一会儿的活都交给它。动你文件的事要你点头。',
+    hint: 'Miya 能派后台任务：查本机、翻文件、跑一会儿的活都交给它。动你文件的事要你点头。',
   }),
   off: Object.freeze({
     label: '只聊天',
-    hint: '桌宠只跟你聊天：不查本机、不翻文件、不跑命令，什么都不替你做。',
+    hint: 'Miya 只跟你聊天：不查本机、不翻文件、不跑命令，什么都不替你做。',
   }),
 });
 
@@ -119,11 +171,11 @@ export const APPROVAL_POLICY_INFO = Object.freeze({
   }),
   manual: Object.freeze({
     label: '每件事都问',
-    hint: '连读文件都要你点头。放心，但桌宠会慢很多。',
+    hint: '连读文件都要你点头。放心，但 Miya 会慢很多。',
   }),
   auto: Object.freeze({
     label: '都不问（危险）',
-    hint: '桌宠写文件、跑命令都不问你。一次提示词注入就能在你机器上执行命令。',
+    hint: 'Miya 写文件、跑命令都不问你。一次提示词注入就能在你机器上执行命令。',
   }),
 });
 
@@ -146,7 +198,7 @@ export const DEFAULT_TTS = Object.freeze({
 });
 
 /**
- * 点桌宠时桌宠默认念的台词。
+ * 点 Miya 时 Miya 默认念的台词。
  *
  * 用户可以在设置窗口里改（每行一句），这里是出厂的那几句——
  * 选的都是**短句**：太长的句子合成出来慢，念完也拖沓。
@@ -268,7 +320,7 @@ export const DEFAULT_LLM = Object.freeze({
   // 思考深度（只在 think 打开时生效）。
   thinkLevel: 'medium',
   /**
-   * 「先应一声」：模型还在忙的时候，桌宠先给用户一个回应。
+   * 「先应一声」：模型还在忙的时候，Miya 先给用户一个回应。
    *
    * `ackEnabled` 关掉 = 一声不吭地等答案（有人不喜欢被插嘴）。
    * `ackDelayMs` 是等多久没人说话才应一声；0 = 立刻就应。
@@ -279,7 +331,7 @@ export const DEFAULT_LLM = Object.freeze({
   lastWorkingBaseUrl: '',
   /** 人设：写进系统提示词。 */
   persona: {
-    name: '小桌',
+    name: 'Miya',
     style: '活泼、亲切，偶尔犯困',
     backstory: '',
   },
@@ -314,7 +366,7 @@ export const DEFAULT_AGENT = Object.freeze({
    * 能不能派后台任务（规格 §10.3）。
    *
    * 'auto' 能派；'off' 只聊天。
-   * 默认 'auto'：新装的用户什么也没配过，不该先给他们一个残废的桌宠。
+   * 默认 'auto'：新装的用户什么也没配过，不该先给他们一个残废的 Miya。
    */
   dispatch: 'auto',
   /** 同时跑几个后台任务。 */
@@ -396,14 +448,14 @@ export const MAX_MEMORY_LENGTH = 200;
 export const PROMPT_HISTORY_MESSAGES = 12;
 
 /**
- * 桌宠自己起头（搭话 / 自发反应）时带多少条历史。
+ * Miya 自己起头（搭话 / 自发反应）时带多少条历史。
  *
  * **比普通对话少**：这两轮一天要跑几十上百次，历史是最大的开销之一。
  * 只留最近的几条——它们的作用是「刚才在聊什么」，不是「都聊过什么」。
  */
 export const PET_HISTORY_MESSAGES = 4;
 
-/** 桌宠自己起头时带几条长期记忆（取最近的几条）。 */
+/** Miya 自己起头时带几条长期记忆（取最近的几条）。 */
 export const PET_MAX_FACTS = 5;
 
 /** 番茄钟的两种时长（毫秒）。 */
@@ -424,7 +476,7 @@ export const POMODORO_PRESETS = Object.freeze({
 export const CHAT_KIND = Object.freeze({
   /** 用户说的话。 */
   USER: 'user',
-  /** 桌宠的回复（普通对话的结论，或 agent 的最终答复）。 */
+  /** Miya 的回复（普通对话的结论，或 agent 的最终答复）。 */
   REPLY: 'reply',
   /** 任务状态变化：排队 / 开始 / 完成 / 失败 / 取消。 */
   TASK: 'task',

@@ -38,7 +38,7 @@ export function disposeTextures(model) {
     } catch (err) {
       // 单个键失败不能中断整批：其余纹理仍要释放，
       // 而且「释放了几个」必须如实反映，否则 0 会被误读成泄漏。
-      console.warn('[desk-pet] 纹理释放失败：', key, err?.message);
+      console.warn('[miya] 纹理释放失败：', key, err?.message);
     }
   }
 
@@ -66,7 +66,7 @@ export function disposeTexturesUnderPath(pathPrefix) {
       cached.destroy(true);
       released++;
     } catch (err) {
-      console.warn('[desk-pet] 纹理释放失败：', key, err?.message);
+      console.warn('[miya] 纹理释放失败：', key, err?.message);
     }
   }
   return released;

@@ -33,7 +33,7 @@ export async function discoverPlugins(roots) {
     } catch (err) {
       // 目录不存在是正常的（用户插件目录可能还没建过）。
       if (err?.code !== 'ENOENT') {
-        console.warn(`[desk-pet] 插件目录读不了：${root.dir}`, err?.message);
+        console.warn(`[miya] 插件目录读不了：${root.dir}`, err?.message);
       }
       continue;
     }
@@ -60,17 +60,17 @@ async function readPluginManifest(dir, dirName, source) {
     raw = JSON.parse(await readFile(join(dir, PLUGIN_MANIFEST_FILE), 'utf8'));
   } catch (err) {
     if (err?.code === 'ENOENT') return null; // 没有清单的目录不是插件
-    console.warn(`[desk-pet] 插件「${dirName}」的清单读不了：`, err?.message);
+    console.warn(`[miya] 插件「${dirName}」的清单读不了：`, err?.message);
     return null;
   }
   const { ok, value, errors } = validateManifest(raw);
   if (!ok) {
-    console.warn(`[desk-pet] 插件「${dirName}」的清单不合法：`, errors.join('；'));
+    console.warn(`[miya] 插件「${dirName}」的清单不合法：`, errors.join('；'));
     return null;
   }
   if (value.id !== dirName) {
     console.warn(
-      `[desk-pet] 插件「${dirName}」的清单不合法：id（${value.id}）与目录名不一致`
+      `[miya] 插件「${dirName}」的清单不合法：id（${value.id}）与目录名不一致`
     );
     return null;
   }
@@ -89,7 +89,7 @@ function dedupeById(list) {
     const prev = byId.get(record.manifest.id);
     if (prev) {
       console.warn(
-        `[desk-pet] 插件「${record.manifest.id}」有重复（${prev.source} 与 ${record.source}），用 ${record.source} 的那个`
+        `[miya] 插件「${record.manifest.id}」有重复（${prev.source} 与 ${record.source}），用 ${record.source} 的那个`
       );
     }
     byId.set(record.manifest.id, record);

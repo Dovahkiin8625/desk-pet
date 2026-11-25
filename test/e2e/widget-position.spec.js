@@ -1,7 +1,7 @@
-// 桌宠动了，桌面小部件**不能**跟着跑。
+// Miya 动了，桌面小部件**不能**跟着跑。
 //
 // 小部件常驻桌面：用户自己把它拖到哪儿，它就该待在哪儿。
-// 以前它跟着桌宠跑——拖一下桌宠，小部件就跳到桌宠旁边（头顶），
+// 以前它跟着 Miya 跑——拖一下 Miya，小部件就跳到 Miya 旁边（头顶），
 // 用户刚摆好的位置全白费。
 import { test, expect, _electron as electron } from '@playwright/test';
 import { rm } from 'node:fs/promises';
@@ -61,7 +61,7 @@ test.describe('桌面小部件的位置', () => {
     await rm(USER_DATA, { recursive: true, force: true });
   });
 
-  test('拖动桌宠时，小部件待在原地', async () => {
+  test('拖动 Miya 时，小部件待在原地', async () => {
     const { app, pet } = await launch();
     try {
       const panel = await openPanel(app, pet);
@@ -84,7 +84,7 @@ test.describe('桌面小部件的位置', () => {
         .not.toBeNull();
       const before = await widgetBounds(app);
 
-      // 拖桌宠：走的是拖拽用的那条 IPC，和真拖一样。
+      // 拖 Miya：走的是拖拽用的那条 IPC，和真拖一样。
       for (let i = 0; i < 5; i++) {
         await pet.evaluate(() => window.pet.moveWindowBy(40, 30));
         await pet.waitForTimeout(30);

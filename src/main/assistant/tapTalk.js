@@ -3,7 +3,7 @@ import { synthesizeCached } from './tts/minimax.js';
 import { pickTapLine } from '../../shared/tapVoice.js';
 
 /**
- * 点桌宠时念的台词：**预先**合成好，点击时只读缓存。
+ * 点 Miya 时念的台词：**预先**合成好，点击时只读缓存。
  *
  * 为什么不用现成的「消息语音」那条路：那条路每次都要走一遍
  * `synthesizeCached`——虽然命中缓存时不会打接口，但点击那一刻
@@ -81,7 +81,7 @@ export async function prewarmTapAudio({
 }
 
 /**
- * 「点桌宠时念台词」这件事。
+ * 「点 Miya 时念台词」这件事。
  *
  * @param {object} deps
  * @param {() => object} deps.getState  助理状态
@@ -107,7 +107,7 @@ export function createTapTalk({
   /**
    * 预先把台词合成好（后台，不阻塞启动）。
    *
-   * 台词音频是**事先**备好的：点桌宠时要立刻出声，
+   * 台词音频是**事先**备好的：点 Miya 时要立刻出声，
    * 不能等一次网络往返。缓存键是内容哈希（台词+音色+语速+音量+音高），
    * 所以换了音色会自动重生成——旧文件自然作废。
    *
@@ -149,7 +149,7 @@ export function createTapTalk({
         onError: (err, text) => onError?.(err, text),
       });
       if (r.generated > 0) {
-        console.log(`[desk-pet] 台词语音预生成：新增 ${r.generated} 句，命中缓存 ${r.cached} 句`);
+        console.log(`[miya] 台词语音预生成：新增 ${r.generated} 句，命中缓存 ${r.cached} 句`);
       }
     } catch (err) {
       onError?.(err, '');
@@ -157,7 +157,7 @@ export function createTapTalk({
   }
 
   /**
-   * 点桌宠：念一句台词。
+   * 点 Miya：念一句台词。
    *
    * 只负责挑一句并让它走现成的那条语音通道（气泡 + 口型同步）；
    * 音频本身是**预先**合成好的（见 prewarm），所以这里读的是缓存——
@@ -170,7 +170,7 @@ export function createTapTalk({
     const lines = Array.isArray(state.tapTalk.lines) ? state.tapTalk.lines : [];
     const text = pickTapLine(lines);
     if (!text) return { ok: false, reason: 'no-lines' };
-    // 气泡摆在脚下：点桌宠时插件面板在头顶，两者不重叠。
+    // 气泡摆在脚下：点 Miya 时插件面板在头顶，两者不重叠。
     say(text, {
       speak: true,
       showBubble: true,

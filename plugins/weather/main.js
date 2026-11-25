@@ -5,7 +5,7 @@
  * 不这么做的话，用户会对着一个空页面等上好几秒。
  *
  * 界面分三块：天气主卡（图标 + 大字温度）、查询按钮、
- * 「桌宠天气效果」（开关 + 带小方框预览的选择）——
+ * 「Miya 天气效果」（开关 + 带小方框预览的选择）——
  * 效果相关的东西**在正文里**，不在设置抽屉里：
  * 抽屉只放城市与定时播报，效果选择需要画布预览，抽屉画不了。
  */
@@ -38,7 +38,7 @@ export default function createWeatherPlugin() {
         ctx.ui.buttonsBlock([
           { id: 'refresh', label: '查一下天气', primary: true, icon: 'refresh' },
         ]),
-        // 桌宠天气效果：开关 + 小方框预览的选择，底部「预览」按钮。
+        // Miya 天气效果：开关 + 小方框预览的选择，底部「预览」按钮。
         // 动作 id 走宿主的 `settings:` 前缀——插件不用自己写一遍读写。
         ...(effectView
           ? [ctx.ui.effectsBlock({ ...effectView, preview: { label: '预览', actionId: 'previewEffect' } })]
@@ -77,7 +77,7 @@ export default function createWeatherPlugin() {
           .catch((err) => {
             // 一定要接住：漏掉的拒绝会变成主进程的未处理错误，
             // 而页面会永远停在「正在查…」。
-            console.warn('[desk-pet] 天气查询失败：', err?.message || err);
+            console.warn('[miya] 天气查询失败：', err?.message || err);
             ctx.update?.({ ...page(ctx), status: '天气暂时查不到' });
           });
         return { ...page(ctx), status: '正在查…' };

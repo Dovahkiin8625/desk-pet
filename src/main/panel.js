@@ -11,7 +11,6 @@ import {
   SEARCH_VIEW_HEIGHT,
   FALLBACK_VIEW_HEIGHT,
 } from '../shared/panel.js';
-import { BUILTIN_SETTINGS, builtinFeatures, isBuiltin } from './builtins.js';
 import { SETTINGS_PAGES } from './windowsSettings.js';
 import { resultMenuTemplate } from './resultMenu.js';
 
@@ -67,10 +66,10 @@ export function createPanelController({
   plugins,
   apps,
   systemSearch,
-  openSettings,
   onChat,
   surfaces,
   getAvatarUrl,
+  getAvatarFrameUrl,
   isGrowthEnabled,
 }) {
   let win = null;
@@ -124,12 +123,13 @@ export function createPanelController({
   /**
    * 输入框左侧那颗头像。
    *
-   * 它是「{人设名} 的信息」的入口：成长系统关着时收起来
+   * 它是「{人设名} 的小日子」的入口：成长系统关着时收起来
    * （规格 §14：关掉了就没有可看的进度）。
    */
   function sendAvatar() {
     send('panel:avatar', {
       url: getAvatarUrl?.() || '',
+      frame: getAvatarFrameUrl?.() || '',
       enabled: isGrowthEnabled?.() !== false,
     });
   }
@@ -177,14 +177,14 @@ export function createPanelController({
   }
 
   /**
-   * 搜索清单：内置功能 + 磁盘上的插件。
+   * 搜索清单：磁盘上的插件。
    *
-   * 内置功能（设置、聊天记录）与插件**摆在同一张清单里**：
-   * 它们都是「面板里能搜到、能打开的东西」，用户不该为它们分两套心智。
-   * 区别只在能不能被关掉——内置的不能。
+   * 「设置」与「调试控制台」都**不在**这里：
+   * 设置从右键菜单进，调试台也是（调试模式开着时）——
+   * 它们不是「插件清单里的一项」，不该被搜出来。
    */
   function searchList() {
-    return [...builtinFeatures(), ...plugins.list()];
+    return plugins.list();
   }
 
   /**
@@ -421,11 +421,6 @@ export function createPanelController({
   /** 打开一个插件。 */
   async function openPlugin(pluginId) {
     const token = ++requestSeq;
-    // 内置功能不走插件宿主：它们是程序自带的，不是插件。
-    if (isBuiltin(pluginId)) {
-      openBuiltin(pluginId);
-      return;
-    }
     // 打开期间推来的数据也要收（首屏不能空着等用户再点一次）。
     openingPluginId = pluginId;
     const page = await plugins.open(pluginId, update);
@@ -457,24 +452,9 @@ export function createPanelController({
     }
   }
 
-  /**
-   * 打开一个内置功能。
-   *
-   * 现在只剩「设置」了：它开的是**另一个窗口**（设置窗口），
-   * 面板这时候就该收起来，否则两块界面叠在一起，用户不知道该看哪儿。
-   */
-  function openBuiltin(pluginId) {
-    if (pluginId === BUILTIN_SETTINGS) {
-      hide();
-      openSettings?.();
-    }
-  }
-
   /** 处理插件里的一个动作。 */
   async function handleAction(pluginId, actionId, value) {
     const token = ++requestSeq;
-    // 内置功能没有动作（「设置」开的是另一个窗口）。
-    if (isBuiltin(pluginId)) return;
     openingPluginId = pluginId;
     const page = await plugins.action(pluginId, actionId, value, update);
     if (openingPluginId === pluginId) openingPluginId = null;

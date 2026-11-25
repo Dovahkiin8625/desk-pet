@@ -124,8 +124,8 @@ test('打开：文件走系统默认程序，设置页与网页走地址', async
   });
   assert.equal((await search.open({ kind: 'file', path: 'C:\\a.txt' })).ok, true);
   assert.equal((await search.open({ kind: 'setting', target: 'ms-settings:display' })).ok, true);
-  await search.open({ kind: 'web', query: '桌宠' });
-  assert.deepEqual(opened, ['C:\\a.txt', 'ms-settings:display', webSearchUrl('桌宠')]);
+  await search.open({ kind: 'web', query: 'Miya' });
+  assert.deepEqual(opened, ['C:\\a.txt', 'ms-settings:display', webSearchUrl('Miya')]);
 });
 
 test('打开失败要说清楚是谁打不开', async () => {

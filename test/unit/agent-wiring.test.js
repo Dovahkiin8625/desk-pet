@@ -230,7 +230,7 @@ test('模型不支持工具调用：这一轮退回普通对话，并告诉用�
     agent,
     plain,
     ctx: {
-      system: '你是小桌',
+      system: '你是 Miya',
       messages: [{ role: 'user', content: '你好' }],
       config: CONFIG,
     },
@@ -252,7 +252,7 @@ test('前台这一轮的轮数：模型往返了几次', async () => {
     agent: backend,
     plain,
     ctx: {
-      system: '你是小桌',
+      system: '你是 Miya',
       messages: buildChatMessages({ history: [], userText: '你好', layer: LAYER.INTERACTION }),
       config: CONFIG,
       tools: foregroundTools('你好'),
@@ -275,7 +275,7 @@ test('前台这一轮的轮数：交出去也算一轮', async () => {
     agent: backend,
     plain,
     ctx: {
-      system: '你是小桌',
+      system: '你是 Miya',
       messages: buildChatMessages({ history: [], userText: 'F 盘 video 下有什么', layer: LAYER.INTERACTION }),
       config: CONFIG,
       tools: foregroundTools('F 盘 video 下有什么'),
@@ -304,7 +304,7 @@ test('退回普通对话：也算一轮——模型确实被调了一次', async
   const result = await runForeground({
     agent,
     plain,
-    ctx: { system: '你是小桌', messages: [{ role: 'user', content: '你好' }], config: CONFIG },
+    ctx: { system: '你是 Miya', messages: [{ role: 'user', content: '你好' }], config: CONFIG },
   });
 
   // 这一轮模型没有正文，不会产生 model 记录——数条数会算成 0。
@@ -332,7 +332,7 @@ test('别的错误不退回：还是把错误抛出去', async () => {
       runForeground({
         agent,
         plain,
-        ctx: { system: '你是小桌', messages: [{ role: 'user', content: '你好' }], config: CONFIG },
+        ctx: { system: '你是 Miya', messages: [{ role: 'user', content: '你好' }], config: CONFIG },
       }),
     /接口超时了/,
     '不是「模型不支持工具」的错误就别退回'

@@ -4,7 +4,7 @@ import { AGENT_EVENT, TASK_FINAL_STATUS, TASK_STATUS } from '../../../shared/ass
 /**
  * 后台任务运行时（规格 §7）。
  *
- * 桌宠的一个 agent 任务 = 一个后台任务：排队、跑、等审批、结束。
+ * Miya 的一个 agent 任务 = 一个后台任务：排队、跑、等审批、结束。
  * 运行时只管**生命周期**，不管任务里干什么（那是 agent 循环的事）。
  *
  * ## 三条最容易做错的
@@ -68,7 +68,7 @@ export function createAgentRuntime({
       onEvent?.(event);
     } catch (err) {
       // 订阅者抛异常不许带崩运行时——事件只是通知。
-      logger?.warn?.('[desk-pet] agent 任务的订阅者出错：', err?.message);
+      logger?.warn?.('[miya] agent 任务的订阅者出错：', err?.message);
     }
   }
 

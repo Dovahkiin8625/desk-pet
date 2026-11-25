@@ -95,21 +95,39 @@ export function lyricPathsFor(track) {
 }
 
 /**
+ * 比较用的归一化：去掉撇号、空格与常见分隔符。
+ *
+ * **为什么**：歌名与歌手是照着文件名认的，用户嘴里说的是另一套写法——
+ * 文件名里是「Girl's Day」，用户说的是「girlsday」。
+ * 逐字比的话对不上，模型只能一遍遍换关键词去搜，几步就耗光了。
+ *
+ * 去掉的是**写法上的差别**，不是内容：撇号、连字符、点、下划线、
+ * 空格与引号。歌名与歌手本来就不靠这些符号区分。
+ */
+export function normalizeMatch(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/[\s'’‘`"“”\-_.·・、,，!！?？:：;；()（）[\]]/g, '');
+}
+
+/**
  * 在一串歌里找歌。
  *
  * `song` 按**歌名**过滤，`artist` 按**歌手**过滤；两个都给就都要对上。
+ *
+ * 比的是**归一化之后**的串（见 normalizeMatch）：写法不同也算对得上。
  *
  * @param {object[]} tracks 要找的那一串歌
  * @param {{song?: string, artist?: string}} filter
  * @returns {object[]} 对得上的那些歌
  */
 export function searchTracks(tracks, filter) {
-  const song = String(filter?.song || '').trim().toLowerCase();
-  const artist = String(filter?.artist || '').trim().toLowerCase();
+  const song = normalizeMatch(filter?.song);
+  const artist = normalizeMatch(filter?.artist);
   const list = Array.isArray(tracks) ? tracks : [];
   return list.filter((track) => {
-    if (song && !String(track.title || '').toLowerCase().includes(song)) return false;
-    if (artist && !String(track.artist || '').toLowerCase().includes(artist)) return false;
+    if (song && !normalizeMatch(track.title).includes(song)) return false;
+    if (artist && !normalizeMatch(track.artist).includes(artist)) return false;
     return true;
   });
 }

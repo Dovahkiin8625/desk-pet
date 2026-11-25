@@ -12,12 +12,12 @@ test('主题：七个主题都有解锁等级', async () => {
   const list = await listThemes(ROOT);
   assert.equal(list.length, 7);
   assert.equal(list.find((t) => t.id === 'warm').unlockLevel, 1);
-  assert.equal(list.find((t) => t.id === 'cool').unlockLevel, 5);
-  assert.equal(list.find((t) => t.id === 'ink').unlockLevel, 10);
-  assert.equal(list.find((t) => t.id === 'salt').unlockLevel, 15);
-  assert.equal(list.find((t) => t.id === 'sakura').unlockLevel, 20);
-  assert.equal(list.find((t) => t.id === 'moss').unlockLevel, 25);
-  assert.equal(list.find((t) => t.id === 'night').unlockLevel, 30);
+  assert.equal(list.find((t) => t.id === 'cool').unlockLevel, 8);
+  assert.equal(list.find((t) => t.id === 'ink').unlockLevel, 16);
+  assert.equal(list.find((t) => t.id === 'salt').unlockLevel, 25);
+  assert.equal(list.find((t) => t.id === 'sakura').unlockLevel, 35);
+  assert.equal(list.find((t) => t.id === 'moss').unlockLevel, 46);
+  assert.equal(list.find((t) => t.id === 'night').unlockLevel, 58);
 });
 
 test('主题：解锁等级查不到时算 1（不锁它）', () => {

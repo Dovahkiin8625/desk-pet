@@ -29,6 +29,7 @@ const MIME = {
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
@@ -107,7 +108,7 @@ export function registerAppProtocol(rootDir, virtualRoots = null, getThemeState 
     // 而根目录里可能躺着用户的 API Key（minimax-api-key）。
     // 渲染层不是可信边界——它只要 fetch 一次就把密钥读走了。
     if (isDeniedResource(resolved.filePath)) {
-      console.warn('[desk-pet] 拒绝提供受保护的资源：', url.pathname);
+      console.warn('[miya] 拒绝提供受保护的资源：', url.pathname);
       return new Response('Forbidden', { status: 403 });
     }
     try {
@@ -121,7 +122,7 @@ export function registerAppProtocol(rootDir, virtualRoots = null, getThemeState 
     } catch (err) {
       // 权限错误、EISDIR 等与「文件不存在」必须区分，否则无法排查。
       if (err?.code !== 'ENOENT') {
-        console.warn('[desk-pet] 资源读取失败：', resolved.filePath, err?.message);
+        console.warn('[miya] 资源读取失败：', resolved.filePath, err?.message);
       }
       return new Response('Not Found', { status: 404 });
     }

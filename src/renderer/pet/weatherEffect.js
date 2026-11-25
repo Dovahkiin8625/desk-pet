@@ -1,9 +1,9 @@
 /**
- * 桌宠天气特效：盖在模型画布上面的一层透明画布，只画粒子。
+ * Miya 天气特效：盖在模型画布上面的一层透明画布，只画粒子。
  *
  * 主进程偶尔推过来（或用户在天气插件里点了「预览效果」），
  * 一波约 10 秒后自动收尾。画布 pointer-events: none，
- * 不挡桌宠的命中区与拖拽。
+ * 不挡 Miya 的命中区与拖拽。
  */
 
 import { EFFECT_DURATION_MS, WEATHER_EFFECT } from '../../shared/weatherEffect.js';
@@ -254,7 +254,7 @@ function draw(p) {
   }
 }
 
-/** 各效果的一缕底色：压一点氛围，但不盖住桌宠。 */
+/** 各效果的一缕底色：压一点氛围，但不盖住 Miya。 */
 function drawBackdrop(effect, w, h) {
   switch (effect) {
     case WEATHER_EFFECT.RAIN:
