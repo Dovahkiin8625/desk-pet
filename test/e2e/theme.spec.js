@@ -121,6 +121,8 @@ test.describe('共享设计系统', () => {
   test('设置里换主题，全应用跟着换', async () => {
     const { app, pet } = await launch();
     try {
+      // 主题按等级解锁：先把等级提上去，下拉框里才有别的配色可选。
+      await app.evaluate(() => globalThis.__e2eGrowth?.apply?.({ level: 60 }));
       await pet.evaluate(() => window.pet.openSettings?.());
       const settings = await findWindow(app, '/settings/index.html');
       expect(settings, '设置窗口没有出现').not.toBeNull();

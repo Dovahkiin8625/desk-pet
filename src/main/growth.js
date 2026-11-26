@@ -5,7 +5,7 @@ import { houseRoomsFor } from '../shared/house.js';
 import {
   ACHIEVEMENTS,
   APPEARANCE_KINDS,
-  THEME_UNLOCKS,
+  THEME_LEVELS,
   achievementGoal,
   achievementProgress,
   appearanceList,
@@ -82,8 +82,8 @@ export function createGrowth(opts = {}) {
         unlockedActions.push(id);
       }
     }
-    const unlockedThemes = Object.keys(THEME_UNLOCKS).filter((id) => {
-      const need = THEME_UNLOCKS[id];
+    const unlockedThemes = Object.keys(THEME_LEVELS).filter((id) => {
+      const need = THEME_LEVELS[id];
       return state.level >= need && before.level < need;
     });
     // 达级的主题记进数据：解锁过一次就一直是解锁的。
@@ -244,7 +244,7 @@ export function createGrowth(opts = {}) {
 
     const themeNames = new Map(listThemes().map((t) => [t.id, t.label || t.id]));
     let theme = null;
-    for (const [id, need] of Object.entries(THEME_UNLOCKS)) {
+    for (const [id, need] of Object.entries(THEME_LEVELS)) {
       if (state.level >= need) continue;
       if (!theme || need < theme.level) {
         theme = { kind: 'theme', label: themeNames.get(id) || id, level: need };
@@ -364,10 +364,10 @@ export function createGrowth(opts = {}) {
       night: { ...state.night },
       theme: { ...state.theme },
       actions: debugActions(),
-      themes: Object.keys(THEME_UNLOCKS).map((id) => ({
+      themes: Object.keys(THEME_LEVELS).map((id) => ({
         id,
         label: themeLabels.get(id) || id,
-        level: THEME_UNLOCKS[id],
+        level: THEME_LEVELS[id],
         unlocked: themeUnlockedOf(state, id),
       })),
       achievements: ACHIEVEMENTS.map((a) => ({

@@ -1,20 +1,17 @@
 /**
  * 主题清单。
  *
- * 主题就是 `src/renderer/ui/themes/` 里的 css 文件：
- * **加一个主题 = 放一个文件进去**，不用改别处的代码。
- *
- * 文件头里写「主题：名字」，设置页的下拉框就用这个名字；
- * 没写就用文件名。
+ * 主题就是 `assets/themes/` 里的 css 文件，名字与解锁等级写在
+ * `assets/themes/manifest.json` 里：**加一个主题 = 放一个 css 进去，清单里加一行**。
  */
 
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { THEME_UNLOCKS } from '../shared/growth.js';
+import { THEME_ITEMS, THEME_LEVELS } from '../shared/growthConfig.js';
 
 /** 主题目录（相对项目根）。 */
-export const THEMES_DIR = path.join('src', 'renderer', 'ui', 'themes');
+export const THEMES_DIR = path.join('assets', 'themes');
 
 /** 拼出来的那张样式表在 app:// 下的路径。 */
 export const THEMES_STYLESHEET_PATH = '/__dp-themes.css';
@@ -22,17 +19,11 @@ export const THEMES_STYLESHEET_PATH = '/__dp-themes.css';
 /**
  * 主题的解锁等级。
  *
- * 解锁表里没有的主题（以后新加的）算 1 —— 不锁它。
+ * 清单里没有的主题（以后新加的）算 1 —— 不锁它。
  */
 export function themeUnlockLevel(themeId) {
-  const level = THEME_UNLOCKS[themeId];
+  const level = THEME_LEVELS[themeId];
   return typeof level === 'number' ? level : 1;
-}
-
-/** 文件头里的「主题：名字」。 */
-function labelOf(css) {
-  const m = css.match(/^[ \t]*\*?[ \t]*主题[：:][ \t]*(.+)$/m);
-  return m ? m[1].trim() : '';
 }
 
 /** 预览图要用的颜色变量（顺序即画出来的顺序）。 */
@@ -86,12 +77,11 @@ export function themePalette(css) {
  */
 export async function readThemes(rootDir) {
   const dir = path.join(rootDir, THEMES_DIR);
-  const files = await readdir(dir).catch(() => []);
   const themes = [];
-  for (const file of files.filter((f) => f.endsWith('.css')).sort()) {
-    const css = await readFile(path.join(dir, file), 'utf8');
-    const id = path.basename(file, '.css');
-    themes.push({ id, label: labelOf(css) || id, css, unlockLevel: themeUnlockLevel(id) });
+  for (const item of THEME_ITEMS) {
+    const css = await readFile(path.join(dir, `${item.id}.css`), 'utf8').catch(() => null);
+    if (css === null) continue;
+    themes.push({ id: item.id, label: item.label, css, unlockLevel: item.level });
   }
   return themes;
 }

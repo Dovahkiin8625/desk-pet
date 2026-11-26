@@ -1,0 +1,520 @@
+{
+  "tiers": [
+    {
+      "key": "iron",
+      "label": "黑铁"
+    },
+    {
+      "key": "silver",
+      "label": "白银"
+    },
+    {
+      "key": "gold",
+      "label": "黄金"
+    },
+    {
+      "key": "diamond",
+      "label": "钻石"
+    },
+    {
+      "key": "king",
+      "label": "王者"
+    }
+  ],
+  "groups": [
+    "陪伴",
+    "打卡",
+    "答题",
+    "等级",
+    "收集"
+  ],
+  "achievements": [
+    {
+      "id": "meet",
+      "name": "初次相遇",
+      "group": "陪伴",
+      "hint": "启用成长系统",
+      "metric": "enabled",
+      "goal": 1,
+      "tier": "iron"
+    },
+    {
+      "id": "hour1",
+      "name": "陪伴一小时",
+      "group": "陪伴",
+      "hint": "累计陪伴 1 小时",
+      "metric": "runtimeMs",
+      "goal": 3600000,
+      "tier": "iron"
+    },
+    {
+      "id": "hour3",
+      "name": "陪伴三小时",
+      "group": "陪伴",
+      "hint": "累计陪伴 3 小时",
+      "metric": "runtimeMs",
+      "goal": 10800000,
+      "tier": "silver"
+    },
+    {
+      "id": "hour10",
+      "name": "陪伴十小时",
+      "group": "陪伴",
+      "hint": "累计陪伴 10 小时",
+      "metric": "runtimeMs",
+      "goal": 36000000,
+      "tier": "silver"
+    },
+    {
+      "id": "day1",
+      "name": "陪伴一天",
+      "group": "陪伴",
+      "hint": "累计陪伴 1 天",
+      "metric": "runtimeMs",
+      "goal": 86400000,
+      "tier": "silver"
+    },
+    {
+      "id": "day7",
+      "name": "陪伴七天",
+      "group": "陪伴",
+      "hint": "累计陪伴 7 天",
+      "metric": "runtimeMs",
+      "goal": 604800000,
+      "tier": "gold"
+    },
+    {
+      "id": "day30",
+      "name": "陪伴三十天",
+      "group": "陪伴",
+      "hint": "累计陪伴 30 天",
+      "metric": "runtimeMs",
+      "goal": 2592000000,
+      "tier": "diamond"
+    },
+    {
+      "id": "day100",
+      "name": "陪伴百天",
+      "group": "陪伴",
+      "hint": "累计陪伴 100 天",
+      "metric": "runtimeMs",
+      "goal": 8640000000,
+      "tier": "diamond"
+    },
+    {
+      "id": "day365",
+      "name": "陪伴一年",
+      "group": "陪伴",
+      "hint": "累计陪伴 365 天",
+      "metric": "runtimeMs",
+      "goal": 31536000000,
+      "tier": "king"
+    },
+    {
+      "id": "night",
+      "name": "深夜陪伴",
+      "group": "陪伴",
+      "hint": "凌晨 0–5 点在一起",
+      "metric": "night",
+      "goal": 1,
+      "tier": "iron"
+    },
+    {
+      "id": "night3",
+      "name": "深夜三次",
+      "group": "陪伴",
+      "hint": "深夜陪伴 3 次",
+      "metric": "nightCount",
+      "goal": 3,
+      "tier": "silver"
+    },
+    {
+      "id": "night10",
+      "name": "深夜十次",
+      "group": "陪伴",
+      "hint": "深夜陪伴 10 次",
+      "metric": "nightCount",
+      "goal": 10,
+      "tier": "gold"
+    },
+    {
+      "id": "night30",
+      "name": "深夜三十次",
+      "group": "陪伴",
+      "hint": "深夜陪伴 30 次",
+      "metric": "nightCount",
+      "goal": 30,
+      "tier": "diamond"
+    },
+    {
+      "id": "streak3",
+      "name": "连续三天",
+      "group": "打卡",
+      "hint": "连续打卡 3 天",
+      "metric": "streak",
+      "goal": 3,
+      "tier": "iron"
+    },
+    {
+      "id": "streak7",
+      "name": "连续一周",
+      "group": "打卡",
+      "hint": "连续打卡 7 天",
+      "metric": "streak",
+      "goal": 7,
+      "tier": "silver"
+    },
+    {
+      "id": "streak15",
+      "name": "连续半月",
+      "group": "打卡",
+      "hint": "连续打卡 15 天",
+      "metric": "streak",
+      "goal": 15,
+      "tier": "silver"
+    },
+    {
+      "id": "streak30",
+      "name": "连续一个月",
+      "group": "打卡",
+      "hint": "连续打卡 30 天",
+      "metric": "streak",
+      "goal": 30,
+      "tier": "gold"
+    },
+    {
+      "id": "streak100",
+      "name": "连续百日",
+      "group": "打卡",
+      "hint": "连续打卡 100 天",
+      "metric": "streak",
+      "goal": 100,
+      "tier": "diamond"
+    },
+    {
+      "id": "check10",
+      "name": "累计十天",
+      "group": "打卡",
+      "hint": "累计打卡 10 天",
+      "metric": "checkinTotal",
+      "goal": 10,
+      "tier": "silver"
+    },
+    {
+      "id": "check50",
+      "name": "累计五十天",
+      "group": "打卡",
+      "hint": "累计打卡 50 天",
+      "metric": "checkinTotal",
+      "goal": 50,
+      "tier": "gold"
+    },
+    {
+      "id": "check100",
+      "name": "累计百天",
+      "group": "打卡",
+      "hint": "累计打卡 100 天",
+      "metric": "checkinTotal",
+      "goal": 100,
+      "tier": "diamond"
+    },
+    {
+      "id": "check200",
+      "name": "累计两百天",
+      "group": "打卡",
+      "hint": "累计打卡 200 天",
+      "metric": "checkinTotal",
+      "goal": 200,
+      "tier": "king"
+    },
+    {
+      "id": "quiz1",
+      "name": "第一次答题",
+      "group": "答题",
+      "hint": "答完第一道题",
+      "metric": "quizAnswered",
+      "goal": 1,
+      "tier": "iron"
+    },
+    {
+      "id": "quiz5",
+      "name": "答对五题",
+      "group": "答题",
+      "hint": "答对 5 题",
+      "metric": "quizCorrect",
+      "goal": 5,
+      "tier": "silver"
+    },
+    {
+      "id": "quiz10",
+      "name": "答对十题",
+      "group": "答题",
+      "hint": "答对 10 题",
+      "metric": "quizCorrect",
+      "goal": 10,
+      "tier": "silver"
+    },
+    {
+      "id": "quiz50",
+      "name": "答对五十题",
+      "group": "答题",
+      "hint": "答对 50 题",
+      "metric": "quizCorrect",
+      "goal": 50,
+      "tier": "gold"
+    },
+    {
+      "id": "quiz100",
+      "name": "百题斩",
+      "group": "答题",
+      "hint": "答题 100 题",
+      "metric": "quizAnswered",
+      "goal": 100,
+      "tier": "gold"
+    },
+    {
+      "id": "quiz200",
+      "name": "两百题斩",
+      "group": "答题",
+      "hint": "答题 200 题",
+      "metric": "quizAnswered",
+      "goal": 200,
+      "tier": "diamond"
+    },
+    {
+      "id": "quiz500",
+      "name": "五百题斩",
+      "group": "答题",
+      "hint": "答题 500 题",
+      "metric": "quizAnswered",
+      "goal": 500,
+      "tier": "king"
+    },
+    {
+      "id": "rate80",
+      "name": "八成正确率",
+      "group": "答题",
+      "hint": "正确率 80%（至少答 10 题）",
+      "metric": "quizRate",
+      "goal": 80,
+      "tier": "gold"
+    },
+    {
+      "id": "rate90",
+      "name": "九成正确率",
+      "group": "答题",
+      "hint": "正确率 90%（至少答 10 题）",
+      "metric": "quizRate",
+      "goal": 90,
+      "tier": "diamond"
+    },
+    {
+      "id": "rate100",
+      "name": "满分达人",
+      "group": "答题",
+      "hint": "正确率 100%（至少答 10 题）",
+      "metric": "quizRate",
+      "goal": 100,
+      "tier": "king"
+    },
+    {
+      "id": "qstreak5",
+      "name": "连对五题",
+      "group": "答题",
+      "hint": "连续答对 5 题",
+      "metric": "quizStreak",
+      "goal": 5,
+      "tier": "silver"
+    },
+    {
+      "id": "qstreak10",
+      "name": "连对十题",
+      "group": "答题",
+      "hint": "连续答对 10 题",
+      "metric": "quizStreak",
+      "goal": 10,
+      "tier": "gold"
+    },
+    {
+      "id": "qstreak20",
+      "name": "连对二十题",
+      "group": "答题",
+      "hint": "连续答对 20 题",
+      "metric": "quizStreak",
+      "goal": 20,
+      "tier": "diamond"
+    },
+    {
+      "id": "lv5",
+      "name": "Lv.5",
+      "group": "等级",
+      "hint": "升到 Lv.5",
+      "metric": "level",
+      "goal": 5,
+      "tier": "iron"
+    },
+    {
+      "id": "lv10",
+      "name": "Lv.10",
+      "group": "等级",
+      "hint": "升到 Lv.10",
+      "metric": "level",
+      "goal": 10,
+      "tier": "silver"
+    },
+    {
+      "id": "lv20",
+      "name": "Lv.20",
+      "group": "等级",
+      "hint": "升到 Lv.20",
+      "metric": "level",
+      "goal": 20,
+      "tier": "silver"
+    },
+    {
+      "id": "lv25",
+      "name": "Lv.25",
+      "group": "等级",
+      "hint": "升到 Lv.25",
+      "metric": "level",
+      "goal": 25,
+      "tier": "gold"
+    },
+    {
+      "id": "lv50",
+      "name": "Lv.50",
+      "group": "等级",
+      "hint": "升到 Lv.50",
+      "metric": "level",
+      "goal": 50,
+      "tier": "gold"
+    },
+    {
+      "id": "lv125",
+      "name": "Lv.125",
+      "group": "等级",
+      "hint": "升到 Lv.125",
+      "metric": "level",
+      "goal": 125,
+      "tier": "diamond"
+    },
+    {
+      "id": "lv625",
+      "name": "Lv.625",
+      "group": "等级",
+      "hint": "升到 Lv.625",
+      "metric": "level",
+      "goal": 625,
+      "tier": "king"
+    },
+    {
+      "id": "act5",
+      "name": "五个小动作",
+      "group": "收集",
+      "hint": "解锁 5 个动作",
+      "metric": "unlockedActions",
+      "goal": 5,
+      "tier": "silver"
+    },
+    {
+      "id": "act10",
+      "name": "十个小动作",
+      "group": "收集",
+      "hint": "解锁 10 个动作",
+      "metric": "unlockedActions",
+      "goal": 10,
+      "tier": "silver"
+    },
+    {
+      "id": "act20",
+      "name": "二十个小动作",
+      "group": "收集",
+      "hint": "解锁 20 个动作",
+      "metric": "unlockedActions",
+      "goal": 20,
+      "tier": "gold"
+    },
+    {
+      "id": "act30",
+      "name": "三十个小动作",
+      "group": "收集",
+      "hint": "解锁 30 个动作",
+      "metric": "unlockedActions",
+      "goal": 30,
+      "tier": "gold"
+    },
+    {
+      "id": "act50",
+      "name": "五十个小动作",
+      "group": "收集",
+      "hint": "解锁 50 个动作",
+      "metric": "unlockedActions",
+      "goal": 50,
+      "tier": "diamond"
+    },
+    {
+      "id": "themes3",
+      "name": "三种主题",
+      "group": "收集",
+      "hint": "解锁 3 个主题",
+      "metric": "themes",
+      "goal": 3,
+      "tier": "iron"
+    },
+    {
+      "id": "themes5",
+      "name": "五种主题",
+      "group": "收集",
+      "hint": "解锁 5 个主题",
+      "metric": "themes",
+      "goal": 5,
+      "tier": "gold"
+    },
+    {
+      "id": "themes7",
+      "name": "全部主题",
+      "group": "收集",
+      "hint": "解锁全部 7 个主题",
+      "metric": "themes",
+      "goal": 7,
+      "tier": "diamond"
+    },
+    {
+      "id": "theme3",
+      "name": "同主题三天",
+      "group": "收集",
+      "hint": "同一主题连续用 3 天",
+      "metric": "themeDays",
+      "goal": 3,
+      "tier": "silver"
+    },
+    {
+      "id": "theme7",
+      "name": "同主题七天",
+      "group": "收集",
+      "hint": "同一主题连续用 7 天",
+      "metric": "themeDays",
+      "goal": 7,
+      "tier": "gold"
+    },
+    {
+      "id": "theme30",
+      "name": "同主题三十天",
+      "group": "收集",
+      "hint": "同一主题连续用 30 天",
+      "metric": "themeDays",
+      "goal": 30,
+      "tier": "diamond"
+    },
+    {
+      "id": "all",
+      "name": "全徽章收集",
+      "group": "收集",
+      "hint": "集齐所有徽章",
+      "metric": "allBadges",
+      "goal": 0,
+      "tier": "king"
+    }
+  ],
+  "imageTemplate": "/assets/badges/{id}.png"
+}

@@ -47,6 +47,8 @@ assets/models/*/*
 # Miya 的小头像（由 scripts/gen-avatar.mjs 从 avatar.png 生成）要入库：
 # 面板与成长页直接用它，克隆下来就能显示。
 !assets/models/miya/avatar-head.png
+# Miya 的动作解锁规则（等级表）也要入库：成长系统读它来解锁动作片段。
+!assets/models/miya/unlock.json
 .VSCodeCounter
 .tmp*
 todo.md

@@ -1,0 +1,195 @@
+{
+  "step": 2,
+  "items": [
+    {
+      "id": "arc-angel",
+      "label": "天羽环",
+      "image": "/assets/frames/arc-angel.png"
+    },
+    {
+      "id": "arc-astral",
+      "label": "星轨环",
+      "image": "/assets/frames/arc-astral.png"
+    },
+    {
+      "id": "arc-biolume",
+      "label": "幽光环",
+      "image": "/assets/frames/arc-biolume.png"
+    },
+    {
+      "id": "arc-cloud",
+      "label": "云絮环",
+      "image": "/assets/frames/arc-cloud.png"
+    },
+    {
+      "id": "arc-crystal",
+      "label": "棱晶环",
+      "image": "/assets/frames/arc-crystal.png"
+    },
+    {
+      "id": "arc-dune",
+      "label": "沙丘环",
+      "image": "/assets/frames/arc-dune.png"
+    },
+    {
+      "id": "arc-ember",
+      "label": "流火环",
+      "image": "/assets/frames/arc-ember.png"
+    },
+    {
+      "id": "arc-frost",
+      "label": "霜羽环",
+      "image": "/assets/frames/arc-frost.png"
+    },
+    {
+      "id": "arc-jade",
+      "label": "翡玉环",
+      "image": "/assets/frames/arc-jade.png"
+    },
+    {
+      "id": "arc-lantern",
+      "label": "宫灯环",
+      "image": "/assets/frames/arc-lantern.png"
+    },
+    {
+      "id": "arc-leviathan",
+      "label": "蛟鳞环",
+      "image": "/assets/frames/arc-leviathan.png"
+    },
+    {
+      "id": "arc-moon",
+      "label": "月华环",
+      "image": "/assets/frames/arc-moon.png"
+    },
+    {
+      "id": "arc-moth",
+      "label": "蝶纹环",
+      "image": "/assets/frames/arc-moth.png"
+    },
+    {
+      "id": "arc-neon",
+      "label": "霓虹环",
+      "image": "/assets/frames/arc-neon.png"
+    },
+    {
+      "id": "arc-obsidian",
+      "label": "黑曜环",
+      "image": "/assets/frames/arc-obsidian.png"
+    },
+    {
+      "id": "arc-opal",
+      "label": "琉璃环",
+      "image": "/assets/frames/arc-opal.png"
+    },
+    {
+      "id": "arc-pearl",
+      "label": "珠玉环",
+      "image": "/assets/frames/arc-pearl.png"
+    },
+    {
+      "id": "arc-phoenix",
+      "label": "朱雀环",
+      "image": "/assets/frames/arc-phoenix.png"
+    },
+    {
+      "id": "arc-rainbow",
+      "label": "虹羽环",
+      "image": "/assets/frames/arc-rainbow.png"
+    },
+    {
+      "id": "arc-rose",
+      "label": "蔷薇环",
+      "image": "/assets/frames/arc-rose.png"
+    },
+    {
+      "id": "arc-rune",
+      "label": "符咒环",
+      "image": "/assets/frames/arc-rune.png"
+    },
+    {
+      "id": "arc-sakura",
+      "label": "樱吹雪环",
+      "image": "/assets/frames/arc-sakura.png"
+    },
+    {
+      "id": "arc-sumie",
+      "label": "墨禅环",
+      "image": "/assets/frames/arc-sumie.png"
+    },
+    {
+      "id": "arc-thorn",
+      "label": "荆棘环",
+      "image": "/assets/frames/arc-thorn.png"
+    },
+    {
+      "id": "arc-tide",
+      "label": "潮汐环",
+      "image": "/assets/frames/arc-tide.png"
+    },
+    {
+      "id": "arc-vine",
+      "label": "藤花环",
+      "image": "/assets/frames/arc-vine.png"
+    },
+    {
+      "id": "half-astral",
+      "label": "星轨座",
+      "image": "/assets/frames/half-astral.png"
+    },
+    {
+      "id": "half-crystal",
+      "label": "棱晶座",
+      "image": "/assets/frames/half-crystal.png"
+    },
+    {
+      "id": "half-ember",
+      "label": "流火座",
+      "image": "/assets/frames/half-ember.png"
+    },
+    {
+      "id": "half-frost",
+      "label": "霜华座",
+      "image": "/assets/frames/half-frost.png"
+    },
+    {
+      "id": "half-jade",
+      "label": "翡玉座",
+      "image": "/assets/frames/half-jade.png"
+    },
+    {
+      "id": "half-lantern",
+      "label": "宫灯座",
+      "image": "/assets/frames/half-lantern.png"
+    },
+    {
+      "id": "half-moth",
+      "label": "蝶影座",
+      "image": "/assets/frames/half-moth.png"
+    },
+    {
+      "id": "half-pearl",
+      "label": "珠玉座",
+      "image": "/assets/frames/half-pearl.png"
+    },
+    {
+      "id": "half-phoenix",
+      "label": "朱雀座",
+      "image": "/assets/frames/half-phoenix.png"
+    },
+    {
+      "id": "half-rainbow",
+      "label": "虹羽座",
+      "image": "/assets/frames/half-rainbow.png"
+    },
+    {
+      "id": "half-thorn",
+      "label": "荆棘座",
+      "image": "/assets/frames/half-thorn.png"
+    },
+    {
+      "id": "half-vine",
+      "label": "藤花座",
+      "image": "/assets/frames/half-vine.png"
+    }
+  ]
+}

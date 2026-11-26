@@ -7,6 +7,13 @@ import { test, expect, _electron as electron } from '@playwright/test';
 import { rm, mkdir, copyFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import {
+  APPEARANCE_AVATARS,
+  APPEARANCE_BACKGROUNDS,
+  APPEARANCE_FRAMES,
+  THEME_LEVELS,
+} from '../../src/shared/growthConfig.js';
+
 const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-growth');
 
@@ -323,13 +330,13 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#panel-collection #exp-bar')).toHaveCount(0);
       await expect(growth.locator('#panel-collection #rewards')).toHaveCount(1);
 
-      // 藏品页：解锁的东西按小 tab 分开——动作、主题、头像、头像框、背景。
-      await expect(growth.locator('#collection-tabs .subtab')).toHaveCount(5);
+      // 藏品页：解锁的东西按小 tab 分开——动作、主题、家、头像、头像框、背景。
+      await expect(growth.locator('#collection-tabs .subtab')).toHaveCount(6);
       await growth.click('#collection-tabs .subtab[data-collect="themes"]');
       const stateOf = async (level) =>
         growth.locator(`.theme-item:has(.state:text-is("Lv.${level} 解锁"))`).count();
-      expect(await stateOf(16)).toBeGreaterThan(0);
-      expect(await stateOf(25)).toBeGreaterThan(0);
+      expect(await stateOf(THEME_LEVELS.moss)).toBeGreaterThan(0);
+      expect(await stateOf(THEME_LEVELS.ink)).toBeGreaterThan(0);
 
       // 已解锁的动作按类别折叠：默认是折起来的，点一下类别标题才展开。
       await growth.click('#collection-tabs .subtab[data-collect="motions"]');
@@ -339,12 +346,67 @@ test.describe('成长系统', () => {
       await expect(group).toHaveAttribute('open', '');
 
       // 藏品页里也有头像、头像框、背景三页：只列解锁了的那几样。
+      const unlockedAt1 = (list) => list.filter((i) => i.level <= 1).length;
       await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
-      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(2);
+      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(
+        unlockedAt1(APPEARANCE_AVATARS),
+      );
       await growth.click('#collection-tabs .subtab[data-collect="frames"]');
-      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(1);
+      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(
+        unlockedAt1(APPEARANCE_FRAMES),
+      );
       await growth.click('#collection-tabs .subtab[data-collect="backgrounds"]');
-      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(1);
+      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(
+        unlockedAt1(APPEARANCE_BACKGROUNDS),
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('藏品页：家页放画面，头像点开是大图', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      expect(growth).not.toBeNull();
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+      await growth.click('.tab[data-tab="collection"]');
+
+      // 家：每段画面一张卡片，点一下放那段视频。
+      await growth.click('#collection-tabs .subtab[data-collect="house"]');
+      const playable = growth.locator('#collection-body .house-card:not(.locked)');
+      if (await playable.count()) {
+        await playable.first().click();
+        await expect(growth.locator('#house-clip-modal')).toBeVisible();
+        await growth.waitForFunction(
+          () => {
+            const v = document.querySelector('#house-clip-video');
+            return v && v.readyState >= 2;
+          },
+          null,
+          { timeout: 20000 },
+        );
+        await growth.click('#house-clip-close');
+        await expect(growth.locator('#house-clip-modal')).toBeHidden();
+      }
+
+      // 头像：点开看大图。
+      await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
+      const cell = growth.locator('#collection-body .collect-grid .appearance-item').first();
+      if (await cell.count()) {
+        await cell.click();
+        await expect(growth.locator('#preview-modal')).toBeVisible();
+        const src = await growth.locator('#preview-image').getAttribute('src');
+        expect(src).toContain('/assets/avatars/');
+        await growth.click('#preview-close');
+        await expect(growth.locator('#preview-modal')).toBeHidden();
+      }
     } finally {
       await app.close();
     }
@@ -586,10 +648,15 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#appearance-avatars')).toBeHidden();
       await growth.click('#appearance-tabs .subtab[data-appear="avatar"]');
 
-      const gate = await growth.evaluate(async () => ({
-        locked: await window.pet.growthSetAppearance('avatar', 'world-tree'),
-        ok: await window.pet.growthSetAppearance('avatar', 'cat-nap'),
-      }));
+      const firstAvatar = APPEARANCE_AVATARS.find((i) => i.level === 1).id;
+      const laterAvatar = APPEARANCE_AVATARS.find((i) => i.level > 1).id;
+      const gate = await growth.evaluate(
+        async ([okId, lockedId]) => ({
+          locked: await window.pet.growthSetAppearance('avatar', lockedId),
+          ok: await window.pet.growthSetAppearance('avatar', okId),
+        }),
+        [firstAvatar, laterAvatar],
+      );
       expect(gate.locked).toBe(false);
       expect(gate.ok).toBe(true);
 
@@ -717,7 +784,9 @@ test.describe('成长系统', () => {
       await expect(growth.locator('.dp-drawer')).toBeHidden();
       await growth.click('.tab[data-tab="collection"]');
       await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
-      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(2);
+      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(
+        APPEARANCE_AVATARS.filter((i) => i.level <= 1).length,
+      );
       await growth.click('.tab[data-tab="overview"]');
 
       // 上传的头像没有等级门槛，选了就是它。

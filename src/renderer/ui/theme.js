@@ -1,7 +1,7 @@
 /**
  * 主题的接法。
  *
- * 颜色在主题的 css 文件里（`src/renderer/ui/themes/<id>.css`，
+ * 颜色在主题的 css 文件里（`assets/themes/<id>.css`，
  * 浅色与深色并排写在 light-dark() 里），这里只负责**决定用哪一套**：
  * 给 <html> 标一个 data-theme（用哪套配色）与 data-scheme（浅色还是深色），
  * CSS 里的 color-scheme 与那组变量据此取色。

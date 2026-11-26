@@ -18,6 +18,13 @@
               "cover": "house/living/day--tea.jpg"
             },
             {
+              "id": "看报纸",
+              "action": "newspaper",
+              "actionLabel": "看报纸",
+              "file": "house/living/看报纸",
+              "cover": "house/living/day--newspaper.jpg"
+            },
+            {
               "id": "day--plush",
               "action": "plush",
               "actionLabel": "抱猫",
@@ -25,11 +32,11 @@
               "cover": "house/living/day--plush.jpg"
             },
             {
-              "id": "day--tidy",
-              "action": "tidy",
-              "actionLabel": "收拾茶几",
-              "file": "house/living/day--tidy.mp4",
-              "cover": "house/living/day--tidy.jpg"
+              "id": "day--zztest",
+              "action": "zztest",
+              "actionLabel": "zztest",
+              "file": "house/living/day--zztest.mp4",
+              "cover": "house/living/day--zztest.jpg"
             }
           ]
         },
@@ -58,6 +65,20 @@
               "actionLabel": "裹毯子",
               "file": "house/living/night--blanket.mp4",
               "cover": "house/living/night--blanket.jpg"
+            },
+            {
+              "id": "night--window",
+              "action": "window",
+              "actionLabel": "望着窗外",
+              "file": "house/living/night--window.mp4",
+              "cover": "house/living/night--window.jpg"
+            },
+            {
+              "id": "night--lightswitch",
+              "action": "lightswitch",
+              "actionLabel": "关灯",
+              "file": "house/living/night--lightswitch.mp4",
+              "cover": "house/living/night--lightswitch.jpg"
             }
           ]
         }
@@ -93,6 +114,20 @@
               "actionLabel": "叠被子",
               "file": "house/bedroom/day--fold.mp4",
               "cover": "house/bedroom/day--fold.jpg"
+            },
+            {
+              "id": "day--comb",
+              "action": "comb",
+              "actionLabel": "梳头",
+              "file": "house/bedroom/day--comb.mp4",
+              "cover": "house/bedroom/day--comb.jpg"
+            },
+            {
+              "id": "day--curtain",
+              "action": "curtain",
+              "actionLabel": "拉开窗帘",
+              "file": "house/bedroom/day--curtain.mp4",
+              "cover": "house/bedroom/day--curtain.jpg"
             }
           ]
         },
@@ -121,6 +156,20 @@
               "actionLabel": "抱着猫发呆",
               "file": "house/bedroom/night--gaze.mp4",
               "cover": "house/bedroom/night--gaze.jpg"
+            },
+            {
+              "id": "night--readbook",
+              "action": "readbook",
+              "actionLabel": "睡前看书",
+              "file": "house/bedroom/night--readbook.mp4",
+              "cover": "house/bedroom/night--readbook.jpg"
+            },
+            {
+              "id": "night--lampoff",
+              "action": "lampoff",
+              "actionLabel": "关台灯",
+              "file": "house/bedroom/night--lampoff.mp4",
+              "cover": "house/bedroom/night--lampoff.jpg"
             }
           ]
         }
@@ -156,6 +205,20 @@
               "actionLabel": "扫落叶",
               "file": "house/garden/day--rake.mp4",
               "cover": "house/garden/day--rake.jpg"
+            },
+            {
+              "id": "day--pick",
+              "action": "pick",
+              "actionLabel": "摘朵花",
+              "file": "house/garden/day--pick.mp4",
+              "cover": "house/garden/day--pick.jpg"
+            },
+            {
+              "id": "day--pots",
+              "action": "pots",
+              "actionLabel": "挪花盆",
+              "file": "house/garden/day--pots.mp4",
+              "cover": "house/garden/day--pots.jpg"
             }
           ]
         },
@@ -184,6 +247,20 @@
               "actionLabel": "看星星",
               "file": "house/garden/night--stars.mp4",
               "cover": "house/garden/night--stars.jpg"
+            },
+            {
+              "id": "night--teaout",
+              "action": "teaout",
+              "actionLabel": "夜里喝茶",
+              "file": "house/garden/night--teaout.mp4",
+              "cover": "house/garden/night--teaout.jpg"
+            },
+            {
+              "id": "night--hanglight",
+              "action": "hanglight",
+              "actionLabel": "挂灯笼",
+              "file": "house/garden/night--hanglight.mp4",
+              "cover": "house/garden/night--hanglight.jpg"
             }
           ]
         }
@@ -219,6 +296,20 @@
               "actionLabel": "取书",
               "file": "house/study/day--shelf.mp4",
               "cover": "house/study/day--shelf.jpg"
+            },
+            {
+              "id": "day--petcat",
+              "action": "petcat",
+              "actionLabel": "摸猫",
+              "file": "house/study/day--petcat.mp4",
+              "cover": "house/study/day--petcat.jpg"
+            },
+            {
+              "id": "day--lookout",
+              "action": "lookout",
+              "actionLabel": "看窗外",
+              "file": "house/study/day--lookout.mp4",
+              "cover": "house/study/day--lookout.jpg"
             }
           ]
         },
@@ -247,6 +338,20 @@
               "actionLabel": "合上书",
               "file": "house/study/night--pack.mp4",
               "cover": "house/study/night--pack.jpg"
+            },
+            {
+              "id": "night--doze",
+              "action": "doze",
+              "actionLabel": "趴桌打盹",
+              "file": "house/study/night--doze.mp4",
+              "cover": "house/study/night--doze.jpg"
+            },
+            {
+              "id": "night--nightout",
+              "action": "nightout",
+              "actionLabel": "看夜色",
+              "file": "house/study/night--nightout.mp4",
+              "cover": "house/study/night--nightout.jpg"
             }
           ]
         }
@@ -282,6 +387,20 @@
               "actionLabel": "尝一口",
               "file": "house/kitchen/day--taste.mp4",
               "cover": "house/kitchen/day--taste.jpg"
+            },
+            {
+              "id": "day--chop",
+              "action": "chop",
+              "actionLabel": "切菜",
+              "file": "house/kitchen/day--chop.mp4",
+              "cover": "house/kitchen/day--chop.jpg"
+            },
+            {
+              "id": "day--plate",
+              "action": "plate",
+              "actionLabel": "摆盘",
+              "file": "house/kitchen/day--plate.mp4",
+              "cover": "house/kitchen/day--plate.jpg"
             }
           ]
         },
@@ -310,6 +429,202 @@
               "actionLabel": "洗碗",
               "file": "house/kitchen/night--dish.mp4",
               "cover": "house/kitchen/night--dish.jpg"
+            },
+            {
+              "id": "night--wipe",
+              "action": "wipe",
+              "actionLabel": "擦台面",
+              "file": "house/kitchen/night--wipe.mp4",
+              "cover": "house/kitchen/night--wipe.jpg"
+            },
+            {
+              "id": "night--eat",
+              "action": "eat",
+              "actionLabel": "吃夜宵",
+              "file": "house/kitchen/night--eat.mp4",
+              "cover": "house/kitchen/night--eat.jpg"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "studio",
+      "label": "画室",
+      "level": 3,
+      "looks": [
+        {
+          "id": "day",
+          "label": "白天",
+          "period": "day",
+          "clips": [
+            {
+              "id": "day--paint",
+              "action": "paint",
+              "actionLabel": "画画",
+              "file": "house/studio/day--paint.mp4",
+              "cover": "house/studio/day--paint.jpg"
+            },
+            {
+              "id": "day--palette",
+              "action": "palette",
+              "actionLabel": "调色",
+              "file": "house/studio/day--palette.mp4",
+              "cover": "house/studio/day--palette.jpg"
+            },
+            {
+              "id": "day--rinse",
+              "action": "rinse",
+              "actionLabel": "洗画笔",
+              "file": "house/studio/day--rinse.mp4",
+              "cover": "house/studio/day--rinse.jpg"
+            },
+            {
+              "id": "day--hang",
+              "action": "hang",
+              "actionLabel": "挂画",
+              "file": "house/studio/day--hang.mp4",
+              "cover": "house/studio/day--hang.jpg"
+            },
+            {
+              "id": "day--sketch",
+              "action": "sketch",
+              "actionLabel": "画速写",
+              "file": "house/studio/day--sketch.mp4",
+              "cover": "house/studio/day--sketch.jpg"
+            }
+          ]
+        },
+        {
+          "id": "night",
+          "label": "夜晚",
+          "period": "night",
+          "clips": [
+            {
+              "id": "night--nightpaint",
+              "action": "nightpaint",
+              "actionLabel": "夜画",
+              "file": "house/studio/night--nightpaint.mp4",
+              "cover": "house/studio/night--nightpaint.jpg"
+            },
+            {
+              "id": "night--brushes",
+              "action": "brushes",
+              "actionLabel": "洗笔具",
+              "file": "house/studio/night--brushes.mp4",
+              "cover": "house/studio/night--brushes.jpg"
+            },
+            {
+              "id": "night--tea",
+              "action": "tea",
+              "actionLabel": "泡茶",
+              "file": "house/studio/night--tea.mp4",
+              "cover": "house/studio/night--tea.jpg"
+            },
+            {
+              "id": "night--album",
+              "action": "album",
+              "actionLabel": "翻速写本",
+              "file": "house/studio/night--album.mp4",
+              "cover": "house/studio/night--album.jpg"
+            },
+            {
+              "id": "night--lampoff",
+              "action": "lampoff",
+              "actionLabel": "关灯",
+              "file": "house/studio/night--lampoff.mp4",
+              "cover": "house/studio/night--lampoff.jpg"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "balcony",
+      "label": "阳台",
+      "level": 17,
+      "looks": [
+        {
+          "id": "day",
+          "label": "白天",
+          "period": "day",
+          "clips": [
+            {
+              "id": "day--laundry",
+              "action": "laundry",
+              "actionLabel": "晾衣服",
+              "file": "house/balcony/day--laundry.mp4",
+              "cover": "house/balcony/day--laundry.jpg"
+            },
+            {
+              "id": "day--railing",
+              "action": "railing",
+              "actionLabel": "看远景",
+              "file": "house/balcony/day--railing.mp4",
+              "cover": "house/balcony/day--railing.jpg"
+            },
+            {
+              "id": "day--collect",
+              "action": "collect",
+              "actionLabel": "收衣服",
+              "file": "house/balcony/day--collect.mp4",
+              "cover": "house/balcony/day--collect.jpg"
+            },
+            {
+              "id": "day--waterpots",
+              "action": "waterpots",
+              "actionLabel": "浇花盆",
+              "file": "house/balcony/day--waterpots.mp4",
+              "cover": "house/balcony/day--waterpots.jpg"
+            },
+            {
+              "id": "day--wiperail",
+              "action": "wiperail",
+              "actionLabel": "擦栏杆",
+              "file": "house/balcony/day--wiperail.mp4",
+              "cover": "house/balcony/day--wiperail.jpg"
+            }
+          ]
+        },
+        {
+          "id": "night",
+          "label": "夜晚",
+          "period": "night",
+          "clips": [
+            {
+              "id": "night--stringlight",
+              "action": "stringlight",
+              "actionLabel": "挂灯串",
+              "file": "house/balcony/night--stringlight.mp4",
+              "cover": "house/balcony/night--stringlight.jpg"
+            },
+            {
+              "id": "night--teanight",
+              "action": "teanight",
+              "actionLabel": "喝茶看夜景",
+              "file": "house/balcony/night--teanight.mp4",
+              "cover": "house/balcony/night--teanight.jpg"
+            },
+            {
+              "id": "night--lean",
+              "action": "lean",
+              "actionLabel": "靠着栏杆发呆",
+              "file": "house/balcony/night--lean.mp4",
+              "cover": "house/balcony/night--lean.jpg"
+            },
+            {
+              "id": "night--stars",
+              "action": "stars",
+              "actionLabel": "数星星",
+              "file": "house/balcony/night--stars.mp4",
+              "cover": "house/balcony/night--stars.jpg"
+            },
+            {
+              "id": "night--closein",
+              "action": "closein",
+              "actionLabel": "收灯串",
+              "file": "house/balcony/night--closein.mp4",
+              "cover": "house/balcony/night--closein.jpg"
             }
           ]
         }

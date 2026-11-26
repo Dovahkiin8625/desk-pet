@@ -9,6 +9,7 @@ import {
   MAX_OFFLINE_MINUTES,
   QUIZ_CORRECT_EXP,
   QUIZ_WRONG_EXP,
+  THEME_LEVELS,
   achievementGoal,
   buildActionUnlockPlan,
   defaultGrowthState,
@@ -201,11 +202,11 @@ test('动作解锁表：不是内置 Miya 的模型全部可用', () => {
   assert.deepEqual(ids, ['x']);
 });
 
-test('主题解锁：warm 默认，cool 要 Lv.8', () => {
+test('主题解锁：warm 默认，别的要够级别', () => {
   const s = defaultGrowthState(0);
   assert.equal(isThemeUnlocked(s, 'warm'), true);
   assert.equal(isThemeUnlocked(s, 'cool'), false);
-  assert.equal(isThemeUnlocked({ ...s, level: 8 }, 'cool'), true);
+  assert.equal(isThemeUnlocked({ ...s, level: THEME_LEVELS.cool }, 'cool'), true);
 });
 
 test('答题元数据：格式对了才认，缺项一律不认', () => {

@@ -11,6 +11,7 @@
   "scripts": {
     "start": "electron .",
     "setup": "node scripts/setup-assets.mjs && node scripts/gen-icon.mjs",
+    "assets": "node scripts/asset-manager/server.mjs",
     "plugin:new": "node scripts/new-plugin.mjs",
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "node --test \"test/unit/**/*.test.js\"",

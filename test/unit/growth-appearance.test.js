@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import avatars from '../../assets/avatars/manifest.json' with { type: 'json' };
+import backgrounds from '../../assets/backgrounds/manifest.json' with { type: 'json' };
+import frames from '../../assets/frames/manifest.json' with { type: 'json' };
 import {
   APPEARANCE_AVATARS,
   APPEARANCE_BACKGROUNDS,
@@ -27,6 +30,25 @@ test('外观表：id 不重复，解锁等级是不倒退的正整数', () => {
       prev = item.level;
       assert.ok(item.image.startsWith('/assets/'), `${item.id} 的图片路径不对`);
     }
+  }
+});
+
+test('外观解锁：等级由名次与步长算出来，清单里不写等级', () => {
+  const pools = [
+    [avatars, APPEARANCE_AVATARS],
+    [frames, APPEARANCE_FRAMES],
+    [backgrounds, APPEARANCE_BACKGROUNDS],
+  ];
+  for (const [manifest, list] of pools) {
+    assert.ok(manifest.items.every((it) => it.level === undefined), '清单里不该有解锁等级');
+    list.forEach((item, i) => {
+      assert.equal(item.level, i * manifest.step + 1);
+    });
+    // 顺序是打乱的：跟清单里的顺序不一样。
+    assert.notDeepEqual(
+      list.map((item) => item.id),
+      manifest.items.map((item) => item.id),
+    );
   }
 });
 

@@ -2,7 +2,7 @@ import { bindTheme } from '../ui/theme.js';
 import { initPersonaName, personaText } from '../ui/persona.js';
 import { hydrateIcons } from '../ui/icons.js';
 import { createDrawer } from '../ui/drawer.js';
-import { BADGE_TIERS, monthGrid, dateKey } from '../../shared/growth.js';
+import { BADGE_TIER_RANK, BADGE_TIERS, monthGrid, dateKey } from '../../shared/growth.js';
 import { BADGE_IMG, BADGE_GROUPS } from './badges.js';
 
 const el = (id) => document.getElementById(id);
@@ -10,6 +10,11 @@ const el = (id) => document.getElementById(id);
 /** 档位键 → 档位名。 */
 function tierLabel(tier) {
   return BADGE_TIERS.find((t) => t.key === tier)?.label || BADGE_TIERS[0].label;
+}
+
+/** 档位展示优先级：数字越小越靠前，未知档位排在最后。 */
+function tierRank(tier) {
+  return BADGE_TIER_RANK[tier] ?? Number.MAX_SAFE_INTEGER;
 }
 
 const avatarEl = el('avatar');
@@ -43,6 +48,15 @@ const houseVideoEl = el('house-video');
 const houseVideoNextEl = el('house-video-next');
 const houseEmptyEl = el('house-empty');
 const houseRoomsEl = el('house-rooms');
+const previewModalEl = el('preview-modal');
+const previewWrapEl = el('preview-wrap');
+const previewImageEl = el('preview-image');
+const previewOverlayEl = el('preview-overlay');
+const previewLabelEl = el('preview-label');
+const previewApplyEl = el('preview-apply');
+const houseClipModalEl = el('house-clip-modal');
+const houseClipVideoEl = el('house-clip-video');
+const houseClipLabelEl = el('house-clip-label');
 const diaryListEl = el('diary-list');
 const diaryWriteEl = el('diary-write');
 const diaryStatusEl = el('diary-status');
@@ -188,7 +202,9 @@ function badgeCell(a) {
 
 /** 头图下那条：只放已解锁的，一枚都没有就整条不出现。 */
 function renderUnlockedBadges(view) {
-  const list = (view.achievements || []).filter((a) => a.unlocked);
+  const list = (view.achievements || [])
+    .filter((a) => a.unlocked)
+    .sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
   const sig = list.map((a) => a.id).join(',');
   if (sig === stripSig) return;
   stripSig = sig;
@@ -246,7 +262,9 @@ function renderBadges(view) {
   badgeGroupsEl.replaceChildren();
 
   for (const group of badgeGroupsOf(list)) {
-    const items = list.filter((a) => a.group === group);
+    const items = list
+      .filter((a) => a.group === group)
+      .sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
     if (!items.length) continue;
 
     const box = document.createElement('div');
@@ -326,6 +344,9 @@ let collectTab = 'motions';
 
 /** 展开了哪些分类——重渲染后要还原用户自己撑开的那些。 */
 const expandedMotionGroups = new Set();
+
+/** 展开了哪些房间——重渲染后要还原用户自己撑开的那些。 */
+const expandedHouseRooms = new Set();
 
 function collectMotions(view) {
   const motions = Array.isArray(view.motions) ? view.motions : [];
@@ -465,8 +486,9 @@ function collectThemes(view) {
 }
 
 /** 藏品里的外观：只列解锁了的那几样。上传的头像不算藏品。 */
-function collectAppearance(view, kind) {
-  const items = (view.appearance?.[kind] || []).filter((i) => i.unlocked && !i.custom);
+function collectAppearance(view, key) {
+  const kind = { avatars: 'avatar', frames: 'frame', backgrounds: 'background' }[key] || key;
+  const items = (view.appearance?.[key] || []).filter((i) => i.unlocked && !i.custom);
   const grid = document.createElement('div');
   grid.className = 'collect-grid';
   if (!items.length) {
@@ -478,10 +500,75 @@ function collectAppearance(view, kind) {
   }
   for (const item of items) {
     grid.appendChild(
-      appearanceCell(kind, item.id, item.label, item.image, true, item.unlockLevel, false, ''),
+      appearanceCell(kind, item.id, item.label, item.image, true, item.unlockLevel, false, '', false, () =>
+        openPreview(kind, item),
+      ),
     );
   }
   return grid;
+}
+
+/** 藏品里的家：按房间折叠，每间房里的场景画面一张卡片，点一下看那段视频。 */
+function collectHouse(view) {
+  const rooms = Array.isArray(view.house?.rooms) ? view.house.rooms : [];
+  const box = document.createElement('div');
+  box.className = 'collection-list';
+  if (!rooms.length) {
+    const empty = document.createElement('div');
+    empty.className = 'muted';
+    empty.textContent = '还没有解锁的房间';
+    box.appendChild(empty);
+    return box;
+  }
+  for (const room of rooms) {
+    const details = document.createElement('details');
+    details.className = 'collection-group house-group';
+    details.open = expandedHouseRooms.has(room.id);
+    details.addEventListener('toggle', () => {
+      if (details.open) expandedHouseRooms.add(room.id);
+      else expandedHouseRooms.delete(room.id);
+    });
+
+    const title = document.createElement('summary');
+    title.className = 'card-title';
+    title.textContent = room.unlocked ? room.label : `${room.label} · Lv.${room.level} 解锁`;
+
+    const row = document.createElement('div');
+    row.className = 'house-cards';
+    for (const look of room.looks || []) {
+      for (const clip of look.clips || []) {
+        if (!clip.url) continue;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = room.unlocked ? 'house-card' : 'house-card locked';
+        if (room.unlocked) {
+          const img = document.createElement('img');
+          img.src = clip.posterUrl || '';
+          img.alt = '';
+          card.appendChild(img);
+        } else {
+          const ph = document.createElement('span');
+          ph.className = 'ph';
+          card.appendChild(ph);
+        }
+        const name = document.createElement('span');
+        name.className = 'name';
+        name.textContent = `${look.label} · ${clip.actionLabel || ''}`;
+        card.appendChild(name);
+        if (room.unlocked) {
+          const clipTitle = `${room.label} · ${look.label} · ${clip.actionLabel || ''}`;
+          card.title = clipTitle;
+          card.addEventListener('click', () => openHouseClip(clip, clipTitle));
+        } else {
+          card.disabled = true;
+        }
+        row.appendChild(card);
+      }
+    }
+    details.append(title, row);
+    box.appendChild(details);
+  }
+  return box;
 }
 
 /** 藏品 tab：奖励预告在上，下面按小 tab 看解锁了的东西。 */
@@ -489,11 +576,12 @@ function renderCollection(view) {
   const motions = Array.isArray(view.motions) ? view.motions : [];
   const themes = Array.isArray(view.themes) ? view.themes : [];
   const appear = view.appearance || {};
+  const rooms = Array.isArray(view.house?.rooms) ? view.house.rooms : [];
   const sig = `${collectTab}#${motions.map((m) => `${m.group}:${m.index}`).join(',')}#${themes
     .map((t) => `${t.id}:${t.unlocked ? 1 : 0}`)
     .join(',')}#${['avatars', 'frames', 'backgrounds']
     .map((k) => (appear[k] || []).map((i) => `${i.id}:${i.unlocked ? 1 : 0}`).join(','))
-    .join('|')}`;
+    .join('|')}#${rooms.map((r) => `${r.id}:${r.unlocked ? 1 : 0}`).join(',')}`;
   if (sig === collectionSig) return;
   collectionSig = sig;
 
@@ -504,6 +592,7 @@ function renderCollection(view) {
   collectionEl.replaceChildren();
   if (collectTab === 'motions') collectionEl.appendChild(collectMotions(view));
   else if (collectTab === 'themes') collectionEl.appendChild(collectThemes(view));
+  else if (collectTab === 'house') collectionEl.appendChild(collectHouse(view));
   else if (collectTab === 'avatars') collectionEl.appendChild(collectAppearance(view, 'avatars'));
   else if (collectTab === 'frames') collectionEl.appendChild(collectAppearance(view, 'frames'));
   else collectionEl.appendChild(collectAppearance(view, 'backgrounds'));
@@ -523,7 +612,18 @@ document.getElementById('collection-tabs')?.addEventListener('click', (e) => {
  * `defaultThumb` 是「默认」那一格要画的图：头像组指着形象自己那张，
  * 框与背景组没有默认图（画一个虚线空框）。
  */
-function appearanceCell(kind, id, label, image, unlocked, unlockLevel, selected, defaultThumb, custom) {
+function appearanceCell(
+  kind,
+  id,
+  label,
+  image,
+  unlocked,
+  unlockLevel,
+  selected,
+  defaultThumb,
+  custom,
+  onSelect,
+) {
   const cell = document.createElement('div');
   cell.className = 'appearance-item';
   if (kind !== 'avatar') cell.classList.add('square');
@@ -563,6 +663,10 @@ function appearanceCell(kind, id, label, image, unlocked, unlockLevel, selected,
   } else {
     pick.title = label;
     pick.addEventListener('click', () => {
+      if (onSelect) {
+        onSelect();
+        return;
+      }
       void window.pet?.growthSetAppearance?.(kind, id);
     });
   }
@@ -754,9 +858,70 @@ el('avatar-modal-close')?.addEventListener('click', closeAvatarLarge);
 avatarModalEl?.addEventListener('click', (e) => {
   if (e.target === avatarModalEl) closeAvatarLarge();
 });
+
+/**
+ * 藏品里的大图。
+ *
+ * 头像框是套在头像外面的环，所以看框的时候拿当前头像垫底。
+ */
+function openPreview(kind, item) {
+  const a = lastView?.appearance || {};
+  let src = item.image || '';
+  let overlay = '';
+  if (kind === 'frame') {
+    const current = (a.avatars || []).find((x) => x.id === a.avatarId);
+    src = current?.image || lastView?.modelAvatar || '';
+    overlay = item.image || '';
+  }
+  previewImageEl.src = src;
+  previewImageEl.hidden = !src;
+  previewOverlayEl.src = overlay;
+  previewOverlayEl.hidden = !overlay;
+  previewWrapEl.classList.toggle('round', kind !== 'background');
+  previewWrapEl.classList.toggle('framed', Boolean(overlay));
+  previewLabelEl.textContent = item.label || '';
+  previewApplyEl.hidden = false;
+  previewApplyEl.onclick = async () => {
+    await window.pet?.growthSetAppearance?.(kind, item.id);
+    closePreview();
+  };
+  previewModalEl.hidden = false;
+}
+
+function closePreview() {
+  previewModalEl.hidden = true;
+}
+
+el('preview-close')?.addEventListener('click', closePreview);
+previewModalEl?.addEventListener('click', (e) => {
+  if (e.target === previewModalEl) closePreview();
+});
+
+/** 藏品里的家：点一张卡片，放那段画面。 */
+function openHouseClip(clip, label) {
+  houseClipVideoEl.src = clip.url;
+  houseClipVideoEl.poster = clip.posterUrl || '';
+  houseClipLabelEl.textContent = label || '';
+  houseClipModalEl.hidden = false;
+  void houseClipVideoEl.play().catch(() => {});
+}
+
+function closeHouseClip() {
+  houseClipModalEl.hidden = true;
+  houseClipVideoEl.pause();
+  houseClipVideoEl.removeAttribute('src');
+}
+
+el('house-clip-close')?.addEventListener('click', closeHouseClip);
+houseClipModalEl?.addEventListener('click', (e) => {
+  if (e.target === houseClipModalEl) closeHouseClip();
+});
+
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   else if (!avatarModalEl.hidden) closeAvatarLarge();
+  else if (!previewModalEl.hidden) closePreview();
+  else if (!houseClipModalEl.hidden) closeHouseClip();
 });
 
 el('cal-prev')?.addEventListener('click', () => {

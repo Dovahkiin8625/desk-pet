@@ -1,0 +1,205 @@
+{
+  "step": 1,
+  "items": [
+    {
+      "id": "aurora-deer",
+      "label": "极光鹿",
+      "image": "/assets/avatars/aurora-deer.png"
+    },
+    {
+      "id": "blackboard-owl",
+      "label": "黑板上的猫头鹰",
+      "image": "/assets/avatars/blackboard-owl.png"
+    },
+    {
+      "id": "bronze-mask",
+      "label": "青铜面具少年",
+      "image": "/assets/avatars/bronze-mask.png"
+    },
+    {
+      "id": "bunny-baker",
+      "label": "兔耳面包师",
+      "image": "/assets/avatars/bunny-baker.png"
+    },
+    {
+      "id": "cat-nap",
+      "label": "打盹的猫猫",
+      "image": "/assets/avatars/cat-nap.png"
+    },
+    {
+      "id": "clay-panda",
+      "label": "黏土熊猫",
+      "image": "/assets/avatars/clay-panda.png"
+    },
+    {
+      "id": "clockwork-hare",
+      "label": "发条野兔",
+      "image": "/assets/avatars/clockwork-hare.png"
+    },
+    {
+      "id": "cloud-sheep",
+      "label": "云朵羊",
+      "image": "/assets/avatars/cloud-sheep.png"
+    },
+    {
+      "id": "coral-mermaid",
+      "label": "珊瑚人鱼",
+      "image": "/assets/avatars/coral-mermaid.png"
+    },
+    {
+      "id": "crochet-dragon",
+      "label": "钩针小龙",
+      "image": "/assets/avatars/crochet-dragon.png"
+    },
+    {
+      "id": "cross-stitch-girl",
+      "label": "十字绣少女",
+      "image": "/assets/avatars/cross-stitch-girl.png"
+    },
+    {
+      "id": "crystal-spirit",
+      "label": "水晶灵",
+      "image": "/assets/avatars/crystal-spirit.png"
+    },
+    {
+      "id": "cyber-cat",
+      "label": "霓虹猫",
+      "image": "/assets/avatars/cyber-cat.png"
+    },
+    {
+      "id": "cyber-samurai",
+      "label": "赛博浪人",
+      "image": "/assets/avatars/cyber-samurai.png"
+    },
+    {
+      "id": "deep-fish",
+      "label": "深海灯鱼",
+      "image": "/assets/avatars/deep-fish.png"
+    },
+    {
+      "id": "dollhouse-girl",
+      "label": "玩偶屋少女",
+      "image": "/assets/avatars/dollhouse-girl.png"
+    },
+    {
+      "id": "dunhuang-apsara",
+      "label": "敦煌飞天",
+      "image": "/assets/avatars/dunhuang-apsara.png"
+    },
+    {
+      "id": "enamel-fox",
+      "label": "搪瓷小狐",
+      "image": "/assets/avatars/enamel-fox.png"
+    },
+    {
+      "id": "felt-fox",
+      "label": "羊毛毡狐",
+      "image": "/assets/avatars/felt-fox.png"
+    },
+    {
+      "id": "flame-phoenix",
+      "label": "火焰凤凰",
+      "image": "/assets/avatars/flame-phoenix.png"
+    },
+    {
+      "id": "fox-in-rain",
+      "label": "雨里的小狐",
+      "image": "/assets/avatars/fox-in-rain.png"
+    },
+    {
+      "id": "galaxy-cat",
+      "label": "银河猫",
+      "image": "/assets/avatars/galaxy-cat.png"
+    },
+    {
+      "id": "gongbi-lotus",
+      "label": "工笔莲花仙",
+      "image": "/assets/avatars/gongbi-lotus.png"
+    },
+    {
+      "id": "ice-fox",
+      "label": "冰晶狐",
+      "image": "/assets/avatars/ice-fox.png"
+    },
+    {
+      "id": "ink-swordsman",
+      "label": "水墨剑客",
+      "image": "/assets/avatars/ink-swordsman.png"
+    },
+    {
+      "id": "ink-wolf",
+      "label": "水墨孤狼",
+      "image": "/assets/avatars/ink-wolf.png"
+    },
+    {
+      "id": "jelly-kid",
+      "label": "水母宝宝",
+      "image": "/assets/avatars/jelly-kid.png"
+    },
+    {
+      "id": "lantern-moth",
+      "label": "提灯飞蛾",
+      "image": "/assets/avatars/lantern-moth.png"
+    },
+    {
+      "id": "manga-hero",
+      "label": "漫画主角",
+      "image": "/assets/avatars/manga-hero.png"
+    },
+    {
+      "id": "mosaic-cat",
+      "label": "马赛克猫",
+      "image": "/assets/avatars/mosaic-cat.png"
+    },
+    {
+      "id": "nebula-whale",
+      "label": "星海鲸",
+      "image": "/assets/avatars/nebula-whale.png"
+    },
+    {
+      "id": "paper-fox",
+      "label": "剪纸狐",
+      "image": "/assets/avatars/paper-fox.png"
+    },
+    {
+      "id": "plush-bunny",
+      "label": "毛绒兔",
+      "image": "/assets/avatars/plush-bunny.png"
+    },
+    {
+      "id": "pointillism-bird",
+      "label": "点彩飞鸟",
+      "image": "/assets/avatars/pointillism-bird.png"
+    },
+    {
+      "id": "pop-girl",
+      "label": "波普少女",
+      "image": "/assets/avatars/pop-girl.png"
+    },
+    {
+      "id": "prism-moth",
+      "label": "棱镜飞蛾",
+      "image": "/assets/avatars/prism-moth.png"
+    },
+    {
+      "id": "sticker-bear",
+      "label": "贴纸小熊",
+      "image": "/assets/avatars/sticker-bear.png"
+    },
+    {
+      "id": "ukiyo-fox",
+      "label": "浮世绘狐娘",
+      "image": "/assets/avatars/ukiyo-fox.png"
+    },
+    {
+      "id": "vaporwave-girl",
+      "label": "蒸汽波少女",
+      "image": "/assets/avatars/vaporwave-girl.png"
+    },
+    {
+      "id": "world-tree",
+      "label": "世界树之灵",
+      "image": "/assets/avatars/world-tree.png"
+    }
+  ]
+}

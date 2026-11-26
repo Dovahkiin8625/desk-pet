@@ -2071,6 +2071,7 @@ app.whenReady().then(async () => {
     isEnabled: () => settings?.growthEnabled !== false,
     getClips: () => petClips,
     getThemeId: () => settings?.theme || '',
+    listThemes: () => themes,
     onChange: () => broadcastGrowth(),
     onUnlock: () => {
       // 升级后菜单里要多出新动作：托盘菜单是启动时建的，得重建。

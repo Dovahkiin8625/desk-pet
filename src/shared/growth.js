@@ -15,11 +15,13 @@ import {
   APPEARANCE_BACKGROUNDS,
   APPEARANCE_FRAMES,
   BADGE_GROUPS,
+  BADGE_TIER_RANK,
   BADGE_TIERS,
+  THEME_LEVELS,
   unlockLevelFor,
 } from './growthConfig.js';
 
-/** 外观、徽章与动作解锁的配置都在 `growth.config.json` 里，这里转出去。 */
+/** 外观、主题、徽章与动作解锁的配置都在 assets 下的清单里，这里转出去。 */
 export {
   ACHIEVEMENTS,
   ACTION_UNLOCK,
@@ -27,7 +29,9 @@ export {
   APPEARANCE_BACKGROUNDS,
   APPEARANCE_FRAMES,
   BADGE_GROUPS,
+  BADGE_TIER_RANK,
   BADGE_TIERS,
+  THEME_LEVELS,
 };
 
 /** 挂机经验：每分钟。 */
@@ -60,17 +64,6 @@ export function expMultiplierOf(state) {
 export const QUIZ_THROTTLE_MS = 30 * 60 * 1000;
 /** 答题卡的时限：到点没人答就撤掉（卡片是阻塞的，不撤会堵住后面的消息）。 */
 export const QUIZ_CARD_TTL_MS = 2 * 60 * 1000;
-
-/** 主题解锁等级。 */
-export const THEME_UNLOCKS = Object.freeze({
-  warm: 1,
-  cool: 8,
-  ink: 16,
-  salt: 25,
-  sakura: 35,
-  moss: 46,
-  night: 58,
-});
 
 /**
  * 外观解锁表：头像、头像框、形象背景。
@@ -459,7 +452,7 @@ function quizRate(state) {
 /** 已解锁的主题个数。 */
 function unlockedThemeCount(state) {
   const level = Math.max(1, Number(state?.level) || 1);
-  return Object.values(THEME_UNLOCKS).filter((lv) => level >= lv).length;
+  return Object.values(THEME_LEVELS).filter((lv) => level >= lv).length;
 }
 
 /**
@@ -637,7 +630,7 @@ export function isThemeUnlocked(state, themeId) {
   const s = state || defaultGrowthState(0);
   if (s.lockedThemes && s.lockedThemes[themeId]) return false;
   if (s.unlockedThemes && s.unlockedThemes[themeId]) return true;
-  const need = THEME_UNLOCKS[themeId];
+  const need = THEME_LEVELS[themeId];
   if (need === undefined) return true;
   return Math.max(1, Number(s.level) || 1) >= need;
 }

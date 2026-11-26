@@ -8,8 +8,8 @@
  *   <link rel="stylesheet" href="/src/renderer/ui/theme.css">
  *
  * **颜色不在这一份里**：颜色由主题决定，主题是
- * `src/renderer/ui/themes/<id>.css` 里的一个文件——
- * **加一个主题就是放一个文件进去**（不用改这里，也不用改别处的代码）。
+ * `assets/themes/<id>.css` 里的一个文件——
+ * **加一个主题就是放一个文件进去，清单里加一行**。
  * 那些文件由主进程拼成一张样式表，这里 @import 进来。
  *
  * 两个维度：

@@ -1,0 +1,33 @@
+{
+  "step": 8,
+  "items": [
+    {
+      "id": "warm",
+      "label": "暖阳"
+    },
+    {
+      "id": "cool",
+      "label": "青岚"
+    },
+    {
+      "id": "ink",
+      "label": "墨白"
+    },
+    {
+      "id": "salt",
+      "label": "海盐"
+    },
+    {
+      "id": "sakura",
+      "label": "暮樱"
+    },
+    {
+      "id": "moss",
+      "label": "苔痕"
+    },
+    {
+      "id": "night",
+      "label": "夜航"
+    }
+  ]
+}

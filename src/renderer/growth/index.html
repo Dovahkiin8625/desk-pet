@@ -1033,6 +1033,181 @@
       cursor: pointer;
     }
     #avatar-modal-close:hover { background: rgba(0, 0, 0, 0.55); }
+
+    /* ---- 藏品里的大图 ---- */
+    #preview-modal {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.55);
+      cursor: zoom-out;
+    }
+    #preview-modal[hidden] { display: none; }
+    #preview-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      max-height: 86vh;
+    }
+    #preview-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: min(320px, 70vw);
+      max-height: 66vh;
+    }
+    #preview-wrap.round { aspect-ratio: 1; }
+    /* 头像框比头像大一圈（128%），留出位置别压到下面的字。 */
+    #preview-wrap.framed { margin: 46px; }
+    #preview-image {
+      max-width: 100%;
+      max-height: 66vh;
+      border-radius: var(--dp-radius-lg);
+      background: var(--dp-surface-2);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+    #preview-wrap.round #preview-image {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      object-position: center 30%;
+    }
+    #preview-overlay {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 128%;
+      height: 128%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    #preview-foot {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #fff;
+      font-size: 13px;
+    }
+    #preview-apply {
+      font: inherit;
+      padding: 4px 12px;
+      border-radius: var(--dp-radius-sm);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      cursor: pointer;
+    }
+    #preview-apply:hover { background: rgba(255, 255, 255, 0.22); }
+    #preview-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    #preview-close:hover { background: rgba(0, 0, 0, 0.55); }
+
+    /* ---- 藏品里的家 ---- */
+    .collect-group {
+      margin: 10px 0 6px;
+      font-size: 12px;
+      color: var(--dp-text-faint);
+    }
+    .house-cards {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .house-card {
+      width: 132px;
+      padding: 0;
+      border: 1px solid var(--dp-border-soft);
+      border-radius: var(--dp-radius);
+      overflow: hidden;
+      background: var(--dp-surface-2);
+      color: var(--dp-text);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .house-card:hover { border-color: var(--dp-accent); }
+    .house-card img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+    }
+    .house-card .ph {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: var(--dp-surface);
+    }
+    .house-card .name {
+      display: block;
+      padding: 6px 8px;
+      font-size: 12px;
+      color: var(--dp-text-soft);
+    }
+    .house-card.locked { cursor: default; opacity: 0.55; }
+    .house-card.locked:hover { border-color: var(--dp-border-soft); }
+
+    /* ---- 藏品里放家的画面 ---- */
+    #house-clip-modal {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.55);
+    }
+    #house-clip-modal[hidden] { display: none; }
+    #house-clip-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    #house-clip-video {
+      width: min(420px, 82vw);
+      max-height: 66vh;
+      border-radius: var(--dp-radius-lg);
+      background: #000;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+    #house-clip-foot {
+      color: #fff;
+      font-size: 13px;
+    }
+    #house-clip-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    #house-clip-close:hover { background: rgba(0, 0, 0, 0.55); }
   </style>
 </head>
 <body>
@@ -1129,6 +1304,7 @@
         <div class="subtabs" id="collection-tabs" role="tablist">
           <button type="button" class="subtab" role="tab" data-collect="motions" aria-selected="true">动作</button>
           <button type="button" class="subtab" role="tab" data-collect="themes" aria-selected="false">主题</button>
+          <button type="button" class="subtab" role="tab" data-collect="house" aria-selected="false">家</button>
           <button type="button" class="subtab" role="tab" data-collect="avatars" aria-selected="false">头像</button>
           <button type="button" class="subtab" role="tab" data-collect="frames" aria-selected="false">头像框</button>
           <button type="button" class="subtab" role="tab" data-collect="backgrounds" aria-selected="false">背景</button>
@@ -1172,6 +1348,30 @@
           <div id="card-source"></div>
         </div>
       </div>
+    </div>
+
+    <div id="preview-modal" hidden>
+      <div id="preview-stage">
+        <div id="preview-wrap">
+          <img id="preview-image" alt="">
+          <img id="preview-overlay" alt="" hidden>
+        </div>
+        <div id="preview-foot">
+          <span id="preview-label"></span>
+          <button id="preview-apply" type="button">用这个</button>
+        </div>
+      </div>
+      <button id="preview-close" type="button" title="关闭">×</button>
+    </div>
+
+    <div id="house-clip-modal" hidden>
+      <div id="house-clip-stage">
+        <video id="house-clip-video" muted playsinline controls loop></video>
+        <div id="house-clip-foot">
+          <span id="house-clip-label"></span>
+        </div>
+      </div>
+      <button id="house-clip-close" type="button" title="关闭">×</button>
     </div>
   </div>
   <script type="module" src="/src/renderer/growth/main.js"></script>

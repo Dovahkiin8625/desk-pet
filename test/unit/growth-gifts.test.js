@@ -53,8 +53,8 @@ test('解锁动作时：Miya 把它当礼物送出去', async () => {
   await g.init();
   await g.addExp(100);
 
-  assert.equal(sent.length, 1);
-  assert.deepEqual(sent[0], { kind: 'action', id: 'dance-1', label: '跳舞' });
+  const action = sent.find((x) => x.kind === 'action');
+  assert.deepEqual(action, { kind: 'action', id: 'dance-1', label: '跳舞' });
 });
 
 test('送礼片段不是解锁物：它一直能播', () => {
