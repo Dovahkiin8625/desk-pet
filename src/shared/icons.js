@@ -124,6 +124,10 @@ export const ICONS = Object.freeze({
     '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>',
   pot:
     '<path d="M3 10h18v6a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"></path><path d="M9 6h6"></path><path d="M12 2v4"></path><path d="M21 10h-2M5 10H3"></path>',
+  brush:
+    '<path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"></path><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3z"></path>',
+  balcony:
+    '<path d="M3 7v10"></path><path d="M21 7v10"></path><line x1="3" y1="7" x2="21" y2="7"></line><line x1="7" y1="7" x2="7" y2="17"></line><line x1="12" y1="7" x2="12" y2="17"></line><line x1="17" y1="7" x2="17" y2="17"></line><line x1="2" y1="17" x2="22" y2="17"></line>',
   refresh:
     '<polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>',
   cpu:

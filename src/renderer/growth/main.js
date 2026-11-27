@@ -553,10 +553,10 @@ function collectHouse(view) {
         }
         const name = document.createElement('span');
         name.className = 'name';
-        name.textContent = `${look.label} · ${clip.actionLabel || ''}`;
+        name.textContent = `${look.label} · ${clip.label || ''}`;
         card.appendChild(name);
         if (room.unlocked) {
-          const clipTitle = `${room.label} · ${look.label} · ${clip.actionLabel || ''}`;
+          const clipTitle = `${room.label} · ${look.label} · ${clip.label || ''}`;
           card.title = clipTitle;
           card.addEventListener('click', () => openHouseClip(clip, clipTitle));
         } else {
@@ -952,6 +952,8 @@ const HOUSE_ROOM_ICON = {
   study: 'book',
   kitchen: 'pot',
   garden: 'leaf',
+  studio: 'brush',
+  balcony: 'balcony',
 };
 
 /** 「家」页：当前看着哪间房、哪档画面、哪个动作（用户手选则压过自动挑的）。 */

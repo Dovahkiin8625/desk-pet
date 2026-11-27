@@ -63,9 +63,21 @@ function cli(args, host, port) {
   return envelope;
 }
 
-/** 把一张图传进 ComfyUI 的输入目录，返回它在那边叫什么。 */
-export async function uploadImage(file, host, port) {
-  const env = cli(['upload', file, '--overwrite'], host, port);
+/**
+ * 把一张图传进 ComfyUI 的输入目录，返回它在那边叫什么。
+ *
+ * `asName` 是传到对面的文件名：各房间的底图都叫 base.png，
+ * 不改名字就会互相覆盖，A 房间的首帧会用上 B 房间的底图。
+ */
+export async function uploadImage(file, host, port, asName = '') {
+  let src = file;
+  if (asName) {
+    const workDir = join(ROOT, 'tmp', 'comfy');
+    await mkdir(workDir, { recursive: true });
+    src = join(workDir, asName);
+    await copyFile(file, src);
+  }
+  const env = cli(['upload', src, '--overwrite'], host, port);
   const first = env?.data?.uploads?.[0];
   if (!first?.cloud_name) throw new Error('上传失败');
   return first.cloud_name;

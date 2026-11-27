@@ -15,15 +15,16 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HOUSE = join(ROOT, 'assets/house');
 
 const manifest = JSON.parse(await readFile(join(HOUSE, 'manifest.json'), 'utf8'));
+const plan = JSON.parse(await readFile(join(ROOT, 'scripts', 'house-plan.json'), 'utf8'));
 const listed = new Set();
 let bad = 0;
 
 for (const room of manifest.rooms) {
   for (const look of room.looks) {
     for (const clip of look.clips) {
-      listed.add(clip.file);
-      listed.add(clip.cover);
-      for (const f of [clip.file, clip.cover]) {
+      listed.add(clip.video);
+      listed.add(clip.image);
+      for (const f of [clip.video, clip.image]) {
         try {
           await stat(join(ROOT, 'assets', f));
         } catch {
@@ -42,6 +43,27 @@ for (const room of manifest.rooms) {
     if (!listed.has(p)) {
       console.log('孤儿', p);
       bad++;
+    }
+  }
+}
+
+/** 片子 id 是「时段--动作」，后半截就是计划里的动作 id。 */
+function actionIdOf(lookId, clipId) {
+  const prefix = `${lookId}--`;
+  return clipId.startsWith(prefix) ? clipId.slice(prefix.length) : '';
+}
+
+/** 计划里的每个动作都得在清单里有一条片子，不然「小窝」里就少那个动作。 */
+for (const room of plan.rooms) {
+  const inManifest = manifest.rooms.find((r) => r.id === room.id);
+  for (const look of room.looks) {
+    const clips = inManifest?.looks.find((l) => l.id === look.id)?.clips || [];
+    const actions = new Set(clips.map((c) => actionIdOf(look.id, c.id)));
+    for (const action of look.actions) {
+      if (!actions.has(action.id)) {
+        console.log('清单缺动作', room.id, look.id, action.id);
+        bad++;
+      }
     }
   }
 }

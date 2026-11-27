@@ -49,10 +49,16 @@ export function isHouseRoomUnlocked(room, level) {
 
 /**
  * 给界面用的房间表：标出解锁与否，并给每间房选好当前该播的那条。
+ *
+ * 按解锁等级从低到高排：房间是随等级一个个开的，
+ * 列表顺序就该是解锁顺序，跟清单里写入的先后无关。
  */
 export function houseRoomsFor(manifest, { level = 1, hour } = {}) {
   const rooms = Array.isArray(manifest?.rooms) ? manifest.rooms : [];
-  return rooms.map((room) => {
+  const sorted = [...rooms].sort(
+    (a, b) => (Math.max(1, Number(a?.level) || 1)) - (Math.max(1, Number(b?.level) || 1)),
+  );
+  return sorted.map((room) => {
     const unlocked = isHouseRoomUnlocked(room, level);
     const looks = Array.isArray(room.looks) ? room.looks : [];
     const look = pickHouseLook(looks, { hour });

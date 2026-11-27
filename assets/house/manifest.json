@@ -12,31 +12,27 @@
           "clips": [
             {
               "id": "day--tea",
-              "action": "tea",
-              "actionLabel": "端茶",
-              "file": "house/living/day--tea.mp4",
-              "cover": "house/living/day--tea.jpg"
+              "label": "端茶",
+              "video": "house/living/day--tea.mp4",
+              "image": "house/living/day--tea.png"
             },
             {
               "id": "day--newspaper",
-              "action": "newspaper",
-              "actionLabel": "看报纸",
-              "file": "house/living/day--newspaper.mp4",
-              "cover": "house/living/day--newspaper.jpg"
+              "label": "看报纸",
+              "video": "house/living/day--newspaper.mp4",
+              "image": "house/living/day--newspaper.png"
             },
             {
               "id": "day--plush",
-              "action": "plush",
-              "actionLabel": "抱猫",
-              "file": "house/living/day--plush.mp4",
-              "cover": "house/living/day--plush.jpg"
+              "label": "抱猫",
+              "video": "house/living/day--plush.mp4",
+              "image": "house/living/day--plush.png"
             },
             {
               "id": "day--tidy",
-              "action": "tidy",
-              "actionLabel": "收拾茶几",
-              "file": "house/living/day--tidy.mp4",
-              "cover": "house/living/day--tidy.jpg"
+              "label": "收拾茶几",
+              "video": "house/living/day--tidy.mp4",
+              "image": "house/living/day--tidy.png"
             }
           ]
         },
@@ -47,38 +43,33 @@
           "clips": [
             {
               "id": "night--tea",
-              "action": "tea",
-              "actionLabel": "端茶",
-              "file": "house/living/night--tea.mp4",
-              "cover": "house/living/night--tea.jpg"
+              "label": "端茶",
+              "video": "house/living/night--tea.mp4",
+              "image": "house/living/night--tea.png"
             },
             {
               "id": "night--plush",
-              "action": "plush",
-              "actionLabel": "抱猫",
-              "file": "house/living/night--plush.mp4",
-              "cover": "house/living/night--plush.jpg"
+              "label": "抱猫",
+              "video": "house/living/night--plush.mp4",
+              "image": "house/living/night--plush.png"
             },
             {
               "id": "night--blanket",
-              "action": "blanket",
-              "actionLabel": "裹毯子",
-              "file": "house/living/night--blanket.mp4",
-              "cover": "house/living/night--blanket.jpg"
+              "label": "裹毯子",
+              "video": "house/living/night--blanket.mp4",
+              "image": "house/living/night--blanket.png"
             },
             {
               "id": "night--window",
-              "action": "window",
-              "actionLabel": "望着窗外",
-              "file": "house/living/night--window.mp4",
-              "cover": "house/living/night--window.jpg"
+              "label": "望着窗外",
+              "video": "house/living/night--window.mp4",
+              "image": "house/living/night--window.jpg"
             },
             {
               "id": "night--lightswitch",
-              "action": "lightswitch",
-              "actionLabel": "关灯",
-              "file": "house/living/night--lightswitch.mp4",
-              "cover": "house/living/night--lightswitch.jpg"
+              "label": "关灯",
+              "video": "house/living/night--lightswitch.mp4",
+              "image": "house/living/night--lightswitch.jpg"
             }
           ]
         }
@@ -96,31 +87,33 @@
           "clips": [
             {
               "id": "day--nuzzle",
-              "action": "nuzzle",
-              "actionLabel": "蹭猫",
-              "file": "house/bedroom/day--nuzzle.mp4",
-              "cover": "house/bedroom/day--nuzzle.jpg"
+              "label": "蹭猫",
+              "video": "house/bedroom/day--nuzzle.mp4",
+              "image": "house/bedroom/day--nuzzle.png"
             },
             {
               "id": "day--lie",
-              "action": "lie",
-              "actionLabel": "躺下小睡",
-              "file": "house/bedroom/day--lie.mp4",
-              "cover": "house/bedroom/day--lie.jpg"
+              "label": "躺下小睡",
+              "video": "house/bedroom/day--lie.mp4",
+              "image": "house/bedroom/day--lie.png"
             },
             {
               "id": "day--fold",
-              "action": "fold",
-              "actionLabel": "叠被子",
-              "file": "house/bedroom/day--fold.mp4",
-              "cover": "house/bedroom/day--fold.jpg"
+              "label": "叠被子",
+              "video": "house/bedroom/day--fold.mp4",
+              "image": "house/bedroom/day--fold.png"
             },
             {
               "id": "day--comb",
-              "action": "comb",
-              "actionLabel": "梳头",
-              "file": "house/bedroom/day--comb.mp4",
-              "cover": "house/bedroom/day--comb.jpg"
+              "label": "梳头",
+              "video": "house/bedroom/day--comb.mp4",
+              "image": "house/bedroom/day--comb.png"
+            },
+            {
+              "id": "day--curtain",
+              "label": "拉开窗帘",
+              "video": "house/bedroom/day--curtain.mp4",
+              "image": "house/bedroom/day--curtain.png"
             }
           ]
         },
@@ -131,31 +124,33 @@
           "clips": [
             {
               "id": "night--lie",
-              "action": "lie",
-              "actionLabel": "躺下",
-              "file": "house/bedroom/night--lie.mp4",
-              "cover": "house/bedroom/night--lie.jpg"
+              "label": "躺下",
+              "video": "house/bedroom/night--lie.mp4",
+              "image": "house/bedroom/night--lie.png"
             },
             {
               "id": "night--sleep",
-              "action": "sleep",
-              "actionLabel": "钻进被窝",
-              "file": "house/bedroom/night--sleep.mp4",
-              "cover": "house/bedroom/night--sleep.jpg"
+              "label": "钻进被窝",
+              "video": "house/bedroom/night--sleep.mp4",
+              "image": "house/bedroom/night--sleep.png"
             },
             {
               "id": "night--gaze",
-              "action": "gaze",
-              "actionLabel": "抱着猫发呆",
-              "file": "house/bedroom/night--gaze.mp4",
-              "cover": "house/bedroom/night--gaze.jpg"
+              "label": "抱着猫发呆",
+              "video": "house/bedroom/night--gaze.mp4",
+              "image": "house/bedroom/night--gaze.png"
             },
             {
               "id": "night--lampoff",
-              "action": "lampoff",
-              "actionLabel": "关台灯",
-              "file": "house/bedroom/night--lampoff.mp4",
-              "cover": "house/bedroom/night--lampoff.jpg"
+              "label": "关台灯",
+              "video": "house/bedroom/night--lampoff.mp4",
+              "image": "house/bedroom/night--lampoff.png"
+            },
+            {
+              "id": "night--readbook",
+              "label": "睡前看书",
+              "video": "house/bedroom/night--readbook.mp4",
+              "image": "house/bedroom/night--readbook.png"
             }
           ]
         }
@@ -173,38 +168,33 @@
           "clips": [
             {
               "id": "day--water",
-              "action": "water",
-              "actionLabel": "浇花",
-              "file": "house/garden/day--water.mp4",
-              "cover": "house/garden/day--water.jpg"
+              "label": "浇花",
+              "video": "house/garden/day--water.mp4",
+              "image": "house/garden/day--water.jpg"
             },
             {
               "id": "day--trim",
-              "action": "trim",
-              "actionLabel": "修枝",
-              "file": "house/garden/day--trim.mp4",
-              "cover": "house/garden/day--trim.jpg"
+              "label": "修枝",
+              "video": "house/garden/day--trim.mp4",
+              "image": "house/garden/day--trim.jpg"
             },
             {
               "id": "day--rake",
-              "action": "rake",
-              "actionLabel": "扫落叶",
-              "file": "house/garden/day--rake.mp4",
-              "cover": "house/garden/day--rake.jpg"
+              "label": "扫落叶",
+              "video": "house/garden/day--rake.mp4",
+              "image": "house/garden/day--rake.jpg"
             },
             {
               "id": "day--pick",
-              "action": "pick",
-              "actionLabel": "摘朵花",
-              "file": "house/garden/day--pick.mp4",
-              "cover": "house/garden/day--pick.jpg"
+              "label": "摘朵花",
+              "video": "house/garden/day--pick.mp4",
+              "image": "house/garden/day--pick.jpg"
             },
             {
               "id": "day--pots",
-              "action": "pots",
-              "actionLabel": "挪花盆",
-              "file": "house/garden/day--pots.mp4",
-              "cover": "house/garden/day--pots.jpg"
+              "label": "挪花盆",
+              "video": "house/garden/day--pots.mp4",
+              "image": "house/garden/day--pots.jpg"
             }
           ]
         },
@@ -215,38 +205,33 @@
           "clips": [
             {
               "id": "night--trim",
-              "action": "trim",
-              "actionLabel": "夜里修枝",
-              "file": "house/garden/night--trim.mp4",
-              "cover": "house/garden/night--trim.jpg"
+              "label": "夜里修枝",
+              "video": "house/garden/night--trim.mp4",
+              "image": "house/garden/night--trim.jpg"
             },
             {
               "id": "night--lantern",
-              "action": "lantern",
-              "actionLabel": "提灯看花",
-              "file": "house/garden/night--lantern.mp4",
-              "cover": "house/garden/night--lantern.jpg"
+              "label": "提灯看花",
+              "video": "house/garden/night--lantern.mp4",
+              "image": "house/garden/night--lantern.jpg"
             },
             {
               "id": "night--stars",
-              "action": "stars",
-              "actionLabel": "看星星",
-              "file": "house/garden/night--stars.mp4",
-              "cover": "house/garden/night--stars.jpg"
+              "label": "看星星",
+              "video": "house/garden/night--stars.mp4",
+              "image": "house/garden/night--stars.jpg"
             },
             {
               "id": "night--teaout",
-              "action": "teaout",
-              "actionLabel": "夜里喝茶",
-              "file": "house/garden/night--teaout.mp4",
-              "cover": "house/garden/night--teaout.jpg"
+              "label": "夜里喝茶",
+              "video": "house/garden/night--teaout.mp4",
+              "image": "house/garden/night--teaout.jpg"
             },
             {
               "id": "night--hanglight",
-              "action": "hanglight",
-              "actionLabel": "挂灯笼",
-              "file": "house/garden/night--hanglight.mp4",
-              "cover": "house/garden/night--hanglight.jpg"
+              "label": "挂灯笼",
+              "video": "house/garden/night--hanglight.mp4",
+              "image": "house/garden/night--hanglight.jpg"
             }
           ]
         }
@@ -264,24 +249,21 @@
           "clips": [
             {
               "id": "day--read",
-              "action": "read",
-              "actionLabel": "看书",
-              "file": "house/study/day--read.mp4",
-              "cover": "house/study/day--read.jpg"
+              "label": "看书",
+              "video": "house/study/day--read.mp4",
+              "image": "house/study/day--read.png"
             },
             {
               "id": "day--write",
-              "action": "write",
-              "actionLabel": "写字",
-              "file": "house/study/day--write.mp4",
-              "cover": "house/study/day--write.jpg"
+              "label": "写字",
+              "video": "house/study/day--write.mp4",
+              "image": "house/study/day--write.png"
             },
             {
               "id": "day--shelf",
-              "action": "shelf",
-              "actionLabel": "取书",
-              "file": "house/study/day--shelf.mp4",
-              "cover": "house/study/day--shelf.jpg"
+              "label": "取书",
+              "video": "house/study/day--shelf.mp4",
+              "image": "house/study/day--shelf.png"
             }
           ]
         },
@@ -292,24 +274,21 @@
           "clips": [
             {
               "id": "night--lampread",
-              "action": "lampread",
-              "actionLabel": "台灯下看书",
-              "file": "house/study/night--lampread.mp4",
-              "cover": "house/study/night--lampread.jpg"
+              "label": "台灯下看书",
+              "video": "house/study/night--lampread.mp4",
+              "image": "house/study/night--lampread.jpg"
             },
             {
               "id": "night--yawn",
-              "action": "yawn",
-              "actionLabel": "揉眼睛打哈欠",
-              "file": "house/study/night--yawn.mp4",
-              "cover": "house/study/night--yawn.jpg"
+              "label": "揉眼睛打哈欠",
+              "video": "house/study/night--yawn.mp4",
+              "image": "house/study/night--yawn.jpg"
             },
             {
               "id": "night--pack",
-              "action": "pack",
-              "actionLabel": "合上书",
-              "file": "house/study/night--pack.mp4",
-              "cover": "house/study/night--pack.jpg"
+              "label": "合上书",
+              "video": "house/study/night--pack.mp4",
+              "image": "house/study/night--pack.jpg"
             }
           ]
         }
@@ -327,24 +306,21 @@
           "clips": [
             {
               "id": "day--whisk",
-              "action": "whisk",
-              "actionLabel": "搅拌",
-              "file": "house/kitchen/day--whisk.mp4",
-              "cover": "house/kitchen/day--whisk.jpg"
+              "label": "搅拌",
+              "video": "house/kitchen/day--whisk.mp4",
+              "image": "house/kitchen/day--whisk.jpg"
             },
             {
               "id": "day--pour",
-              "action": "pour",
-              "actionLabel": "冲茶",
-              "file": "house/kitchen/day--pour.mp4",
-              "cover": "house/kitchen/day--pour.jpg"
+              "label": "冲茶",
+              "video": "house/kitchen/day--pour.mp4",
+              "image": "house/kitchen/day--pour.jpg"
             },
             {
-              "id": "day--taste",
-              "action": "taste",
-              "actionLabel": "尝一口",
-              "file": "house/kitchen/day--taste.mp4",
-              "cover": "house/kitchen/day--taste.jpg"
+              "id": "day--noodles",
+              "label": "尝一口",
+              "video": "house/kitchen/day--noodles.mp4",
+              "image": "house/kitchen/day--noodles.png"
             }
           ]
         },
@@ -355,24 +331,21 @@
           "clips": [
             {
               "id": "night--cook",
-              "action": "cook",
-              "actionLabel": "煮夜宵",
-              "file": "house/kitchen/night--cook.mp4",
-              "cover": "house/kitchen/night--cook.jpg"
+              "label": "煮夜宵",
+              "video": "house/kitchen/night--cook.mp4",
+              "image": "house/kitchen/night--cook.jpg"
             },
             {
               "id": "night--milk",
-              "action": "milk",
-              "actionLabel": "热牛奶",
-              "file": "house/kitchen/night--milk.mp4",
-              "cover": "house/kitchen/night--milk.jpg"
+              "label": "热牛奶",
+              "video": "house/kitchen/night--milk.mp4",
+              "image": "house/kitchen/night--milk.jpg"
             },
             {
               "id": "night--dish",
-              "action": "dish",
-              "actionLabel": "洗碗",
-              "file": "house/kitchen/night--dish.mp4",
-              "cover": "house/kitchen/night--dish.jpg"
+              "label": "洗碗",
+              "video": "house/kitchen/night--dish.mp4",
+              "image": "house/kitchen/night--dish.jpg"
             }
           ]
         }
@@ -390,38 +363,33 @@
           "clips": [
             {
               "id": "day--paint",
-              "action": "paint",
-              "actionLabel": "画画",
-              "file": "house/studio/day--paint.mp4",
-              "cover": "house/studio/day--paint.jpg"
+              "label": "画画",
+              "video": "house/studio/day--paint.mp4",
+              "image": "house/studio/day--paint.png"
             },
             {
               "id": "day--palette",
-              "action": "palette",
-              "actionLabel": "调色",
-              "file": "house/studio/day--palette.mp4",
-              "cover": "house/studio/day--palette.jpg"
+              "label": "调色",
+              "video": "house/studio/day--palette.mp4",
+              "image": "house/studio/day--palette.png"
             },
             {
               "id": "day--rinse",
-              "action": "rinse",
-              "actionLabel": "洗画笔",
-              "file": "house/studio/day--rinse.mp4",
-              "cover": "house/studio/day--rinse.jpg"
+              "label": "洗画笔",
+              "video": "house/studio/day--rinse.mp4",
+              "image": "house/studio/day--rinse.png"
             },
             {
               "id": "day--hang",
-              "action": "hang",
-              "actionLabel": "挂画",
-              "file": "house/studio/day--hang.mp4",
-              "cover": "house/studio/day--hang.jpg"
+              "label": "挂画",
+              "video": "house/studio/day--hang.mp4",
+              "image": "house/studio/day--hang.png"
             },
             {
               "id": "day--sketch",
-              "action": "sketch",
-              "actionLabel": "画速写",
-              "file": "house/studio/day--sketch.mp4",
-              "cover": "house/studio/day--sketch.jpg"
+              "label": "画速写",
+              "video": "house/studio/day--sketch.mp4",
+              "image": "house/studio/day--sketch.png"
             }
           ]
         },
@@ -432,10 +400,33 @@
           "clips": [
             {
               "id": "night--nightpaint",
-              "action": "nightpaint",
-              "actionLabel": "夜画",
-              "file": "house/studio/night--nightpaint.mp4",
-              "cover": "house/studio/night--nightpaint.jpg"
+              "label": "夜画",
+              "video": "house/studio/night--nightpaint.mp4",
+              "image": "house/studio/night--nightpaint.png"
+            },
+            {
+              "id": "night--brushes",
+              "label": "洗笔具",
+              "video": "house/studio/night--brushes.mp4",
+              "image": "house/studio/night--brushes.png"
+            },
+            {
+              "id": "night--tea",
+              "label": "泡茶",
+              "video": "house/studio/night--tea.mp4",
+              "image": "house/studio/night--tea.png"
+            },
+            {
+              "id": "night--album",
+              "label": "翻速写本",
+              "video": "house/studio/night--album.mp4",
+              "image": "house/studio/night--album.png"
+            },
+            {
+              "id": "night--lampoff",
+              "label": "关灯",
+              "video": "house/studio/night--lampoff.mp4",
+              "image": "house/studio/night--lampoff.png"
             }
           ]
         }
@@ -453,31 +444,33 @@
           "clips": [
             {
               "id": "day--laundry",
-              "action": "laundry",
-              "actionLabel": "晾衣服",
-              "file": "house/balcony/day--laundry.mp4",
-              "cover": "house/balcony/day--laundry.jpg"
+              "label": "晾衣服",
+              "video": "house/balcony/day--laundry.mp4",
+              "image": "house/balcony/day--laundry.png"
             },
             {
               "id": "day--collect",
-              "action": "collect",
-              "actionLabel": "收衣服",
-              "file": "house/balcony/day--collect.mp4",
-              "cover": "house/balcony/day--collect.jpg"
+              "label": "收衣服",
+              "video": "house/balcony/day--collect.mp4",
+              "image": "house/balcony/day--collect.png"
             },
             {
               "id": "day--waterpots",
-              "action": "waterpots",
-              "actionLabel": "浇花盆",
-              "file": "house/balcony/day--waterpots.mp4",
-              "cover": "house/balcony/day--waterpots.jpg"
+              "label": "浇花盆",
+              "video": "house/balcony/day--waterpots.mp4",
+              "image": "house/balcony/day--waterpots.png"
             },
             {
               "id": "day--wiperail",
-              "action": "wiperail",
-              "actionLabel": "擦栏杆",
-              "file": "house/balcony/day--wiperail.mp4",
-              "cover": "house/balcony/day--wiperail.jpg"
+              "label": "擦栏杆",
+              "video": "house/balcony/day--wiperail.mp4",
+              "image": "house/balcony/day--wiperail.png"
+            },
+            {
+              "id": "day--railing",
+              "label": "看远景",
+              "video": "house/balcony/day--railing.mp4",
+              "image": "house/balcony/day--railing.png"
             }
           ]
         },
@@ -488,38 +481,33 @@
           "clips": [
             {
               "id": "night--stringlight",
-              "action": "stringlight",
-              "actionLabel": "挂灯串",
-              "file": "house/balcony/night--stringlight.mp4",
-              "cover": "house/balcony/night--stringlight.jpg"
+              "label": "挂灯串",
+              "video": "house/balcony/night--stringlight.mp4",
+              "image": "house/balcony/night--stringlight.png"
             },
             {
               "id": "night--teanight",
-              "action": "teanight",
-              "actionLabel": "喝茶看夜景",
-              "file": "house/balcony/night--teanight.mp4",
-              "cover": "house/balcony/night--teanight.jpg"
+              "label": "喝茶看夜景",
+              "video": "house/balcony/night--teanight.mp4",
+              "image": "house/balcony/night--teanight.png"
             },
             {
               "id": "night--lean",
-              "action": "lean",
-              "actionLabel": "靠着栏杆发呆",
-              "file": "house/balcony/night--lean.mp4",
-              "cover": "house/balcony/night--lean.jpg"
+              "label": "靠着栏杆发呆",
+              "video": "house/balcony/night--lean.mp4",
+              "image": "house/balcony/night--lean.png"
             },
             {
               "id": "night--stars",
-              "action": "stars",
-              "actionLabel": "数星星",
-              "file": "house/balcony/night--stars.mp4",
-              "cover": "house/balcony/night--stars.jpg"
+              "label": "数星星",
+              "video": "house/balcony/night--stars.mp4",
+              "image": "house/balcony/night--stars.png"
             },
             {
               "id": "night--closein",
-              "action": "closein",
-              "actionLabel": "收灯串",
-              "file": "house/balcony/night--closein.mp4",
-              "cover": "house/balcony/night--closein.jpg"
+              "label": "收灯串",
+              "video": "house/balcony/night--closein.mp4",
+              "image": "house/balcony/night--closein.png"
             }
           ]
         }

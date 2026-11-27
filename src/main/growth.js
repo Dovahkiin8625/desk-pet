@@ -312,8 +312,8 @@ export function createGrowth(opts = {}) {
           ...look,
           clips: look.clips.map((clip) => ({
             ...clip,
-            url: `/assets/${clip.file}`,
-            posterUrl: `/assets/${clip.cover}`,
+            url: `/assets/${clip.video}`,
+            posterUrl: `/assets/${clip.image}`,
           })),
         })),
       })),

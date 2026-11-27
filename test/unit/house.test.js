@@ -69,6 +69,18 @@ test('房间表：标出解锁与否，并给每间房选好当前该播的那�
   assert.equal(rooms[1].current.lookId, 'night');
 });
 
+test('房间表：按解锁等级从低到高排', () => {
+  const manifest = {
+    rooms: [
+      { id: 'garden', label: '花园', level: 20, looks: LOOKS },
+      { id: 'living', label: '客厅', level: 1, looks: LOOKS },
+      { id: 'study', label: '书房', level: 9, looks: LOOKS },
+    ],
+  };
+  const rooms = houseRoomsFor(manifest, { level: 1, hour: 10 });
+  assert.deepEqual(rooms.map((r) => r.id), ['living', 'study', 'garden']);
+});
+
 test('房间表：清单为空时给出空表', () => {
   assert.deepEqual(houseRoomsFor(null, { level: 3 }), []);
   assert.deepEqual(houseRoomsFor({}, { level: 3 }), []);

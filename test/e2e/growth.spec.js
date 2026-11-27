@@ -392,6 +392,10 @@ test.describe('成长系统', () => {
 
       // 家：每段画面一张卡片，点一下放那段视频。
       await growth.click('#collection-tabs .subtab[data-collect="house"]');
+      // 房间是收着的，展开第一间才有卡片。
+      await growth.evaluate(() => {
+        document.querySelector('#collection-body details.collection-group')?.setAttribute('open', '');
+      });
       const playable = growth.locator('#collection-body .house-card:not(.locked)');
       if (await playable.count()) {
         await playable.first().click();

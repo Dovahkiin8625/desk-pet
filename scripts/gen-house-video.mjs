@@ -11,12 +11,13 @@
 //   node scripts/gen-house-video.mjs --room living      # 只做客厅
 //   node scripts/gen-house-video.mjs --actions water,rake   # 只做这几个动作
 //   node scripts/gen-house-video.mjs --force            # 重跑已有的
+//   node scripts/gen-house-video.mjs --force-clips      # 只重做片子，底图不动
+//   node scripts/gen-house-video.mjs --frames-only      # 只出首帧
 //
-// 产物只有两类进仓库：压过的 mp4 与它的封面 jpg。
-// 底图（base.png）与首帧（.png）留在 tmp/——它们是生成过程的中间物，
-// 各自 1.4MB 起，30 个变体光首帧就 50MB。
+// 产物只有两类进仓库：压过的 mp4 与它的原图 png（原图就是视频的第一帧）。
+// 底图（base.png）与未压缩的原始视频留在 tmp/——它们是生成过程的中间物。
 import { spawnSync } from 'node:child_process';
-import { access, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchBinary, runTemplate, runTemplateEnvelope, uploadImage } from './comfy-runner.mjs';
@@ -55,45 +56,47 @@ async function exists(file) {
  *
  * ComfyUI 出来的是画质很好但体积不小的 mp4，直接进仓库太重。
  * 成长页里的画面只有 600×400 出头，压到 720p 宽足够。
+ *
+ * 机器内存紧张时 ffmpeg 会被系统直接杀掉（stderr 是空的），
+ * 所以失败重试几次——重试时内存通常已经腾出来了。
  */
 function compressVideo(src, dest) {
-  const res = spawnSync(
-    'ffmpeg',
-    ['-y', '-i', src, '-vf', 'scale=720:-2', '-c:v', 'libx264', '-crf', '26',
-      '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', dest],
-    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-  );
-  if (res.status !== 0) throw new Error(`ffmpeg 压视频失败：${res.stderr?.slice(-300)}`);
+  for (let attempt = 1; ; attempt++) {
+    const res = spawnSync(
+      'ffmpeg',
+      ['-y', '-i', src, '-vf', 'scale=720:-2', '-c:v', 'libx264', '-crf', '26',
+        '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', dest],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    );
+    if (res.status === 0) return;
+    if (attempt >= 3) throw new Error(`ffmpeg 压视频失败：${res.stderr?.slice(-300)}`);
+  }
 }
 
-/** 从视频里截第一帧做封面（jpg，比 png 小一个量级）。 */
-function extractPoster(src, dest) {
-  const res = spawnSync(
-    'ffmpeg',
-    ['-y', '-i', src, '-frames:v', '1', '-vf', 'scale=480:-2', '-q:v', '4', dest],
-    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-  );
-  if (res.status !== 0) throw new Error(`ffmpeg 截封面失败：${res.stderr?.slice(-300)}`);
+/** 片子 id 是「时段--动作」，后半截就是计划里的动作 id。 */
+function actionIdOf(lookId, clipId) {
+  const prefix = `${lookId}--`;
+  return clipId.startsWith(prefix) ? clipId.slice(prefix.length) : '';
 }
 
 function editPrompt(room, look, action) {
+  /** 同一档里两张底图的机位不同，光的方向也可能不一样：lights 按底图序号给光。 */
+  const light = action.light || look.lights?.[String(action.base || 1)] || look.light;
   return [
     'Put the girl from the second image into the room of the first image.',
     action.place,
-    look.light,
+    light,
     room.lightNote || '',
+    'Her size is correct for an adult woman standing in this room: the furniture around her is',
+    'normal sized, she is the same height as the furniture would suggest, and she is not larger',
+    'than the objects beside her.',
+    'Light her with the light of the room: the same direction, colour and softness, so her skin,',
+    'hair and clothes carry the highlights and shadows of that light, and she casts a soft shadow',
+    'on the floor where she stands.',
     'Keep the camera position, framing, angle and lens exactly as in the first image, and keep the',
     'furniture and the layout of the room unchanged — change only the light.',
     'Keep her exact appearance: long white hair, amber eyes, cream knit off-shoulder sweater,',
     'white shorts, white socks.',
-    'Keep her body proportions exactly as in the second image: the same head-to-body ratio, the',
-    'same limb length, the same build. Do not stretch, lengthen, slim or widen her.',
-    'Scale her to the room: she stands as tall as the furniture around her, not a giant and not a',
-    'doll in the foreground.',
-    'Light her with the light of the room — the same direction, the same brightness, the same warm',
-    'or cool colour — and cast her shadow on the floor in the same direction as the room shadows.',
-    'Match the colour grading of the scene: her skin, hair and clothes sit in the same palette as',
-    'the room, with no cut-out edge around her silhouette.',
   ].join(' ');
 }
 
@@ -101,21 +104,30 @@ function editPrompt(room, look, action) {
 const NEGATIVE_PROMPT = [
   'blurry, deformed hands, extra limbs, extra fingers, text, watermark, green screen, flat lighting,',
   'tiny figure, distant, different camera angle, changed room, water on the ground, water spilling',
-  'on the floor, distorted body, stretched body, elongated legs, oversized head, oversized,',
-  'undersized, mismatched lighting, wrong shadow direction, cut-out, pasted on, oversaturated,',
-  'glowing outline, halo around the figure',
+  'on the floor, oversized person, person larger than the furniture, cut off at the bottom of the frame,',
+  'pasted cutout, harsh studio lighting on the person, mismatched lighting on the person',
 ].join(' ');
 
 function videoPrompt(room, look, action) {
   const motion = look.motion || 'the light shifts very gently';
   return [
-    'Single continuous shot. The camera is completely locked off: fixed position, fixed angle,',
-    'fixed focal length, no pan, no tilt, no zoom, no camera movement at all for the entire shot.',
-    action.act,
-    motion + '.',
-    'The framing and the room never change.',
-    'Natural motion, film grain, no cuts.',
-  ].join(' ');
+    'For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.',
+    '',
+    'integrated_multimodal_description: [Shot 1] 2D-animated, painterly anime illustration with fine film grain.',
+    'A static wide shot holds the whole room exactly as it is framed in <Picture 1>, with the camera locked off:',
+    'fixed position, fixed angle, fixed focal length, no pan, no tilt, no zoom, no camera movement at all for the',
+    'entire shot. The girl keeps her appearance and her clothing from <Picture 1> exactly: long white hair,',
+    'amber eyes, cream knit off-shoulder sweater, white shorts, white socks, with the small white cat plush',
+    'beside her. Her size stays the same relative to the furniture as in <Picture 1>, and she is lit by the',
+    'light of the room, so her skin, hair and clothes carry the highlights and shadows of that light.',
+    `[0s-5s] ${action.act}`,
+    `${motion}. Her long white hair and the loose sleeves of her sweater drift gently, she blinks and breathes.`,
+    'The framing, the furniture and the room never change.',
+    '',
+    `overall_soundscape: ${room.soundscape} ${action.sound}`,
+    '',
+    'non_diegetic_music: N/A',
+  ].join('\n');
 }
 
 async function main() {
@@ -160,9 +172,17 @@ async function main() {
     const merged = new Map((old?.looks || []).filter((l) => allowedLooks.has(l.id)).map((c) => [c.id, c]));
     for (const look of looks) {
       const prev = merged.get(look.id);
-      const allowed = new Set(look.clips.map((c) => c.action));
-      const clips = new Map((prev?.clips || []).filter((k) => allowed.has(k.action)).map((k) => [k.action, k]));
-      for (const clip of look.clips) clips.set(clip.action, clip);
+      /**
+       * 计划里还要的动作就是允许的：只跑了一部分（--actions）或中途断了时，
+       * 别把先前跑出来的抹掉；计划里已经不要的动作片才丢掉。
+       */
+      const planned = new Set((room.looks.find((l) => l.id === look.id)?.actions || []).map((a) => a.id));
+      const clips = new Map(
+        (prev?.clips || [])
+          .filter((k) => planned.has(actionIdOf(look.id, k.id)))
+          .map((k) => [k.id, k]),
+      );
+      for (const clip of look.clips) clips.set(clip.id, clip);
       merged.set(look.id, { ...prev, ...look, clips: [...clips.values()] });
     }
     byId.set(room.id, { id: room.id, label: room.label, level: room.level, looks: [...merged.values()] });
@@ -178,31 +198,56 @@ async function main() {
     await mkdir(dir, { recursive: true });
     await mkdir(work, { recursive: true });
 
-    const basePath = join(work, 'base.png');
-    /** 房间自己的底图：放这儿就复用，不再重新生成，机位跟别的片子才对得上。 */
-    const localBase = join(dir, '_base.png');
-    if (force || !(await exists(basePath))) {
-      if (!force && (await exists(localBase))) {
-        await copyFile(localBase, basePath);
-        console.log(`底图 ${room.id}：用 assets/house/${room.id}/_base.png`);
+    /**
+     * 一间房可以有好几张底图：第 1 张是 `_base.png`，第 2 张是 `_base2.png`。
+     *
+     * 底图是「这张片子里的房间长什么样」：同一间房换一张底图就是换了个机位，
+     * 所以底图一换，同一间房的机位就和别的片子对不上了。
+     * 房间自己的底图放这儿就复用，不再重新生成。
+     */
+    async function prepareBase(variant) {
+      const fileName = variant > 1 ? `_base${variant}.png` : '_base.png';
+      const workBase = join(work, variant > 1 ? `base${variant}.png` : 'base.png');
+      const localBase = join(dir, fileName);
+      if (force || !(await exists(workBase))) {
+        if (!force && (await exists(localBase))) {
+          await copyFile(localBase, workBase);
+          console.log(`底图 ${room.id}#${variant}：用 assets/house/${room.id}/${fileName}`);
+        } else {
+          const spec = room.bases?.[String(variant)] || {};
+          console.log(`底图 ${room.id}#${variant}（moss 全景）…`);
+          const png = await runTemplate(
+            'image_moss_image_t2i',
+            {
+              '18.value': spec.scene || room.scene,
+              '18.seed': spec.seed ?? room.seed ?? 7700 + room.id.length * 7,
+              '19.aspect_ratio': ASPECT,
+              '19.megapixels': 1,
+            },
+            { host, port, timeout: 2400 },
+          );
+          await writeFile(workBase, png);
+          await writeFile(localBase, png);
+          console.log('  →', workBase);
+        }
       } else {
-        console.log(`底图 ${room.id}（moss 全景）…`);
-        const png = await runTemplate(
-          'image_moss_image_t2i',
-          {
-            '18.value': room.scene,
-            '18.seed': room.seed ?? 7700 + room.id.length * 7,
-            '19.aspect_ratio': ASPECT,
-            '19.megapixels': 1,
-          },
-          { host, port, timeout: 2400 },
-        );
-        await writeFile(basePath, png);
-        await writeFile(localBase, png);
-        console.log('  →', basePath);
+        console.log(`底图 ${room.id}#${variant} 已存在`);
       }
-    } else {
-      console.log(`底图 ${room.id} 已存在`);
+      return { workBase, localBase };
+    }
+
+    /** 这间房要用哪几张底图：动作里写的 base，加上房间自己声明的那几张。 */
+    const variants = new Set(Object.keys(room.bases || {}).map(Number));
+    for (const look of room.looks) {
+      if (onlyLooks.length && !onlyLooks.includes(look.id)) continue;
+      for (const action of look.actions) {
+        if (onlyActions.length && !onlyActions.includes(action.id)) continue;
+        variants.add(action.base || 1);
+      }
+    }
+    const bases = new Map();
+    for (const variant of [...variants].sort((a, b) => a - b)) {
+      bases.set(variant, await prepareBase(variant));
     }
 
     if (baseOnly) {
@@ -217,27 +262,37 @@ async function main() {
       for (const action of look.actions) {
         if (onlyActions.length && !onlyActions.includes(action.id)) continue;
         const name = `${look.id}--${action.id}`;
+        const variant = action.base || 1;
+        const basePath = bases.get(variant).workBase;
         const stillPath = join(work, `${name}.png`);
+        const imagePath = join(dir, `${name}.png`);
         const rawVideo = join(work, `${name}.raw.mp4`);
         const videoPath = join(dir, `${name}.mp4`);
         const posterPath = join(dir, `${name}.jpg`);
         const clip = {
           id: name,
-          action: action.id,
-          actionLabel: action.label,
-          file: `house/${room.id}/${name}.mp4`,
-          cover: `house/${room.id}/${name}.jpg`,
+          label: action.label,
+          video: `house/${room.id}/${name}.mp4`,
+          image: `house/${room.id}/${name}.png`,
         };
 
         // 片子已经在就不用重做——改名过来的老片子靠这条跳过。
         if (!force && !forceClips && (await exists(videoPath))) {
+          // 原图不在这儿就拿封面顶着：原图只跟视频一起落盘，保证两者是同一张。
+          if (!(await exists(imagePath)) && (await exists(posterPath))) {
+            clip.image = `house/${room.id}/${name}.jpg`;
+          }
           clips.push(clip);
           continue;
         }
 
         if (force || forceClips || !(await exists(stillPath))) {
           console.log(`  首帧 ${room.id}/${name}…`);
-          const baseName = await uploadImage(basePath, host, port);
+          /** 上传的名字要带房间和底图序号，否则两个房间的底图会互相覆盖。 */
+          const baseName = await uploadImage(
+            basePath, host, port,
+            `base-${room.id}${variant > 1 ? `-${variant}` : ''}.png`,
+          );
           const png = await runTemplate(
             'image_qwen_image_2_1_image_edit',
             {
@@ -262,7 +317,7 @@ async function main() {
         if (force || forceClips || !(await exists(videoPath))) {
           console.log(`  视频 ${room.id}/${name}…`);
           if (force || forceClips || !(await exists(rawVideo))) {
-            const frame = await uploadImage(stillPath, host, port);
+            const frame = await uploadImage(stillPath, host, port, `${room.id}-${name}.png`);
             const env = await runTemplateEnvelope(
               'video_minimax_h3_i2v',
               {
@@ -281,9 +336,13 @@ async function main() {
             await writeFile(rawVideo, buf);
           }
           compressVideo(rawVideo, videoPath);
-          extractPoster(rawVideo, posterPath);
           console.log('    →', videoPath);
         }
+
+        // 原图进仓库：清单里的 image 指的就是它。
+        await copyFile(stillPath, imagePath);
+        // 原图有了，封面就多余了。
+        if (await exists(posterPath)) await unlink(posterPath);
 
         clips.push(clip);
       }
@@ -296,7 +355,8 @@ async function main() {
       });
     }
 
-    await writeManifest(room, looks);
+    /** 只出首帧时不动清单：那时候还没有 mp4，写进去会指向不存在的文件。 */
+    if (!framesOnly) await writeManifest(room, looks);
   }
 }
 
