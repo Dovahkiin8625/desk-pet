@@ -23,6 +23,12 @@
               "image": "house/living/day--newspaper.png"
             },
             {
+              "id": "day--newspaper2",
+              "label": "看报纸",
+              "video": "house/living/day--newspaper2.mp4",
+              "image": "house/living/day--newspaper2.png"
+            },
+            {
               "id": "day--plush",
               "label": "抱猫",
               "video": "house/living/day--plush.mp4",
@@ -63,13 +69,13 @@
               "id": "night--window",
               "label": "望着窗外",
               "video": "house/living/night--window.mp4",
-              "image": "house/living/night--window.jpg"
+              "image": "house/living/night--window.png"
             },
             {
               "id": "night--lightswitch",
               "label": "关灯",
               "video": "house/living/night--lightswitch.mp4",
-              "image": "house/living/night--lightswitch.jpg"
+              "image": "house/living/night--lightswitch.png"
             }
           ]
         }
@@ -133,6 +139,12 @@
               "label": "钻进被窝",
               "video": "house/bedroom/night--sleep.mp4",
               "image": "house/bedroom/night--sleep.png"
+            },
+            {
+              "id": "night--gaze2",
+              "label": "抱着猫发呆2",
+              "video": "house/bedroom/night--gaze2.mp4",
+              "image": "house/bedroom/night--gaze2.png"
             },
             {
               "id": "night--gaze",
@@ -277,18 +289,6 @@
               "label": "台灯下看书",
               "video": "house/study/night--lampread.mp4",
               "image": "house/study/night--lampread.jpg"
-            },
-            {
-              "id": "night--yawn",
-              "label": "揉眼睛打哈欠",
-              "video": "house/study/night--yawn.mp4",
-              "image": "house/study/night--yawn.jpg"
-            },
-            {
-              "id": "night--pack",
-              "label": "合上书",
-              "video": "house/study/night--pack.mp4",
-              "image": "house/study/night--pack.jpg"
             }
           ]
         }
@@ -308,13 +308,7 @@
               "id": "day--whisk",
               "label": "搅拌",
               "video": "house/kitchen/day--whisk.mp4",
-              "image": "house/kitchen/day--whisk.jpg"
-            },
-            {
-              "id": "day--pour",
-              "label": "冲茶",
-              "video": "house/kitchen/day--pour.mp4",
-              "image": "house/kitchen/day--pour.jpg"
+              "image": "house/kitchen/day--whisk.png"
             },
             {
               "id": "day--noodles",
@@ -330,22 +324,16 @@
           "period": "night",
           "clips": [
             {
-              "id": "night--cook",
-              "label": "煮夜宵",
-              "video": "house/kitchen/night--cook.mp4",
-              "image": "house/kitchen/night--cook.jpg"
-            },
-            {
               "id": "night--milk",
               "label": "热牛奶",
               "video": "house/kitchen/night--milk.mp4",
-              "image": "house/kitchen/night--milk.jpg"
+              "image": "house/kitchen/night--milk.png"
             },
             {
               "id": "night--dish",
               "label": "洗碗",
               "video": "house/kitchen/night--dish.mp4",
-              "image": "house/kitchen/night--dish.jpg"
+              "image": "house/kitchen/night--dish.png"
             }
           ]
         }
