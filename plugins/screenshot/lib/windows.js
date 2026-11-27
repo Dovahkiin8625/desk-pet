@@ -49,7 +49,7 @@ export function parseDesk(stdout) {
       w: Number(item.W ?? item.w) || 0,
       h: Number(item.H ?? item.h) || 0,
       monitor: Number(item.Monitor ?? item.monitor) ?? 0,
-      // 脚本给不出来就当最下面：旧脚本枚举的窗口都靠后。
+      // 脚本给不出来就当最下面。
       z: Number.isFinite(Number(item.Z ?? item.z)) ? Number(item.Z ?? item.z) : 1e9,
     }))
     .filter((item) => item.w >= MIN_WIDTH && item.h >= MIN_HEIGHT);

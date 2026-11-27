@@ -421,7 +421,7 @@ export const EMOTIONS = Object.freeze([
  * 不是「总共留多少条」——磁盘上的总条数是分路各算的
  * （见 `CHAT_KIND_LIMITS`：user/reply 各 40，step 与 model 各 200，task/approval/dispatch 各 100）。
  */
-export const MAX_CHAT_MESSAGES = 40;
+const MAX_CHAT_MESSAGES = 40;
 
 /** 长期记忆（模型抽取的「事实」）最多留多少条。 */
 export const MAX_CHAT_FACTS = 50;

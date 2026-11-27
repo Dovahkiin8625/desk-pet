@@ -228,7 +228,7 @@ export function renderPrompt(key, values = {}) {
 }
 
 /** 当前生效的模板正文：覆盖了就用覆盖的，没覆盖就用默认的。 */
-export function promptText(key) {
+function promptText(key) {
   if (Object.prototype.hasOwnProperty.call(overrides, key)) return overrides[key];
   return DEFAULT_TEMPLATES[key] ?? '';
 }

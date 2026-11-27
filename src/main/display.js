@@ -145,7 +145,7 @@ export function restorePosition(saved, width, height, displays, visible = null) 
  * **前置条件：`displays[0]` 必须是主显示器**——调用方（Task 3 的 currentDisplays）
  * 负责把主显示器排在数组第一位，Electron 的 `getAllDisplays()` 并不保证这一点。
  */
-export function defaultPosition(width, height, displays) {
+function defaultPosition(width, height, displays) {
   const list = (displays || []).filter((d) => d && d.workArea);
   if (list.length === 0) return { x: 0, y: 0 };
   const wa = list[0].workArea;

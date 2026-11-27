@@ -14,13 +14,13 @@ import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 
 /** 歌单文件的名字。 */
-export const PLAYLISTS_FILE = 'music-playlists.json';
+const PLAYLISTS_FILE = 'music-playlists.json';
 
 /** 默认列表：永远在第一个，删不掉。 */
 export const DEFAULT_PLAYLIST_ID = 'default';
 
 /** 默认列表的名字。 */
-export const DEFAULT_PLAYLIST_NAME = '默认列表';
+const DEFAULT_PLAYLIST_NAME = '默认列表';
 
 /** 歌单文件的位置。 */
 export function playlistsPath(userDataDir) {
@@ -104,10 +104,10 @@ export function ensureDefaultPlaylist(playlists) {
 }
 
 /** 一页默认给几首（给 agent 看的清单，不是界面）。 */
-export const SONG_PAGE_SIZE = 20;
+const SONG_PAGE_SIZE = 20;
 
 /** 一页最多几首：再多也塞不进模型的上下文。 */
-export const SONG_PAGE_MAX = 50;
+const SONG_PAGE_MAX = 50;
 
 /**
  * 把歌单里的歌摊平成**一页**清单，给 agent 的列歌工具用。

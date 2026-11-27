@@ -68,7 +68,7 @@ function clampMeta(value, limit, depth = 0) {
  * 砍体积时**保留结构**：taskId、tool 名这些字段没了就没法把步骤归并回任务了。
  * 所以是「把长字符串砍短」，而不是「只留一段预览」。
  */
-export function capMeta(meta) {
+function capMeta(meta) {
   if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
   let limit = MAX_META_STRING;
   let clamped = clampMeta(meta, limit);

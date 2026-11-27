@@ -23,7 +23,7 @@ import { normalizeEntries } from './history.js';
 export const HISTORY_FILE = 'clipboard-history.json';
 
 /** 图片目录的名字（相对 userData）。 */
-export const IMAGES_DIR = 'clipboard-images';
+const IMAGES_DIR = 'clipboard-images';
 
 /** 历史文件的位置。 */
 export function historyPath(userDataDir) {

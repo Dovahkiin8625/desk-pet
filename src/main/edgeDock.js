@@ -33,13 +33,13 @@ const TOWARD = Object.freeze({
 });
 
 /** 停靠时露在屏幕上的宽度（px）。 */
-export const DOCK_SLIP = 24;
+const DOCK_SLIP = 24;
 
 /** 吸附阈值：离边缘这么近就磁过去。 */
-export const SNAP_THRESHOLD = 24;
+const SNAP_THRESHOLD = 24;
 
 /** 停靠判定要求的最小净位移（px）。 */
-export const MIN_DOCK_PUSH = 8;
+const MIN_DOCK_PUSH = 8;
 
 /**
  * 「贴齐」的判定容差：坐标取整后最多 0.5px 的浮点误差。
@@ -145,7 +145,7 @@ export function flushPosition(side, x, y, width, height, workArea) {
  * 不包含的话，停靠中的窗口一被拖动就会被夹到别处——
  * 「停在上边缘」会立刻弹成「完全可见」，停在下边缘同理。
  */
-export function dockedRange(side, width, height, workArea, slip = DOCK_SLIP) {
+function dockedRange(side, width, height, workArea, slip = DOCK_SLIP) {
   if (side === 'left') {
     return { min: workArea.x + slip - width, max: workArea.x + workArea.width - width };
   }

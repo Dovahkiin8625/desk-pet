@@ -20,7 +20,7 @@ import { readAvatarJson, planVideoImport } from './videoModels.js';
 // 它跟着程序走，只读；用户的东西另开一份。
 
 /** 内置模型的 URL 前缀（相对 app:// 根）。 */
-export const BUNDLED_MODELS_URL_PREFIX = '/assets/models';
+const BUNDLED_MODELS_URL_PREFIX = '/assets/models';
 
 /** 用户导入模型的 URL 前缀（相对 app:// 根，由 protocol.js 映射到 userData）。 */
 export const USER_MODELS_URL_PREFIX = '/__models__';
@@ -30,7 +30,7 @@ export function userModelsDir(userDataDir) {
   return join(userDataDir, 'models');
 }
 
-export function userRegistryDir(userDataDir) {
+function userRegistryDir(userDataDir) {
   return join(userDataDir, 'models');
 }
 
@@ -93,7 +93,7 @@ async function readBundledRegistry(rootDir) {
 }
 
 /** 读用户注册表。文件不存在是正常情况（还没导入过模型）。 */
-export async function readUserRegistry(userDataDir) {
+async function readUserRegistry(userDataDir) {
   const raw = await readJson(userRegistryDir(userDataDir), 'registry.json', null, 'models/registry.json');
   const list = Array.isArray(raw?.models) ? raw.models : [];
   return list
@@ -362,7 +362,7 @@ function compareHits(a, b) {
  * 找不到时返回 null——批量导入要靠它区分
  * 「这个目录自己就是一个模型」与「这个目录里装着若干个模型」。
  */
-export async function findSettingsInDir(dir) {
+async function findSettingsInDir(dir) {
   const { hits, foreign } = await collectSettingsHits(dir);
   if (hits.length === 0) return foreign;
   hits.sort(compareHits);
@@ -420,8 +420,8 @@ export async function findModelSettingsFile(dir) {
  * - 'batch'：这个目录是个**模型仓库**，一层子目录里各有一个模型。
  * - 'none'：哪儿都没有模型。
  *
- * 区分前两者是必要的：以前选了「装着很多模型」的父目录，
- * 只会导入排在最前面的那一个，用户以为导入失败。
+ * 区分前两者是必要的：选了「装着很多模型」的父目录时，
+ * 只导入排在最前面的那一个，用户会以为导入失败。
  *
  * 非 Cubism 格式的模型（Spine 之类）不算模型，但**原因要带出去**：
  * 静默跳过等于让用户以为那个目录是空的。
@@ -662,7 +662,7 @@ async function stripEmptyTextureRefs(destRoot, settingsName, version) {
 }
 
 /** 把 id 规整成能当目录名、也能当 URL 片段的形式。 */
-export function slugifyModelId(name) {
+function slugifyModelId(name) {
   const s = String(name || '')
     .trim()
     .toLowerCase()
@@ -673,7 +673,7 @@ export function slugifyModelId(name) {
 }
 
 /** 在已用过的 id 里找一个不冲突的：foo → foo-2 → foo-3。 */
-export function uniqueModelId(base, taken) {
+function uniqueModelId(base, taken) {
   const used = new Set(taken);
   if (!used.has(base)) return base;
   for (let i = 2; i < 1000; i++) {

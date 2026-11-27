@@ -22,20 +22,7 @@ import { writeFileAtomic } from '../../store.js';
  *    同一个 key 在不同账号下能用的域名不一定相同——所以要探测，不要写死。
  */
 
-/** 接口的错误码里，我们真正需要区分的几个。 */
-export const TTS_ERRORS = Object.freeze({
-  TIMEOUT: 1001,
-  RATE_LIMIT: 1002,
-  AUTH: 1004,
-  TPM_LIMIT: 1039,
-  ILLEGAL_CHARACTERS: 1042,
-  INVALID_PARAMS: 2013,
-  // 「音色 id 不存在」：接口**收到了**请求，只是这个音色没有。
-  // 它是请求级错误——换域名也不会有别的音色。
-  VOICE_NOT_EXIST: 2054,
-});
-
-export class TtsError extends Error {
+class TtsError extends Error {
   constructor(message, { code = null, status = null } = {}) {
     super(message);
     this.name = 'TtsError';
@@ -83,7 +70,7 @@ export function buildRequestBody({
  *
  * @returns {Promise<{audio: Buffer, mime: string, durationMs: number|null}>}
  */
-export async function synthesize(
+async function synthesize(
   { text, apiKey, host, voiceId, model, speed, vol, pitch },
   fetchImpl = fetch,
 ) {
@@ -152,7 +139,7 @@ export async function synthesize(
  * - **请求级错误（2xxx，如 2054 音色 id 不存在）**：接口已经收到并处理了请求，
  *   只是内容有问题。换域名也是同样的结果——立刻失败，把错误原样报给用户。
  */
-export async function synthesizeWithProbe(params, { fetchImpl = fetch, hosts = TTS_HOSTS } = {}) {
+async function synthesizeWithProbe(params, { fetchImpl = fetch, hosts = TTS_HOSTS } = {}) {
   const tried = [];
   for (const host of hosts) {
     try {
@@ -181,7 +168,7 @@ export function cacheKey({ text, voiceId, model, speed, vol, pitch } = {}) {
  *
  * 不限量的话，缓存会随着使用一直涨——每条不同的报时都是一份新文件。
  */
-export async function pruneCache(dir, maxFiles = 100) {
+async function pruneCache(dir, maxFiles = 100) {
   let entries;
   try {
     entries = await readdir(dir);

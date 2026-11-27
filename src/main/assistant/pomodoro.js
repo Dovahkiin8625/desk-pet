@@ -16,9 +16,8 @@ export const PHASE = Object.freeze({
   PAUSED: 'paused',
 });
 
-/** 默认时长：专注 25 分钟、休息 5 分钟。 */
-export const DEFAULT_FOCUS_MS = 25 * 60 * 1000;
-export const DEFAULT_BREAK_MS = 5 * 60 * 1000;
+/** 默认时长：专注 25 分钟。 */
+const DEFAULT_FOCUS_MS = 25 * 60 * 1000;
 
 export function createPomodoroState() {
   return {

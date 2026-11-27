@@ -7,8 +7,8 @@
  */
 
 /** 菜单项上限：模型再多动作也撑不爆原生菜单 */
-export const MAX_MOTION_GROUPS = 256;
-export const MAX_MOTIONS_PER_GROUP = 64;
+const MAX_MOTION_GROUPS = 256;
+const MAX_MOTIONS_PER_GROUP = 64;
 
 /** 从动作文件路径取显示名：去掉目录与扩展名（含 .motion3.json 这类复合扩展） */
 export function motionLabelFromFile(file) {

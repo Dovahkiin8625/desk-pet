@@ -1,4 +1,4 @@
-export const DRAG_THRESHOLD = 6;
+const DRAG_THRESHOLD = 6;
 
 /**
  * 拖拽状态机：区分「点击」与「拖拽」。

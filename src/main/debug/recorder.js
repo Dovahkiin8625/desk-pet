@@ -8,12 +8,6 @@ function now() {
   return Date.now();
 }
 
-function safeString(value, max = 4000) {
-  const text = typeof value === 'string' ? value : JSON.stringify(value);
-  if (text == null) return '';
-  return String(text).length > max ? `${String(text).slice(0, max)}…` : String(text);
-}
-
 function cloneJson(value, depth = 0) {
   if (depth > 12) return '[MaxDepth]';
   if (value == null) return value;
@@ -163,8 +157,4 @@ export function createDebugRecorder({ userDataDir, isEnabled = () => false } = {
     subscribe,
     enabled: () => Boolean(isEnabled()),
   };
-}
-
-export function summarizeForDebug(value, max = 300) {
-  return safeString(value, max);
 }

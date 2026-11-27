@@ -1286,8 +1286,7 @@ function applyAssistantState(state) {
 
   const llm = state.llm || {};
   llmEnabledBox.checked = Boolean(llm.enabled);
-  // 派单模式：磁盘上的值可能是旧版本留下的，也可能是手改的——
-  // 认不出来就退回默认（主进程已经迁移过了，这里读到的是迁移后的值）。
+  // 派单模式：磁盘上的值可能是手改的——认不出来就退回默认。
   llmDispatchSelect.value = DISPATCH_MODES.includes(state.agent?.dispatch)
     ? state.agent.dispatch
     : 'auto';

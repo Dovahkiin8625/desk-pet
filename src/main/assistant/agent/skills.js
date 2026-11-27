@@ -188,7 +188,7 @@ export function createSkillTools({
  * 正文里写的是散文（`weather.get(city)`），这里给一遍清单，
  * 模型就不用从散文里抠名字了。
  */
-export function withActions(text, skillName, getOwnerActions) {
+function withActions(text, skillName, getOwnerActions) {
   const actions = (getOwnerActions?.(skillName) || []).filter(Boolean);
   if (!actions.length) return text;
   return `${text}\n\n（现在可以调用的动作：${actions.join('、')}）`;
@@ -205,7 +205,7 @@ export function withActions(text, skillName, getOwnerActions) {
  * 补一句「这些工具已被关闭，不要用」，模型就不试了。
  * 只在正文**真的提到**那些工具时才补：没提就别添乱。
  */
-export function appendDisabledNote(text, disabledTools) {
+function appendDisabledNote(text, disabledTools) {
   const list = Array.isArray(disabledTools) ? disabledTools : [];
   if (!list.length) return text;
   const mentioned = list.filter((t) => {

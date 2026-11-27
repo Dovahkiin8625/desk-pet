@@ -97,16 +97,10 @@ export function setAudioEnabled(value) {
   enabled = Boolean(value);
 }
 
-export function isAudioEnabled() {
-  return enabled;
-}
-
 /**
  * 设总音量。
  *
  * 提示音与语音都接在 masterGain 上，所以这一个值管住两种声音。
- * 语音原来直连 ac.destination —— 那条路绕过了主增益，
- * 于是「提示音有音量控制、Miya 说话没有」。总音量要成立就得把它接回来。
  */
 export function setMasterVolume(value) {
   const n = typeof value === 'number' && Number.isFinite(value)
@@ -319,7 +313,7 @@ async function playSpeechNow(bytes, onAmplitude) {
  * 语音的响度变化比「有声音/没声音」丰富得多，
  * 而 RMS 比峰值更接近人耳对响度的感受（峰值容易被瞬态拉高）。
  */
-export function computeEnvelope(audioBuffer, frameSeconds = 0.02) {
+function computeEnvelope(audioBuffer, frameSeconds = 0.02) {
   const frameSize = Math.max(1, Math.round(audioBuffer.sampleRate * frameSeconds));
   const channel = audioBuffer.getChannelData(0);
   const frames = Math.max(1, Math.ceil(channel.length / frameSize));
@@ -344,7 +338,7 @@ export function computeEnvelope(audioBuffer, frameSeconds = 0.02) {
 }
 
 /** 按时间查包络（线性插值）。 */
-export function sampleEnvelope(envelope, seconds) {
+function sampleEnvelope(envelope, seconds) {
   if (!envelope || envelope.length === 0) return 0;
   const frameSeconds = 0.02;
   const pos = seconds / frameSeconds;

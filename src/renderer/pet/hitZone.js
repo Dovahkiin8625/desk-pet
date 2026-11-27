@@ -1,5 +1,5 @@
 /** 把 Live2D 命中区名归一化。只认名字，不认模型内部的 Id。 */
-export function normalizeZone(name) {
+function normalizeZone(name) {
   const n = String(name ?? '').trim().toLowerCase();
   if (!n) return 'other';
   if (n.includes('head')) return 'head';
@@ -14,7 +14,7 @@ export function normalizeZone(name) {
  * Miya 周围的空白处点击也会触发反应是很糟的体验——
  * 用户点了桌子，结果 Miya 摸头卖萌。
  */
-export function geometricZone(bounds, x, y) {
+function geometricZone(bounds, x, y) {
   if (!bounds) return 'other';
   if (!Number.isFinite(bounds.x) || !Number.isFinite(bounds.y)) return 'other';
   if (!Number.isFinite(bounds.width) || !Number.isFinite(bounds.height)) return 'other';

@@ -136,7 +136,7 @@ export class LlmError extends Error {
 }
 
 /** 把用户填的地址变成完整的请求地址。 */
-export function buildUrl(baseUrl) {
+function buildUrl(baseUrl) {
   const base = String(baseUrl || '').trim().replace(/\/+$/, '');
   if (!base) return '';
   // 已经填了完整地址就别动它。
@@ -286,7 +286,7 @@ export function createReasoningStripper() {
 }
 
 /** HTTP 状态码 → 错误分类。 */
-export function classifyHttpStatus(status) {
+function classifyHttpStatus(status) {
   if (status === 401 || status === 403) return LLM_ERRORS.AUTH;
   if (status === 429) return LLM_ERRORS.RATE_LIMIT;
   if (status >= 500) return LLM_ERRORS.SERVER;
@@ -302,7 +302,7 @@ export function classifyHttpStatus(status) {
  *
  * @returns {{frames: string[], rest: string}} frames 是去掉 `data: ` 前缀后的内容
  */
-export function splitSseFrames(buffer) {
+function splitSseFrames(buffer) {
   const parts = String(buffer || '').split(/\r?\n\r?\n/);
   const rest = parts.pop() ?? '';
   const frames = [];
@@ -352,7 +352,7 @@ export function parseFrame(frame) {
 }
 
 /** 接口在 200 的 body 里报的错误码 → 错误分类。 */
-export function classifyErrorCode(code) {
+function classifyErrorCode(code) {
   const text = String(code || '').toLowerCase();
   if (text.includes('rate_limit') || text.includes('429')) return LLM_ERRORS.RATE_LIMIT;
   if (text.includes('auth') || text.includes('key') || text.includes('1004')) return LLM_ERRORS.AUTH;
@@ -367,7 +367,7 @@ export function classifyErrorCode(code) {
  * 或者 `https://key@host` 这种 userinfo 形式）——
  * 那些东西不该跟着错误消息跑到气泡里、跑到终端里。
  */
-export function redactUrl(url) {
+function redactUrl(url) {
   const text = String(url || '');
   if (!text) return '';
   try {

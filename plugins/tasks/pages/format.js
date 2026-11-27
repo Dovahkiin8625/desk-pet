@@ -183,7 +183,7 @@ export function lastStepNode(steps) {
 }
 
 /** 前台这一轮的审批不属于任何后台任务——归属得写清楚。 */
-export const FOREGROUND_OWNER = '当前对话';
+const FOREGROUND_OWNER = '当前对话';
 
 /**
  * 审批卡上的归属：这件事是谁要做的。

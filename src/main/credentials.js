@@ -43,7 +43,7 @@ function serialize(fn) {
 }
 
 /** key 的掩码：只露出末尾 4 个字符。 */
-export function maskKey(key) {
+function maskKey(key) {
   const text = String(key || '');
   if (!text) return '';
   if (text.length <= 8) return '********';

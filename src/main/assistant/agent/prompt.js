@@ -53,7 +53,7 @@ export const MAX_AGENT_CONTEXT_CHARS = 24000;
  * 留 3 轮：够模型看着最近几步的结果接着往下做，
  * 又不至于让上下文被几万字的工具输出占满。
  */
-export const KEEP_RESULT_ROUNDS = 3;
+const KEEP_RESULT_ROUNDS = 3;
 
 /** 一条工具结果最多进上下文多少字。 */
 export const MAX_AGENT_TOOL_RESULT_CHARS = 1500;
@@ -78,8 +78,7 @@ const POLICY_TEXT = {
  *
  * ## 这份提示词只服务一个 agent
  *
- * 以前有两份：交互层那份（只说话）与执行层那份（干活）。
- * 现在合成一份：**同一个 agent 在前台与后台跑**，提示词不该分叉——
+ * **同一个 agent 在前台与后台跑**，提示词不分叉——
  * 分叉了，同一件事在两个地方就是两种做法。
  *
  * @param {object} options
@@ -279,7 +278,7 @@ export function stripMeta(text) {
  * **截断必须留痕**：中间省了多少字要写出来，
  * 不然模型以为那就是全部。
  */
-export function truncateKeepEnds(text, max) {
+function truncateKeepEnds(text, max) {
   const s = String(text ?? '');
   const limit = Math.max(1, Number(max) || 0);
   if (s.length <= limit) return s;

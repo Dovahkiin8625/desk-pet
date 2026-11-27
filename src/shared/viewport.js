@@ -8,7 +8,7 @@
 //
 // 与 assets/models/*/pet.json 的 viewport 保持一致。
 // 清单里的 viewport 不能拿来用：settings 的 sanitizeSettings 会把 viewport 丢掉。
-export const PET_VIEWPORT = Object.freeze({ width: 300, height: 560 });
+const PET_VIEWPORT = Object.freeze({ width: 300, height: 560 });
 
 // 用户缩放的取值范围。
 //
@@ -49,7 +49,7 @@ export function stepScale(value) {
  * 窗口尺寸 = 基准视口 × 缩放：等比放大，画布跟着变，
  * 渲染层把模型适配进画布，模型于是跟着等比变大。
  */
-export function scaledWindowSize(scale) {
+function scaledWindowSize(scale) {
   const s = clampScale(scale);
   return {
     width: Math.max(1, Math.round(PET_VIEWPORT.width * s)),

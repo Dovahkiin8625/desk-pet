@@ -61,11 +61,6 @@ export async function readAvatarJson(modelRoot) {
   return { avatar: json, problem: null };
 }
 
-export async function isVideoAvatarDir(modelRoot) {
-  const { avatar, problem } = await readAvatarJson(modelRoot);
-  return !!avatar && !problem;
-}
-
 /**
  * 校验并规整一个视频形象目录（复制前的源目录与复制后的目录共用）。
  *
@@ -82,7 +77,7 @@ export async function isVideoAvatarDir(modelRoot) {
  *   bytes: number,
  * }>}
  */
-export async function inspectVideoDir(modelRoot) {
+async function inspectVideoDir(modelRoot) {
   const errors = [];
   const warnings = [];
   const { avatar, problem } = await readAvatarJson(modelRoot);

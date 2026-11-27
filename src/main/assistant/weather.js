@@ -20,7 +20,7 @@ const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
  *
  * 覆盖 open-meteo 会返回的常用代码；没列出的显示「未知」。
  */
-export const WMO_TEXT = Object.freeze({
+const WMO_TEXT = Object.freeze({
   0: '晴',
   1: '晴间多云',
   2: '多云',

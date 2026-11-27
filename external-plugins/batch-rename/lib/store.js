@@ -8,7 +8,7 @@
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-export function undoPath(userDataDir) {
+function undoPath(userDataDir) {
   return join(userDataDir, 'batch-rename-undo.json');
 }
 

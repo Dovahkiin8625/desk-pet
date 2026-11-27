@@ -12,9 +12,6 @@
 
 import { nextCronTime, parseCron } from './cron.js';
 
-/** 定时方式的取值。 */
-export const SCHEDULE_KINDS = Object.freeze(['interval', 'daily', 'cron']);
-
 /** 间隔最长七天：再长就该用 cron 了。 */
 const MAX_INTERVAL_MINUTES = 7 * 24 * 60;
 

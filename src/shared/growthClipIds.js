@@ -108,8 +108,3 @@ export const BUILTIN_MIYA_CLIP_ID_LIST = Object.freeze([
   'daily-nose-rub',
   'gift',
 ]);
-
-/** id → 是否内置 Miya 的片段。 */
-export function isBuiltinMiyaClipId(id) {
-  return BUILTIN_MIYA_CLIP_ID_LIST.includes(id);
-}

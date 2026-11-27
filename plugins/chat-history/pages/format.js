@@ -77,7 +77,7 @@ export function stepLabel(step) {
 const MAX_RESULT = 60;
 
 /** 步骤结果的一行预览（太长就截断）。 */
-export function resultPreview(result) {
+function resultPreview(result) {
   const text = String(result ?? '').trim();
   if (!text) return '';
   return text.length > MAX_RESULT ? `${text.slice(0, MAX_RESULT)}…` : text;
@@ -129,7 +129,7 @@ export function fastToolLabel(tool, args) {
 }
 
 /** 参数里的第一个值（截到 40 字）。 */
-export function firstArg(args) {
+function firstArg(args) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return '';
   for (const value of Object.values(args)) {
     if (value === undefined || value === null || value === '') continue;
@@ -232,7 +232,7 @@ export function approvalLabel(decision) {
 }
 
 /**
- * 旧数据兜底：一条没有任务号的任务记录。
+ * 兜底：一条没有任务号的任务记录。
  *
  * 正常流程里带任务号的记录都归到「后台那边」了，走不到这里。
  * 但万一走到了，页面上不能留一句空白。
@@ -243,7 +243,7 @@ export function taskLineLabel(line) {
   return taskLabel(title, status) || '有个后台任务';
 }
 
-/** 旧数据兜底：一条没有任务号的审批记录。 */
+/** 兜底：一条没有任务号的审批记录。 */
 export function approvalLineLabel(line) {
   const decision = String(line?.decision ?? line?.meta?.decision ?? '') || '';
   return approvalLabel(decision);

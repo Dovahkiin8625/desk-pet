@@ -17,7 +17,7 @@ import { normalizeIconName } from './icons.js';
 export const PLUGIN_MANIFEST_FILE = 'plugin.json';
 
 /** 插件入口模块的默认文件名。 */
-export const PLUGIN_DEFAULT_ENTRY = 'main.js';
+const PLUGIN_DEFAULT_ENTRY = 'main.js';
 
 /** 插件独立窗口的两种形态。 */
 export const PLUGIN_WINDOW_MODE = Object.freeze({
@@ -76,7 +76,7 @@ function clampInt(value, min, max, fallback) {
  * 尺寸会被夹到 [min, max] 之间：清单是**文件**，用户（或插件作者）
  * 手滑写个 999999 也不能让窗口开出一个巨大的框。
  */
-export function normalizeWindowSpec(raw, mode) {
+function normalizeWindowSpec(raw, mode) {
   const spec = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const page = str(spec.page).trim();
   return {
@@ -202,13 +202,13 @@ function normalizeToolDeclaration(raw) {
  * 技能名是**全局唯一**的：agent 按名字读技能说明，
  * 两个插件叫同一个名字就会有一份读不出来。
  */
-export const SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /** 配置项 key 的形状：字母开头，字母数字下划线。 */
-export const PLUGIN_SETTING_KEY_RE = /^[a-zA-Z][a-zA-Z0-9_]*$/;
+const PLUGIN_SETTING_KEY_RE = /^[a-zA-Z][a-zA-Z0-9_]*$/;
 
 /** 配置项支持的类型。 */
-export const PLUGIN_SETTING_TYPES = Object.freeze(['text', 'number', 'boolean', 'select']);
+const PLUGIN_SETTING_TYPES = Object.freeze(['text', 'number', 'boolean', 'select']);
 
 /**
  * 规整插件清单里声明的技能。

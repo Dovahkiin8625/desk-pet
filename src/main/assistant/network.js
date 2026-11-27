@@ -42,7 +42,7 @@ let wlanList = [];
  * 中文 Windows 的 netsh 输出是 UTF-8，但也有机器是 GBK：
  * 先按 UTF-8 严格解，失败再按 GBK 解。
  */
-export function decodeWindows(buf) {
+function decodeWindows(buf) {
   const bytes = Buffer.isBuffer(buf) ? buf : Buffer.from(String(buf ?? ''), 'utf8');
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);

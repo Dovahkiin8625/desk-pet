@@ -13,10 +13,10 @@ import { resolveExpressionName } from './manifest.js';
  */
 
 /** 心情值的取值范围。 */
-export const MOOD_RANGE = Object.freeze({ min: -100, max: 100 });
+const MOOD_RANGE = Object.freeze({ min: -100, max: 100 });
 
 /** 语义情绪 → 清单里的表情语义键。 */
-export const EMOTION_EXPRESSION = Object.freeze({
+const EMOTION_EXPRESSION = Object.freeze({
   neutral: 'normal',
   happy: 'happy',
   shy: 'shy',
@@ -83,10 +83,10 @@ export function eventRule(event) {
 const MOOD_DECAY_PER_MINUTE = 6;
 
 /** 多久没有任何互动算「困倦」。 */
-export const TIRED_AFTER_MS = 3 * 60 * 1000;
+const TIRED_AFTER_MS = 3 * 60 * 1000;
 
 /** 多久没有任何互动算「有点难过」（比困倦短）。 */
-export const LONELY_AFTER_MS = 60 * 1000;
+const LONELY_AFTER_MS = 60 * 1000;
 
 export function clampMood(value) {
   const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;

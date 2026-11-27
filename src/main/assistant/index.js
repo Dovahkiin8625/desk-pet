@@ -582,7 +582,7 @@ export function createAssistant({  userDataDir,
     getPolicy: () => state?.agent?.approval?.policy || DEFAULT_AGENT.approval.policy,
     getAllowAlways: () => state?.agent?.approval?.allowAlways || [],
     getMaxSteps: () => state?.agent?.maxSteps || DEFAULT_AGENT.maxSteps,
-    // **token 预算**：0 = 不限。以前这个配置没人读它，是个死的。
+    // **token 预算**：0 = 不限。
     getTokenBudget: () => state?.agent?.maxTokensPerTask || DEFAULT_AGENT.maxTokensPerTask,
     getPersona: () => state?.llm?.persona || {},
     getFacts: () => state?.chat?.facts || [],
@@ -1081,8 +1081,7 @@ export function createAssistant({  userDataDir,
   // ------------------------------------------------------------------
   // 插件接口
   //
-  // 插件面板要「读」状态（显示清单）与「改」状态（勾掉一条待办）——
-  // 这两件事以前是混在「改完顺便弹个气泡」里的。
+  // 插件面板要「读」状态（显示清单）与「改」状态（勾掉一条待办）。
   // 面板开着的时候冒一只气泡横在上面，输入与反馈都该留在面板里，
   // 所以这里只改状态、只给 Miya 一个情绪反应，结果文字交给插件页面显示。
   // ------------------------------------------------------------------
@@ -1230,8 +1229,7 @@ export function createAssistant({  userDataDir,
   }
 
   function resumePomodoro() {
-    // 注意是 PHASE.PAUSED：原来这里写的是 pomodoro.PAUSED（不存在，恒为 undefined），
-    // 于是这个判断恒为真，「继续」按钮从来没生效过。
+    // 暂停态是 PHASE.PAUSED：别的相位都不给继续。
     if (state.pomodoro.phase !== pomodoro.PHASE.PAUSED) {
       return { ok: false, message: '番茄钟没有在跑' };
     }

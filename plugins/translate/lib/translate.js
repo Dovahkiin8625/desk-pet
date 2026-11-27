@@ -85,7 +85,7 @@ export function buildPrompt(text, targetName) {
 export const TRANSLATE_SYSTEM = '你是一个翻译引擎。用户给你一段文字和目标语言，你只回译文，不要任何多余的字。';
 
 /** 免费公共翻译接口（Google 那个不用 key 的端点）。 */
-export const PUBLIC_ENDPOINT = 'https://translate.googleapis.com/translate_a/single';
+const PUBLIC_ENDPOINT = 'https://translate.googleapis.com/translate_a/single';
 
 /**
  * 拆公共接口的回复。

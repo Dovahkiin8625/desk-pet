@@ -7,7 +7,7 @@
  */
 
 /** 问候语的时段划分。 */
-export const GREETING_BANDS = Object.freeze([
+const GREETING_BANDS = Object.freeze([
   { until: 5, text: '夜深了，早点休息呀', emotion: 'tired' },
   { until: 9, text: '早上好，今天也要加油哦', emotion: 'happy' },
   { until: 12, text: '上午好，喝口水休息一下吧', emotion: 'neutral' },
@@ -18,7 +18,7 @@ export const GREETING_BANDS = Object.freeze([
 ]);
 
 /** 一天里的时段说法（提示词里用：模型只看 "15:42" 容易跟着历史里的黑夜情节走）。 */
-export const DAY_PERIODS = Object.freeze([
+const DAY_PERIODS = Object.freeze([
   { until: 5, text: '深夜' },
   { until: 9, text: '早上' },
   { until: 11, text: '上午' },
@@ -56,19 +56,6 @@ export function chimeText(date) {
 /** 这一分钟是不是整点。 */
 export function isOnTheHour(date) {
   return date.getMinutes() === 0;
-}
-
-/**
- * 距离下一个整点还有多少毫秒。
- *
- * 定时器要是对齐到「整点」而不是「整点 + 1 分钟」，
- * 就会在 14:00:00 报一次、14:01:00 又报一次。
- * 所以对齐到整点的**那一秒**，让「整点判定」自己去做最后一步。
- */
-export function msUntilNextHour(date) {
-  const next = new Date(date.getTime());
-  next.setHours(next.getHours() + 1, 0, 1, 0);
-  return Math.max(1000, next.getTime() - date.getTime());
 }
 
 /** 现在是星期几的中文说法。 */

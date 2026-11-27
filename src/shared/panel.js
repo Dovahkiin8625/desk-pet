@@ -37,7 +37,7 @@ export const SEARCH_VIEW_HEIGHT = 380;
 export const FALLBACK_VIEW_HEIGHT = 560;
 
 /** 插件页面里块的类型。 */
-export const BLOCK_KIND = Object.freeze({
+const BLOCK_KIND = Object.freeze({
   /** 一段文字。 */
   TEXT: 'text',
   /** 一列可点击的条目。 */

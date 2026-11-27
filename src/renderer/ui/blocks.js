@@ -522,7 +522,7 @@ function renderHeroBlock(block) {
  * @param {Function} [options.onAction] 用户动了：回调 (actionId, value)
  * @returns {HTMLElement|null} 画不出来的块返回 null
  */
-export function renderBlock(block, { onAction } = {}) {
+function renderBlock(block, { onAction } = {}) {
   switch (block?.kind) {
     case 'weather':
       return renderWeatherBlock(block);

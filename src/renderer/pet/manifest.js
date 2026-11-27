@@ -43,7 +43,7 @@ function pickMotionGroups(settings, version) {
  * 从设置文件探测模型能力，生成兜底清单。
  * 缺失任何能力都只影响对应功能，不抛错。
  */
-export function deriveManifest(settings, opts = {}) {
+function deriveManifest(settings, opts = {}) {
   const version = detectCubismVersion(settings);
   const expressions = pickExpression(settings, version);
   const motionGroups = pickMotionGroups(settings, version);
@@ -104,7 +104,7 @@ export function deriveManifest(settings, opts = {}) {
  *
  * 其余语义（happy/angry/...）一律不补，保持未映射。
  */
-export function mergeManifest(base, derived) {
+function mergeManifest(base, derived) {
   const expressions = { ...(derived?.expressions || {}), ...(base?.expressions || {}) };
   const motions = { ...(derived?.motions || {}), ...(base?.motions || {}) };
   if (!expressions.normal) {

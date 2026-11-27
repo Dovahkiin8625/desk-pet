@@ -119,7 +119,7 @@ export function buildSystemPrompt({ persona = {}, facts = [], now = new Date(), 
  * 与普通对话那份不是同一套字段：Miya 自己起头时不记新记忆
  * （它没听到什么新事实，记下来的多半是废话），只报情绪、心情与可选动作。
  */
-export function petMetaContract() {
+function petMetaContract() {
   return (
     `- 说完另起一行输出 ${META_MARKER} 紧跟一个 JSON（不要围栏）：` +
     `{"emotion":"<情绪>","mood":<-${MAX_MOOD}~${MAX_MOOD} 的整数>,"action":"<动作编号，可选>"}；` +

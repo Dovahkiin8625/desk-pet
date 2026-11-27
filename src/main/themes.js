@@ -11,7 +11,7 @@ import path from 'node:path';
 import { THEME_ITEMS, THEME_LEVELS } from '../shared/growthConfig.js';
 
 /** 主题目录（相对项目根）。 */
-export const THEMES_DIR = path.join('assets', 'themes');
+const THEMES_DIR = path.join('assets', 'themes');
 
 /** 拼出来的那张样式表在 app:// 下的路径。 */
 export const THEMES_STYLESHEET_PATH = '/__dp-themes.css';

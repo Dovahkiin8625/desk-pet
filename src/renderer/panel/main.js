@@ -245,8 +245,8 @@ function fitPluginFrame(windowHeight) {
  * 2. 报高度，主进程按屏幕装不装得下夹一下，回一个**实际窗口高度**；
  * 3. 再按实际窗口高度收一收 iframe（见 fitPluginFrame）。
  *
- * 第 3 步是「显示不全」的解药：以前 iframe 一直按内容摆，
- * 窗口却有上限，超出的那一截直接被窗口裁掉——
+ * 第 3 步是「显示不全」的解药：iframe 按内容摆，窗口却有上限，
+ * 不收一收的话超出的那一截直接被窗口裁掉——
  * 录屏的工作台就是这样：底部（状态栏、录制按钮）被切掉一截。
  */
 async function layoutPluginFrame(contentHeight) {

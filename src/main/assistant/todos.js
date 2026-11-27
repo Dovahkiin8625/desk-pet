@@ -10,13 +10,13 @@
 let seq = 0;
 
 /** 生成一个待办 id。时间戳保证跨会话不撞，随机段保证同一毫秒内也不撞。 */
-export function makeTodoId(now = Date.now()) {
+function makeTodoId(now = Date.now()) {
   seq += 1;
   return `t-${now}-${seq}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
 /** 新建一条待办；文本为空时返回 null（不加空待办）。 */
-export function createTodo(text, now = Date.now(), id = makeTodoId(now)) {
+function createTodo(text, now = Date.now(), id = makeTodoId(now)) {
   const trimmed = String(text ?? '').trim();
   if (!trimmed) return null;
   return { id, text: trimmed, done: false, createdAt: now };
@@ -34,17 +34,7 @@ export function toggleTodo(todos, id) {
   return todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
 }
 
-/** 删一条。 */
-export function removeTodo(todos, id) {
-  return todos.filter((t) => t.id !== id);
-}
-
 /** 清掉已完成的。 */
 export function clearDone(todos) {
   return todos.filter((t) => !t.done);
-}
-
-/** 还没做完的条数。 */
-export function pendingCount(todos) {
-  return todos.filter((t) => !t.done).length;
 }

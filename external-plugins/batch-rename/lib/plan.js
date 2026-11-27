@@ -13,7 +13,7 @@
  * 除扩展名规则外，所有规则都作用于文件名的**主体**（扩展名之前那一截）。
  */
 
-export const CASE_MODES = ['none', 'lower', 'upper'];
+const CASE_MODES = ['none', 'lower', 'upper'];
 export const MODES = ['rename', 'replace'];
 
 export const DEFAULT_RULES = Object.freeze({

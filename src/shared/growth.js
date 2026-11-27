@@ -43,7 +43,7 @@ export const CHECKIN_EXP = 30;
 /** 连续打卡每多一天额外给的经验。 */
 export const CHECKIN_STREAK_BONUS = 5;
 /** 连续打卡的额外经验上限。 */
-export const MAX_STREAK_BONUS = 50;
+const MAX_STREAK_BONUS = 50;
 /** 答对一题的经验。 */
 export const QUIZ_CORRECT_EXP = 20;
 /** 答错一题的经验。 */

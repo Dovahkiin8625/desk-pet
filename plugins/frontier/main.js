@@ -208,20 +208,6 @@ function fmtTime(d) {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-async function openExternal(url) {
-  try {
-    const mod = await import('electron');
-    const shell = mod?.shell || mod?.default?.shell;
-    if (shell?.openExternal) {
-      await shell.openExternal(url);
-      return true;
-    }
-  } catch {
-    // 面板外（单测）没有 Electron，打不开就算了
-  }
-  return false;
-}
-
 export default function createFrontierPlugin() {
   let selected = 'gh-daily';
   /** @type {Map<string, { items: Array<{title: string, hint: string, url: string, desc?: string}>, at: number, error: string }>} */

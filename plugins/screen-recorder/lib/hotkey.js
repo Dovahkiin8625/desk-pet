@@ -53,8 +53,3 @@ export function clearHotkeys() {
   }
   registered = new Map();
 }
-
-/** 现在注册着哪些键。 */
-export function currentHotkeys() {
-  return [...registered.keys()];
-}

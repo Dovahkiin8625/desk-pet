@@ -16,7 +16,7 @@
  */
 
 /** 默认多久看一次剪贴板（毫秒）。 */
-export const DEFAULT_INTERVAL_MS = 500;
+const DEFAULT_INTERVAL_MS = 500;
 
 /**
  * 造一个记录器。

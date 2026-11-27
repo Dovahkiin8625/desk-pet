@@ -14,7 +14,7 @@ export const WEATHER_EFFECT = Object.freeze({
   LEAVES: 'leaves',
 });
 
-export const WEATHER_EFFECT_LABEL = Object.freeze({
+const WEATHER_EFFECT_LABEL = Object.freeze({
   rain: '下雨',
   wind: '刮风',
   snow: '下雪',
@@ -72,7 +72,7 @@ export function seasonForMonth(month) {
 }
 
 /** 风速到这个档就算「刮风」（open-meteo wind_speed_10m，单位 km/h）。 */
-export const HIGH_WIND_KMH = 25;
+const HIGH_WIND_KMH = 25;
 
 /**
  * 「自动」时按当前天气与季节抽哪一种：

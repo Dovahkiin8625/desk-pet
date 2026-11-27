@@ -16,9 +16,9 @@
  */
 
 /** 浅色。 */
-export const MODE_LIGHT = 'light';
+const MODE_LIGHT = 'light';
 /** 深色。 */
-export const MODE_DARK = 'dark';
+const MODE_DARK = 'dark';
 /** 跟着系统的设置走。 */
 export const MODE_SYSTEM = 'system';
 

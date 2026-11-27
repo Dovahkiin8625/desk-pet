@@ -21,7 +21,7 @@
  * 取 16/255（≈6%）而不是 0：抗锯齿边缘与半透明的柔光也算形象的
  * 一部分，全当透明会让角色的轮廓缺一圈，点边缘时经常点不中。
  */
-export const ALPHA_MIN = 16;
+const ALPHA_MIN = 16;
 
 /**
  * 在离屏渲染期间关掉**面剔除**。
@@ -72,7 +72,7 @@ function withoutFaceCulling(renderer, fn) {
  * 掩膜是逐点命中判定用的，1/2 意味着一个掩膜格覆盖 2×2 个画布像素：
  * 既够细（头发丝这种一像素宽的部件也在），又省得每格都去读原图。
  */
-export const MASK_SCALE = 0.5;
+const MASK_SCALE = 0.5;
 
 /**
  * 掩膜多久刷新一次（毫秒）。
@@ -80,7 +80,7 @@ export const MASK_SCALE = 0.5;
  * 刷新一次要把舞台离屏渲染一遍并读回像素，几毫秒的事——
  * 每帧刷是浪费，隔太久轮廓又该跟不上动作了。三秒是个折中。
  */
-export const DEFAULT_REFRESH_MS = 3000;
+const DEFAULT_REFRESH_MS = 3000;
 
 /**
  * 建一个轮廓测量器。

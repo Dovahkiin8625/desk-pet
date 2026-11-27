@@ -40,7 +40,7 @@ export const IMAGE_FILE_RE = /^img-[0-9a-f]{40}\.png$/;
  * 两个条目撞了同一个 id，删一条就会把两条都删掉。
  */
 let idSeq = 0;
-export function newId() {
+function newId() {
   idSeq += 1;
   return `e${Date.now().toString(36)}${idSeq.toString(36)}`;
 }
@@ -73,12 +73,6 @@ export function keyFor(payload) {
   return `text:${sha1([text, html, rtf].join('\u0000'))}`;
 }
 
-/** 字符串或者 null：空串当 null（没有就是没有）。 */
-const strOrNull = (value) => {
-  if (typeof value !== 'string') return null;
-  return value ? value : null;
-};
-
 const numOrNull = (value) => {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
@@ -105,7 +99,7 @@ const imageFileOrNull = (value) =>
 const KINDS = new Set(['text', 'image', 'files']);
 
 /** 主类型：图片 > 文件 > 文本（富文本也算文本）。 */
-export function kindOf(payload) {
+function kindOf(payload) {
   if (payload?.imageFile) return 'image';
   if (Array.isArray(payload?.files) && payload.files.length) return 'files';
   return 'text';
@@ -151,7 +145,7 @@ export function makeEntry(payload, { at = Date.now(), id = '' } = {}) {
  * 这条条目里到底写了点什么。空的不算一条——
  * 剪贴板被清空时读出来的东西哪种格式都没有。
  */
-export function hasContent(entry) {
+function hasContent(entry) {
   if (!entry || typeof entry !== 'object') return false;
   return Boolean(
     String(entry.text || '').trim() ||

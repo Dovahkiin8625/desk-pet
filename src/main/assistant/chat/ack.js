@@ -36,7 +36,7 @@ export const ACK_LINES = Object.freeze([
  * **默认值在共享契约里**（DEFAULT_ACK_DELAY_MS）：设置页能让用户改它，
  * 两边各写一份 1200 的话，改了一边另一边就悄悄对不上了。
  */
-export const ACK_DELAY_MS = DEFAULT_ACK_DELAY_MS;
+const ACK_DELAY_MS = DEFAULT_ACK_DELAY_MS;
 
 /**
  * 应答朗读的最长等待（毫秒）。
@@ -44,7 +44,7 @@ export const ACK_DELAY_MS = DEFAULT_ACK_DELAY_MS;
  * **这是兜底**：渲染层要是没回报「播完了」（窗口被关、解码失败……），
  * 答案气泡不能就这么一直等着——那比没有应答还糟。
  */
-export const ACK_MAX_WAIT_MS = 8000;
+const ACK_MAX_WAIT_MS = 8000;
 
 /** 没开语音时，应答气泡显示多久才把位置让给答案（毫秒）。 */
 export const ACK_HOLD_MS = 1200;

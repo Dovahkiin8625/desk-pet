@@ -343,7 +343,7 @@ export function playWeatherEffect(name, durationMs = EFFECT_DURATION_MS) {
 }
 
 /** 收掉当前的特效（新的特效要播、或一波结束时调）。 */
-export function stopWeatherEffect() {
+function stopWeatherEffect() {
   if (raf) cancelAnimationFrame(raf);
   raf = null;
   if (stopTimer) clearTimeout(stopTimer);

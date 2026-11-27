@@ -57,7 +57,7 @@ const SUBSTRING_BASE = 1000;
  *   「todo」能匹配到 `C:\Users\me\Documents\...`——那不是用户要找的东西。
  * @returns {{score: number, positions: number[]}|null} 不匹配时返回 null
  */
-export function fuzzyMatch(query, text, { subsequence = true } = {}) {
+function fuzzyMatch(query, text, { subsequence = true } = {}) {
   const q = String(query ?? '');
   const t = String(text ?? '');
   if (q === '') return { score: 0, positions: [] };

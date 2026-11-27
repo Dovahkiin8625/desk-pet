@@ -97,7 +97,7 @@ export function bindSurface() {
     const mine = isMine(payload);
     // **只认真正的信封**：pluginId 与 data 两个键都在才算。
     // 只看 'data' in payload 的话，插件自己的裸数据里带一个叫 data 的字段
-    // 就会被拆坏（Task 7 之前独立窗口推的还是裸数据）。
+    // 就会被拆坏。
     const isEnvelope =
       payload && typeof payload === 'object' && 'pluginId' in payload && 'data' in payload;
     if (isEnvelope) return { mine, data: payload.data };

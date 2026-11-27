@@ -20,11 +20,6 @@ import { DEFAULT_PERSONA_NAME, fillName } from '../../shared/personaName.js';
 /** 当前生效的人设名（渲染层各自一份）。 */
 let current = DEFAULT_PERSONA_NAME;
 
-/** 取当前人设名。 */
-export function personaNameText() {
-  return current;
-}
-
 function substitute(s) {
   return fillName(s, current);
 }

@@ -5,8 +5,8 @@ import { appIconPath } from './appIcon.js';
 import { placeBesidePet } from './placement.js';
 
 /** 成长页的尺寸。固定大小：内容按这个宽排好，窗口不可改。 */
-const WIDTH = 600;
-const HEIGHT = 610;
+const WIDTH = 640;
+const HEIGHT = 660;
 
 /**
  * 「{人设名} 的小窝」窗口：等级、徽章墙、签到、奖励预告。
@@ -44,7 +44,7 @@ export function createGrowthWindowController({
       win.show();
       win.focus();
       place();
-      return win;
+      return;
     }
     win = new BrowserWindow({
       width: WIDTH,
@@ -78,7 +78,6 @@ export function createGrowthWindowController({
     win.on('closed', () => {
       win = null;
     });
-    return win;
   }
 
   /** 关掉窗口（成长系统被关掉时用）。 */

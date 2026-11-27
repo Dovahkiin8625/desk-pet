@@ -47,7 +47,7 @@ export function isSpineGameConfig(json) {
  *
  * @returns {{format:'binary'|'json', version:string, bones:number}|null}
  */
-export function detectSpineSkeleton(bytes, json) {
+function detectSpineSkeleton(bytes, json) {
   if (json && typeof json === 'object') {
     const version = String(json?.skeleton?.spine || '');
     const bones = Array.isArray(json.bones) ? json.bones.length : 0;

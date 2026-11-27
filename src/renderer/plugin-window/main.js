@@ -56,8 +56,6 @@ let lastPage = null;
 
 /** 当前是哪种形态：`window` 或 `widget`。 */
 let mode = window.plugin?.mode || 'window';
-/** 插件 id：动作要带着它回去。 */
-const pluginId = window.plugin?.id || '';
 
 /**
  * 画插件的页面。
@@ -65,9 +63,8 @@ const pluginId = window.plugin?.id || '';
  * 插件自带的页面已经装在 iframe 里了（主进程给的 `src`），
  * 这时候壳只管标题栏，**不要**再画一遍积木——画两遍内容就重了。
  *
- * 宿主推来的东西**最终**会统一包成 `{ pluginId, data }`（Task 7 之后），
- * 但 Task 6 这一刻主进程那边还在发**裸值**。
- * 所以两种都认：认信封就拆包，不是信封就当它是页面本身。
+ * 宿主推来的东西可能是 `{ pluginId, data }` 信封，也可能是裸的页面本身，
+ * 两种都认：认信封就拆包，不是信封就当它是页面本身。
  */
 function render(payload) {
   const isEnvelope =

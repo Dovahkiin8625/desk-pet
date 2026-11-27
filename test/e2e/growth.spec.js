@@ -82,6 +82,18 @@ test.describe('成长系统', () => {
       await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
         timeout: 15000,
       });
+
+      // 这一下不能报错：invoke 的回执要被结构化克隆，
+      // 窗口对象克隆不了，克隆不了就是 "An object could not be cloned"。
+      const invokeError = await panel.evaluate(async () => {
+        try {
+          await window.panel.openGrowth();
+          return null;
+        } catch (err) {
+          return String(err?.message || err);
+        }
+      });
+      expect(invokeError).toBeNull();
     } finally {
       await app.close();
     }

@@ -58,7 +58,7 @@ const MODIFIER_KEYS = new Set([
  * **必须至少一个修饰键**：Windows 的 RegisterHotKey 允许注册裸键，
  * 那意味着全局劫持用户的字母键——「按 D 一下」会同时被 Miya 吃掉。
  */
-export function buildAccelerator(input) {
+function buildAccelerator(input) {
   if (!input || typeof input.key !== 'string' || input.key === '') return '';
   const raw = input.key;
   if (raw === 'Escape') return '';
@@ -83,8 +83,8 @@ export function buildAccelerator(input) {
  *
  * **这个文件以及它的依赖（edgeDock.js / display.js）都不得 import Electron**：
  * 本仓库的单元测试用 `node --test` 跑，没有 Electron 环境。
- * 依赖也不许 import——将来 Task 7 让 edgeDock.js 引入 electron 时，
- * 整份单元测试会在 ESM link 期炸掉，而炸点离原因很远，很难排查。
+ * 依赖也不许 import——一旦有一处引了 electron，整份单元测试会在 ESM link 期炸掉，
+ * 而炸点离原因很远，很难排查。
  * Electron 的能力（app / globalShortcut）全部靠注入。
  *
  * 为什么要一个控制器而不是四个小模块：这四个开关共享同一套流程

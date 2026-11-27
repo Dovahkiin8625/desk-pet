@@ -1,7 +1,7 @@
 import { resolveExpressionName, resolveMotionSpec } from './manifest.js';
 
 /** 语义化的反应表：这里只有语义，不含任何模型专属名字。 */
-export const ZONE_BEHAVIOR = {
+const ZONE_BEHAVIOR = {
   head: { expression: 'happy', motion: 'tapHead' },
   body: { expression: 'smile', motion: 'tapBody' },
 };

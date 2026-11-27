@@ -18,10 +18,10 @@
               "cover": "house/living/day--tea.jpg"
             },
             {
-              "id": "看报纸",
+              "id": "day--newspaper",
               "action": "newspaper",
               "actionLabel": "看报纸",
-              "file": "house/living/看报纸",
+              "file": "house/living/day--newspaper.mp4",
               "cover": "house/living/day--newspaper.jpg"
             },
             {
@@ -32,11 +32,11 @@
               "cover": "house/living/day--plush.jpg"
             },
             {
-              "id": "day--zztest",
-              "action": "zztest",
-              "actionLabel": "zztest",
-              "file": "house/living/day--zztest.mp4",
-              "cover": "house/living/day--zztest.jpg"
+              "id": "day--tidy",
+              "action": "tidy",
+              "actionLabel": "收拾茶几",
+              "file": "house/living/day--tidy.mp4",
+              "cover": "house/living/day--tidy.jpg"
             }
           ]
         },
@@ -121,13 +121,6 @@
               "actionLabel": "梳头",
               "file": "house/bedroom/day--comb.mp4",
               "cover": "house/bedroom/day--comb.jpg"
-            },
-            {
-              "id": "day--curtain",
-              "action": "curtain",
-              "actionLabel": "拉开窗帘",
-              "file": "house/bedroom/day--curtain.mp4",
-              "cover": "house/bedroom/day--curtain.jpg"
             }
           ]
         },
@@ -156,13 +149,6 @@
               "actionLabel": "抱着猫发呆",
               "file": "house/bedroom/night--gaze.mp4",
               "cover": "house/bedroom/night--gaze.jpg"
-            },
-            {
-              "id": "night--readbook",
-              "action": "readbook",
-              "actionLabel": "睡前看书",
-              "file": "house/bedroom/night--readbook.mp4",
-              "cover": "house/bedroom/night--readbook.jpg"
             },
             {
               "id": "night--lampoff",
@@ -296,20 +282,6 @@
               "actionLabel": "取书",
               "file": "house/study/day--shelf.mp4",
               "cover": "house/study/day--shelf.jpg"
-            },
-            {
-              "id": "day--petcat",
-              "action": "petcat",
-              "actionLabel": "摸猫",
-              "file": "house/study/day--petcat.mp4",
-              "cover": "house/study/day--petcat.jpg"
-            },
-            {
-              "id": "day--lookout",
-              "action": "lookout",
-              "actionLabel": "看窗外",
-              "file": "house/study/day--lookout.mp4",
-              "cover": "house/study/day--lookout.jpg"
             }
           ]
         },
@@ -338,20 +310,6 @@
               "actionLabel": "合上书",
               "file": "house/study/night--pack.mp4",
               "cover": "house/study/night--pack.jpg"
-            },
-            {
-              "id": "night--doze",
-              "action": "doze",
-              "actionLabel": "趴桌打盹",
-              "file": "house/study/night--doze.mp4",
-              "cover": "house/study/night--doze.jpg"
-            },
-            {
-              "id": "night--nightout",
-              "action": "nightout",
-              "actionLabel": "看夜色",
-              "file": "house/study/night--nightout.mp4",
-              "cover": "house/study/night--nightout.jpg"
             }
           ]
         }
@@ -387,20 +345,6 @@
               "actionLabel": "尝一口",
               "file": "house/kitchen/day--taste.mp4",
               "cover": "house/kitchen/day--taste.jpg"
-            },
-            {
-              "id": "day--chop",
-              "action": "chop",
-              "actionLabel": "切菜",
-              "file": "house/kitchen/day--chop.mp4",
-              "cover": "house/kitchen/day--chop.jpg"
-            },
-            {
-              "id": "day--plate",
-              "action": "plate",
-              "actionLabel": "摆盘",
-              "file": "house/kitchen/day--plate.mp4",
-              "cover": "house/kitchen/day--plate.jpg"
             }
           ]
         },
@@ -429,20 +373,6 @@
               "actionLabel": "洗碗",
               "file": "house/kitchen/night--dish.mp4",
               "cover": "house/kitchen/night--dish.jpg"
-            },
-            {
-              "id": "night--wipe",
-              "action": "wipe",
-              "actionLabel": "擦台面",
-              "file": "house/kitchen/night--wipe.mp4",
-              "cover": "house/kitchen/night--wipe.jpg"
-            },
-            {
-              "id": "night--eat",
-              "action": "eat",
-              "actionLabel": "吃夜宵",
-              "file": "house/kitchen/night--eat.mp4",
-              "cover": "house/kitchen/night--eat.jpg"
             }
           ]
         }
@@ -506,34 +436,6 @@
               "actionLabel": "夜画",
               "file": "house/studio/night--nightpaint.mp4",
               "cover": "house/studio/night--nightpaint.jpg"
-            },
-            {
-              "id": "night--brushes",
-              "action": "brushes",
-              "actionLabel": "洗笔具",
-              "file": "house/studio/night--brushes.mp4",
-              "cover": "house/studio/night--brushes.jpg"
-            },
-            {
-              "id": "night--tea",
-              "action": "tea",
-              "actionLabel": "泡茶",
-              "file": "house/studio/night--tea.mp4",
-              "cover": "house/studio/night--tea.jpg"
-            },
-            {
-              "id": "night--album",
-              "action": "album",
-              "actionLabel": "翻速写本",
-              "file": "house/studio/night--album.mp4",
-              "cover": "house/studio/night--album.jpg"
-            },
-            {
-              "id": "night--lampoff",
-              "action": "lampoff",
-              "actionLabel": "关灯",
-              "file": "house/studio/night--lampoff.mp4",
-              "cover": "house/studio/night--lampoff.jpg"
             }
           ]
         }
@@ -555,13 +457,6 @@
               "actionLabel": "晾衣服",
               "file": "house/balcony/day--laundry.mp4",
               "cover": "house/balcony/day--laundry.jpg"
-            },
-            {
-              "id": "day--railing",
-              "action": "railing",
-              "actionLabel": "看远景",
-              "file": "house/balcony/day--railing.mp4",
-              "cover": "house/balcony/day--railing.jpg"
             },
             {
               "id": "day--collect",

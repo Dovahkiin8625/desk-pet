@@ -18,7 +18,7 @@ import { formatNetwork } from '../../shared/network.js';
 let previousSample = null;
 
 /** 取一次 CPU 时间快照。 */
-export function sampleCpuTimes() {
+function sampleCpuTimes() {
   const cpus = os.cpus();
   let idle = 0;
   let total = 0;

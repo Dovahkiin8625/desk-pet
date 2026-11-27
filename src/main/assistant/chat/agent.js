@@ -35,13 +35,12 @@ const NUDGE = '\n（上一轮你只是说要做，却没有真的动手。现在
  *
  * ## 为什么只有一份
  *
- * 以前有两份后端：交互层那份（只说话，两步）与执行层那份（干活，二十步）。
  * 分成两份的代价：
  * - 两套提示词，同一件事在两个地方是两种做法；
  * - 前台没有工具，任何需要一点数据的事都得派单——慢；
  * - 派单要把请求压成一段说明交给后台——有损，而且没人发现派歪了。
  *
- * 现在合成一份：**同一个 agent 在前台与后台跑**。
+ * 所以**同一个 agent 在前台与后台跑**。
  * 前台有全部工具（改动类操作走审批气泡，用户点一下），
  * 后台是同一个 agent 的**延续**（带着同一段对话继续，不重写一遍）。
  *
@@ -93,8 +92,7 @@ export function createAgentBackend({
   /**
    * 一个任务最多用多少 token（0 = 不限）。
    *
-   * **以前这是个死配置**（声明了但代码里没人读它）：
-   * 现在循环按它记账，预算用完就停下来。
+   * 循环按它记账，预算用完就停下来。
    */
   getTokenBudget = () => DEFAULT_AGENT.maxTokensPerTask,
   getPersona = () => ({}),
@@ -488,7 +486,7 @@ export function createAgentBackend({
  * 普通对话的 800 对 agent 来说太小了，这里抬到 2048。
  * （设置界面到 L6 才做，那之后用户可以自己调。）
  */
-export const AGENT_MIN_MAX_TOKENS = 2048;
+const AGENT_MIN_MAX_TOKENS = 2048;
 
 /**
  * 没走完的循环也要给用户一句人话。
@@ -496,7 +494,7 @@ export const AGENT_MIN_MAX_TOKENS = 2048;
  * **空气泡是最糟的失败形态**：用户发了话，Miya 什么都没说，
  * 他会以为程序坏了。
  */
-export function fallbackText(run) {
+function fallbackText(run) {
   if (run.outcome === AGENT_OUTCOME.MAX_STEPS) {
     return `我没能在这 ${run.steps} 步之内做完这件事，先停下了。`;
   }
@@ -521,7 +519,7 @@ export function fallbackText(run) {
  * @param {object} run 循环的结果
  * @returns {string}
  */
-export function deliveryFailureReason(run) {
+function deliveryFailureReason(run) {
   if (run?.outcome === AGENT_OUTCOME.MAX_STEPS) return '步数用完了';
   if (run?.outcome === AGENT_OUTCOME.BUDGET) return '额度用完了';
   if (run?.outcome === AGENT_OUTCOME.REPEATED_ERRORS) {
@@ -542,7 +540,7 @@ export function deliveryFailureReason(run) {
  * 照着「换个模型」去折腾，用户真正的问题一个字都没被说到。
  * 所以先看原文里有没有提到工具——没提到就原样抛出去。
  */
-export function translateError(err, hadTools) {
+function translateError(err, hadTools) {
   if (hadTools && isToolsUnsupportedError(err)) {
     return new LlmError(
       '这个模型不支持工具调用，先按普通对话来。',
@@ -573,7 +571,7 @@ export function isToolsUnsupportedError(err) {
  * @param {object} err 接口抛出来的错
  * @param {string[]} names 我们认识的工具名
  */
-export function mentionsKnownTool(err, names) {
+function mentionsKnownTool(err, names) {
   if (!(err instanceof LlmError) || err.code !== LLM_ERRORS.BAD_REQUEST) return false;
   const text = `${err?.message || ''} ${err?.body || ''}`;
   const list = Array.isArray(names) ? names : [];

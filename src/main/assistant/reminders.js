@@ -9,7 +9,7 @@
 
 let seq = 0;
 
-export function makeReminderId(now = Date.now()) {
+function makeReminderId(now = Date.now()) {
   seq += 1;
   return `r-${now}-${seq}-${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -23,7 +23,7 @@ const MINUTES_RE = /(\d+)\s*(?:分钟|分|m|M)\s*(?:后|以后|之后)?/;
 const CLOCK_RE = /(\d{1,2})\s*[:：]\s*(\d{1,2})/;
 
 /** 把毫秒说成人话（「30 分钟」「1 小时 30 分」）。 */
-export function humanDuration(ms) {
+function humanDuration(ms) {
   const totalMinutes = Math.max(0, Math.round(ms / 60000));
   if (totalMinutes < 60) return `${totalMinutes} 分钟`;
   const h = Math.floor(totalMinutes / 60);
@@ -120,7 +120,7 @@ function contentOf(raw, timeExpression) {
 }
 
 /** 新建一条提醒。 */
-export function createReminder(text, at, now = Date.now(), id = makeReminderId(now)) {
+function createReminder(text, at, now = Date.now(), id = makeReminderId(now)) {
   const trimmed = String(text ?? '').trim();
   if (!trimmed) return null;
   if (!Number.isFinite(at)) return null;

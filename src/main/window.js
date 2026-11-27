@@ -13,7 +13,7 @@ import { scaleVisibleRect, windowRectForVisible } from '../shared/petRect.js';
  * 窗口不变而模型变大，模型的上半身就被窗口边界切掉了——
  * 这正是「放大到一定程度后上方被截断」的成因。
  */
-export function petWindowSize(scale, x, y, displays) {
+function petWindowSize(scale, x, y, displays) {
   return fitWindowSize(scale, displayForPoint(x, y, displays)?.workArea);
 }
 

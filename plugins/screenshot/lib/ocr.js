@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 const SCRIPT_PATH = fileURLToPath(new URL('./ocr.ps1', import.meta.url));
 
 /** 识别语言（设置里的值）→ Windows 的语言标记。 */
-export const OCR_LANGUAGES = Object.freeze({
+const OCR_LANGUAGES = Object.freeze({
   自动: ['zh-Hans-CN', 'en-US'],
   中文: ['zh-Hans-CN'],
   英文: ['en-US'],

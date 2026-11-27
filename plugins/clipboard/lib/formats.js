@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { keyFor, MAX_TEXT_CHARS, MAX_FILES, MAX_IMAGE_BYTES, IMAGE_FILE_RE } from './history.js';
 
 /** 图片格式优先级：能原样存就存，其余用 nativeImage 转成 PNG。 */
-export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/bmp', 'image/gif', 'image/webp', 'image/tiff'];
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/bmp', 'image/gif', 'image/webp', 'image/tiff'];
 
 /**
  * 解析 text/uri-list（RFC 2483）→ 绝对路径数组。

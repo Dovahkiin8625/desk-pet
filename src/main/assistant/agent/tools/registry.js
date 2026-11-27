@@ -43,7 +43,7 @@ export const TOOL_RISK_FLOOR = Object.freeze({
  * 用户永久放行过的工具除外（规格 §8.1 的 allowAlways）：
  * 用户点了「信任这个工具」，那就是信任过了。
  */
-export const PLUGIN_SOURCE_FLOOR = TOOL_RISK.WRITE;
+const PLUGIN_SOURCE_FLOOR = TOOL_RISK.WRITE;
 
 /**
  * 取两个风险里更严格的那个。

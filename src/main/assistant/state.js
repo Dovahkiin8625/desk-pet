@@ -335,7 +335,7 @@ export function sanitizeAssistant(raw) {
  * 浅合并会把 `model`/`vol`/`pitch`/`host` 一并抹掉——
  * 其中 `host` 是探测出来的可用域名，抹掉就得重新探测一遍。
  */
-export function mergePatch(state, patch) {
+function mergePatch(state, patch) {
   const next = { ...state };
   for (const [key, value] of Object.entries(patch || {})) {
     const current = next[key];
@@ -393,7 +393,7 @@ export async function saveAssistant(userDataDir, state) {
  * @param {object} raw 磁盘上的原始状态
  * @param {string} fallback 默认值（认不出来时用它）
  */
-export function migrateDispatch(raw, fallback = DEFAULT_AGENT.dispatch) {
+function migrateDispatch(raw, fallback = DEFAULT_AGENT.dispatch) {
   if (isPlainObject(raw?.agent) && DISPATCH_MODES.includes(raw.agent.dispatch)) {
     return raw.agent.dispatch;
   }

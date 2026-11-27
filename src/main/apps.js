@@ -200,7 +200,7 @@ function programDirs(env) {
  * @param {object} env 环境变量（测试可以塞一份假的）
  * @returns {Array<{kind: string, dir: string}>}
  */
-export function defaultSources(env = process.env) {
+function defaultSources(env = process.env) {
   const sources = [];
   const programData = env.ProgramData || 'C:\\ProgramData';
   if (env.APPDATA) {
@@ -291,7 +291,7 @@ function dedupe(entries) {
  * @param {object} [options.env] 环境变量
  * @returns {Promise<Array<object>>} 程序条目
  */
-export async function scanSources(sources, { readDir = defaultReadDir, env = process.env } = {}) {
+async function scanSources(sources, { readDir = defaultReadDir, env = process.env } = {}) {
   const found = [];
   for (const source of sources || []) {
     found.push(...(await scanSource(source, readDir, env)));

@@ -42,7 +42,7 @@ let helper = null;
  * @param {string} scriptPath 插件目录里的 paste.ps1
  * @returns {Promise<string>} 临时目录里那份脚本的路径
  */
-export async function prepareScript(scriptPath) {
+async function prepareScript(scriptPath) {
   const file = join(tmpdir(), `desk-pet-clipboard-paste-${process.pid}.ps1`);
   const text = await readFile(String(scriptPath || ''), 'utf8');
   await writeFile(file, `\ufeff${text}`, 'utf8');
@@ -50,9 +50,9 @@ export async function prepareScript(scriptPath) {
 }
 
 /**
- * 翻译一次「一次性」跑出来的回话（旧接口，保留给单元测试用）。
+ * 翻译一次「一次性」跑出来的回话（保留给单元测试用）。
  *
- * 常驻模式里不再用它（那边是一行一行 base64 的响应，直接解析）。
+ * 常驻模式那边是一行一行 base64 的响应，直接解析，不用它。
  *
  * @param {string} stdout
  * @returns {{ok: boolean, title?: string, error?: string}|null}

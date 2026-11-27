@@ -49,7 +49,7 @@ export const AGENT_OUTCOME = Object.freeze({
 });
 
 /** 同一个错误连着出几次就停。 */
-export const MAX_SAME_ERRORS = 3;
+const MAX_SAME_ERRORS = 3;
 
 /**
  * 读说明书的轮次最多几轮。
@@ -57,7 +57,7 @@ export const MAX_SAME_ERRORS = 3;
  * **定位轮不算干活的预算**（模型用不用这个插件都要走这一步），
  * 但它自己也得有个上限：不然模型可以一直读说明书，预算形同虚设。
  */
-export const MAX_ORIENTATION_ROUNDS = 2;
+const MAX_ORIENTATION_ROUNDS = 2;
 
 /**
  * 这一轮是不是**只在读说明书**。
@@ -80,10 +80,10 @@ function isOrientationOnly(calls) {
  * **为什么不是「丢了就算」**：丢了的话，模型忘了「查到了什么」，
  * 只能把活儿重做一遍。笔记里留着结论，它就能接着往下做。
  */
-export const SUMMARY_TRIGGER_ROUNDS = 6;
+const SUMMARY_TRIGGER_ROUNDS = 6;
 
 /** 总结之后，最近这几轮原样保留。 */
-export const KEEP_ROUNDS_AFTER_SUMMARY = 3;
+const KEEP_ROUNDS_AFTER_SUMMARY = 3;
 
 /**
  * 上下文到点时，给模型的那句话。
@@ -262,9 +262,6 @@ export function createAgentLoop({
    *   它是协议的一部分，不是干活。不算预算，但有它自己的上限。
    * - **干活轮**（调别的工具）：**这才是预算**。
    * - **回答轮**（没有工具调用）：就是给用户的那句话。不算预算。
-   *
-   * 以前三种都算，于是「读说明书 + 查一下 + 做一下 + 说一句」正好用完，
-   * 稍微绕一点（多查一次）就得停下——而这时活儿其实只干了一半。
    *
    * @returns {Promise<{text: string, steps: number, outcome: string, toolCalls: number, error: string, baseUrl: string}>}
    */

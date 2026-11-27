@@ -40,7 +40,7 @@ export function isVideoManifest(manifest) {
 // 情绪事件不接线：视频形象没有脸，情绪只调心情值，
 // 播不播「笑/拍手」由模型自己按 id=label 点名。
 // 与 live2d / spine 的降级规则一致：语义缺失 → 不播动作，不报错。
-export const VIDEO_SEMANTIC_KEYS = new Set([
+const VIDEO_SEMANTIC_KEYS = new Set([
   'idle',
   'tapHead',
   'tapBody',
@@ -52,7 +52,7 @@ export const VIDEO_SEMANTIC_KEYS = new Set([
  * 用于提示词/菜单的分组顺序与显示；category 字段可为任意非空字符串，
  * 但推荐与文件夹分类一致。
  */
-export const VIDEO_FOLDER_CATEGORIES = Object.freeze([
+const VIDEO_FOLDER_CATEGORIES = Object.freeze([
   '待机与呼吸',
   '困倦与放松',
   '开心与喜悦',
@@ -68,26 +68,12 @@ export const VIDEO_FOLDER_CATEGORIES = Object.freeze([
   '生活小动作',
 ]);
 
-// 兼容旧导出名：历史上为固定四类；现在等同于文件夹分类顺序。
-export const VIDEO_CLIP_CATEGORIES = VIDEO_FOLDER_CATEGORIES;
-
 const KNOWN_CATEGORY_ORDER = new Map(VIDEO_FOLDER_CATEGORIES.map((c, i) => [c, i]));
 
 /** 分类的显示名（提示词与菜单共用）。文件夹分类即其显示名。 */
-export const CLIP_CATEGORY_LABELS = Object.freeze(
+const CLIP_CATEGORY_LABELS = Object.freeze(
   Object.fromEntries(VIDEO_FOLDER_CATEGORIES.map((c) => [c, c])),
 );
-
-/** 分类排序：已知文件夹分类按目录顺序，其余按首次出现顺序追加。 */
-export function orderClipCategories(categories) {
-  const list = Array.from(new Set((categories || []).filter(Boolean)));
-  return list.sort((a, b) => {
-    const ia = KNOWN_CATEGORY_ORDER.has(a) ? KNOWN_CATEGORY_ORDER.get(a) : Number.MAX_SAFE_INTEGER;
-    const ib = KNOWN_CATEGORY_ORDER.has(b) ? KNOWN_CATEGORY_ORDER.get(b) : Number.MAX_SAFE_INTEGER;
-    if (ia !== ib) return ia - ib;
-    return 0;
-  });
-}
 
 /**
  * 规整 avatar.json 里的 clips 列表。
