@@ -2,15 +2,13 @@
  * 调试控制台的排版。
  */
 
-html,
-body {
-  margin: 0;
-  padding: 0;
+/* 页面骨架在 theme.css（body.dp-page）；这里只补 html 的高度。 */
+html {
   height: 100%;
 }
 
 body.dp-page {
-  background: var(--dp-bg);
+  height: 100%;
   overflow: hidden;
 }
 
@@ -51,6 +49,7 @@ body.dp-page {
   min-height: 0;
   display: grid;
   grid-template-columns: 168px 1fr;
+  grid-template-rows: 1fr;
 }
 
 .nav {

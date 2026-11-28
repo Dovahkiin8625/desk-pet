@@ -5,8 +5,8 @@ import { appIconPath } from './appIcon.js';
 import { placeBesidePet } from './placement.js';
 
 /** 成长页的尺寸。固定大小：内容按这个宽排好，窗口不可改。 */
-const WIDTH = 640;
-const HEIGHT = 660;
+const WIDTH = 758;
+const HEIGHT = 710;
 
 /**
  * 「{人设名} 的小窝」窗口：等级、徽章墙、签到、奖励预告。

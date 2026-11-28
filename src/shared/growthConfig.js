@@ -74,18 +74,6 @@ export const BADGE_TIERS = Object.freeze(
     .map((t) => ({ key: t.key, label: String(t.label || t.key) })),
 );
 
-/**
- * 徽章墙默认按档位展示的优先级：数字越小越靠前。
- *
- * manifest 里的档位是低→高（铁…王），这里取反得到高→低，
- * 即默认优先展示 王者-钻石-黄金-白银-黑铁。
- */
-export const BADGE_TIER_RANK = Object.freeze(
-  Object.fromEntries(
-    [...BADGE_TIERS].reverse().map((t, i) => [t.key, i]),
-  ),
-);
-
 /** 徽章分组，顺序即页面上的分区顺序。 */
 export const BADGE_GROUPS = Object.freeze(
   (Array.isArray(badgesManifest?.groups) ? badgesManifest.groups : []).map((g) => String(g)),

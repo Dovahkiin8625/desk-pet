@@ -9,6 +9,25 @@
 
 @import url('/src/renderer/ui/theme.css');
 
+/*
+ * 小部件页面的骨架：整页透明。
+ *
+ * 小部件的窗口是透明的，底由 .dp-widget-card 带；
+ * 这里只把页面本身复位，各小部件页面不再各写一遍。
+ */
+body.dp-widget {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font: var(--dp-font);
+  /* 小部件里的字比页面小一号。 */
+  font-size: 12px;
+  color: var(--dp-text);
+}
+
 .dp-widget-card {
   box-sizing: border-box;
   width: 100%;
@@ -54,6 +73,31 @@
   justify-content: center;
 }
 .dp-widget-head button:hover {
+  background: var(--dp-accent-soft);
+  color: var(--dp-text-soft);
+}
+
+/* 小部件底部那行：更新时间、刷新按钮之类。 */
+.dp-widget-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dp-text-faint);
+  font-size: 11px;
+  flex: none;
+}
+.dp-widget-foot .spacer { flex: 1; }
+.dp-widget-foot button {
+  -webkit-app-region: no-drag;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--dp-text-faint);
+  font: inherit;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+.dp-widget-foot button:hover {
   background: var(--dp-accent-soft);
   color: var(--dp-text-soft);
 }

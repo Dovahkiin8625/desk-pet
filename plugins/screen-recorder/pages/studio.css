@@ -6,10 +6,6 @@
  * 窄的时候竖着排，宽的时候左右排。
  */
 
-body {
-  margin: 0;
-}
-
 .studio {
   position: relative;
   display: flex;
@@ -512,54 +508,6 @@ body.dp-panel .studio {
 
 /* —— 快捷键 —— */
 
-.hk-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.hk-name {
-  flex: none;
-  font-size: 13px;
-  color: var(--dp-text-soft);
-}
-
-/*
- * 键帽。
- *
- * 用 <kbd> 而不是输入框：这两个值**只能靠「改」来改**，
- * 摆成输入框会让人以为能直接打字（打了也没用）。
- * 底下多一条边是键帽的立体感。
- */
-.hk-key {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 4px 8px;
-  border: 1px solid var(--dp-border);
-  border-bottom-width: 2px;
-  border-radius: var(--dp-radius-sm);
-  background: var(--dp-surface);
-  color: var(--dp-text);
-  font-family: Consolas, "Cascadia Mono", monospace;
-  font-size: 12px;
-  text-align: center;
-}
-
-/* 正在等用户按键：键帽亮起来。 */
-.hk-key.capturing {
-  border-color: var(--dp-accent-strong);
-  background: var(--dp-accent);
-  color: var(--dp-accent-ink);
-}
-
-.dp-button.small {
-  flex: none;
-  padding: 3px 10px;
-  font-size: 12px;
-}
 
 /* —— 录制质量 —— */
 

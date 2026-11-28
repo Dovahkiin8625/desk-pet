@@ -6,40 +6,6 @@
     <link rel="stylesheet" href="/src/renderer/ui/theme.css" />
     <link rel="stylesheet" href="/src/renderer/ui/widget.css" />
     <style>
-      html {
-        height: 100%;
-      }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        font: var(--dp-font);
-        color: var(--dp-text);
-        background: var(--dp-bg);
-      }
-      body.dp-panel {
-        min-height: 0;
-        height: 100%;
-        overflow: hidden;
-      }
-      #wrap {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dp-gap);
-        padding: 12px;
-      }
-      body.dp-panel #wrap {
-        height: 100%;
-        box-sizing: border-box;
-      }
-      #head {
-        display: flex;
-        align-items: baseline;
-        gap: var(--dp-gap);
-      }
-      #head h1 {
-        margin: 0;
-        font-size: 15px;
-      }
       #counts {
         color: var(--dp-text-soft);
         font-size: 12px;
@@ -222,11 +188,6 @@
       .card-actions button {
         padding: 2px 10px;
         font-size: 12px;
-      }
-      #empty {
-        color: var(--dp-text-faint);
-        text-align: center;
-        padding: 24px 0;
       }
       #message {
         font-size: 12px;
@@ -431,10 +392,10 @@
       }
     </style>
   </head>
-  <body>
+  <body class="dp-page">
     <div id="card" class="dp-widget-card">
-      <div id="wrap">
-        <div id="head">
+      <div id="wrap" class="dp-page-wrap">
+        <div id="head" class="dp-page-head">
           <h1>后台任务</h1>
           <span id="counts"></span>
           <span class="spacer"></span>
@@ -457,7 +418,7 @@
             <h2 class="dp-section-title">任务</h2>
             <div id="tasks"></div>
           </section>
-          <div id="empty">现在没有后台任务</div>
+          <div id="empty" class="dp-empty">现在没有后台任务</div>
         </div>
 
         <!-- 详情层 -->

@@ -48,6 +48,8 @@ bindTheme(surface);
 const isWidget = surface.mode === 'widget';
 document.body.classList.toggle('dp-panel', Boolean(surface.inPanel));
 document.body.classList.toggle('dp-widget', isWidget);
+// 小部件不是「页面」：底子走小部件那份，页面的骨架不适用。
+document.body.classList.toggle('dp-page', !isWidget);
 
 // 小部件的头用共享的那份样式（与系统监控的小部件一个样）。
 if (isWidget) document.getElementById('head').classList.add('dp-widget-head');

@@ -75,9 +75,9 @@ hotkeyTitle.className = 'dp-section-title';
 hotkeyTitle.textContent = '全局快捷键';
 
 const hotkeyRow = document.createElement('div');
-hotkeyRow.className = 'hk-row';
+hotkeyRow.className = 'dp-hotkey-row';
 const hotkeyKey = document.createElement('kbd');
-hotkeyKey.className = 'hk-key';
+hotkeyKey.className = 'dp-hotkey-key';
 const recordHotkeyBtn = document.createElement('button');
 recordHotkeyBtn.type = 'button';
 recordHotkeyBtn.className = 'dp-button small';

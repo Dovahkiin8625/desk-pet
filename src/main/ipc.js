@@ -51,8 +51,10 @@ export function registerIpc({
   setGrowthTheme,
   setGrowthAppearance,
   setGrowthWallpaper,
+  setGrowthBadgePicks,
   pickGrowthAvatar,
   deleteGrowthAvatar,
+  setDesktopWallpaper,
 }) {
   ipcMain.handle('pet:getSettings', () => getSettings());
   // 当前的主题：刚打开的窗口靠它知道自己该用哪一套配色。
@@ -162,6 +164,13 @@ export function registerIpc({
   );
   // 成长页「藏品 → 壁纸」：换小窝的壁纸。
   ipcMain.handle('pet:growthSetWallpaper', (_e, id) => setGrowthWallpaper?.(id));
+  // 成长页「徽章」里点选的展示名单：给的是完整名单，顺序即点的先后。
+  ipcMain.handle('pet:growthSetBadgePicks', (_e, ids) => setGrowthBadgePicks?.(ids));
+  // 把当前壁纸 / 家的场景设为系统桌面壁纸。传的是 app:// 路径名（如 /assets/...）。
+  ipcMain.handle(
+    'pet:setDesktopWallpaper',
+    (_e, imageUrlPath) => setDesktopWallpaper?.(imageUrlPath) ?? Promise.reject(new Error('桌面壁纸不可用')),
+  );
   // 成长页「形象」里那个加号：挑一张本地图片当头像。
   ipcMain.handle('pet:growthPickAvatar', () => pickGrowthAvatar?.());
   // 成长页里删掉一张上传的头像。

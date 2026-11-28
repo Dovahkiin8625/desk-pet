@@ -109,6 +109,11 @@ contextBridge.exposeInMainWorld('pet', {
     ipcRenderer.invoke('pet:growthSetAppearance', { kind, id }),
   // 成长页「藏品 → 壁纸」里点了一下：换小窝的壁纸。
   growthSetWallpaper: (id) => ipcRenderer.invoke('pet:growthSetWallpaper', id),
+  // 成长页「徽章」里点选的展示名单：给的是完整名单，顺序即点的先后。
+  growthSetBadgePicks: (ids) => ipcRenderer.invoke('pet:growthSetBadgePicks', ids),
+  // 把一张图片（app:// 路径名，如 /assets/...）设为系统桌面壁纸。
+  setDesktopWallpaper: (imageUrlPath) =>
+    ipcRenderer.invoke('pet:setDesktopWallpaper', imageUrlPath),
   // 成长页「形象」里那个加号：挑一张本地图片当头像。
   growthPickAvatar: () => ipcRenderer.invoke('pet:growthPickAvatar'),
   // 成长页里删掉一张上传的头像。

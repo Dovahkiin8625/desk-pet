@@ -25,6 +25,7 @@ import {
   noteNight,
   noteQuizAsked as noteQuizAskedState,
   noteThemeUsage,
+  normalizeBadgePicks,
   sanitizeGrowthState,
   settleIdle,
   unlockedActionIds as unlockedIdsOf,
@@ -183,6 +184,19 @@ export function createGrowth(opts = {}) {
     return unlockedIdsOf(state, getClips());
   }
 
+  /**
+   * 改头图那条徽章带的展示名单。
+   *
+   * 给的是**完整名单**，顺序即用户点的先后；主进程只留已解锁的、最多十个。
+   */
+  async function setBadgePicks(ids) {
+    const picks = normalizeBadgePicks(ids, (id) => Boolean(state.achievements[id]));
+    state = { ...state, badgePicks: picks };
+    await persist();
+    onChange(state);
+    return picks;
+  }
+
   /** 主题是否已解锁。 */
   function isThemeUnlocked(themeId) {
     return themeUnlockedOf(state, themeId);
@@ -232,6 +246,7 @@ export function createGrowth(opts = {}) {
         canCheckin: isEnabled() && s.checkin.lastDate !== dateKey(now()),
       },
       quiz: { ...s.quiz },
+      badgePicks: [...(s.badgePicks || [])],
       achievements: ACHIEVEMENTS.map((a) => ({
         id: a.id,
         name: a.name,
@@ -526,6 +541,7 @@ export function createGrowth(opts = {}) {
     recordQuiz,
     recordQuizAsked,
     unlockedActionIds,
+    setBadgePicks,
     isThemeUnlocked,
     // 调试控制台用：看状态、改状态、清空重来。
     debug: { view: debugView, apply: debugApply, reset: debugReset },

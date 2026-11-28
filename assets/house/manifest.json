@@ -224,43 +224,43 @@
               "id": "day--flowerbasket",
               "label": "提花篮",
               "video": "house/garden/day--flowerbasket.mp4",
-              "image": "house/garden/day--flowerbasket.jpg"
+              "image": "house/garden/day--flowerbasket.png"
             },
             {
               "id": "day--benchsit",
               "label": "坐在长椅上",
               "video": "house/garden/day--benchsit.mp4",
-              "image": "house/garden/day--benchsit.jpg"
+              "image": "house/garden/day--benchsit.png"
             },
             {
               "id": "day--water",
               "label": "浇花",
               "video": "house/garden/day--water.mp4",
-              "image": "house/garden/day--water.jpg"
+              "image": "house/garden/day--water.png"
             },
             {
               "id": "day--trim",
               "label": "修枝",
               "video": "house/garden/day--trim.mp4",
-              "image": "house/garden/day--trim.jpg"
+              "image": "house/garden/day--trim.png"
             },
             {
               "id": "day--rake",
               "label": "扫落叶",
               "video": "house/garden/day--rake.mp4",
-              "image": "house/garden/day--rake.jpg"
+              "image": "house/garden/day--rake.png"
             },
             {
               "id": "day--pick",
               "label": "摘朵花",
               "video": "house/garden/day--pick.mp4",
-              "image": "house/garden/day--pick.jpg"
+              "image": "house/garden/day--pick.png"
             },
             {
               "id": "day--pots",
               "label": "挪花盆",
               "video": "house/garden/day--pots.mp4",
-              "image": "house/garden/day--pots.jpg"
+              "image": "house/garden/day--pots.png"
             }
           ]
         },
@@ -273,43 +273,43 @@
               "id": "night--crouchflower",
               "label": "蹲下看花",
               "video": "house/garden/night--crouchflower.mp4",
-              "image": "house/garden/night--crouchflower.jpg"
+              "image": "house/garden/night--crouchflower.png"
             },
             {
               "id": "night--benchnight",
               "label": "长椅上看月亮",
               "video": "house/garden/night--benchnight.mp4",
-              "image": "house/garden/night--benchnight.jpg"
+              "image": "house/garden/night--benchnight.png"
             },
             {
               "id": "night--trim",
               "label": "夜里修枝",
               "video": "house/garden/night--trim.mp4",
-              "image": "house/garden/night--trim.jpg"
+              "image": "house/garden/night--trim.png"
             },
             {
               "id": "night--lantern",
               "label": "提灯看花",
               "video": "house/garden/night--lantern.mp4",
-              "image": "house/garden/night--lantern.jpg"
+              "image": "house/garden/night--lantern.png"
             },
             {
               "id": "night--stars",
               "label": "看星星",
               "video": "house/garden/night--stars.mp4",
-              "image": "house/garden/night--stars.jpg"
+              "image": "house/garden/night--stars.png"
             },
             {
               "id": "night--teaout",
               "label": "夜里喝茶",
               "video": "house/garden/night--teaout.mp4",
-              "image": "house/garden/night--teaout.jpg"
+              "image": "house/garden/night--teaout.png"
             },
             {
               "id": "night--hanglight",
               "label": "挂灯笼",
               "video": "house/garden/night--hanglight.mp4",
-              "image": "house/garden/night--hanglight.jpg"
+              "image": "house/garden/night--hanglight.png"
             }
           ]
         }
@@ -366,31 +366,31 @@
               "id": "night--deskdraw",
               "label": "画草图",
               "video": "house/study/night--deskdraw.mp4",
-              "image": "house/study/night--deskdraw.jpg"
+              "image": "house/study/night--deskdraw.png"
             },
             {
               "id": "night--standstretch",
               "label": "伸个懒腰",
               "video": "house/study/night--standstretch.mp4",
-              "image": "house/study/night--standstretch.jpg"
+              "image": "house/study/night--standstretch.png"
             },
             {
               "id": "night--tucksleeve",
               "label": "卷起袖子",
               "video": "house/study/night--tucksleeve.mp4",
-              "image": "house/study/night--tucksleeve.jpg"
+              "image": "house/study/night--tucksleeve.png"
             },
             {
               "id": "night--reshelf",
               "label": "把书插回去",
               "video": "house/study/night--reshelf.mp4",
-              "image": "house/study/night--reshelf.jpg"
+              "image": "house/study/night--reshelf.png"
             },
             {
               "id": "night--lampread",
               "label": "台灯下看书",
               "video": "house/study/night--lampread.mp4",
-              "image": "house/study/night--lampread.jpg"
+              "image": "house/study/night--lampread.png"
             }
           ]
         }

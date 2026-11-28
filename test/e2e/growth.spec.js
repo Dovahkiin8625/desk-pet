@@ -17,12 +17,12 @@ const ROOT = process.cwd();
 const USER_DATA = join(ROOT, '.tmp-e2e-growth');
 
 /** 启动应用（E2E 模式：不抢单实例锁，用临时 userData）。 */
-async function launch() {
+async function launch(userData = USER_DATA) {
   const app = await electron.launch({
     args: [ROOT],
     env: {
       ...process.env,
-      DESK_PET_USER_DATA: USER_DATA,
+      DESK_PET_USER_DATA: userData,
       DESK_PET_E2E: '1',
     },
   });
@@ -147,7 +147,7 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('成长页：五个 tab，头像右边有已解锁徽章条', async () => {
+  test('成长页：四个 tab，徽章墙与藏品页', async () => {
     const { app, pet } = await launch();
     try {
       await pet.evaluate(() => window.pet.openPanel());
@@ -160,19 +160,10 @@ test.describe('成长系统', () => {
         timeout: 15000,
       });
 
-      // 五个 tab 都在。
-      await expect(growth.locator('.tab')).toHaveCount(5);
-      // 徽章条在头像右边（打卡句子的下面）。
-      const badgeBox = await growth.locator('#unlocked-badges').boundingBox();
-      const avatarBox = await growth.locator('#avatar-wrap').boundingBox();
-      expect(badgeBox.x).toBeGreaterThan(avatarBox.x);
-      // 已解锁的徽章（初次相遇一开就达成）。
-      // 到底几枚随时间走——深夜跑还有「深夜陪伴」，所以只查它在不在里面。
-      const unlockedTitles = await growth
-        .locator('#unlocked-badges img')
-        .evaluateAll((els) => els.map((el) => el.title));
-      expect(unlockedTitles.length).toBeGreaterThan(0);
-      expect(unlockedTitles).toContain('初次相遇');
+      // 四个 tab 都在。
+      await expect(growth.locator('.tab')).toHaveCount(4);
+      // 头图那条徽章带：没挑过的时候是空的。
+      await expect(growth.locator('#unlocked-badges img')).toHaveCount(0);
 
       // 徽章 tab：五组分区，54 枚格子，未解锁的是灰章。
       await growth.click('.tab[data-tab="badges"]');
@@ -217,6 +208,97 @@ test.describe('成长系统', () => {
       expect(gate.unlocked).toBe(true);
     } finally {
       await app.close();
+    }
+  });
+
+  test('成长页：徽章能点选展示，顺序按点的先后', async () => {
+    // 独立的 userData：种几枚已解锁的徽章，才有点得挑。
+    const dir = join(ROOT, '.tmp-e2e-growth-badges');
+    await rm(dir, { recursive: true, force: true });
+    await mkdir(dir, { recursive: true });
+    const now = Date.now();
+    await writeFile(
+      join(dir, 'growth.json'),
+      JSON.stringify({
+        version: 1,
+        exp: 0,
+        level: 1,
+        createdAt: now,
+        lastSettleAt: now,
+        runtimeMs: 0,
+        checkin: { lastDate: '', streak: 0, bestStreak: 0, total: 0 },
+        quiz: { asked: 0, answered: 0, correct: 0 },
+        achievements: { meet: now, night: now, hour1: now, hour3: now },
+        unlockedActions: {},
+      }),
+      'utf8',
+    );
+
+    const { app, pet } = await launch(dir);
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
+      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
+      const growth = await findWindow(app, '/renderer/growth/index.html');
+      expect(growth).not.toBeNull();
+      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
+        timeout: 15000,
+      });
+
+      // 没挑的时候，头图那条徽章带是空的。
+      await expect(growth.locator('#unlocked-badges img')).toHaveCount(0);
+
+      await growth.click('.tab[data-tab="badges"]');
+
+      // 点的顺序就是展示的顺序。
+      await growth.locator('#panel-badges .badge[data-badge="hour1"]').click();
+      await growth.locator('#panel-badges .badge[data-badge="meet"]').click();
+      // 点一枚看条件。
+      await expect(growth.locator('#badge-detail .detail-name')).toContainText('初次相遇');
+      await expect
+        .poll(() =>
+          growth
+            .locator('#unlocked-badges img')
+            .evaluateAll((els) => els.map((el) => el.title)),
+        )
+        .toEqual(['陪伴一小时', '初次相遇']);
+
+      // 挑中的那两枚：边缘一圈高亮圆框。
+      await expect(growth.locator('#panel-badges .badge[data-badge="hour1"]')).toHaveClass(/picked/);
+      await expect(growth.locator('#panel-badges .badge[data-badge="meet"]')).toHaveClass(/picked/);
+
+      // 没解锁的挑不进来。
+      await growth.locator('#panel-badges .badge[data-badge="day365"]').click();
+      await expect(growth.locator('#unlocked-badges img')).toHaveCount(2);
+
+      // 再点一次就取消。
+      await growth.locator('#panel-badges .badge[data-badge="hour1"]').click();
+      await expect
+        .poll(() =>
+          growth
+            .locator('#unlocked-badges img')
+            .evaluateAll((els) => els.map((el) => el.title)),
+        )
+        .toEqual(['初次相遇']);
+
+      // 徽章条自己占一行，在两个按钮下面。
+      const [stripBox, actionsBox, avatarBox] = await Promise.all([
+        growth.locator('#unlocked-badges').boundingBox(),
+        growth.locator('.head-actions').boundingBox(),
+        growth.locator('#avatar-wrap').boundingBox(),
+      ]);
+      expect(stripBox.y).toBeGreaterThan(actionsBox.y);
+      expect(stripBox.x).toBeGreaterThan(avatarBox.x);
+
+      // 徽章的说明钉在顶上，滚下去也还看得见。
+      const position = await growth
+        .locator('#badge-detail')
+        .evaluate((el) => getComputedStyle(el).position);
+      expect(position).toBe('sticky');
+    } finally {
+      await app.close();
+      await rm(dir, { recursive: true, force: true });
     }
   });
 
@@ -274,8 +356,8 @@ test.describe('成长系统', () => {
         timeout: 15000,
       });
 
-      // tab 叫「总览」「徽章」「藏品」「家」。
-      expect(await growth.locator('.tab').allInnerTexts()).toEqual(['总览', '徽章', '藏品', '家']);
+      // tab 叫「总览」「家」「徽章」「藏品」。
+      expect(await growth.locator('.tab').allInnerTexts()).toEqual(['总览', '家', '徽章', '藏品']);
 
       // 总览里有角色形象，而且图真的加载出来了。
       const portrait = growth.locator('#portrait');

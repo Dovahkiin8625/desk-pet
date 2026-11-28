@@ -49,3 +49,39 @@ test('徽章：素材文件都在仓库里', async () => {
     );
   }
 });
+
+test('徽章：头图那条带的名单按点的先后排', async () => {
+  const { normalizeBadgePicks } = await import('../../src/shared/growth.js');
+  const all = () => true;
+  assert.deepEqual(normalizeBadgePicks(['day365', 'meet', 'hour1'], all), [
+    'day365',
+    'meet',
+    'hour1',
+  ]);
+});
+
+test('徽章：头图那条带的名单去重，丢掉不存在的', async () => {
+  const { normalizeBadgePicks } = await import('../../src/shared/growth.js');
+  const all = () => true;
+  assert.deepEqual(normalizeBadgePicks(['meet', 'meet', '没这枚', '', 'hour1'], all), [
+    'meet',
+    'hour1',
+  ]);
+});
+
+test('徽章：没解锁的不进头图那条带', async () => {
+  const { normalizeBadgePicks } = await import('../../src/shared/growth.js');
+  const unlocked = (id) => id === 'meet';
+  assert.deepEqual(normalizeBadgePicks(['meet', 'hour1'], unlocked), ['meet']);
+});
+
+test('徽章：头图那条带最多十个，超了留最后挑的', async () => {
+  const { ACHIEVEMENTS, normalizeBadgePicks, BADGE_PICK_LIMIT } = await import(
+    '../../src/shared/growth.js'
+  );
+  assert.equal(BADGE_PICK_LIMIT, 10);
+  const ids = ACHIEVEMENTS.slice(0, BADGE_PICK_LIMIT + 2).map((a) => a.id);
+  const out = normalizeBadgePicks(ids, () => true);
+  assert.equal(out.length, BADGE_PICK_LIMIT);
+  assert.deepEqual(out, ids.slice(-BADGE_PICK_LIMIT));
+});

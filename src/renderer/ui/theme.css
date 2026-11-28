@@ -51,6 +51,55 @@
 }
 
 /*
+ * 页面骨架：整页铺满，底子只有这一份。
+ *
+ * 插件的页面（面板里的、独立窗口里的、插件自带的）都带 body.dp-page——
+ * 各页面不再各写一遍 html/body 复位，抄一份迟早会漂移。
+ */
+body.dp-page {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  min-height: 100vh;
+}
+
+/*
+ * 在面板里：iframe 的视口就是面板的高度，页面正好铺满，内容在内部滚。
+ */
+body.dp-page.dp-panel {
+  min-height: 0;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/*
+ * 页面骨架：一列内容 + 一行标题。
+ *
+ * 各插件页面自己写一遍 #wrap / #head 迟早会漂移，骨架只有这一份。
+ */
+.dp-page-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-gap);
+  padding: 12px;
+}
+body.dp-panel .dp-page-wrap {
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.dp-page-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--dp-gap);
+}
+.dp-page-head h1 {
+  margin: 0;
+  font-size: 15px;
+}
+.dp-page-head .grow { flex: 1; }
+
+/*
  * 图标。
  *
  * 边长跟着字号走（1em）：图标不会因为放在哪儿就忽大忽小。
@@ -100,6 +149,117 @@
   background: var(--dp-danger);
   border-color: var(--dp-danger);
   color: #fff;
+}
+
+/* 小一号的按钮：列表里、快捷键旁边的「改」。 */
+.dp-button.small {
+  flex: none;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+/* 角落那个「设置」小按钮。 */
+.dp-gear {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dp-text-soft);
+  cursor: pointer;
+  font-size: 15px;
+}
+.dp-gear:hover {
+  background: var(--dp-surface-hover);
+  color: var(--dp-text);
+}
+
+/* 弹性占位：把后面的东西推到右边。 */
+.spacer { flex: 1; }
+
+/* 空态：没东西时的那句话。 */
+.dp-empty {
+  color: var(--dp-text-faint);
+  text-align: center;
+  padding: 24px 0;
+}
+
+/*
+ * 快捷键那一行：名字 + 键帽 + 动作按钮。
+ *
+ * 键帽摆成只读的（不能直接打字），靠「改」录一个组合。
+ */
+.dp-hotkey-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.dp-hotkey-name {
+  flex: none;
+  font-size: 13px;
+  color: var(--dp-text-soft);
+}
+.dp-hotkey-key {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border: 1px solid var(--dp-border);
+  border-bottom-width: 2px;
+  border-radius: var(--dp-radius-sm);
+  background: var(--dp-surface);
+  color: var(--dp-text);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 12px;
+  text-align: center;
+}
+.dp-hotkey-key.capturing {
+  border-color: var(--dp-accent-strong);
+  background: var(--dp-accent);
+  color: var(--dp-accent-ink);
+}
+
+/* 点一下就复制的文本框：光标示意一下。 */
+.dp-copyable { cursor: pointer; }
+
+/* 浮在底下的提示（「已复制到剪贴板」）。 */
+.dp-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 10;
+  max-width: min(90%, 420px);
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--dp-border);
+  background: var(--dp-surface-2);
+  color: var(--dp-text);
+  font-size: 12px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 28%);
+  animation: dp-toast-in 0.16s ease-out;
+}
+.dp-toast.error {
+  border-color: var(--dp-danger, #e5484d);
+  color: var(--dp-danger, #e5484d);
+}
+@keyframes dp-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
 }
 
 /* 分段控件：一排互斥的选项，当前那个是「按下去」的。 */

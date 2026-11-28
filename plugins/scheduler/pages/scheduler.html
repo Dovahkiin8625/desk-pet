@@ -11,20 +11,11 @@
        * 颜色、控件走 theme.css 的变量（页面里链着那份），
        * 这里只管**排版**：表单怎么排、任务条目怎么摆。
        */
-      html,
-      body {
-        margin: 0;
-        padding: 0;
-      }
-      body.dp-page {
-        background: var(--dp-bg);
-      }
       html {
         height: 100%;
       }
+      /* 面板里整页是一列：上头是表单，下面是任务列表。 */
       body.dp-panel {
-        height: 100%;
-        overflow: hidden;
         display: flex;
         flex-direction: column;
       }
@@ -173,21 +164,8 @@
         font-size: 13px;
       }
 
-      .gear {
-        flex: none;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 26px;
-        height: 26px;
-        border: none;
-        border-radius: 7px;
-        background: transparent;
-        color: var(--dp-text-soft);
-        cursor: pointer;
-        font-size: 15px;
-      }
-      .gear:hover {
+
+      .dp-gear:hover {
         background: var(--dp-surface-hover);
       }
 
@@ -261,7 +239,7 @@
 
     <footer class="dp-footer">
       <span class="grow" id="info"></span>
-      <button type="button" class="gear" id="gearBtn" title="设置" aria-label="设置"><span class="icon" data-icon="settings"></span></button>
+      <button type="button" class="dp-gear" id="gearBtn" title="设置" aria-label="设置"><span class="icon" data-icon="settings"></span></button>
     </footer>
 
     <script type="module" src="scheduler.js"></script>

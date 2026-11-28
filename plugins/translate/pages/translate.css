@@ -1,11 +1,6 @@
 /* plugins/translate/pages/translate.css
    翻译插件的页面样式。共用 theme.css 的设计系统，这里只管自己的布局。 */
 
-body {
-  margin: 0;
-  box-sizing: border-box;
-}
-
 .tr {
   display: flex;
   flex-direction: column;
@@ -20,9 +15,6 @@ body:not(.dp-panel) .tr {
 }
 
 /* 面板里：定高（plugin.json 的 window.height），内容在内部滚。 */
-body.dp-panel {
-  overflow: hidden;
-}
 body.dp-panel .tr {
   height: 100%;
 }
@@ -69,10 +61,6 @@ textarea.area {
   margin-top: 8px;
 }
 
-.row .spacer {
-  flex: 1;
-}
-
 /* 宽版（独立窗口）：原文与译文并排。 */
 @media (min-width: 560px) {
   .tr {
@@ -92,49 +80,13 @@ textarea.area {
   }
 }
 
-/* 底部那行字与齿轮按钮。 */
-.dp-footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--dp-border-soft);
-  color: var(--dp-text-soft);
-  font-size: 12px;
-}
 
-.dp-footer .grow {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-.gear {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--dp-text-soft);
-  cursor: pointer;
-}
 
-.gear:hover {
-  background: var(--dp-surface-active);
-  color: var(--dp-text);
-}
+
 
 /* 译文点一下就复制：光标示意一下。 */
-textarea.copyable {
-  cursor: pointer;
-}
+
 
 /* 变量名那一块（自动变量命名开着、译文能当变量名时）。 */
 .vars {
@@ -194,38 +146,6 @@ textarea.copyable {
 }
 
 /* 浮在底下的提示（「已复制到剪贴板」）。 */
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
-  z-index: 10;
-  max-width: min(90%, 420px);
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--dp-border);
-  background: var(--dp-surface-2);
-  color: var(--dp-text);
-  font-size: 12px;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 28%);
-  animation: toast-in 0.16s ease-out;
-}
-
-.toast.error {
-  border-color: var(--dp-danger, #e5484d);
-  color: var(--dp-danger, #e5484d);
-}
-
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-}
 
 /* 抽屉里的下拉：跟着字段那一行排。 */
 .dp-field select {

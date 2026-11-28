@@ -12,20 +12,8 @@
        * 用得狠了整卡染红。颜色、控件全部走 theme.css 的变量，
        * 这里只管排版。
        */
-      html,
-      body {
-        margin: 0;
-        padding: 0;
-      }
       html {
         height: 100%;
-      }
-      body.dp-page {
-        background: var(--dp-bg);
-      }
-      body.dp-panel {
-        height: 100%;
-        overflow: hidden;
       }
       body.dp-panel .status {
         height: 100%;
@@ -164,24 +152,11 @@
       .info-tile.hot .info-text { color: var(--dp-danger); }
 
       /* ---------------- 底下那行 ---------------- */
-      .gear {
-        flex: none;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 26px;
-        height: 26px;
-        border: none;
-        border-radius: 7px;
-        background: transparent;
-        color: var(--dp-text-soft);
-        cursor: pointer;
-        font-size: 15px;
-      }
-      .gear:hover {
+
+      .dp-gear:hover {
         background: var(--dp-surface-hover);
       }
-      .gear[hidden] {
+      .dp-gear[hidden] {
         display: none;
       }
     </style>
@@ -218,7 +193,7 @@
 
       <footer class="dp-footer">
         <span class="grow" id="info">正在读系统状态…</span>
-        <button type="button" class="gear" id="gearBtn" title="设置" aria-label="设置"><span class="icon" data-icon="settings"></span></button>
+        <button type="button" class="dp-gear" id="gearBtn" title="设置" aria-label="设置"><span class="icon" data-icon="settings"></span></button>
       </footer>
     </div>
 

@@ -6,19 +6,9 @@
  * 这里只管**排版**：列表怎么排、固定的怎么标、抽屉怎么滑。
  */
 
-html,
-body {
-  margin: 0;
-  padding: 0;
+/* 页面骨架在 theme.css（body.dp-page）；这里只补 html 的高度。 */
+html {
   height: 100%;
-}
-
-/*
- * 面板里 body 不滚：页面是定高的，滚动交给下面那个 .list-wrap
- * （它自己有 overflow），顶栏与底部的设置按钮始终够得着。
- */
-body.dp-page {
-  background: var(--dp-bg);
 }
 
 .clip {
@@ -65,11 +55,7 @@ body.dp-panel .clip {
   white-space: nowrap;
 }
 
-.dp-button.small {
-  padding: 4px 10px;
-  font-size: 12px;
-  flex: none;
-}
+
 
 /* ---------------------------------------------------------------------------
  * 列表
@@ -252,24 +238,9 @@ body.dp-panel .clip {
  * 底部条
  * ------------------------------------------------------------------------- */
 
-.gear {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--dp-text-soft);
-  cursor: pointer;
-  font-size: 15px;
-}
 
-.gear:hover {
-  background: var(--dp-surface-hover);
-}
+
+
 
 /* ---------------------------------------------------------------------------
  * 设置抽屉
@@ -367,37 +338,6 @@ body.dp-panel .clip {
   padding: 1px 4px;
   border-radius: 4px;
   background: var(--dp-surface);
-}
-
-.hk-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 8px 0;
-}
-
-.hk-name {
-  flex: 1;
-  color: var(--dp-text-soft);
-}
-
-.hk-key {
-  min-width: 92px;
-  padding: 3px 8px;
-  border: 1px solid var(--dp-border);
-  border-bottom-width: 2px;
-  border-radius: 6px;
-  background: var(--dp-surface);
-  font-family: inherit;
-  font-size: 12px;
-  text-align: center;
-  color: var(--dp-text);
-}
-
-.hk-key.capturing {
-  border-color: var(--dp-accent-strong);
-  color: var(--dp-accent-ink);
-  background: var(--dp-accent);
 }
 
 .note {

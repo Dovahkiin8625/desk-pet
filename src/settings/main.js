@@ -19,6 +19,7 @@ import {
   selectAllState,
 } from './toolBatch.js';
 import { hydrateIcons, iconSvg } from '../renderer/ui/icons.js';
+import { applyFields, bindFields, patchFromFields, setPath } from './fields.js';
 import { bindTheme } from '../renderer/ui/theme.js';
 import { initPersonaName } from '../renderer/ui/persona.js';
 import { normalizeMode } from '../shared/theme.js';
@@ -777,22 +778,38 @@ async function refreshModelOptions(preferredId) {
   updateDeleteEnabled();
 }
 
-function updateScale(v) {
-  scaleInput.value = String(v);
-  scaleVal.textContent = formatScale(v);
-  setRangeFill(scaleInput);
-}
+/**
+ * 三个滑块：缩放、不透明度、总音量。
+ *
+ * 样子一样、逻辑一样，只有存的地方不同：
+ * 缩放与不透明度在 settings.json，总音量在 assistant.json 的 sound.volume。
+ */
+const rangeFields = {
+  scale: {
+    el: scaleInput,
+    label: scaleVal,
+    format: formatScale,
+    save: (v) => window.pet.saveSettings({ scale: v }),
+  },
+  opacity: {
+    el: opacityInput,
+    label: opacityVal,
+    format: formatOpacity,
+    save: (v) => window.pet.saveSettings({ opacity: v }),
+  },
+  volume: {
+    el: volumeInput,
+    label: volumeVal,
+    format: formatVolume,
+    save: (v) => window.pet.saveAssistantPrefs({ sound: { volume: v } }),
+  },
+};
 
-function updateOpacity(v) {
-  opacityInput.value = String(v);
-  opacityVal.textContent = formatOpacity(v);
-  setRangeFill(opacityInput);
-}
-
-function updateVolume(v) {
-  volumeInput.value = String(v);
-  volumeVal.textContent = formatVolume(v);
-  setRangeFill(volumeInput);
+/** 把一个滑块拨到某个值：滑块本身、右边的字、填充的进度。 */
+function setRangeValue(field, v) {
+  field.el.value = String(v);
+  field.label.textContent = field.format(v);
+  setRangeFill(field.el);
 }
 
 // ---------------------------------------------------------------------------
@@ -1262,80 +1279,226 @@ function updateThinkLevelEnabled() {
   llmThinkLevelSelect.disabled = !llmThinkBox.checked;
 }
 
+/**
+ * 桌面助理这一区的控件表。
+ *
+ * 每个控件在两件事上各出现一次：读（收成补丁存盘）与写（状态填回控件），
+ * 还有一件事（变了要做什么）。三件事写在同一行，加一个设置项只改这一处。
+ */
+const assistantFields = [
+  { el: chimeBox, path: 'chime.enabled', type: 'bool' },
+  { el: greetingBox, path: 'greeting.enabled', type: 'bool' },
+  { el: soundBox, path: 'sound.enabled', type: 'bool' },
+  { el: ttsEnabledBox, path: 'tts.enabled', type: 'bool' },
+  {
+    // 音色：清单里的走下拉框，清单外的填进自定义框。
+    el: voiceSelect,
+    path: 'tts.voiceId',
+    read: () => resolveVoiceId(voiceInput.value, voiceSelect.value),
+    write: (root) => {
+      const voice = applyVoiceChoice(root.tts?.voiceId || '', knownVoiceIds());
+      voiceSelect.value = voice.select;
+      voiceInput.value = voice.custom;
+      updateVoiceCurrent();
+    },
+    // 选了清单里的音色，自定义框就该让位——
+    // 两个控件同时指着一个东西，用户会以为自己填的那串才是生效的。
+    onChange: () => {
+      voiceInput.value = '';
+      updateVoiceCurrent();
+    },
+  },
+  {
+    // 自定义音色框：值由上面那个下拉框那一行一起收、回填。
+    el: voiceInput,
+    patch: false,
+    write: () => {},
+    onChange: () => updateVoiceCurrent(),
+  },
+  {
+    el: speedInput,
+    path: 'tts.speed',
+    event: 'input',
+    read: () => Number(speedInput.value),
+    write: (root) => {
+      const v = root.tts?.speed ?? 1;
+      speedInput.value = String(v);
+      speedVal.textContent = Number(v).toFixed(2);
+      setRangeFill(speedInput);
+    },
+  },
+  { el: tapTalkEnabledBox, path: 'tapTalk.enabled', type: 'bool' },
+  { el: tapTalkModelSoundBox, path: 'tapTalk.modelSound', type: 'bool' },
+  {
+    // 台词：一行一句。解析规则与主进程一致（见 shared/tapVoice.js）。
+    el: tapTalkLinesInput,
+    path: 'tapTalk.lines',
+    read: () => parseTapLines(tapTalkLinesInput.value),
+    write: (root) => {
+      tapTalkLinesInput.value = (root.tapTalk?.lines || []).join('\n');
+    },
+  },
+  { el: llmEnabledBox, path: 'llm.enabled', type: 'bool' },
+  { el: llmBaseUrlInput, path: 'llm.baseUrl', type: 'text' },
+  { el: llmModelInput, path: 'llm.model', type: 'text' },
+  {
+    el: llmTemperatureInput,
+    path: 'llm.temperature',
+    event: 'input',
+    read: () => Number(llmTemperatureInput.value),
+    write: (root) => {
+      const v = root.llm?.temperature ?? 0.7;
+      llmTemperatureInput.value = String(v);
+      llmTemperatureVal.textContent = Number(v).toFixed(1);
+      setRangeFill(llmTemperatureInput);
+    },
+  },
+  { el: llmMaxTokensSelect, path: 'llm.maxTokens', type: 'number', fallback: 800 },
+  { el: llmTokensFieldSelect, path: 'llm.maxTokensField', type: 'select', fallback: 'max_tokens' },
+  {
+    // think 的开关：先把深度那栏灰掉。
+    el: llmThinkBox,
+    path: 'llm.think',
+    type: 'bool',
+    onChange: () => updateThinkLevelEnabled(),
+  },
+  {
+    // 深度只认三个档位，认不出来当「中」。
+    el: llmThinkLevelSelect,
+    path: 'llm.thinkLevel',
+    write: (root) => {
+      const v = root.llm?.thinkLevel;
+      llmThinkLevelSelect.value = THINK_LEVELS.includes(v) ? v : 'medium';
+    },
+  },
+  { el: llmPersonaNameInput, path: 'llm.persona.name', type: 'text' },
+  { el: llmPersonaStyleInput, path: 'llm.persona.style', type: 'text' },
+  { el: llmPersonaBackstoryInput, path: 'llm.persona.backstory', type: 'text' },
+  { el: llmProactiveBox, path: 'llm.proactive.enabled', type: 'bool' },
+  {
+    el: llmProactiveIntervalSelect,
+    path: 'llm.proactive.minIntervalMs',
+    type: 'number',
+    fallback: 1800000,
+  },
+  {
+    // 「自发反应」默认是开的：字段缺了（老版本写的文件）就当开着。
+    el: llmAmbientBox,
+    path: 'llm.ambient.enabled',
+    write: (root) => {
+      llmAmbientBox.checked = root.llm?.ambient?.enabled !== false;
+    },
+  },
+  {
+    el: llmAmbientIntervalSelect,
+    path: 'llm.ambient.minIntervalMs',
+    type: 'number',
+    fallback: 240000,
+  },
+  {
+    // 「先应一声」：下拉框一个控件管两件事——关不关、等多久。
+    el: llmAckDelaySelect,
+    readMany: () => {
+      const { ackEnabled, ackDelayMs } = ackPrefsFromValue(llmAckDelaySelect.value);
+      return { 'llm.ackEnabled': ackEnabled, 'llm.ackDelayMs': ackDelayMs };
+    },
+    write: (root) => {
+      const value = ackValueFromPrefs(root.llm?.ackEnabled, root.llm?.ackDelayMs);
+      ensureAckOption(value);
+      llmAckDelaySelect.value = value;
+    },
+  },
+  {
+    // 派单模式：磁盘上的值可能是手改的——认不出来就退回默认。
+    el: llmDispatchSelect,
+    path: 'agent.dispatch',
+    write: (root) => {
+      llmDispatchSelect.value = DISPATCH_MODES.includes(root.agent?.dispatch)
+        ? root.agent.dispatch
+        : 'auto';
+      dispatchModeValue = llmDispatchSelect.value;
+    },
+    // 切到「只聊天」之前问一句：正在做的事会被停掉，停掉了就回不来了。
+    // 这条自己管落盘（用户不点头时什么都不能存）。
+    persist: false,
+    onChange: async () => {
+      const next = llmDispatchSelect.value;
+      if (next === 'off') {
+        const res = await window.pet.confirmDispatchOff?.();
+        if (!res?.confirmed) {
+          // 用户不点头：下拉框退回原来的值，什么都不改。
+          llmDispatchSelect.value = dispatchModeValue;
+          updateDispatchHint();
+          return;
+        }
+      }
+      dispatchModeValue = next;
+      updateDispatchHint();
+      persistAssistantPrefs();
+    },
+  },
+  {
+    el: agentMaxConcurrentInput,
+    path: 'agent.maxConcurrent',
+    type: 'number',
+    fallback: 1,
+    read: () => readClampedInt(agentMaxConcurrentInput),
+    onChange: () => readClampedInt(agentMaxConcurrentInput),
+  },
+  {
+    el: agentMaxStepsInput,
+    path: 'agent.maxSteps',
+    type: 'number',
+    fallback: 20,
+    read: () => readClampedInt(agentMaxStepsInput),
+    onChange: () => readClampedInt(agentMaxStepsInput),
+  },
+  {
+    el: agentTimeoutSelect,
+    path: 'agent.timeoutMs',
+    type: 'number',
+    fallback: 120000,
+    write: (root) => {
+      const v = root.agent?.timeoutMs ?? 120000;
+      ensureTimeoutOption(v);
+      agentTimeoutSelect.value = String(v);
+    },
+  },
+  { el: agentWorkspaceInput, path: 'agent.workspace', type: 'text' },
+  {
+    // 审批档位：切过去当场看见后果。
+    el: agentPolicySelect,
+    path: 'agent.approval.policy',
+    write: (root) => {
+      const v = root.agent?.approval?.policy;
+      agentPolicySelect.value = APPROVAL_POLICIES.includes(v) ? v : 'graded';
+    },
+    onChange: () => {
+      updateApprovalHint();
+      // 抽屉开着的话，它那一句也得跟着换——只读的工具问不问，取决于档位。
+      if (!toolDrawer.hidden) {
+        toolDrawerApprovalHint.textContent = toolApprovalHint(toolDrawer.dataset.risk === 'read');
+      }
+    },
+  },
+];
+
 /** 把助理状态填进桌面助理/语音那一区的控件。 */
 function applyAssistantState(state) {
   if (!state) return;
-  chimeBox.checked = Boolean(state.chime?.enabled);
-  greetingBox.checked = Boolean(state.greeting?.enabled);
-  soundBox.checked = Boolean(state.sound?.enabled);
-  ttsEnabledBox.checked = Boolean(state.tts?.enabled);
-  // 音色：清单里的走下拉框，清单外的填进自定义框。
-  const voice = applyVoiceChoice(state.tts?.voiceId || '', knownVoiceIds());
-  voiceSelect.value = voice.select;
-  voiceInput.value = voice.custom;
-  updateVoiceCurrent();
-  speedInput.value = String(state.tts?.speed ?? 1);
-  speedVal.textContent = Number(state.tts?.speed ?? 1).toFixed(2);
-  setRangeFill(speedInput);
-  // 点 Miya 时说的话。
-  tapTalkEnabledBox.checked = Boolean(state.tapTalk?.enabled);
-  tapTalkModelSoundBox.checked = Boolean(state.tapTalk?.modelSound);
-  tapTalkLinesInput.value = (state.tapTalk?.lines || []).join('\n');
-  // 总音量：存在 assistant.json 的 sound.volume 里，不在 settings.json。
-  updateVolume(state.sound?.volume ?? DEFAULT_VOLUME);
-
-  const llm = state.llm || {};
-  llmEnabledBox.checked = Boolean(llm.enabled);
-  // 派单模式：磁盘上的值可能是手改的——认不出来就退回默认。
-  llmDispatchSelect.value = DISPATCH_MODES.includes(state.agent?.dispatch)
-    ? state.agent.dispatch
-    : 'auto';
-  dispatchModeValue = llmDispatchSelect.value;
-  updateDispatchHint();
-
-  // 后台任务。
-  const agent = state.agent || {};
-  agentMaxConcurrentInput.value = String(agent.maxConcurrent ?? 1);
-  agentMaxStepsInput.value = String(agent.maxSteps ?? 20);
-  ensureTimeoutOption(agent.timeoutMs ?? 120000);
-  agentTimeoutSelect.value = String(agent.timeoutMs ?? 120000);
-  agentWorkspaceInput.value = agent.workspace || '';
-  agentPolicySelect.value = APPROVAL_POLICIES.includes(agent.approval?.policy)
-    ? agent.approval.policy
-    : 'graded';
-  updateApprovalHint();
-  allowAlwaysNames = new Set(agent.approval?.allowAlways || []);
-  disabledToolNames = new Set(agent.tools?.disabled || []);
-  renderTools();
-
-  llmBaseUrlInput.value = llm.baseUrl || '';
-  llmModelInput.value = llm.model || '';
-  llmTemperatureInput.value = String(llm.temperature ?? 0.7);
-  llmTemperatureVal.textContent = Number(llm.temperature ?? 0.7).toFixed(1);
-  setRangeFill(llmTemperatureInput);
-  llmMaxTokensSelect.value = String(llm.maxTokens ?? 800);
-  llmTokensFieldSelect.value = llm.maxTokensField || 'max_tokens';
-  // think 模式与深度：深度只认三个档位，认不出来当「中」。
-  llmThinkBox.checked = Boolean(llm.think);
-  llmThinkLevelSelect.value = THINK_LEVELS.includes(llm.thinkLevel) ? llm.thinkLevel : 'medium';
+  applyFields(assistantFields, state);
   updateThinkLevelEnabled();
-  llmPersonaNameInput.value = llm.persona?.name || '';
-  llmPersonaStyleInput.value = llm.persona?.style || '';
-  llmPersonaBackstoryInput.value = llm.persona?.backstory || '';
-  llmProactiveBox.checked = Boolean(llm.proactive?.enabled);
-  llmProactiveIntervalSelect.value = String(llm.proactive?.minIntervalMs ?? 1800000);
-  // 「自发反应」默认是开的：字段缺了（老版本写的文件）就当开着。
-  llmAmbientBox.checked = llm.ambient?.enabled !== false;
-  llmAmbientIntervalSelect.value = String(llm.ambient?.minIntervalMs ?? 240000);
-  // 「先应一声」：下拉框的值 = 关掉还是等多久。
-  const ackValue = ackValueFromPrefs(llm.ackEnabled, llm.ackDelayMs);
-  ensureAckOption(ackValue);
-  llmAckDelaySelect.value = ackValue;
-
+  updateDispatchHint();
+  updateApprovalHint();
+  // 总音量：存在 assistant.json 的 sound.volume 里，不在 settings.json。
+  setRangeValue(rangeFields.volume, state.sound?.volume ?? DEFAULT_VOLUME);
+  // 审批与工具开关记的是「名单」，不是控件上的值。
+  allowAlwaysNames = new Set(state.agent?.approval?.allowAlways || []);
+  disabledToolNames = new Set(state.agent?.tools?.disabled || []);
+  renderTools();
   // 「它记住的事」：用户有权知道 Miya 记住了什么。
   renderFacts(state.chat?.facts || []);
 }
-
 /** 当前显示着的事实（删一条时要从它算出剩下哪些）。 */
 let currentFacts = [];
 
@@ -1373,68 +1536,14 @@ function renderFacts(facts) {
 
 /** 把控件上的值收集成一份助理偏好补丁。 */
 function assistantPatchFromControls() {
-  return {
-    chime: { enabled: chimeBox.checked },
-    greeting: { enabled: greetingBox.checked },
-    sound: { enabled: soundBox.checked },
-    // 剪贴板 / 天气 / 过热提醒**故意不在这里**：
-    // 它们是插件的配置，由插件页面自己管。
-    // 这里写回一份旧值，用户在插件页面改过的设置就被覆盖了。
-    tts: {
-      enabled: ttsEnabledBox.checked,
-      voiceId: resolveVoiceId(voiceInput.value, voiceSelect.value),
-      speed: Number(speedInput.value),
-    },
-    tapTalk: {
-      enabled: tapTalkEnabledBox.checked,
-      modelSound: tapTalkModelSoundBox.checked,
-      // 台词：一行一句。解析规则与主进程一致（见 shared/tapVoice.js）。
-      lines: parseTapLines(tapTalkLinesInput.value),
-    },
-    llm: {
-      enabled: llmEnabledBox.checked,
-      baseUrl: llmBaseUrlInput.value.trim(),
-      model: llmModelInput.value.trim(),
-      temperature: Number(llmTemperatureInput.value),
-      maxTokens: Number(llmMaxTokensSelect.value),
-      maxTokensField: llmTokensFieldSelect.value,
-      think: llmThinkBox.checked,
-      thinkLevel: llmThinkLevelSelect.value,
-      persona: {
-        name: llmPersonaNameInput.value.trim(),
-        style: llmPersonaStyleInput.value.trim(),
-        backstory: llmPersonaBackstoryInput.value.trim(),
-      },
-      proactive: {
-        enabled: llmProactiveBox.checked,
-        minIntervalMs: Number(llmProactiveIntervalSelect.value),
-      },
-      ambient: {
-        enabled: llmAmbientBox.checked,
-        minIntervalMs: Number(llmAmbientIntervalSelect.value),
-      },
-      // 「先应一声」：下拉框一个控件管两件事——关不关、等多久。
-      ...ackPrefsFromValue(llmAckDelaySelect.value),
-    },
-    agent: {
-      // 派单模式与后台任务的各项上限。
-      dispatch: llmDispatchSelect.value,
-      maxConcurrent: readClampedInt(agentMaxConcurrentInput),
-      maxSteps: readClampedInt(agentMaxStepsInput),
-      timeoutMs: Number(agentTimeoutSelect.value),
-      workspace: agentWorkspaceInput.value.trim(),
-      // 审批：**整段一起带上**。
-      // 合并只深一层，只带 policy 会把永久放行的名单整个换掉。
-      approval: {
-        policy: agentPolicySelect.value,
-        allowAlways: [...allowAlwaysNames],
-      },
-      // 工具开关：记的是「关掉了哪些」。
-      tools: {
-        disabled: [...disabledToolNames],
-      },
-    },
-  };
+  // 剪贴板 / 天气 / 过热提醒**故意不在这里**：
+  // 它们是插件的配置，由插件页面自己管。
+  // 这里写回一份旧值，用户在插件页面改过的设置就被覆盖了。
+  const patch = patchFromFields(assistantFields);
+  // 审批与工具开关记的是「名单」，不是控件上的值。
+  setPath(patch, 'agent.approval.allowAlways', [...allowAlwaysNames]);
+  setPath(patch, 'agent.tools.disabled', [...disabledToolNames]);
+  return patch;
 }
 
 /** 存助理偏好；失败要说出来，不能静默。 */
@@ -1457,127 +1566,13 @@ function persistAssistantPrefs() {
   void saveAssistantPrefs(assistantPatchFromControls());
 }
 
-/** 每个勾选框的变更都立刻生效。 */
-for (const box of [chimeBox, greetingBox, soundBox]) {
-  box.addEventListener('change', () => {
-    persistAssistantPrefs();
-  });
-}
-
-ttsEnabledBox.addEventListener('change', () => {
-  persistAssistantPrefs();
-});
-
-// 音色：下拉框和自定义输入框都是「改了就存」。
-voiceSelect.addEventListener('change', () => {
-  // 选了清单里的音色，自定义框就该让位——
-  // 两个控件同时指着一个东西，用户会以为自己填的那串才是生效的。
-  voiceInput.value = '';
-  updateVoiceCurrent();
-  persistAssistantPrefs();
-});
-
-voiceInput.addEventListener('change', () => {
-  updateVoiceCurrent();
-  persistAssistantPrefs();
-});
-
-// —— 点 Miya 时说的话 ——
-for (const box of [tapTalkEnabledBox, tapTalkModelSoundBox]) {
-  box.addEventListener('change', () => {
-    persistAssistantPrefs();
-  });
-}
-
-// 台词是文本框：失焦或按下回车时才算数。
-//
-// 「input」事件每敲一个字就存一次盘——文本框里常有中文输入法，
-// 拼音过程中会存下一堆半成品，白白写磁盘。
-tapTalkLinesInput.addEventListener('change', () => {
-  persistAssistantPrefs();
-});
-
-speedInput.addEventListener('input', () => {
-  speedVal.textContent = Number(speedInput.value).toFixed(2);
-  setRangeFill(speedInput);
-  persistAssistantPrefs();
-});
-
-// —— 对话 ——
-for (const box of [llmEnabledBox, llmProactiveBox, llmAmbientBox]) {
-  box.addEventListener('change', () => {
-    persistAssistantPrefs();
-  });
-}
-llmDispatchSelect.addEventListener('change', async () => {
-  const next = llmDispatchSelect.value;
-  if (next === 'off') {
-    // 切到「只聊天」之前问一句：正在做的事会被停掉，停掉了就回不来了。
-    const res = await window.pet.confirmDispatchOff?.();
-    if (!res?.confirmed) {
-      // 用户不点头：下拉框退回原来的值，什么都不改。
-      llmDispatchSelect.value = dispatchModeValue;
-      updateDispatchHint();
-      return;
-    }
-  }
-  dispatchModeValue = next;
-  updateDispatchHint();
-  persistAssistantPrefs();
-});
-for (const input of [
-  llmBaseUrlInput,
-  llmModelInput,
-  llmPersonaNameInput,
-  llmPersonaStyleInput,
-  llmPersonaBackstoryInput,
-]) {
-  input.addEventListener('change', () => {
-    persistAssistantPrefs();
-  });
-}
-for (const select of [llmMaxTokensSelect, llmTokensFieldSelect, llmProactiveIntervalSelect, llmAmbientIntervalSelect, llmThinkLevelSelect]) {
-  select.addEventListener('change', () => {
-    persistAssistantPrefs();
-  });
-}
-// think 的开关：先把深度那栏灰掉，再存盘。
-llmThinkBox.addEventListener('change', () => {
-  updateThinkLevelEnabled();
-  persistAssistantPrefs();
-});
-// 「先应一声」的等待时长：改了立刻生效（下一轮对话就用新的了）。
-llmAckDelaySelect.addEventListener('change', () => {
-  persistAssistantPrefs();
-});
-llmTemperatureInput.addEventListener('input', () => {
-  llmTemperatureVal.textContent = Number(llmTemperatureInput.value).toFixed(1);
-  setRangeFill(llmTemperatureInput);
-  persistAssistantPrefs();
-});
-
-// —— 后台任务 ——
-for (const input of [agentMaxConcurrentInput, agentMaxStepsInput]) {
-  input.addEventListener('change', () => {
-    readClampedInt(input);
-    persistAssistantPrefs();
-  });
-}
-agentTimeoutSelect.addEventListener('change', () => {
-  persistAssistantPrefs();
-});
-agentWorkspaceInput.addEventListener('change', () => {
-  persistAssistantPrefs();
-});
-// 审批档位：切过去当场看见后果。
-agentPolicySelect.addEventListener('change', () => {
-  updateApprovalHint();
-  // 抽屉开着的话，它那一句也得跟着换——只读的工具问不问，取决于档位。
-  if (!toolDrawer.hidden) {
-    toolDrawerApprovalHint.textContent = toolApprovalHint(toolDrawer.dataset.risk === 'read');
-  }
-  persistAssistantPrefs();
-});
+/**
+ * 助理的每个控件：改了就落盘。
+ *
+ * 各控件自己要做的事（改提示、弹确认）在表里写着；
+ * 落盘是共同的。
+ */
+bindFields(assistantFields, () => persistAssistantPrefs());
 
 // 「工具」页的分组筛选：只看某一组。
 toolGroupSelect.addEventListener('change', () => {
@@ -2447,8 +2442,8 @@ async function init() {
       onScreenModelId = s.modelId;
       if (!failedModelId) setModel(s.modelId);
     }
-    if (typeof s.scale === 'number') updateScale(s.scale);
-    if (typeof s.opacity === 'number') updateOpacity(s.opacity);
+    if (typeof s.scale === 'number') setRangeValue(rangeFields.scale, s.scale);
+    if (typeof s.opacity === 'number') setRangeValue(rangeFields.opacity, s.opacity);
     // 主题：只认**不是自己刚改的那次**广播——否则用户点完就被弹回去。
     if (typeof s.theme === 'string' && s.theme !== themeSent) setTheme(s.theme);
     if (typeof s.mode === 'string' && s.mode !== modeSent) setMode(s.mode);
@@ -2550,8 +2545,8 @@ async function init() {
   pending = null;
   setModel(latest.modelId);
   onScreenModelId = latest.modelId;
-  updateScale(latest.scale);
-  updateOpacity(latest.opacity);
+  setRangeValue(rangeFields.scale, latest.scale);
+  setRangeValue(rangeFields.opacity, latest.opacity);
   if (debugModeBox) debugModeBox.checked = Boolean(latest.debugMode);
   if (growthEnabledBox) growthEnabledBox.checked = latest.growthEnabled !== false;
   // 主题清单要先到，下拉框才知道有哪些可选。
@@ -2767,45 +2762,21 @@ window.pet.onImportProgress?.((p) => {
   showPending(`导入中… ${pct}%（${p.copied}/${p.total}）`);
 });
 
-scaleInput.addEventListener('input', async () => {
-  const v = Number(scaleInput.value);
-  scaleVal.textContent = formatScale(v);
-  setRangeFill(scaleInput);
-  try {
-    await window.pet.saveSettings({ scale: v });
-  } catch (err) {
-    show(`保存失败：${err?.message || err}`, 'error');
-  }
-});
-
-opacityInput.addEventListener('input', async () => {
-  const v = Number(opacityInput.value);
-  opacityVal.textContent = formatOpacity(v);
-  setRangeFill(opacityInput);
-  try {
-    await window.pet.saveSettings({ opacity: v });
-  } catch (err) {
-    show(`保存失败：${err?.message || err}`, 'error');
-  }
-});
-
-/**
- * 总音量滑块。
- *
- * 存在 assistant.json 的 `sound.volume` 里，不在 settings.json——
- * 它是**助理**的偏好（提示音与 Miya 说话共用一个值）。
- * 补丁只送 `{sound:{volume}}` 一层：mergePatch 会把 sound 里的字段
- * 深一层合并，所以 `sound.enabled` 不会被这行抹掉。
- */
-volumeInput.addEventListener('input', async () => {
-  const v = Number(volumeInput.value);
-  volumeVal.textContent = formatVolume(v);
-  setRangeFill(volumeInput);
-  try {
-    await window.pet.saveAssistantPrefs({ sound: { volume: v } });
-  } catch (err) {
-    show(`保存失败：${err?.message || err}`, 'error');
-  }
-});
+// 三个滑块：拨一下就存。
+//
+// 总音量存在 assistant.json 的 sound.volume 里，不在 settings.json——
+// 它是**助理**的偏好（提示音与 Miya 说话共用一个值）。
+// 补丁只送 {sound:{volume}} 一层：mergePatch 会把 sound 里的字段
+// 深一层合并，所以 sound.enabled 不会被这行抹掉。
+for (const field of Object.values(rangeFields)) {
+  field.el.addEventListener('input', () => {
+    const v = Number(field.el.value);
+    field.label.textContent = field.format(v);
+    setRangeFill(field.el);
+    void field.save(v).catch((err) => {
+      show(`保存失败：${err?.message || err}`, 'error');
+    });
+  });
+}
 
 init().catch((e) => show(`加载失败：${e.message}`, 'error'));

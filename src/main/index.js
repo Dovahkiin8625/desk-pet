@@ -34,6 +34,7 @@ import { createSystemSearch } from './systemSearch.js';
 import { createAssistant } from './assistant/index.js';
 import { createGrowth, unlockedMotionList, themeList, canPlayMotion } from './growth.js';
 import { createGrowthWindowController } from './growthWindow.js';
+import { createDesktopWallpaper } from './wallpaper.js';
 import {
   QUIZ_CARD_TTL_MS,
   QUIZ_THROTTLE_MS,
@@ -110,6 +111,8 @@ let growthWindow = null;
 let debugConsole = null;
 let debugWindow = null;
 let assistant = null;
+// 桌面壁纸：把小窝里的壁纸或家的场景设成系统桌面壁纸。
+let desktopWallpaper = null;
 // 插件面板与插件注册表：双击 Miya 弹出来的那个搜索框。
 let panel = null;
 // 面板控制器还没建好时收到的「打开面板」请求：建好后补上。
@@ -1972,7 +1975,15 @@ app.whenReady().then(async () => {
     // 成长页「形象」：换头像 / 头像框。
     // 渲染层不是可信边界：等级没到的外观一律不接。
     setGrowthAppearance: (kind, id) => setGrowthAppearance(kind, id),
+    // 成长页「徽章」里点选的展示名单：给的是完整名单，顺序即点的先后。
+    setGrowthBadgePicks: async (ids) => {
+      const picks = (await growth?.setBadgePicks?.(ids)) || [];
+      return { ok: true, picks };
+    },
     setGrowthWallpaper: (id) => setGrowthWallpaper(id),
+    // 把当前壁纸 / 家的场景设为系统桌面壁纸。
+    setDesktopWallpaper: (imageUrlPath) =>
+      desktopWallpaper?.set(imageUrlPath) ?? Promise.reject(new Error('桌面壁纸不可用')),
     // 成长页「形象」里那个加号：挑一张本地图片当头像。
     pickGrowthAvatar: () => pickCustomAvatar(),
     // 成长页里删掉一张上传的头像。
@@ -2113,6 +2124,9 @@ app.whenReady().then(async () => {
   });
   await growth.init();
   growth.start();
+
+  // 桌面壁纸：把小窝里的壁纸或家的场景设成系统桌面壁纸。
+  desktopWallpaper = createDesktopWallpaper({ rootDir: ROOT });
 
   // 成长页窗口：等级、徽章墙、签到都在那儿。
   growthWindow = createGrowthWindowController({

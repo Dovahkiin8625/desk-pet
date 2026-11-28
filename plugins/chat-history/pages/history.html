@@ -5,47 +5,9 @@
     <title>聊天记录</title>
     <link rel="stylesheet" href="/src/renderer/ui/theme.css" />
     <style>
-      html {
-        height: 100%;
-      }
-      body {
-        margin: 0;
-        /* 独立窗口里按视口铺满；面板里也是定高，由 #list 自己滚。 */
-        min-height: 100vh;
-        font: var(--dp-font);
-        color: var(--dp-text);
-        background: var(--dp-bg);
-      }
-      body.dp-panel {
-        min-height: 0;
-        height: 100%;
-        overflow: hidden;
-      }
-      #wrap {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dp-gap);
-        padding: 12px;
-      }
-      body.dp-panel #wrap {
-        height: 100%;
-        box-sizing: border-box;
-      }
-      #head {
-        display: flex;
-        align-items: baseline;
-        gap: var(--dp-gap);
-      }
-      #head h1 {
-        margin: 0;
-        font-size: 15px;
-      }
       #count {
         color: var(--dp-text-soft);
         font-size: 12px;
-      }
-      #head .grow {
-        flex: 1;
       }
       #list {
         display: flex;
@@ -213,23 +175,18 @@
         font-size: 12px;
         color: var(--dp-text-soft);
       }
-      #empty {
-        color: var(--dp-text-faint);
-        text-align: center;
-        padding: 24px 0;
-      }
     </style>
   </head>
-  <body>
-    <div id="wrap">
-      <div id="head">
+  <body class="dp-page">
+    <div id="wrap" class="dp-page-wrap">
+      <div id="head" class="dp-page-head">
         <h1>聊天记录</h1>
         <span id="count"></span>
         <span class="grow"></span>
         <button id="clear" class="dp-button" type="button">清空</button>
       </div>
       <div id="list"></div>
-      <div id="empty">还没和{name}聊过天</div>
+      <div id="empty" class="dp-empty">还没和{name}聊过天</div>
     </div>
     <script type="module" src="history.js"></script>
   </body>

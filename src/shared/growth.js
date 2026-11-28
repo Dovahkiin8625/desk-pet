@@ -14,7 +14,6 @@ import {
   APPEARANCE_AVATARS,
   APPEARANCE_FRAMES,
   BADGE_GROUPS,
-  BADGE_TIER_RANK,
   BADGE_TIERS,
   THEME_LEVELS,
   unlockLevelFor,
@@ -27,7 +26,6 @@ export {
   APPEARANCE_AVATARS,
   APPEARANCE_FRAMES,
   BADGE_GROUPS,
-  BADGE_TIER_RANK,
   BADGE_TIERS,
   THEME_LEVELS,
 };
@@ -153,6 +151,29 @@ function isDateKey(key) {
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
 
+/** 头图那条徽章带最多放几枚。写死的上限：多了那条带子就挤了。 */
+export const BADGE_PICK_LIMIT = 10;
+
+/**
+ * 规整用户挑中的徽章。
+ *
+ * 只留真的存在的成就、只留已解锁的（没解锁的显示出来没意义）、
+ * 去重，顺序按用户点的先后。超过上限时留**最后**挑的那几个——
+ * 用户刚点的那个总得看得见。
+ */
+export function normalizeBadgePicks(ids, unlocked) {
+  const list = Array.isArray(ids) ? ids : [];
+  const out = [];
+  for (const raw of list) {
+    const id = String(raw || '');
+    if (!id || out.includes(id)) continue;
+    if (!ACHIEVEMENTS.some((a) => a.id === id)) continue;
+    if (unlocked && !unlocked(id)) continue;
+    out.push(id);
+  }
+  return out.slice(-BADGE_PICK_LIMIT);
+}
+
 /** 新的成长数据。 */
 export function defaultGrowthState(now) {
   const t = Number(now) || 0;
@@ -169,6 +190,7 @@ export function defaultGrowthState(now) {
     night: { count: 0, lastDate: '' },
     theme: { id: '', sinceDate: '', days: 0 },
     achievements: {},
+    badgePicks: [],
     unlockedActions: {},
     lockedActions: {},
     unlockedThemes: {},
@@ -255,6 +277,9 @@ export function sanitizeGrowthState(raw, now) {
   };
   out.achievements =
     src.achievements && typeof src.achievements === 'object' ? { ...src.achievements } : {};
+  out.badgePicks = normalizeBadgePicks(src.badgePicks, (id) =>
+    Boolean(out.achievements[id]),
+  );
   out.unlockedActions =
     src.unlockedActions && typeof src.unlockedActions === 'object' ? { ...src.unlockedActions } : {};
   out.lockedActions =

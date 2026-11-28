@@ -1,11 +1,6 @@
 /* plugins/toolbox/pages/toolbox.css
    工具箱插件的页面样式。共用 theme.css 的设计系统，这里只管自己的布局。 */
 
-body {
-  margin: 0;
-  box-sizing: border-box;
-}
-
 .tb {
   display: flex;
   flex-direction: column;
@@ -20,9 +15,6 @@ body:not(.dp-panel) .tb {
 }
 
 /* 面板里：定高（plugin.json 的 window.height），内容在内部滚。 */
-body.dp-panel {
-  overflow: hidden;
-}
 body.dp-panel .tb {
   height: 100%;
 }
@@ -120,10 +112,6 @@ textarea.area {
 
 .row.wrap {
   flex-wrap: wrap;
-}
-
-.row .spacer {
-  flex: 1;
 }
 
 .grow {
@@ -451,31 +439,12 @@ textarea.area {
   outline: none;
 }
 
-textarea.copyable {
-  cursor: pointer;
-}
+
 
 /* 浮在底下的提示（「已复制到剪贴板」）。 */
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
-  z-index: 10;
-  max-width: min(90%, 420px);
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--dp-border);
-  background: var(--dp-surface-2);
-  color: var(--dp-text);
-  font-size: 12px;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 28%);
-}
 
-.toast.error {
-  border-color: var(--dp-danger, #e5484d);
-  color: var(--dp-danger, #e5484d);
-}
+
+
 
 /* 宽版（独立窗口）：选项卡竖到左边。 */
 @media (min-width: 560px) {

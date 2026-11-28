@@ -1,22 +1,68 @@
 import { bindTheme } from '../ui/theme.js';
 import { initPersonaName, personaText } from '../ui/persona.js';
-import { hydrateIcons } from '../ui/icons.js';
+import { hydrateIcons, iconSvg } from '../ui/icons.js';
 import { createDrawer } from '../ui/drawer.js';
-import { BADGE_TIER_RANK, BADGE_TIERS, monthGrid, dateKey } from '../../shared/growth.js';
+import { BADGE_TIERS, monthGrid, dateKey } from '../../shared/growth.js';
 import { cardImageUrl } from '../../shared/cardImage.js';
 import { nextHouseClip } from '../../shared/house.js';
 import { BADGE_IMG, BADGE_GROUPS } from './badges.js';
 
 const el = (id) => document.getElementById(id);
 
+/** 右下角壁纸提示 */
+function showToast(message, isSuccess = true) {
+  // 移除旧的 toast（如果存在）
+  const oldToast = document.querySelector('.miya-toast');
+  if (oldToast) oldToast.remove();
+
+  // 创建新的 toast
+  const toast = document.createElement('div');
+  toast.className = 'miya-toast';
+  toast.role = 'alert';
+  toast.style.cssText = `
+    position: fixed;
+    right: 14px;
+    bottom: 14px;
+    z-index: 1000;
+    padding: 8px 12px;
+    border-radius: 20px;
+    background: var(--dp-surface-2);
+    border: 1px solid var(--dp-border);
+    color: var(--dp-text);
+    font-size: 13px;
+    min-width: 200px;
+    box-shadow: 0 4px 12px -4px var(--dp-shadow-strong);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transform: translateY(100px);
+    opacity: 0;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+  `;
+
+  const symbol = isSuccess ? '✅' : '❌';
+  toast.innerHTML = `${symbol}<span class="toast-message" style="flex: 1;">${message}</span>`;
+
+  document.body.appendChild(toast);
+
+  // 显示动画
+  requestAnimationFrame(() => {
+    toast.style.transform = 'translateY(0)';
+    toast.style.opacity = '1';
+  });
+
+  // 自动隐藏
+  const timer = setTimeout(() => {
+    toast.style.transform = 'translateY(100px)';
+    toast.style.opacity = '0';
+    // 完成动画后移除元素
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
+
 /** 档位键 → 档位名。 */
 function tierLabel(tier) {
   return BADGE_TIERS.find((t) => t.key === tier)?.label || BADGE_TIERS[0].label;
-}
-
-/** 档位展示优先级：数字越小越靠前，未知档位排在最后。 */
-function tierRank(tier) {
-  return BADGE_TIER_RANK[tier] ?? Number.MAX_SAFE_INTEGER;
 }
 
 const avatarEl = el('avatar');
@@ -50,12 +96,18 @@ const houseVideoEl = el('house-video');
 const houseVideoNextEl = el('house-video-next');
 const houseEmptyEl = el('house-empty');
 const houseRoomsEl = el('house-rooms');
+const houseClipImageEl = el('house-clip-image');
+const houseClipModeImageEl = el('house-clip-mode-image');
+const houseClipModeVideoEl = el('house-clip-mode-video');
+const houseClipSetWallpaperEl = el('house-clip-set-wallpaper');
 const previewModalEl = el('preview-modal');
 const previewWrapEl = el('preview-wrap');
 const previewImageEl = el('preview-image');
 const previewOverlayEl = el('preview-overlay');
 const previewLabelEl = el('preview-label');
-const previewApplyEl = el('preview-apply');
+const previewActionsEl = el('preview-actions');
+const overviewSetWallpaperEl = el('overview-set-wallpaper');
+const houseSetWallpaperEl = el('house-set-wallpaper');
 const houseClipModalEl = el('house-clip-modal');
 const houseClipVideoEl = el('house-clip-video');
 const houseClipLabelEl = el('house-clip-label');
@@ -111,6 +163,9 @@ const achievementById = new Map();
 let stripSig = '';
 let badgesSig = '';
 let collectionSig = '';
+
+/** 头图徽章带的名单：用户点的先后顺序。 */
+let pickedIds = [];
 
 /** 当前开着哪个页签。 */
 let currentTab = 'overview';
@@ -185,9 +240,10 @@ function progressText(a) {
  * 素材缺失时留一个占位圆，不画裂图——用户该看到「没画出来」，
  * 而不是一堆碎图标。
  */
-function badgeCell(a) {
+function badgeCell(a, picked) {
   const cell = document.createElement('div');
   cell.className = a.unlocked ? 'badge' : 'badge locked';
+  if (picked) cell.classList.add('picked');
   cell.dataset.badge = a.id;
   cell.dataset.tier = a.tier || 'iron';
   cell.title = a.unlocked ? a.name : `${a.name} · ${a.hint}`;
@@ -206,37 +262,39 @@ function badgeCell(a) {
     console.warn('[miya] 徽章素材缺失：', a.id);
   });
   cell.appendChild(img);
-  cell.addEventListener('click', () => showBadgeDetail(a));
+  cell.addEventListener('click', () => {
+    showBadgeDetail(a);
+    // 没解锁的徽章只看得，不进头图那条带子。
+    if (a.unlocked) void togglePick(a.id);
+  });
   return cell;
 }
 
-/** 头图下那条：只放已解锁的，一枚都没有就整条不出现。 */
+/** 头图下那条：只放用户挑中的那几枚，顺序就是他点的先后。 */
 function renderUnlockedBadges(view) {
-  const list = (view.achievements || [])
-    .filter((a) => a.unlocked)
-    .sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
-  const sig = list.map((a) => a.id).join(',');
+  const sig = pickedIds.join(',');
   if (sig === stripSig) return;
   stripSig = sig;
 
+  const names = new Map((view?.achievements || []).map((a) => [a.id, a.name]));
   unlockedEl.replaceChildren();
-  for (const a of list) {
-    const src = BADGE_IMG[a.id];
+  for (const id of pickedIds) {
+    const src = BADGE_IMG[id];
     if (!src) {
-      console.warn('[miya] 没有这枚徽章的素材：', a.id);
+      console.warn('[miya] 没有这枚徽章的素材：', id);
       continue;
     }
     const img = document.createElement('img');
     img.src = src;
     img.alt = '';
-    img.title = a.name;
+    img.title = names.get(id) || id;
     img.addEventListener('error', () => {
       img.remove();
-      console.warn('[miya] 徽章素材缺失：', a.id);
+      console.warn('[miya] 徽章素材缺失：', id);
     });
     img.addEventListener('click', () => {
       switchTab('badges');
-      focusBadge(a.id);
+      focusBadge(id);
     });
     unlockedEl.appendChild(img);
   }
@@ -262,8 +320,8 @@ function badgeGroupsOf(list) {
 
 /** 徽章 tab：按组分区，未解锁的灰章。 */
 function renderBadges(view) {
-  const list = Array.isArray(view.achievements) ? view.achievements : [];
-  const sig = `${badgeGroupsOf(list).join('|')}#${list.map((a) => `${a.id}:${a.unlocked ? 1 : 0}`).join(',')}`;
+  const list = Array.isArray(view?.achievements) ? view.achievements : [];
+  const sig = `${badgeGroupsOf(list).join('|')}#${list.map((a) => `${a.id}:${a.unlocked ? 1 : 0}`).join(',')}#${pickedIds.join(',')}`;
   if (sig === badgesSig) return;
   badgesSig = sig;
 
@@ -272,9 +330,7 @@ function renderBadges(view) {
   badgeGroupsEl.replaceChildren();
 
   for (const group of badgeGroupsOf(list)) {
-    const items = list
-      .filter((a) => a.group === group)
-      .sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
+    const items = list.filter((a) => a.group === group);
     if (!items.length) continue;
 
     const box = document.createElement('div');
@@ -288,9 +344,29 @@ function renderBadges(view) {
 
     const grid = document.createElement('div');
     grid.className = 'badge-grid';
-    for (const a of items) grid.appendChild(badgeCell(a));
+    for (const a of items) grid.appendChild(badgeCell(a, pickedIds.includes(a.id)));
     box.appendChild(grid);
     badgeGroupsEl.appendChild(box);
+  }
+}
+
+/**
+ * 点一枚已解锁的徽章：挑中或取消挑中。
+ *
+ * 名单按点的先后排，主进程只留最后十个。
+ */
+async function togglePick(id) {
+  pickedIds = pickedIds.includes(id)
+    ? pickedIds.filter((x) => x !== id)
+    : [...pickedIds, id];
+  stripSig = '';
+  badgesSig = '';
+  renderUnlockedBadges(lastView);
+  renderBadges(lastView);
+  try {
+    await window.pet?.growthSetBadgePicks?.(pickedIds);
+  } catch (err) {
+    console.warn('[miya] 徽章名单没存上：', err?.message || err);
   }
 }
 
@@ -498,7 +574,7 @@ function collectThemes(view) {
 /**
  * 壁纸格子：缩略图 + 名字，点一下就换成它。
  *
- * 正在用的那张描一圈边。
+ * 正在用的那张描一圈边。用于「形象」抽屉里的壁纸列表：直接点即换。
  */
 function wallpaperCell(item, currentId) {
   const cell = document.createElement('button');
@@ -524,7 +600,34 @@ function wallpaperCell(item, currentId) {
 }
 
 /**
- * 藏品里的壁纸：整份清单摆开，点一下就换成它。
+ * 藏品里的壁纸格子：点一下先放大看，大图里再决定「用作小窝壁纸」
+ * 还是「设为桌面壁纸」。
+ */
+function collectionWallpaperCell(item, currentId) {
+  const cell = document.createElement('button');
+  cell.type = 'button';
+  cell.className = item.id === currentId ? 'wallpaper-cell on' : 'wallpaper-cell';
+  cell.dataset.wallpaper = item.id;
+  cell.title = item.label;
+  const img = document.createElement('img');
+  img.src = item.thumb || item.image || '';
+  img.alt = '';
+  img.addEventListener('error', () => {
+    img.remove();
+  });
+  cell.appendChild(img);
+  const name = document.createElement('span');
+  name.className = 'name';
+  name.textContent = item.label;
+  cell.appendChild(name);
+  cell.addEventListener('click', () => {
+    openWallpaperPreview(item);
+  });
+  return cell;
+}
+
+/**
+ * 藏品里的壁纸：整份清单摆开，点一下看大图。
  */
 function collectWallpapers(view) {
   const list = Array.isArray(view.wallpapers) ? view.wallpapers : [];
@@ -538,7 +641,7 @@ function collectWallpapers(view) {
     grid.appendChild(empty);
     return grid;
   }
-  for (const item of list) grid.appendChild(wallpaperCell(item, current));
+  for (const item of list) grid.appendChild(collectionWallpaperCell(item, current));
   return grid;
 }
 
@@ -966,11 +1069,59 @@ function openPreview(kind, item) {
   previewWrapEl.classList.add('round');
   previewWrapEl.classList.toggle('framed', Boolean(overlay));
   previewLabelEl.textContent = item.label || '';
-  previewApplyEl.hidden = false;
-  previewApplyEl.onclick = async () => {
+  previewActionsEl.replaceChildren();
+  const apply = document.createElement('button');
+  apply.type = 'button';
+  apply.className = 'preview-btn primary';
+  apply.textContent = '用这个';
+  apply.addEventListener('click', async () => {
     await window.pet?.growthSetAppearance?.(kind, item.id);
     closePreview();
-  };
+  });
+  previewActionsEl.appendChild(apply);
+  previewModalEl.hidden = false;
+}
+
+/**
+ * 藏品里的壁纸大图：看大图，并可「用作小窝壁纸」或「设为桌面壁纸」。
+ */
+function openWallpaperPreview(item) {
+  if (!item) return;
+  previewImageEl.src = item.image || '';
+  previewImageEl.hidden = !item.image;
+  previewOverlayEl.hidden = true;
+  previewWrapEl.classList.remove('round', 'framed');
+  previewLabelEl.textContent = item.label || '';
+  previewActionsEl.replaceChildren();
+
+  const useBtn = document.createElement('button');
+  useBtn.type = 'button';
+  useBtn.className = 'preview-btn icon-btn';
+  useBtn.title = '用作小窝壁纸';
+  useBtn.appendChild(iconSvg('image'));
+  useBtn.addEventListener('click', async () => {
+    await window.pet?.growthSetWallpaper?.(item.id);
+    showToast('设为壁纸成功', true);
+    closePreview();
+  });
+
+  const desktopBtn = document.createElement('button');
+  desktopBtn.type = 'button';
+  desktopBtn.className = 'preview-btn icon-btn';
+  desktopBtn.title = '设为桌面壁纸';
+  desktopBtn.appendChild(iconSvg('monitor'));
+  desktopBtn.addEventListener('click', async () => {
+    try {
+      await window.pet?.setDesktopWallpaper?.(item.image);
+      showToast('设为壁纸成功', true);
+    } catch (err) {
+      console.warn('[miya] 设为桌面壁纸失败：', err?.message || err);
+      showToast('设为壁纸失败', false);
+    }
+    closePreview();
+  });
+
+  previewActionsEl.append(useBtn, desktopBtn);
   previewModalEl.hidden = false;
 }
 
@@ -983,12 +1134,19 @@ previewModalEl?.addEventListener('click', (e) => {
   if (e.target === previewModalEl) closePreview();
 });
 
-/** 藏品里的家：点一张卡片，放那段画面。 */
+/** 藏品里的家：点一张卡片，放那段画面。图片与视频可切换，也能设为壁纸。 */
 function openHouseClip(clip, label) {
+  if (!clip) return;
+  housePreviewClip = clip;
+  houseClipImageEl.src = clip.posterUrl || '';
+  houseClipImageEl.hidden = true;
   houseClipVideoEl.src = clip.url;
   houseClipVideoEl.poster = clip.posterUrl || '';
+  houseClipVideoEl.hidden = false;
   houseClipLabelEl.textContent = label || '';
   houseClipModalEl.hidden = false;
+  houseClipModeImageEl.classList.remove('active');
+  houseClipModeVideoEl.classList.add('active');
   void houseClipVideoEl.play().catch(() => {});
 }
 
@@ -996,11 +1154,52 @@ function closeHouseClip() {
   houseClipModalEl.hidden = true;
   houseClipVideoEl.pause();
   houseClipVideoEl.removeAttribute('src');
+  houseClipImageEl.removeAttribute('src');
+  houseClipImageEl.hidden = true;
+  houseClipVideoEl.hidden = false;
+  houseClipModeImageEl.classList.remove('active');
+  houseClipModeVideoEl.classList.add('active');
 }
 
 el('house-clip-close')?.addEventListener('click', closeHouseClip);
 houseClipModalEl?.addEventListener('click', (e) => {
   if (e.target === houseClipModalEl) closeHouseClip();
+});
+
+/* 场景预览：图片与视频切换。 */
+houseClipModeImageEl?.addEventListener('click', () => {
+  houseClipVideoEl.pause();
+  houseClipVideoEl.hidden = true;
+  houseClipImageEl.hidden = !houseClipImageEl.src;
+  if (!houseClipImageEl.hidden) {
+    houseClipModeImageEl.classList.add('active');
+    houseClipModeVideoEl.classList.remove('active');
+  } else {
+    houseClipVideoEl.hidden = false;
+    houseClipModeVideoEl.classList.add('active');
+    houseClipModeImageEl.classList.remove('active');
+  }
+});
+
+houseClipModeVideoEl?.addEventListener('click', () => {
+  houseClipImageEl.hidden = true;
+  houseClipVideoEl.hidden = false;
+  void houseClipVideoEl.play().catch(() => {});
+  houseClipModeVideoEl.classList.add('active');
+  houseClipModeImageEl.classList.remove('active');
+});
+
+/* 把当前场景设为桌面壁纸。 */
+houseClipSetWallpaperEl?.addEventListener('click', async () => {
+  if (!housePreviewClip?.posterUrl) return;
+  try {
+    await window.pet?.setDesktopWallpaper?.(housePreviewClip.posterUrl);
+    showToast('设为壁纸成功', true);
+  } catch (err) {
+    console.warn('[miya] 设为桌面壁纸失败：', err?.message || err);
+    showToast('设为壁纸失败', false);
+  }
+  closeHouseClip();
 });
 
 document.addEventListener('keydown', (e) => {
@@ -1026,6 +1225,19 @@ el('cal-next')?.addEventListener('click', () => {
     calYear += 1;
   }
   renderCalendar(lastView);
+});
+
+/** 总览：把当前壁纸设为桌面壁纸。 */
+overviewSetWallpaperEl?.addEventListener('click', async () => {
+  const wp = lastView?.wallpaper;
+  if (!wp?.image) return;
+  try {
+    await window.pet?.setDesktopWallpaper?.(wp.image);
+    showToast('设为壁纸成功', true);
+  } catch (err) {
+    console.warn('[miya] 设为桌面壁纸失败：', err?.message || err);
+    showToast('设为壁纸失败', false);
+  }
 });
 
 /** 最近一次拿到的成长数据（翻月时要用）。 */
@@ -1054,6 +1266,8 @@ let houseClips = [];
 let houseFrontIsNext = false;
 /** 换片的序号：换了片，上一次还没落地的淡入就作废。 */
 let houseSwapSeq = 0;
+/** 窗口里正在预览的那一段（独立于家页自动播放的当前片）。 */
+let housePreviewClip = null;
 
 /**
  * 画「家」页。
@@ -1238,6 +1452,19 @@ houseVideoNextEl.addEventListener('ended', onHouseClipEnded);
 houseVideoEl.addEventListener('error', onHouseClipError);
 houseVideoNextEl.addEventListener('error', onHouseClipError);
 
+/** 家：把当前场景的画面设为桌面壁纸。 */
+houseSetWallpaperEl?.addEventListener('click', async () => {
+  const clip = houseClips.find((c) => c.id === houseClipId);
+  if (!clip?.posterUrl) return;
+  try {
+    await window.pet?.setDesktopWallpaper?.(clip.posterUrl);
+    showToast('设为壁纸成功', true);
+  } catch (err) {
+    console.warn('[miya] 设为桌面壁纸失败：', err?.message || err);
+    showToast('设为壁纸失败', false);
+  }
+});
+
 /** 把一份成长数据画到页面上。 */
 function render(view) {
   if (!view) return;
@@ -1269,6 +1496,7 @@ function render(view) {
   checkinBtn.disabled = !canCheckin;
   checkinBtn.textContent = canCheckin ? '打卡' : '已打卡';
 
+  pickedIds = Array.isArray(view.badgePicks) ? [...view.badgePicks] : [];
   renderUnlockedBadges(view);
   renderBadges(view);
   renderAppearance(view);

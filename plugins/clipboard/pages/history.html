@@ -36,7 +36,7 @@
 
       <footer class="dp-footer">
         <span class="grow" id="statusText">双击一条就贴出去</span>
-        <button type="button" class="gear" id="gearBtn" title="设置" aria-label="设置"><span class="icon" data-icon="settings"></span></button>
+        <button type="button" class="dp-gear" id="gearBtn" title="设置" aria-label="设置"><span class="icon" data-icon="settings"></span></button>
       </footer>
 
       <!-- 设置抽屉 -->
@@ -75,14 +75,14 @@
           <section class="set-group">
             <h3 class="dp-section-title">快捷键</h3>
             <p class="set-hint">点「改」再按键（要带 Ctrl / Alt / Shift）。</p>
-            <div class="hk-row">
-              <span class="hk-name">打开历史</span>
-              <kbd class="hk-key" id="showKey"></kbd>
+            <div class="dp-hotkey-row">
+              <span class="dp-hotkey-name">打开历史</span>
+              <kbd class="dp-hotkey-key" id="showKey"></kbd>
               <button type="button" class="dp-button small" id="showKeyBtn">改</button>
             </div>
-            <div class="hk-row">
-              <span class="hk-name">粘贴最近一条</span>
-              <kbd class="hk-key" id="pasteKey"></kbd>
+            <div class="dp-hotkey-row">
+              <span class="dp-hotkey-name">粘贴最近一条</span>
+              <kbd class="dp-hotkey-key" id="pasteKey"></kbd>
               <button type="button" class="dp-button small" id="pasteKeyBtn">改</button>
             </div>
             <p class="note" id="hotkeyError" hidden></p>

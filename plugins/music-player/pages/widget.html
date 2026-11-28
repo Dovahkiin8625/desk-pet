@@ -5,18 +5,6 @@
     <title>音乐播放器</title>
     <link rel="stylesheet" href="/src/renderer/ui/widget.css" />
     <style>
-html,
-      body {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-        background: transparent;
-        overflow: hidden;
-        font: var(--dp-font);
-        font-size: 12px;
-        color: var(--dp-text);
-      }
       #title {
         font-weight: 600;
         font-size: 13px;
@@ -47,14 +35,6 @@ html,
         background: var(--dp-accent);
         transition: width 0.25s linear;
       }
-      #foot {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-      #foot .spacer {
-        flex: 1;
-      }
       #foot button {
         display: flex;
         align-items: center;
@@ -84,7 +64,7 @@ html,
       }
     </style>
   </head>
-  <body>
+  <body class="dp-widget">
     <div id="card" class="dp-widget-card">
       <div id="head" class="dp-widget-head">
         <span>音乐播放器</span>
@@ -95,7 +75,7 @@ html,
       <div id="title">还没在放</div>
       <div id="sub">还没有歌</div>
       <div id="bar" title="点一下跳到那儿"><i id="fill"></i></div>
-      <div id="foot">
+      <div id="foot" class="dp-widget-foot">
         <button id="prev" type="button" title="上一首"><span class="icon" data-icon="prev"></span></button>
         <button id="play" type="button" title="播放 / 暂停"><span class="icon" data-icon="play"></span></button>
         <button id="next" type="button" title="下一首"><span class="icon" data-icon="next"></span></button>
