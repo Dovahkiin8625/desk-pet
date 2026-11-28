@@ -574,49 +574,6 @@
     .reward { display: flex; justify-content: space-between; gap: 10px; }
     .reward .lv { color: var(--dp-text-faint); font-variant-numeric: tabular-nums; }
 
-    /* ---- 日记 ---- */
-    .diary-head {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    #diary-write {
-      font: inherit;
-      font-size: 13px;
-      padding: 6px 14px;
-      cursor: pointer;
-      color: var(--dp-text);
-      background: var(--dp-surface);
-      border: 1px solid var(--dp-border-soft);
-      border-radius: var(--dp-radius);
-    }
-    #diary-write:disabled {
-      color: var(--dp-text-faint);
-      cursor: default;
-    }
-    /* 日记是一张横格纸。 */
-    .diary-entry {
-      padding: 11px 14px;
-      border: 1px solid var(--dp-border-soft);
-      border-left: 3px solid color-mix(in srgb, var(--dp-accent) 55%, transparent);
-      border-radius: 10px;
-      background:
-        repeating-linear-gradient(180deg, transparent 0 21px, color-mix(in srgb, var(--dp-border-soft) 65%, transparent) 21px 22px),
-        linear-gradient(180deg, color-mix(in srgb, var(--dp-surface) 92%, var(--dp-accent) 8%), var(--dp-surface));
-      box-shadow: 0 6px 14px -10px var(--dp-shadow-strong);
-    }
-    .diary-date {
-      font-size: 12px;
-      color: var(--dp-text-faint);
-      margin-bottom: 4px;
-    }
-    .diary-text {
-      font-size: 13px;
-      line-height: 1.6;
-      color: var(--dp-text);
-      white-space: pre-wrap;
-    }
-
     /* ---- 家：场景视频 ---- */
     /* 画面按素材的比例摆，居中：上下各留一点空白，不堆在下面。 */
     #panel-house { justify-content: center; }
@@ -1298,7 +1255,6 @@
       <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false" aria-controls="panel-badges">徽章</button>
       <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false" aria-controls="panel-collection">藏品</button>
       <button type="button" class="tab" role="tab" data-tab="house" aria-selected="false" aria-controls="panel-house">家</button>
-      <button type="button" class="tab" role="tab" data-tab="diary" aria-selected="false" aria-controls="panel-diary">日记</button>
     </div>
 
     <section id="panel-overview" class="panel" role="tabpanel">
@@ -1369,14 +1325,6 @@
         <div id="house-rooms" class="house-rooms"></div>
         <div id="house-empty" class="muted">还没有解锁的房间</div>
       </div>
-    </section>
-
-    <section id="panel-diary" class="panel" role="tabpanel" hidden>
-      <div class="diary-head">
-        <button type="button" id="diary-write">写今天的日记</button>
-        <span id="diary-status" class="muted"></span>
-      </div>
-      <div id="diary-list"></div>
     </section>
 
     </div>

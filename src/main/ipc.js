@@ -47,7 +47,6 @@ export function registerIpc({
   getPersonaName,
   getGrowthView,
   checkinGrowth,
-  writeGrowthDiary,
   playGrowthMotion,
   setGrowthTheme,
   setGrowthAppearance,
@@ -153,8 +152,6 @@ export function registerIpc({
   // 成长页的第一份数据与签到。
   ipcMain.handle('pet:growthView', () => getGrowthView?.());
   ipcMain.handle('pet:growthCheckin', () => checkinGrowth?.());
-  // 成长页「日记」：让 Miya 写今天那一条。
-  ipcMain.handle('pet:growthDiary', () => writeGrowthDiary?.());
   // 成长页的「收藏」点了某个已解锁的动作：让它播出来。
   ipcMain.handle('pet:growthPlayMotion', (_e, payload) => playGrowthMotion?.(payload));
   // 成长页的「收藏」点了某个已解锁的主题：切过去。

@@ -48,8 +48,6 @@ export const QUIZ_CORRECT_EXP = 20;
 export const QUIZ_WRONG_EXP = 5;
 /** 经验倍数的上限（调试用）。 */
 export const EXP_MULTIPLIER_MAX = 50;
-/** 日记最多留多少条。 */
-export const DIARY_MAX_ENTRIES = 200;
 
 /** 状态里的经验倍数：缺省或非法都按 1 算。 */
 export function expMultiplierOf(state) {
@@ -167,7 +165,6 @@ export function defaultGrowthState(now) {
     lastSettleAt: t,
     runtimeMs: 0,
     checkin: { lastDate: '', streak: 0, bestStreak: 0, total: 0, records: [] },
-    diary: { entries: [] },
     quiz: { asked: 0, answered: 0, correct: 0, streak: 0, bestStreak: 0 },
     night: { count: 0, lastDate: '' },
     theme: { id: '', sinceDate: '', days: 0 },
@@ -237,19 +234,6 @@ export function sanitizeGrowthState(raw, now) {
     total: Math.max(0, Math.floor(Number(c.total)) || 0),
     records: records.slice(-200),
   };
-  const d = src.diary || {};
-  const entries = (Array.isArray(d.entries) ? d.entries : [])
-    .filter(
-      (e) =>
-        e &&
-        typeof e.date === 'string' &&
-        isDateKey(e.date) &&
-        typeof e.text === 'string' &&
-        e.text.trim(),
-    )
-    .map((e) => ({ date: e.date, text: e.text.trim() }));
-  entries.sort((a, b) => (a.date < b.date ? -1 : 1));
-  out.diary = { entries: entries.slice(-DIARY_MAX_ENTRIES) };
   const q = src.quiz || {};
   out.quiz = {
     asked: Math.max(0, Math.floor(Number(q.asked)) || 0),
@@ -359,24 +343,6 @@ export function doCheckin(state, ts, now, record = null) {
   };
   const applied = grantExp(next, gained, t);
   return { state: applied.state, ok: true, reason: '', gained: applied.gained, levels: applied.levels };
-}
-
-/**
- * 写一条日记。
- *
- * 同一天只留一条：重写就是覆盖那一条。
- */
-export function appendDiaryEntry(state, date, text) {
-  const s = state || defaultGrowthState(Date.now());
-  const key = typeof date === 'string' ? date : dateKey(date);
-  const body = String(text || '').trim();
-  if (!isDateKey(key) || !body) return { state: s, ok: false };
-  const rest = (s.diary?.entries || []).filter((e) => e.date !== key);
-  const entries = [...rest, { date: key, text: body }].sort((a, b) => (a.date < b.date ? -1 : 1));
-  return {
-    state: { ...s, diary: { entries: entries.slice(-DIARY_MAX_ENTRIES) } },
-    ok: true,
-  };
 }
 
 /** 记一次出题（模型出了题并弹了卡）。 */

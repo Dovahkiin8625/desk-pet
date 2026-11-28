@@ -99,8 +99,6 @@ contextBridge.exposeInMainWorld('pet', {
   },
   // 每日签到：签完把最新的数据一起带回来。
   growthCheckin: () => ipcRenderer.invoke('pet:growthCheckin'),
-  // 让 Miya 写今天的日记（同一天不重写）。
-  growthDiary: () => ipcRenderer.invoke('pet:growthDiary'),
   // 成长页「收藏」点了某个已解锁的动作：主进程校验后推给渲染层播放。
   growthPlayMotion: (group, index) =>
     ipcRenderer.invoke('pet:growthPlayMotion', { group, index }),

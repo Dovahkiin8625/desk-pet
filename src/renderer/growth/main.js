@@ -59,9 +59,6 @@ const previewApplyEl = el('preview-apply');
 const houseClipModalEl = el('house-clip-modal');
 const houseClipVideoEl = el('house-clip-video');
 const houseClipLabelEl = el('house-clip-label');
-const diaryListEl = el('diary-list');
-const diaryWriteEl = el('diary-write');
-const diaryStatusEl = el('diary-status');
 
 initPersonaName();
 bindTheme(window.pet);
@@ -100,7 +97,6 @@ const panels = {
   badges: el('panel-badges'),
   collection: el('panel-collection'),
   house: el('panel-house'),
-  diary: el('panel-diary'),
 };
 
 /** 最近一次数据里的成就，按 id 查。 */
@@ -1058,8 +1054,6 @@ let houseClips = [];
 let houseFrontIsNext = false;
 /** 换片的序号：换了片，上一次还没落地的淡入就作废。 */
 let houseSwapSeq = 0;
-/** 正在写日记：写的时候按钮不能点第二次。 */
-let diaryWriting = false;
 
 /**
  * 画「家」页。
@@ -1244,35 +1238,6 @@ houseVideoNextEl.addEventListener('ended', onHouseClipEnded);
 houseVideoEl.addEventListener('error', onHouseClipError);
 houseVideoNextEl.addEventListener('error', onHouseClipError);
 
-/** 日记：按日期倒着排，一天一条。 */
-function renderDiary(view) {
-  const entries = Array.isArray(view.diary?.entries) ? view.diary.entries : [];
-  const hasToday = Boolean(view.diary?.hasToday);
-  diaryWriteEl.disabled = hasToday || diaryWriting;
-  diaryWriteEl.textContent = hasToday ? '今天已经写过了' : '写今天的日记';
-
-  diaryListEl.replaceChildren();
-  if (!entries.length) {
-    const empty = document.createElement('div');
-    empty.className = 'muted';
-    empty.textContent = '还没有日记';
-    diaryListEl.appendChild(empty);
-    return;
-  }
-  for (const e of [...entries].reverse()) {
-    const card = document.createElement('div');
-    card.className = 'diary-entry';
-    const date = document.createElement('div');
-    date.className = 'diary-date';
-    date.textContent = e.date;
-    const text = document.createElement('div');
-    text.className = 'diary-text';
-    text.textContent = e.text;
-    card.append(date, text);
-    diaryListEl.appendChild(card);
-  }
-}
-
 /** 把一份成长数据画到页面上。 */
 function render(view) {
   if (!view) return;
@@ -1311,7 +1276,6 @@ function render(view) {
   renderCollection(view);
   renderCalendar(view);
   renderHouse(view);
-  renderDiary(view);
 }
 
 async function load() {
@@ -1324,25 +1288,6 @@ async function load() {
 
 load();
 window.pet?.onGrowthData?.((view) => render(view));
-
-diaryWriteEl.addEventListener('click', async () => {
-  if (diaryWriting) return;
-  diaryWriting = true;
-  diaryStatusEl.textContent = '正在写…';
-  diaryWriteEl.disabled = true;
-  try {
-    const res = await window.pet?.growthDiary?.();
-    if (res?.view) render(res.view);
-    else await load();
-    diaryStatusEl.textContent = res?.ok ? '' : res?.message || '没写成';
-  } catch (err) {
-    console.warn('[miya] 写日记失败：', err?.message);
-    diaryStatusEl.textContent = '没写成';
-  } finally {
-    diaryWriting = false;
-    if (lastView) renderDiary(lastView);
-  }
-});
 
 checkinBtn.addEventListener('click', async () => {
   checkinBtn.disabled = true;

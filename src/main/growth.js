@@ -9,7 +9,6 @@ import {
   achievementGoal,
   achievementProgress,
   appearanceList,
-  appendDiaryEntry,
   buildActionUnlockPlan,
   cumulativeExp,
   dateKey,
@@ -30,7 +29,6 @@ import {
   settleIdle,
   unlockedActionIds as unlockedIdsOf,
 } from '../shared/growth.js';
-import { diaryPrompt } from '../shared/growthDiary.js';
 import { pickQuote } from '../shared/growthQuotes.js';
 
 const FILE = 'growth.json';
@@ -55,10 +53,6 @@ export function createGrowth(opts = {}) {
   const onGift = typeof opts.onGift === 'function' ? opts.onGift : () => {};
   const now = typeof opts.now === 'function' ? opts.now : () => Date.now();
   const rootDir = opts.rootDir || '';
-  const getWeather = typeof opts.getWeather === 'function' ? opts.getWeather : () => null;
-  const getPersonaName = typeof opts.getPersonaName === 'function' ? opts.getPersonaName : () => '';
-  // 写日记要用模型：一次单发调用，不走向 agent。
-  const llmComplete = typeof opts.llmComplete === 'function' ? opts.llmComplete : null;
 
   let state = defaultGrowthState(now());
   let timer = null;
@@ -184,41 +178,6 @@ export function createGrowth(opts = {}) {
     await commit(r.state);
   }
 
-  /** 今天有没有写过日记。 */
-  function diaryToday() {
-    const key = dateKey(now());
-    return (state.diary?.entries || []).find((e) => e.date === key) || null;
-  }
-
-  /**
-   * 写今天的日记。
-   *
-   * 一次单发模型调用（不走向 agent、不进聊天记录）。
-   * 同一天不重写：已经有就直接把旧的返回。
-   */
-  async function writeDiary() {
-    if (!isEnabled()) return { ok: false, message: '成长系统没开' };
-    const existing = diaryToday();
-    if (existing) return { ok: true, entry: existing, generated: false };
-    if (!llmComplete) return { ok: false, message: '还没配 API Key' };
-    const records = state.checkin?.records || [];
-    const last = records[records.length - 1];
-    const { system, prompt } = diaryPrompt({
-      name: getPersonaName() || 'Miya',
-      level: state.level,
-      streak: state.checkin?.streak || 0,
-      weather: getWeather()?.condition || '',
-      quote: last?.text || '',
-      date: dateKey(now()),
-    });
-    const res = await llmComplete(prompt, { system, temperature: 0.8 });
-    if (!res?.ok || !res.text) return { ok: false, message: res?.message || '没写成' };
-    const r = appendDiaryEntry(state, dateKey(now()), res.text);
-    if (!r.ok) return { ok: false, message: '日期不对' };
-    await commit(r.state);
-    return { ok: true, entry: { date: dateKey(now()), text: res.text }, generated: true };
-  }
-
   /** 当前解锁的动作 id。 */
   function unlockedActionIds() {
     return unlockedIdsOf(state, getClips());
@@ -273,11 +232,6 @@ export function createGrowth(opts = {}) {
         canCheckin: isEnabled() && s.checkin.lastDate !== dateKey(now()),
       },
       quiz: { ...s.quiz },
-      diary: {
-        entries: s.diary?.entries || [],
-        today: dateKey(now()),
-        hasToday: Boolean(diaryToday()),
-      },
       achievements: ACHIEVEMENTS.map((a) => ({
         id: a.id,
         name: a.name,
@@ -571,7 +525,6 @@ export function createGrowth(opts = {}) {
     checkin,
     recordQuiz,
     recordQuizAsked,
-    writeDiary,
     unlockedActionIds,
     isThemeUnlocked,
     // 调试控制台用：看状态、改状态、清空重来。

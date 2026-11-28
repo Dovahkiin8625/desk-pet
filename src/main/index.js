@@ -1951,11 +1951,6 @@ app.whenReady().then(async () => {
       const r = await growth?.checkin?.();
       return { ...(r || { ok: false, gained: 0 }), view: growthPayload() };
     },
-    // 日记：写今天的（已有就不重写）。
-    writeGrowthDiary: async () => {
-      const r = await growth?.writeDiary?.();
-      return { ...(r || { ok: false, message: '没写成' }), view: growthPayload() };
-    },
     // 成长页「收藏」点了某个动作：让它播出来。
     playGrowthMotion: (payload) => {
       const group = String(payload?.group || '');
@@ -2083,10 +2078,6 @@ app.whenReady().then(async () => {
   growth = createGrowth({
     userDataDir: app.getPath('userData'),
     rootDir: ROOT,
-    getWeather: () => assistant?.weatherView?.() || null,
-    getPersonaName: () => currentPersonaName(),
-    // 日记是一次单发调用：不走向 agent、不进聊天记录。
-    llmComplete: (prompt, options) => assistant?.complete?.(prompt, options),
     isEnabled: () => settings?.growthEnabled !== false,
     getClips: () => petClips,
     getThemeId: () => settings?.theme || '',

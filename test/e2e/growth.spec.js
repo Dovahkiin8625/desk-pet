@@ -220,44 +220,6 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('日记页：能写今天那一条，写完就不让再写', async () => {
-    const { app, pet } = await launch();
-    try {
-      await pet.evaluate(() => window.pet.openPanel());
-      const panel = await findWindow(app, '/renderer/panel/index.html');
-      await panel.waitForFunction(() => window.__panel?.ready === true, null, { timeout: 15000 });
-      await panel.evaluate(() => document.querySelector('#pet-avatar').click());
-      const growth = await findWindow(app, '/renderer/growth/index.html');
-      expect(growth).not.toBeNull();
-      await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, {
-        timeout: 15000,
-      });
-
-      await growth.click('.tab[data-tab="diary"]');
-      await expect(growth.locator('#panel-diary')).toBeVisible();
-      // 还没有日记时列表是空态，按钮可点。
-      await expect(growth.locator('#diary-write')).toBeEnabled();
-
-      // 没配 API Key 时写不出来：状态栏给出原因，不抛错。
-      await growth.click('#diary-write');
-      await growth.waitForFunction(
-        () => {
-          const status = document.querySelector('#diary-status');
-          const list = document.querySelector('#diary-list');
-          return (status && status.textContent.trim()) || (list && list.children.length > 0);
-        },
-        null,
-        { timeout: 30000 },
-      );
-      // 写成了就有条目，没写成就有原因——两者必居其一。
-      const hasEntry = await growth.locator('#diary-list .diary-entry').count();
-      const status = (await growth.locator('#diary-status').innerText()).trim();
-      expect(hasEntry > 0 || status.length > 0).toBe(true);
-    } finally {
-      await app.close();
-    }
-  });
-
   test('家页：房间按等级解锁，场景视频能播', async () => {
     const { app, pet } = await launch();
     try {
@@ -312,8 +274,8 @@ test.describe('成长系统', () => {
         timeout: 15000,
       });
 
-      // tab 叫「总览」「徽章」「藏品」「家」「日记」。
-      expect(await growth.locator('.tab').allInnerTexts()).toEqual(['总览', '徽章', '藏品', '家', '日记']);
+      // tab 叫「总览」「徽章」「藏品」「家」。
+      expect(await growth.locator('.tab').allInnerTexts()).toEqual(['总览', '徽章', '藏品', '家']);
 
       // 总览里有角色形象，而且图真的加载出来了。
       const portrait = growth.locator('#portrait');
