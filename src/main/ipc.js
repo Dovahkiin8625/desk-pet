@@ -51,6 +51,7 @@ export function registerIpc({
   playGrowthMotion,
   setGrowthTheme,
   setGrowthAppearance,
+  setGrowthWallpaper,
   pickGrowthAvatar,
   deleteGrowthAvatar,
 }) {
@@ -158,10 +159,12 @@ export function registerIpc({
   ipcMain.handle('pet:growthPlayMotion', (_e, payload) => playGrowthMotion?.(payload));
   // 成长页的「收藏」点了某个已解锁的主题：切过去。
   ipcMain.handle('pet:growthSetTheme', (_e, id) => setGrowthTheme?.(id));
-  // 成长页的「形象」：换头像 / 头像框 / 形象背景。等级不够主进程不接。
+  // 成长页的「形象」：换头像 / 头像框。等级不够主进程不接。
   ipcMain.handle('pet:growthSetAppearance', (_e, payload) =>
     setGrowthAppearance?.(payload?.kind, payload?.id),
   );
+  // 成长页「藏品 → 壁纸」：换小窝的壁纸。
+  ipcMain.handle('pet:growthSetWallpaper', (_e, id) => setGrowthWallpaper?.(id));
   // 成长页「形象」里那个加号：挑一张本地图片当头像。
   ipcMain.handle('pet:growthPickAvatar', () => pickGrowthAvatar?.());
   // 成长页里删掉一张上传的头像。

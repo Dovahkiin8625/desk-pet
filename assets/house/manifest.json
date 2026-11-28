@@ -11,6 +11,18 @@
           "period": "day",
           "clips": [
             {
+              "id": "day--plantpot",
+              "label": "抱花盆",
+              "video": "house/living/day--plantpot.mp4",
+              "image": "house/living/day--plantpot.png"
+            },
+            {
+              "id": "day--shelfbrowse",
+              "label": "翻书",
+              "video": "house/living/day--shelfbrowse.mp4",
+              "image": "house/living/day--shelfbrowse.png"
+            },
+            {
               "id": "day--tea",
               "label": "端茶",
               "video": "house/living/day--tea.mp4",
@@ -47,6 +59,18 @@
           "label": "夜晚",
           "period": "night",
           "clips": [
+            {
+              "id": "night--floorbook",
+              "label": "坐地上看书",
+              "video": "house/living/night--floorbook.mp4",
+              "image": "house/living/night--floorbook.png"
+            },
+            {
+              "id": "night--stoolnight",
+              "label": "坐小凳发呆",
+              "video": "house/living/night--stoolnight.mp4",
+              "image": "house/living/night--stoolnight.png"
+            },
             {
               "id": "night--tea",
               "label": "端茶",
@@ -92,6 +116,12 @@
           "period": "day",
           "clips": [
             {
+              "id": "day--foldshirt",
+              "label": "叠衣服",
+              "video": "house/bedroom/day--foldshirt.mp4",
+              "image": "house/bedroom/day--foldshirt.png"
+            },
+            {
               "id": "day--nuzzle",
               "label": "蹭猫",
               "video": "house/bedroom/day--nuzzle.mp4",
@@ -128,6 +158,18 @@
           "label": "夜晚",
           "period": "night",
           "clips": [
+            {
+              "id": "night--sitbed",
+              "label": "坐在床边",
+              "video": "house/bedroom/night--sitbed.mp4",
+              "image": "house/bedroom/night--sitbed.png"
+            },
+            {
+              "id": "night--pillowhug",
+              "label": "抱枕头",
+              "video": "house/bedroom/night--pillowhug.mp4",
+              "image": "house/bedroom/night--pillowhug.png"
+            },
             {
               "id": "night--lie",
               "label": "躺下",
@@ -179,6 +221,18 @@
           "period": "day",
           "clips": [
             {
+              "id": "day--flowerbasket",
+              "label": "提花篮",
+              "video": "house/garden/day--flowerbasket.mp4",
+              "image": "house/garden/day--flowerbasket.jpg"
+            },
+            {
+              "id": "day--benchsit",
+              "label": "坐在长椅上",
+              "video": "house/garden/day--benchsit.mp4",
+              "image": "house/garden/day--benchsit.jpg"
+            },
+            {
               "id": "day--water",
               "label": "浇花",
               "video": "house/garden/day--water.mp4",
@@ -215,6 +269,18 @@
           "label": "夜晚",
           "period": "night",
           "clips": [
+            {
+              "id": "night--crouchflower",
+              "label": "蹲下看花",
+              "video": "house/garden/night--crouchflower.mp4",
+              "image": "house/garden/night--crouchflower.jpg"
+            },
+            {
+              "id": "night--benchnight",
+              "label": "长椅上看月亮",
+              "video": "house/garden/night--benchnight.mp4",
+              "image": "house/garden/night--benchnight.jpg"
+            },
             {
               "id": "night--trim",
               "label": "夜里修枝",
@@ -260,6 +326,18 @@
           "period": "day",
           "clips": [
             {
+              "id": "day--armchairread",
+              "label": "扶手椅上看书",
+              "video": "house/study/day--armchairread.mp4",
+              "image": "house/study/day--armchairread.png"
+            },
+            {
+              "id": "day--bookmark",
+              "label": "夹书签",
+              "video": "house/study/day--bookmark.mp4",
+              "image": "house/study/day--bookmark.png"
+            },
+            {
               "id": "day--read",
               "label": "看书",
               "video": "house/study/day--read.mp4",
@@ -285,6 +363,30 @@
           "period": "night",
           "clips": [
             {
+              "id": "night--deskdraw",
+              "label": "画草图",
+              "video": "house/study/night--deskdraw.mp4",
+              "image": "house/study/night--deskdraw.jpg"
+            },
+            {
+              "id": "night--standstretch",
+              "label": "伸个懒腰",
+              "video": "house/study/night--standstretch.mp4",
+              "image": "house/study/night--standstretch.jpg"
+            },
+            {
+              "id": "night--tucksleeve",
+              "label": "卷起袖子",
+              "video": "house/study/night--tucksleeve.mp4",
+              "image": "house/study/night--tucksleeve.jpg"
+            },
+            {
+              "id": "night--reshelf",
+              "label": "把书插回去",
+              "video": "house/study/night--reshelf.mp4",
+              "image": "house/study/night--reshelf.jpg"
+            },
+            {
               "id": "night--lampread",
               "label": "台灯下看书",
               "video": "house/study/night--lampread.mp4",
@@ -305,6 +407,18 @@
           "period": "day",
           "clips": [
             {
+              "id": "day--setbowl",
+              "label": "摆碗筷",
+              "video": "house/kitchen/day--setbowl.mp4",
+              "image": "house/kitchen/day--setbowl.png"
+            },
+            {
+              "id": "day--wipecounter",
+              "label": "擦盆栽",
+              "video": "house/kitchen/day--wipecounter.mp4",
+              "image": "house/kitchen/day--wipecounter.png"
+            },
+            {
               "id": "day--whisk",
               "label": "搅拌",
               "video": "house/kitchen/day--whisk.mp4",
@@ -323,6 +437,24 @@
           "label": "夜晚",
           "period": "night",
           "clips": [
+            {
+              "id": "night--fillpot",
+              "label": "接水烧水",
+              "video": "house/kitchen/night--fillpot.mp4",
+              "image": "house/kitchen/night--fillpot.png"
+            },
+            {
+              "id": "night--drydishes",
+              "label": "擦干碗碟",
+              "video": "house/kitchen/night--drydishes.mp4",
+              "image": "house/kitchen/night--drydishes.png"
+            },
+            {
+              "id": "night--kettleset",
+              "label": "放下水壶",
+              "video": "house/kitchen/night--kettleset.mp4",
+              "image": "house/kitchen/night--kettleset.png"
+            },
             {
               "id": "night--milk",
               "label": "热牛奶",
@@ -349,6 +481,18 @@
           "label": "白天",
           "period": "day",
           "clips": [
+            {
+              "id": "day--canvaslean",
+              "label": "立好画布",
+              "video": "house/studio/day--canvaslean.mp4",
+              "image": "house/studio/day--canvaslean.png"
+            },
+            {
+              "id": "day--paintbox",
+              "label": "拎颜料桶",
+              "video": "house/studio/day--paintbox.mp4",
+              "image": "house/studio/day--paintbox.png"
+            },
             {
               "id": "day--paint",
               "label": "画画",
@@ -386,6 +530,18 @@
           "label": "夜晚",
           "period": "night",
           "clips": [
+            {
+              "id": "night--stoolrest",
+              "label": "坐画凳上",
+              "video": "house/studio/night--stoolrest.mp4",
+              "image": "house/studio/night--stoolrest.png"
+            },
+            {
+              "id": "night--windowplant",
+              "label": "端起窗台盆栽",
+              "video": "house/studio/night--windowplant.mp4",
+              "image": "house/studio/night--windowplant.png"
+            },
             {
               "id": "night--nightpaint",
               "label": "夜画",
@@ -431,6 +587,18 @@
           "period": "day",
           "clips": [
             {
+              "id": "day--potfeed",
+              "label": "花盆松土",
+              "video": "house/balcony/day--potfeed.mp4",
+              "image": "house/balcony/day--potfeed.png"
+            },
+            {
+              "id": "day--sitbalcony",
+              "label": "坐在折叠椅上",
+              "video": "house/balcony/day--sitbalcony.mp4",
+              "image": "house/balcony/day--sitbalcony.png"
+            },
+            {
               "id": "day--laundry",
               "label": "晾衣服",
               "video": "house/balcony/day--laundry.mp4",
@@ -467,6 +635,18 @@
           "label": "夜晚",
           "period": "night",
           "clips": [
+            {
+              "id": "night--deepbreath",
+              "label": "深呼吸",
+              "video": "house/balcony/night--deepbreath.mp4",
+              "image": "house/balcony/night--deepbreath.png"
+            },
+            {
+              "id": "night--lanternhand",
+              "label": "提着灯笼",
+              "video": "house/balcony/night--lanternhand.mp4",
+              "image": "house/balcony/night--lanternhand.png"
+            },
             {
               "id": "night--stringlight",
               "label": "挂灯串",

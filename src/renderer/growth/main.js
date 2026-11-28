@@ -3,6 +3,8 @@ import { initPersonaName, personaText } from '../ui/persona.js';
 import { hydrateIcons } from '../ui/icons.js';
 import { createDrawer } from '../ui/drawer.js';
 import { BADGE_TIER_RANK, BADGE_TIERS, monthGrid, dateKey } from '../../shared/growth.js';
+import { cardImageUrl } from '../../shared/cardImage.js';
+import { nextHouseClip } from '../../shared/house.js';
 import { BADGE_IMG, BADGE_GROUPS } from './badges.js';
 
 const el = (id) => document.getElementById(id);
@@ -23,8 +25,8 @@ const avatarModalEl = el('avatar-modal');
 const avatarLargeEl = el('avatar-large');
 const avatarLargeFrameEl = el('avatar-large-frame');
 const portraitEl = el('portrait');
-const portraitBgEl = el('portrait-bg');
 const portraitCardEl = el('portrait-card');
+const wallpaperEl = el('wallpaper');
 const nameEl = el('name');
 const levelEl = el('level');
 const ageEl = el('age');
@@ -64,6 +66,13 @@ const diaryStatusEl = el('diary-status');
 initPersonaName();
 bindTheme(window.pet);
 hydrateIcons();
+
+/** 总览页的壁纸：用户在「藏品 → 壁纸」里挑的那张。 */
+function renderWallpaper(view) {
+  if (!wallpaperEl) return;
+  const image = view?.wallpaper?.image || '';
+  wallpaperEl.style.backgroundImage = image ? `url("${image}")` : '';
+}
 
 // 标题栏那个 ✕：关掉这一扇窗。
 el('win-close')?.addEventListener('click', () => {
@@ -109,6 +118,11 @@ let collectionSig = '';
 
 /** 当前开着哪个页签。 */
 let currentTab = 'overview';
+
+/** 卡片图依次试哪几张。 */
+let cardImages = [];
+/** 现在试到第几张。 */
+let cardImageIndex = 0;
 
 function switchTab(name) {
   if (!panels[name]) return;
@@ -485,9 +499,56 @@ function collectThemes(view) {
   return list;
 }
 
+/**
+ * 壁纸格子：缩略图 + 名字，点一下就换成它。
+ *
+ * 正在用的那张描一圈边。
+ */
+function wallpaperCell(item, currentId) {
+  const cell = document.createElement('button');
+  cell.type = 'button';
+  cell.className = item.id === currentId ? 'wallpaper-cell on' : 'wallpaper-cell';
+  cell.dataset.wallpaper = item.id;
+  cell.title = item.label;
+  const img = document.createElement('img');
+  img.src = item.thumb || item.image || '';
+  img.alt = '';
+  img.addEventListener('error', () => {
+    img.remove();
+  });
+  cell.appendChild(img);
+  const name = document.createElement('span');
+  name.className = 'name';
+  name.textContent = item.label;
+  cell.appendChild(name);
+  cell.addEventListener('click', async () => {
+    await window.pet?.growthSetWallpaper?.(item.id);
+  });
+  return cell;
+}
+
+/**
+ * 藏品里的壁纸：整份清单摆开，点一下就换成它。
+ */
+function collectWallpapers(view) {
+  const list = Array.isArray(view.wallpapers) ? view.wallpapers : [];
+  const current = view.wallpaper?.id || '';
+  const grid = document.createElement('div');
+  grid.className = 'wallpaper-grid';
+  if (!list.length) {
+    const empty = document.createElement('div');
+    empty.className = 'muted';
+    empty.textContent = '还没有壁纸';
+    grid.appendChild(empty);
+    return grid;
+  }
+  for (const item of list) grid.appendChild(wallpaperCell(item, current));
+  return grid;
+}
+
 /** 藏品里的外观：只列解锁了的那几样。上传的头像不算藏品。 */
 function collectAppearance(view, key) {
-  const kind = { avatars: 'avatar', frames: 'frame', backgrounds: 'background' }[key] || key;
+  const kind = { avatars: 'avatar', frames: 'frame' }[key] || key;
   const items = (view.appearance?.[key] || []).filter((i) => i.unlocked && !i.custom);
   const grid = document.createElement('div');
   grid.className = 'collect-grid';
@@ -577,11 +638,14 @@ function renderCollection(view) {
   const themes = Array.isArray(view.themes) ? view.themes : [];
   const appear = view.appearance || {};
   const rooms = Array.isArray(view.house?.rooms) ? view.house.rooms : [];
+  const wallpapers = Array.isArray(view.wallpapers) ? view.wallpapers : [];
   const sig = `${collectTab}#${motions.map((m) => `${m.group}:${m.index}`).join(',')}#${themes
     .map((t) => `${t.id}:${t.unlocked ? 1 : 0}`)
-    .join(',')}#${['avatars', 'frames', 'backgrounds']
+    .join(',')}#${['avatars', 'frames']
     .map((k) => (appear[k] || []).map((i) => `${i.id}:${i.unlocked ? 1 : 0}`).join(','))
-    .join('|')}#${rooms.map((r) => `${r.id}:${r.unlocked ? 1 : 0}`).join(',')}`;
+    .join('|')}#${rooms.map((r) => `${r.id}:${r.unlocked ? 1 : 0}`).join(',')}#${view.wallpaper?.id || ''}#${wallpapers
+    .map((w) => w.id)
+    .join(',')}`;
   if (sig === collectionSig) return;
   collectionSig = sig;
 
@@ -594,8 +658,8 @@ function renderCollection(view) {
   else if (collectTab === 'themes') collectionEl.appendChild(collectThemes(view));
   else if (collectTab === 'house') collectionEl.appendChild(collectHouse(view));
   else if (collectTab === 'avatars') collectionEl.appendChild(collectAppearance(view, 'avatars'));
-  else if (collectTab === 'frames') collectionEl.appendChild(collectAppearance(view, 'frames'));
-  else collectionEl.appendChild(collectAppearance(view, 'backgrounds'));
+  else if (collectTab === 'wallpapers') collectionEl.appendChild(collectWallpapers(view));
+  else collectionEl.appendChild(collectAppearance(view, 'frames'));
 }
 
 document.getElementById('collection-tabs')?.addEventListener('click', (e) => {
@@ -610,7 +674,7 @@ document.getElementById('collection-tabs')?.addEventListener('click', (e) => {
  * 形象区里的一个格子。
  *
  * `defaultThumb` 是「默认」那一格要画的图：头像组指着形象自己那张，
- * 框与背景组没有默认图（画一个虚线空框）。
+ * 头像框没有默认图（画一个虚线空框）。
  */
 function appearanceCell(
   kind,
@@ -745,7 +809,7 @@ function appearanceGrid(box, kind, items, currentId, defaultLabel, defaultThumb)
   if (kind === 'avatar') box.appendChild(appearanceUploadCell());
 }
 
-/** 抽屉里的形象区：头像、头像框、形象背景三组。 */
+/** 抽屉里的形象区：头像、头像框、壁纸三组。 */
 function renderAppearance(view) {
   const a = view.appearance || {};
   appearanceGrid(
@@ -757,24 +821,21 @@ function renderAppearance(view) {
     view.modelAvatar || '',
   );
   appearanceGrid(el('appearance-frames'), 'frame', a.frames || [], a.frameId, '无框', '');
-  appearanceGrid(
-    el('appearance-backgrounds'),
-    'background',
-    a.backgrounds || [],
-    a.backgroundId,
-    '无背景',
-    '',
-  );
+
+  const box = el('appearance-wallpapers');
+  box.replaceChildren();
+  const current = view.wallpaper?.id || '';
+  for (const item of view.wallpapers || []) box.appendChild(wallpaperCell(item, current));
 }
 
-/** 形象区里那排小 tab：头像 / 头像框 / 背景。 */
+/** 形象区里那排小 tab：头像 / 头像框 / 壁纸。 */
 function switchAppearanceTab(kind) {
   for (const btn of document.querySelectorAll('#appearance-tabs .subtab')) {
     btn.setAttribute('aria-selected', String(btn.dataset.appear === kind));
   }
   el('appearance-avatars').hidden = kind !== 'avatar';
   el('appearance-frames').hidden = kind !== 'frame';
-  el('appearance-backgrounds').hidden = kind !== 'background';
+  el('appearance-wallpapers').hidden = kind !== 'wallpaper';
 }
 
 document.getElementById('appearance-tabs')?.addEventListener('click', (e) => {
@@ -818,16 +879,45 @@ function renderCalendar(view) {
   }
 }
 
-/** 打卡卡片：一张背景图配一句话。 */
+/** 在线图拿不到时，从壁纸里随机抽一张。 */
+function randomWallpaperImage(view) {
+  const list = Array.isArray(view?.wallpapers) ? view.wallpapers : [];
+  if (!list.length) return '';
+  return list[Math.floor(Math.random() * list.length)].image || '';
+}
+
+/** 打卡卡片：一张图配一句话。 */
 function openCard(record) {
   if (!record) return;
-  cardImageEl.src = record.image || '';
-  cardImageEl.hidden = !record.image;
+  // 依次尝试：记录里那张 → 那天的在线图 → 随机一张壁纸。
+  // 老存档里的图指向已经删掉的背景图，离线时在线图也拿不到。
+  cardImages = [
+    ...new Set(
+      [record.image, cardImageUrl(record.date), randomWallpaperImage(lastView)].filter(Boolean),
+    ),
+  ];
+  cardImageIndex = 0;
+  if (cardImages.length) {
+    cardImageEl.hidden = false;
+    cardImageEl.src = cardImages[0];
+  } else {
+    cardImageEl.hidden = true;
+  }
   cardTextEl.textContent = record.text || '';
   cardSourceEl.textContent = record.source || '';
   cardSourceEl.hidden = !record.source;
   modalEl.hidden = false;
 }
+
+// 这张裂了就换下一张；都裂了就只留那句话。
+cardImageEl.addEventListener('error', () => {
+  cardImageIndex += 1;
+  if (cardImageIndex < cardImages.length) {
+    cardImageEl.src = cardImages[cardImageIndex];
+    return;
+  }
+  cardImageEl.hidden = true;
+});
 
 function closeCard() {
   modalEl.hidden = true;
@@ -877,7 +967,7 @@ function openPreview(kind, item) {
   previewImageEl.hidden = !src;
   previewOverlayEl.src = overlay;
   previewOverlayEl.hidden = !overlay;
-  previewWrapEl.classList.toggle('round', kind !== 'background');
+  previewWrapEl.classList.add('round');
   previewWrapEl.classList.toggle('framed', Boolean(overlay));
   previewLabelEl.textContent = item.label || '';
   previewApplyEl.hidden = false;
@@ -958,13 +1048,16 @@ const HOUSE_ROOM_ICON = {
 
 /** 「家」页：当前看着哪间房、哪档画面、哪个动作（用户手选则压过自动挑的）。 */
 let houseRoomId = '';
-let houseLookId = '';
 let houseClipId = '';
 let houseSig = '';
+/** 现在放着的画面是哪一间房、哪一档。 */
+let houseShowing = '';
 /** 当前这档画面下的动作片。 */
 let houseClips = [];
 /** 现在放在前面的是哪一段画面。 */
 let houseFrontIsNext = false;
+/** 换片的序号：换了片，上一次还没落地的淡入就作废。 */
+let houseSwapSeq = 0;
 /** 正在写日记：写的时候按钮不能点第二次。 */
 let diaryWriting = false;
 
@@ -1024,19 +1117,14 @@ function renderHouse(view) {
     return;
   }
 
-  if (look?.id !== houseLookId) {
-    houseLookId = look?.id || '';
-    houseClipId = '';
-    const first = pickRandomClip(houseClips, '');
+  // 换了房间或换了时段：立刻换成那一档里的片子，不接着放上一间房的。
+  const showing = `${room.id}:${look?.id || ''}`;
+  if (showing !== houseShowing) {
+    houseShowing = showing;
+    const first = nextHouseClip(houseClips, '');
     houseClipId = first.id;
     showHouseClip(first, false);
   }
-}
-
-/** 随机挑一个动作片：不挑刚放过的那个。 */
-function pickRandomClip(clips, exceptId) {
-  const pool = clips.length > 1 ? clips.filter((c) => c.id !== exceptId) : clips;
-  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 /** 现在正在前面放的是哪一段。 */
@@ -1051,6 +1139,7 @@ function houseFrontEl() {
  * 两段画面交叠着换，中间不会有黑屏。
  */
 function showHouseClip(clip, fade) {
+  const seq = ++houseSwapSeq;
   const front = houseFrontEl();
   const back = houseFrontIsNext ? houseVideoEl : houseVideoNextEl;
   if (!fade) {
@@ -1068,13 +1157,15 @@ function showHouseClip(clip, fade) {
   back.classList.remove('on');
   let started = false;
   const go = () => {
-    if (started) return;
+    // 已经有更新的换片了：这一段作废，不然会把没内容的画面换到前面。
+    if (started || seq !== houseSwapSeq) return;
     started = true;
     back.classList.add('on');
     front.classList.remove('on');
     if (currentTab === 'house') void back.play().catch(() => {});
     houseFrontIsNext = !houseFrontIsNext;
     setTimeout(() => {
+      if (seq !== houseSwapSeq) return;
       front.pause();
       front.removeAttribute('src');
       front.classList.remove('on');
@@ -1089,13 +1180,28 @@ function showHouseClip(clip, fade) {
   }
 }
 
-/** 一个动作放完，随机换一个。 */
-function onHouseClipEnded(e) {
-  if (e.currentTarget !== houseFrontEl()) return;
-  const next = pickRandomClip(houseClips, houseClipId);
-  if (!next || next.id === houseClipId) return;
+/** 换下一段放。 */
+function advanceHouseClip() {
+  const next = nextHouseClip(houseClips, houseClipId);
+  if (!next) return;
   houseClipId = next.id;
   showHouseClip(next, true);
+}
+
+/** 一个动作放完，换下一个。 */
+function onHouseClipEnded(e) {
+  if (e.currentTarget !== houseFrontEl()) return;
+  advanceHouseClip();
+}
+
+/**
+ * 片子坏了：从候选里去掉，换下一段。
+ *
+ * 不去掉的话，坏片会被一遍遍挑中，画面就定在坏掉的那一帧上不动了。
+ */
+function onHouseClipError() {
+  houseClips = houseClips.filter((c) => c.id !== houseClipId);
+  advanceHouseClip();
 }
 
 /**
@@ -1108,17 +1214,14 @@ function resumeHouse() {
   if (!houseClips.length) return;
   const front = houseFrontEl();
   if (!front.getAttribute('src')) {
-    const next = pickRandomClip(houseClips, houseClipId);
+    const next = nextHouseClip(houseClips, houseClipId);
     if (!next) return;
     houseClipId = next.id;
     showHouseClip(next, false);
     return;
   }
   if (front.ended) {
-    const next = pickRandomClip(houseClips, houseClipId);
-    if (!next) return;
-    houseClipId = next.id;
-    showHouseClip(next, true);
+    advanceHouseClip();
     return;
   }
   void front.play().catch(() => {});
@@ -1126,9 +1229,10 @@ function resumeHouse() {
 
 /** 什么片子都没有时把画面清空。 */
 function clearHouseVideo() {
+  houseSwapSeq++;
   houseClips = [];
   houseClipId = '';
-  houseLookId = '';
+  houseShowing = '';
   houseVideoEl.classList.remove('on');
   houseVideoNextEl.classList.remove('on');
   houseVideoEl.removeAttribute('src');
@@ -1137,6 +1241,8 @@ function clearHouseVideo() {
 
 houseVideoEl.addEventListener('ended', onHouseClipEnded);
 houseVideoNextEl.addEventListener('ended', onHouseClipEnded);
+houseVideoEl.addEventListener('error', onHouseClipError);
+houseVideoNextEl.addEventListener('error', onHouseClipError);
 
 /** 日记：按日期倒着排，一天一条。 */
 function renderDiary(view) {
@@ -1179,13 +1285,11 @@ function render(view) {
   avatarFrameEl.hidden = !frame;
   if (view.portrait) {
     portraitEl.src = view.portrait;
-    const bg = view.appearance?.background || '';
-    portraitBgEl.src = bg;
-    portraitBgEl.hidden = !bg;
     portraitCardEl.hidden = false;
   } else {
     portraitCardEl.hidden = true;
   }
+  renderWallpaper(view);
   levelEl.textContent = `Lv.${view.level || 1}`;
   ageEl.textContent = `${view.age || 18} 岁`;
   runtimeEl.textContent = `陪伴 ${formatDuration(view.runtimeMs)}`;

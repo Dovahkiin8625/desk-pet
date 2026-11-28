@@ -1,25 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import avatars from '../../assets/avatars/manifest.json' with { type: 'json' };
-import backgrounds from '../../assets/backgrounds/manifest.json' with { type: 'json' };
 import frames from '../../assets/frames/manifest.json' with { type: 'json' };
 import {
   APPEARANCE_AVATARS,
-  APPEARANCE_BACKGROUNDS,
   APPEARANCE_FRAMES,
   appearanceList,
   defaultGrowthState,
   isAppearanceUnlocked,
 } from '../../src/shared/growth.js';
 
-test('外观表：头像 40 张、头像框 38 张、形象背景 35 张', () => {
+test('外观表：头像 40 张、头像框 38 张', () => {
   assert.equal(APPEARANCE_AVATARS.length, 40);
   assert.equal(APPEARANCE_FRAMES.length, 38);
-  assert.equal(APPEARANCE_BACKGROUNDS.length, 35);
 });
 
 test('外观表：id 不重复，解锁等级是不倒退的正整数', () => {
-  for (const list of [APPEARANCE_AVATARS, APPEARANCE_FRAMES, APPEARANCE_BACKGROUNDS]) {
+  for (const list of [APPEARANCE_AVATARS, APPEARANCE_FRAMES]) {
     const ids = new Set();
     let prev = 0;
     for (const item of list) {
@@ -37,7 +34,6 @@ test('外观解锁：等级由名次与步长算出来，清单里不写等级',
   const pools = [
     [avatars, APPEARANCE_AVATARS],
     [frames, APPEARANCE_FRAMES],
-    [backgrounds, APPEARANCE_BACKGROUNDS],
   ];
   for (const [manifest, list] of pools) {
     assert.ok(manifest.items.every((it) => it.level === undefined), '清单里不该有解锁等级');
@@ -59,7 +55,6 @@ test('外观解锁：等级到了才解锁', () => {
   const up = { ...state, level: 20 };
   assert.equal(isAppearanceUnlocked(up, APPEARANCE_AVATARS[7]), true);
   assert.equal(isAppearanceUnlocked(up, APPEARANCE_FRAMES[4]), true);
-  assert.equal(isAppearanceUnlocked(up, APPEARANCE_BACKGROUNDS[4]), true);
 });
 
 test('外观解锁：等级非法时退回 Lv.1 那一档', () => {
@@ -72,6 +67,5 @@ test('外观解锁：等级非法时退回 Lv.1 那一档', () => {
 test('外观清单：按种类取对应的表', () => {
   assert.deepEqual(appearanceList('avatar'), APPEARANCE_AVATARS);
   assert.deepEqual(appearanceList('frame'), APPEARANCE_FRAMES);
-  assert.deepEqual(appearanceList('background'), APPEARANCE_BACKGROUNDS);
   assert.deepEqual(appearanceList('nope'), []);
 });

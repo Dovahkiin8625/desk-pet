@@ -42,6 +42,7 @@ import {
   isBuiltinMiyaClip,
   isQuizCorrect,
 } from '../shared/growth.js';
+import { WALLPAPERS, wallpaperById } from '../shared/wallpaper.js';
 import { createSystemController } from './system.js';
 import { visibleRectOnScreen } from '../shared/petRect.js';
 import { normalizeMode, resolveMode, MODE_SYSTEM, DEFAULT_THEME } from '../shared/theme.js';
@@ -379,7 +380,7 @@ function currentAvatarUrl() {
  * 界面与运行时看到的永远是「当前真的能用」的那一个。
  */
 function pickedAppearance(kind) {
-  const key = kind === 'avatar' ? 'avatarId' : kind === 'frame' ? 'avatarFrame' : 'avatarBackground';
+  const key = kind === 'avatar' ? 'avatarId' : kind === 'frame' ? 'avatarFrame' : '';
   const id = String(settings?.[key] || '');
   if (!id) return null;
   if (kind === 'avatar' && id.startsWith('avatar-')) {
@@ -397,9 +398,13 @@ function currentFrameUrl() {
   return pickedAppearance('frame')?.image || '';
 }
 
-/** 选中的形象背景 URL。没选就没有。 */
-function currentBackgroundUrl() {
-  return pickedAppearance('background')?.image || '';
+/**
+ * 当前用的那张壁纸。
+ *
+ * 用户在「藏品 → 壁纸」里挑的；没挑过就用清单里的第一张。
+ */
+function currentWallpaper() {
+  return wallpaperById(String(settings?.wallpaperId || ''));
 }
 
 /**
@@ -1530,16 +1535,16 @@ function growthPayload() {
     // 形象自己那张头像：换过外观之后，「原头像」那一格还得指着它。
     modelAvatar: currentModelAvatarUrl(),
     portrait: currentPortraitUrl(),
+    // 壁纸：现在用的那张 + 全部清单（「藏品 → 壁纸」里挑）。
+    wallpaper: currentWallpaper(),
+    wallpapers: WALLPAPERS,
     // 外观：解锁表 + 当前选中的那几样。
     appearance: {
       avatars: appearanceItems('avatar', state),
       frames: appearanceItems('frame', state),
-      backgrounds: appearanceItems('background', state),
       avatarId: String(settings?.avatarId || ''),
       frameId: String(settings?.avatarFrame || ''),
-      backgroundId: String(settings?.avatarBackground || ''),
       frame: currentFrameUrl(),
-      background: currentBackgroundUrl(),
     },
     // 「收藏」页用：已解锁的动作与主题的解锁状态。
     motions: unlockedMotionList(petMotions, isActionUnlocked).map((m) => ({
@@ -1576,13 +1581,12 @@ function appearanceItems(kind, state) {
 }
 
 /**
- * 换外观（头像 / 头像框 / 形象背景）。
+ * 换外观（头像 / 头像框）。
  *
  * 渲染层不是可信边界：等级不够的一律不换，空 id 是「用默认」。
  */
 function setGrowthAppearance(kind, id) {
-  const key =
-    kind === 'avatar' ? 'avatarId' : kind === 'frame' ? 'avatarFrame' : kind === 'background' ? 'avatarBackground' : '';
+  const key = kind === 'avatar' ? 'avatarId' : kind === 'frame' ? 'avatarFrame' : '';
   if (!key) return false;
   const value = String(id || '').trim();
   if (value) {
@@ -1599,6 +1603,20 @@ function setGrowthAppearance(kind, id) {
   broadcastGrowth();
   // 面板输入框左侧那颗头像也用它：换完立刻生效。
   panel?.sendAvatar?.();
+  return true;
+}
+
+/**
+ * 换壁纸（「藏品 → 壁纸」里点一下）。
+ *
+ * 渲染层不是可信边界：id 不在清单里的一律不换。
+ */
+function setGrowthWallpaper(id) {
+  const value = String(id || '').trim();
+  if (value && !WALLPAPERS.some((w) => w.id === value)) return false;
+  const next = persist({ wallpaperId: value });
+  broadcastSettings(next);
+  broadcastGrowth();
   return true;
 }
 
@@ -1956,9 +1974,10 @@ app.whenReady().then(async () => {
       broadcastSettings(next);
       return true;
     },
-    // 成长页「形象」：换头像 / 头像框 / 形象背景。
+    // 成长页「形象」：换头像 / 头像框。
     // 渲染层不是可信边界：等级没到的外观一律不接。
     setGrowthAppearance: (kind, id) => setGrowthAppearance(kind, id),
+    setGrowthWallpaper: (id) => setGrowthWallpaper(id),
     // 成长页「形象」里那个加号：挑一张本地图片当头像。
     pickGrowthAvatar: () => pickCustomAvatar(),
     // 成长页里删掉一张上传的头像。

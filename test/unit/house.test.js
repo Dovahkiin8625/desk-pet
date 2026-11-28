@@ -6,6 +6,7 @@ import {
   houseCondition,
   houseRoomsFor,
   isHouseRoomUnlocked,
+  nextHouseClip,
   periodForHour,
   pickHouseLook,
 } from '../../src/shared/house.js';
@@ -88,4 +89,24 @@ test('房间表：清单为空时给出空表', () => {
 
 test('时段档：只有白天与夜晚', () => {
   assert.deepEqual([...HOUSE_PERIODS], ['day', 'night']);
+});
+
+test('下一段片：候选只有一段时接着放它', () => {
+  // 书房夜里只有「灯下读书」一段——挑不出别的就不换，
+  // 画面才不会定在最后一帧不动。
+  const one = [{ id: 'night--lampread' }];
+  assert.equal(nextHouseClip(one, 'night--lampread').id, 'night--lampread');
+  assert.equal(nextHouseClip(one, '').id, 'night--lampread');
+});
+
+test('下一段片：不挑刚放过的那个', () => {
+  const clips = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  for (let i = 0; i < 50; i++) {
+    assert.notEqual(nextHouseClip(clips, 'a').id, 'a');
+  }
+});
+
+test('下一段片：候选为空时没有下一段', () => {
+  assert.equal(nextHouseClip([], 'a'), null);
+  assert.equal(nextHouseClip(null, 'a'), null);
 });

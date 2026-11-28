@@ -39,6 +39,20 @@ export function pickHouseLook(looks, { hour } = {}) {
 }
 
 /**
+ * 下一段放哪一段。
+ *
+ * 候选里挑一个，尽量不挑刚放过的那个；**候选只有一段时就接着放它**——
+ * 一间房里只有一段片是常事（书房夜里的「灯下读书」），
+ * 挑不出别的就不换，把这一段重放一遍，画面才不会定在那儿不动。
+ */
+export function nextHouseClip(clips, currentId) {
+  const list = Array.isArray(clips) ? clips.filter(Boolean) : [];
+  if (!list.length) return null;
+  const pool = list.length > 1 ? list.filter((c) => c.id !== currentId) : list;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/**
  * 房间解锁：等级到了就是解锁了。
  */
 export function isHouseRoomUnlocked(room, level) {

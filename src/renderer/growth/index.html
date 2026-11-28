@@ -254,21 +254,37 @@
     }
     .panel[hidden] { display: none; }
 
-    /* ---- 总览：左边形象，右边打卡日历 ---- */
+    /* ---- 总览：壁纸铺底，形象与日历都压在它上面 ---- */
     #panel-overview { position: relative; overflow: hidden; }
+    /* 壁纸：一天一张，整块总览页铺满。 */
+    #wallpaper {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
     .overview-top {
       flex: 1;
       min-height: 0;
       display: flex;
       align-items: stretch;
       gap: 14px;
+      position: relative;
+      z-index: 1;
+      padding: 15px;
     }
+    /* 日历：半透明的，壁纸从底下透上来。 */
     .card.calendar-card {
       flex: 1;
       min-width: 0;
       overflow: hidden;
       position: relative;
       padding-top: 22px;
+      background: color-mix(in srgb, var(--dp-surface) 74%, transparent);
+      backdrop-filter: blur(14px) saturate(1.1);
+      border-color: color-mix(in srgb, var(--dp-border-soft) 75%, transparent);
+      box-shadow: 0 10px 26px -14px var(--dp-shadow-strong), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06));
     }
     /* 挂历的挂环。 */
     .card.calendar-card::before {
@@ -283,39 +299,20 @@
       background-repeat: repeat-x;
       opacity: 0.9;
     }
-    /* 全身像：直接贴在墙上，四周不留边。 */
-    .card.portrait-card {
+    /* 全身像：站在壁纸前面，脚下就是壁纸里的地板。 */
+    .portrait-wrap {
       flex: none;
-      width: 210px;
-      padding: 0;
-      align-items: center;
+      width: 240px;
+      display: flex;
+      align-items: flex-end;
       justify-content: center;
       position: relative;
-      overflow: hidden;
-      border: none;
-      background: none;
-      border-radius: 14px;
-      box-shadow: none;
-    }
-    .card.portrait-card::before {
-      content: none;
-    }
-    /* 形象背景：贴在全身像后面。 */
-    #portrait-bg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      border-radius: 14px;
-      object-fit: cover;
     }
     #portrait {
       display: block;
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
+      max-width: 100%;
+      max-height: 100%;
+      filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.4));
     }
 
     /* ---- 卡片：屋里那几件家具 ---- */
@@ -700,7 +697,7 @@
       cursor: default;
     }
 
-    /* ---- 形象：头像 / 头像框 / 背景 ---- */
+    /* ---- 形象：头像 / 头像框 ---- */
     .subtabs {
       display: flex;
       gap: 4px;
@@ -791,7 +788,7 @@
       height: 100%;
       object-fit: cover;
     }
-    /* 头像框与背景是方的，不切圆。 */
+    /* 头像框是方的，不切圆。 */
     .appearance-item.square .thumb { border-radius: var(--dp-radius); }
     .appearance-item .thumb.empty {
       border-style: dashed;
@@ -899,7 +896,7 @@
       gap: 2px;
       border-radius: var(--dp-radius-sm);
       font-size: 12px;
-      color: var(--dp-text-soft);
+      color: var(--dp-text);
       font-variant-numeric: tabular-nums;
     }
     .cal-cell.out { color: var(--dp-text-faint); opacity: 0.5; }
@@ -921,7 +918,7 @@
     }
     .cal-cell.on .mark { opacity: 1; }
 
-    /* ---- 打卡卡片：一张背景图配一句话 ---- */
+    /* ---- 打卡卡片：一张壁纸配一句话 ---- */
     #card-modal {
       position: absolute;
       inset: 0;
@@ -934,8 +931,8 @@
     #card-modal[hidden] { display: none; }
     .modal-card {
       position: relative;
-      width: min(280px, 70%);
-      aspect-ratio: 3 / 4;
+      width: min(360px, 78%);
+      aspect-ratio: 16 / 10;
       border-radius: var(--dp-radius-lg);
       overflow: hidden;
       box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
@@ -1165,6 +1162,58 @@
     .house-card.locked { cursor: default; opacity: 0.55; }
     .house-card.locked:hover { border-color: var(--dp-border-soft); }
 
+    /* ---- 藏品里的壁纸 ---- */
+    .wallpaper-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+      gap: 10px;
+    }
+    /* 抽屉里那一格：窄，缩略图两列摆。 */
+    .appearance-wallpapers {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+      grid-auto-rows: min-content;
+      align-content: start;
+      gap: 8px;
+    }
+    .appearance-wallpapers[hidden] { display: none; }
+    .wallpaper-cell {
+      font: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      padding: 0;
+      overflow: hidden;
+      cursor: pointer;
+      border: 1px solid var(--dp-border-soft);
+      border-radius: var(--dp-radius);
+      background: var(--dp-surface-2);
+      color: var(--dp-text);
+      box-shadow: 0 6px 14px -10px var(--dp-shadow-strong);
+    }
+    .wallpaper-cell:hover { border-color: var(--dp-accent); }
+    .wallpaper-cell img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+    }
+    .wallpaper-cell .name {
+      padding: 5px 8px;
+      font-size: 12px;
+      color: var(--dp-text-soft);
+      text-align: center;
+    }
+    .wallpaper-cell.on {
+      border-color: var(--dp-accent-strong);
+      box-shadow: 0 0 0 2px var(--dp-accent);
+    }
+    .wallpaper-cell.on .name { color: var(--dp-accent-strong); }
+
     /* ---- 藏品里放家的画面 ---- */
     #house-clip-modal {
       position: absolute;
@@ -1253,9 +1302,9 @@
     </div>
 
     <section id="panel-overview" class="panel" role="tabpanel">
+      <div id="wallpaper"></div>
       <div class="overview-top">
-        <div class="card portrait-card" id="portrait-card" hidden>
-          <img id="portrait-bg" alt="" hidden>
+        <div class="portrait-wrap" id="portrait-card" hidden>
           <img id="portrait" alt="">
         </div>
 
@@ -1282,11 +1331,11 @@
         <div class="subtabs" id="appearance-tabs" role="tablist">
           <button type="button" class="subtab" role="tab" data-appear="avatar" aria-selected="true">头像</button>
           <button type="button" class="subtab" role="tab" data-appear="frame" aria-selected="false">头像框</button>
-          <button type="button" class="subtab" role="tab" data-appear="background" aria-selected="false">背景</button>
+          <button type="button" class="subtab" role="tab" data-appear="wallpaper" aria-selected="false">壁纸</button>
         </div>
         <div class="appearance-grid" id="appearance-avatars"></div>
         <div class="appearance-grid" id="appearance-frames" hidden></div>
-        <div class="appearance-grid" id="appearance-backgrounds" hidden></div>
+        <div class="appearance-wallpapers" id="appearance-wallpapers" hidden></div>
       </div>
     </section>
 
@@ -1307,7 +1356,7 @@
           <button type="button" class="subtab" role="tab" data-collect="house" aria-selected="false">家</button>
           <button type="button" class="subtab" role="tab" data-collect="avatars" aria-selected="false">头像</button>
           <button type="button" class="subtab" role="tab" data-collect="frames" aria-selected="false">头像框</button>
-          <button type="button" class="subtab" role="tab" data-collect="backgrounds" aria-selected="false">背景</button>
+          <button type="button" class="subtab" role="tab" data-collect="wallpapers" aria-selected="false">壁纸</button>
         </div>
         <div id="collection-body"></div>
       </div>

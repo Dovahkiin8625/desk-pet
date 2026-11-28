@@ -130,12 +130,14 @@ src/renderer/ui/theme.css        结构（圆角、间距、按钮）+ 把主题
 ```
 assets/avatars/manifest.json    头像清单与解锁节奏
 assets/frames/manifest.json     头像框清单与解锁节奏
-assets/backgrounds/manifest.json 形象背景清单与解锁节奏
+assets/wallpapers/manifest.json 总览页的壁纸清单（原图 + 缩略图）
 assets/themes/manifest.json     主题清单与解锁节奏
 assets/badges/manifest.json     徽章档位、分组与成就目录
 assets/models/miya/unlock.json  动作片段的解锁规则
 src/shared/growthConfig.js   读那些清单，规整成冻结的表
 src/shared/growth.js       经验曲线、解锁表、成就判定、打卡与答题（纯函数，无 electron）
+src/shared/wallpaper.js     壁纸清单与按 id 取一张（纯函数，无 electron）
+src/shared/cardImage.js     打卡卡片的在线配图地址（纯函数，无 electron）
 src/main/growth.js         运行时：读盘、结算、升级事件（userData/growth.json）
 src/main/growthWindow.js   「{人设名} 的信息」窗口
 src/renderer/growth/       成长页：等级、徽章墙、打卡日历、奖励预告

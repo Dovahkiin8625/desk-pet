@@ -106,9 +106,11 @@ contextBridge.exposeInMainWorld('pet', {
     ipcRenderer.invoke('pet:growthPlayMotion', { group, index }),
   // 成长页「收藏」点了某个已解锁的主题：主进程校验等级后切换。
   growthSetTheme: (id) => ipcRenderer.invoke('pet:growthSetTheme', id),
-  // 成长页「形象」换了头像 / 头像框 / 形象背景：主进程校验解锁等级后切换。
+  // 成长页「形象」换了头像 / 头像框：主进程校验解锁等级后切换。
   growthSetAppearance: (kind, id) =>
     ipcRenderer.invoke('pet:growthSetAppearance', { kind, id }),
+  // 成长页「藏品 → 壁纸」里点了一下：换小窝的壁纸。
+  growthSetWallpaper: (id) => ipcRenderer.invoke('pet:growthSetWallpaper', id),
   // 成长页「形象」里那个加号：挑一张本地图片当头像。
   growthPickAvatar: () => ipcRenderer.invoke('pet:growthPickAvatar'),
   // 成长页里删掉一张上传的头像。

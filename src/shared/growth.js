@@ -12,7 +12,6 @@ import {
   ACHIEVEMENTS,
   ACTION_UNLOCK,
   APPEARANCE_AVATARS,
-  APPEARANCE_BACKGROUNDS,
   APPEARANCE_FRAMES,
   BADGE_GROUPS,
   BADGE_TIER_RANK,
@@ -26,7 +25,6 @@ export {
   ACHIEVEMENTS,
   ACTION_UNLOCK,
   APPEARANCE_AVATARS,
-  APPEARANCE_BACKGROUNDS,
   APPEARANCE_FRAMES,
   BADGE_GROUPS,
   BADGE_TIER_RANK,
@@ -66,20 +64,19 @@ export const QUIZ_THROTTLE_MS = 30 * 60 * 1000;
 export const QUIZ_CARD_TTL_MS = 2 * 60 * 1000;
 
 /**
- * 外观解锁表：头像、头像框、形象背景。
+ * 外观解锁表：头像、头像框。
  *
  * 外观是**全局**的：不跟形象绑死，导入的其它形象也能用这一套。
- * 空串（未选）表示用默认——形象自带的头像 / 无框 / 无背景。
+ * 空串（未选）表示用默认——形象自带的头像 / 无框。
  */
 
-/** 外观的三个种类：头像、头像框、形象背景。 */
-export const APPEARANCE_KINDS = Object.freeze(['avatar', 'frame', 'background']);
+/** 外观的两个种类：头像、头像框。 */
+export const APPEARANCE_KINDS = Object.freeze(['avatar', 'frame']);
 
 /** 某一类的外观表。 */
 export function appearanceList(kind) {
   if (kind === 'avatar') return APPEARANCE_AVATARS;
   if (kind === 'frame') return APPEARANCE_FRAMES;
-  if (kind === 'background') return APPEARANCE_BACKGROUNDS;
   return [];
 }
 
@@ -217,7 +214,7 @@ export function sanitizeGrowthState(raw, now) {
   for (const d of Array.isArray(c.days) ? c.days : []) {
     if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d) || known.has(d)) continue;
     known.add(d);
-    records.push({ date: d, ...pickQuote() });
+    records.push({ date: d, ...pickQuote(Math.random, d) });
   }
   // 连日期都没了（`days` 也丢了）就按连续天数反推最近这几天。
   const streak = Math.max(0, Math.floor(Number(c.streak)) || 0);
@@ -229,7 +226,7 @@ export function sanitizeGrowthState(raw, now) {
       const d = dateKey(new Date(base.getFullYear(), base.getMonth(), base.getDate() - i, 12, 0, 0).getTime());
       if (known.has(d)) continue;
       known.add(d);
-      records.push({ date: d, ...pickQuote() });
+      records.push({ date: d, ...pickQuote(Math.random, d) });
     }
   }
   records.sort((a, b) => (a.date < b.date ? -1 : 1));

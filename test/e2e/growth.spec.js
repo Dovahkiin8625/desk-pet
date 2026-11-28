@@ -9,7 +9,6 @@ import { join } from 'node:path';
 
 import {
   APPEARANCE_AVATARS,
-  APPEARANCE_BACKGROUNDS,
   APPEARANCE_FRAMES,
   THEME_LEVELS,
 } from '../../src/shared/growthConfig.js';
@@ -323,6 +322,13 @@ test.describe('成长系统', () => {
         await portrait.evaluate((el) => el.complete && el.naturalWidth > 0),
       ).toBe(true);
 
+      // 总览底下铺着壁纸：用户在「藏品 → 壁纸」里挑的那张。
+      const wallpaper = growth.locator('#wallpaper');
+      await expect(wallpaper).toBeVisible();
+      expect(await wallpaper.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain(
+        '/assets/wallpapers/',
+      );
+
       // 形象靠左，日历在它右边。
       const [portraitBox, calBox] = await Promise.all([
         growth.locator('#portrait-card').boundingBox(),
@@ -342,7 +348,7 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#panel-collection #exp-bar')).toHaveCount(0);
       await expect(growth.locator('#panel-collection #rewards')).toHaveCount(1);
 
-      // 藏品页：解锁的东西按小 tab 分开——动作、主题、家、头像、头像框、背景。
+      // 藏品页：解锁的东西按小 tab 分开——动作、主题、家、头像、头像框、壁纸。
       await expect(growth.locator('#collection-tabs .subtab')).toHaveCount(6);
       await growth.click('#collection-tabs .subtab[data-collect="themes"]');
       const stateOf = async (level) =>
@@ -357,7 +363,7 @@ test.describe('成长系统', () => {
       await growth.locator('#panel-collection details.collection-group > summary').first().click();
       await expect(group).toHaveAttribute('open', '');
 
-      // 藏品页里也有头像、头像框、背景三页：只列解锁了的那几样。
+      // 藏品页里也有头像、头像框两页：只列解锁了的那几样。
       const unlockedAt1 = (list) => list.filter((i) => i.level <= 1).length;
       await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
       await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(
@@ -367,10 +373,18 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(
         unlockedAt1(APPEARANCE_FRAMES),
       );
-      await growth.click('#collection-tabs .subtab[data-collect="backgrounds"]');
-      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(
-        unlockedAt1(APPEARANCE_BACKGROUNDS),
-      );
+
+      // 壁纸页：一百张摆开，点一下就换掉总览页铺的那张。
+      await growth.click('#collection-tabs .subtab[data-collect="wallpapers"]');
+      const wallpapers = growth.locator('#collection-body .wallpaper-cell');
+      await expect(wallpapers).toHaveCount(100);
+      const pickedId = await wallpapers.nth(3).getAttribute('data-wallpaper');
+      await wallpapers.nth(3).click();
+      await expect(wallpapers.nth(3)).toHaveClass(/on/);
+      await growth.click('.tab[data-tab="overview"]');
+      expect(
+        await growth.locator('#wallpaper').evaluate((el) => getComputedStyle(el).backgroundImage),
+      ).toContain(`/assets/wallpapers/${pickedId}.png`);
     } finally {
       await app.close();
     }
@@ -638,10 +652,9 @@ test.describe('成长系统', () => {
       });
 
       // 头像 40 张 + 「原头像」+ 那个上传的加号；
-      // 头像框 38 张、形象背景 35 张，各加一个「无」。
+      // 头像框 38 张，加一个「无」。
       await expect(growth.locator('#appearance-avatars .appearance-item')).toHaveCount(42);
       await expect(growth.locator('#appearance-frames .appearance-item')).toHaveCount(39);
-      await expect(growth.locator('#appearance-backgrounds .appearance-item')).toHaveCount(36);
       await expect(growth.locator('#appearance-avatars .thumb.add')).toHaveCount(1);
 
       // 抽屉默认关着，点日历上方那个图标才展开；
@@ -662,7 +675,25 @@ test.describe('成长系统', () => {
       await growth.click('#appearance-tabs .subtab[data-appear="frame"]');
       await expect(growth.locator('#appearance-frames')).toBeVisible();
       await expect(growth.locator('#appearance-avatars')).toBeHidden();
+
+      // 切到壁纸那一组：一百张缩略图，点一下就换壁纸。
+      await growth.click('#appearance-tabs .subtab[data-appear="wallpaper"]');
+      await expect(growth.locator('#appearance-wallpapers')).toBeVisible();
+      await expect(growth.locator('#appearance-wallpapers .wallpaper-cell')).toHaveCount(100);
+      const drawerPicked = await growth
+        .locator('#appearance-wallpapers .wallpaper-cell')
+        .nth(5)
+        .getAttribute('data-wallpaper');
+      await growth.locator('#appearance-wallpapers .wallpaper-cell').nth(5).click();
+      await expect(growth.locator('#appearance-wallpapers .wallpaper-cell').nth(5)).toHaveClass(/on/);
+      // 抽屉里换的，总览页铺的就是那一张。
+      expect(
+        await growth.locator('#wallpaper').evaluate((el) => getComputedStyle(el).backgroundImage),
+      ).toContain(`/assets/wallpapers/${drawerPicked}.png`);
+
       await growth.click('#appearance-tabs .subtab[data-appear="avatar"]');
+      await expect(growth.locator('#appearance-avatars')).toBeVisible();
+      await expect(growth.locator('#appearance-wallpapers')).toBeHidden();
 
       const firstAvatar = APPEARANCE_AVATARS.find((i) => i.level === 1).id;
       const laterAvatar = APPEARANCE_AVATARS.find((i) => i.level > 1).id;
@@ -739,7 +770,7 @@ test.describe('成长系统', () => {
         await expect(growth.locator('#card-modal')).toBeVisible();
         await expect(growth.locator('#card-text')).not.toBeEmpty();
         expect(await growth.locator('#card-image').getAttribute('src')).toContain(
-          '/assets/backgrounds/',
+          'https://picsum.photos/',
         );
         // 抽到的那句话也摆在头像右边。
         await expect(growth.locator('#quote')).not.toBeEmpty();
@@ -755,7 +786,7 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#card-modal')).toBeVisible();
       await expect(growth.locator('#card-text')).not.toBeEmpty();
       expect(await growth.locator('#card-image').getAttribute('src')).toContain(
-        '/assets/backgrounds/',
+        'https://picsum.photos/',
       );
       await growth.click('#card-close');
     } finally {

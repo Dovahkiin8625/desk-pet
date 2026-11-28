@@ -86,9 +86,15 @@ export function createTools(player) {
         const r = await player.playMatch(args?.song);
         if (!r?.ok) throw new Error(r?.message || '放不了');
         const s = player.snapshot();
+        const title = s.current?.title || '';
+        const artist = s.current?.artist || '';
+        // 只能说工具返回里真有的事实：歌手为空时绝不编造一个歌手名，
+        // 否则模型拿到这条结果后会凭空“推断”出一个错误的歌手（幻觉）。
+        const answer = artist ? `现在在放《${title}》——${artist}` : `现在在放《${title}》`;
         return {
           text: r.message,
-          data: { title: s.current?.title || '', artist: s.current?.artist || '' },
+          data: { title, artist },
+          answer,
         };
       },
     },
@@ -98,7 +104,7 @@ export function createTools(player) {
         await ready();
         const r = player.pause();
         if (!r?.ok) throw new Error(r?.message || '暂停不了');
-        return { text: r.message, data: {} };
+        return { text: r.message, data: {}, answer: '暂停了' };
       },
     },
     {
@@ -108,7 +114,10 @@ export function createTools(player) {
         const r = await player.next();
         if (!r?.ok) throw new Error(r?.message || '切不了');
         const s = player.snapshot();
-        return { text: r.message, data: { title: s.current?.title || '' } };
+        const title = s.current?.title || '';
+        const artist = s.current?.artist || '';
+        const answer = artist ? `换到《${title}》——${artist}` : `换到《${title}》`;
+        return { text: r.message, data: { title, artist }, answer };
       },
     },
     {
@@ -118,7 +127,10 @@ export function createTools(player) {
         const r = await player.prev();
         if (!r?.ok) throw new Error(r?.message || '切不了');
         const s = player.snapshot();
-        return { text: r.message, data: { title: s.current?.title || '' } };
+        const title = s.current?.title || '';
+        const artist = s.current?.artist || '';
+        const answer = artist ? `换到《${title}》——${artist}` : `换到《${title}》`;
+        return { text: r.message, data: { title, artist }, answer };
       },
     },
     {

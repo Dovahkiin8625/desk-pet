@@ -162,7 +162,7 @@ export function createGrowth(opts = {}) {
   /** 每日打卡。抽一句语录记在今天名下。 */
   async function checkin() {
     if (!isEnabled()) return { ok: false, reason: 'disabled', gained: 0 };
-    const quote = pickQuote();
+    const quote = pickQuote(Math.random, dateKey(now()));
     const r = doCheckin(state, now(), now(), quote);
     if (!r.ok) return { ok: false, reason: r.reason, gained: 0 };
     await commit(r.state);
@@ -446,7 +446,12 @@ export function createGrowth(opts = {}) {
       if (c.records !== undefined) next.checkin.records = debugRecords(c.records);
       // 补一次今天的打卡：先把「今天打过」抹掉，再照常走一遍打卡。
       if (c.forceToday) {
-        const r = doCheckin({ ...next, checkin: { ...next.checkin, lastDate: '' } }, now(), now(), pickQuote());
+        const r = doCheckin(
+          { ...next, checkin: { ...next.checkin, lastDate: '' } },
+          now(),
+          now(),
+          pickQuote(Math.random, dateKey(now())),
+        );
         next.checkin = r.state.checkin;
         next.exp = r.state.exp;
         next.level = r.state.level;

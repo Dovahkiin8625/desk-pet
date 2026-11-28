@@ -907,7 +907,22 @@ export function createAssistant({  userDataDir,
     if (emotion || action) onEmotion?.(emotion, mood, action);
     if (sound) onSound?.(sound);
     if (speak && state?.tts?.enabled) {
-      void speakNow(content, { cacheDir });
+      if (showBubble) {
+        // 等语音真正播完后再刷新气泡消失计时器，让气泡消失以语音播放
+        // 完成为基准，避免「语音读完好久气泡才消失」的情况。
+        void speakNow(content, { cacheDir, wait: true }).then(() => {
+          bubble.show({
+            kind: MESSAGE_KIND.SAY,
+            text: content,
+            emotion,
+            ttlMs,
+            interrupt: true,
+            side,
+          });
+        });
+      } else {
+        void speakNow(content, { cacheDir });
+      }
     }
   }
 
@@ -1974,9 +1989,13 @@ export function createAssistant({  userDataDir,
 
     // 情绪与模型点名的动作**立刻**生效（哪怕 Miya 藏着——回复是刚刚发生的）。
     onEmotion?.(result.emotion, result.mood, result.action);
-    // 念出来，但**不要**再弹一个气泡（回复已经流式显示在气泡里了），
-    // 也不重复施加情绪（say() 会再施加一次，那会把心情加两遍）。
-    if (spoke) say(result.text, { speak: true, showBubble: false });
+    // 念出来，并同步更新气泡文字，让「气泡显示」与「语音朗读」保持一致。
+    // reply.finish() 已把流式文字写进气泡，但那个 IPC 是异步的，可能还没
+    // 被渲染层处理，语音 IPC 就先到——此时气泡还停在上一段文字（比如先应的
+    // 「这个要多花点时间…」），而 Miya 已经在念答案了。这里显式再 bubble.show()
+    // 一次，把气泡文字强制对齐到正在朗读的这段。不传 emotion/action，避免
+    // say() 重复施加情绪（上面 onEmotion 已经施加过了）。
+    if (spoke) say(result.text, { speak: true, showBubble: true, interrupt: true });
 
     // 出题：只在 Miya 自己起头时。
     //

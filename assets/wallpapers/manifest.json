@@ -1,0 +1,604 @@
+{
+  "items": [
+    {
+      "id": "sakura-window",
+      "label": "樱窗",
+      "image": "/assets/wallpapers/sakura-window.png",
+      "thumb": "/assets/wallpapers/thumbs/sakura-window.png"
+    },
+    {
+      "id": "rain-eaves",
+      "label": "雨檐",
+      "image": "/assets/wallpapers/rain-eaves.png",
+      "thumb": "/assets/wallpapers/thumbs/rain-eaves.png"
+    },
+    {
+      "id": "star-meadow",
+      "label": "星原",
+      "image": "/assets/wallpapers/star-meadow.png",
+      "thumb": "/assets/wallpapers/thumbs/star-meadow.png"
+    },
+    {
+      "id": "misty-bamboo",
+      "label": "雾竹",
+      "image": "/assets/wallpapers/misty-bamboo.png",
+      "thumb": "/assets/wallpapers/thumbs/misty-bamboo.png"
+    },
+    {
+      "id": "sunlit-porch",
+      "label": "暖廊",
+      "image": "/assets/wallpapers/sunlit-porch.png",
+      "thumb": "/assets/wallpapers/thumbs/sunlit-porch.png"
+    },
+    {
+      "id": "snow-spring",
+      "label": "雪汤",
+      "image": "/assets/wallpapers/snow-spring.png",
+      "thumb": "/assets/wallpapers/thumbs/snow-spring.png"
+    },
+    {
+      "id": "lake-mist",
+      "label": "湖霭",
+      "image": "/assets/wallpapers/lake-mist.png",
+      "thumb": "/assets/wallpapers/thumbs/lake-mist.png"
+    },
+    {
+      "id": "moss-grotto",
+      "label": "苔穴",
+      "image": "/assets/wallpapers/moss-grotto.png",
+      "thumb": "/assets/wallpapers/thumbs/moss-grotto.png"
+    },
+    {
+      "id": "lamplit-library",
+      "label": "灯阁",
+      "image": "/assets/wallpapers/lamplit-library.png",
+      "thumb": "/assets/wallpapers/thumbs/lamplit-library.png"
+    },
+    {
+      "id": "dusk-rooftop",
+      "label": "暮檐",
+      "image": "/assets/wallpapers/dusk-rooftop.png",
+      "thumb": "/assets/wallpapers/thumbs/dusk-rooftop.png"
+    },
+    {
+      "id": "impressionist-lotus",
+      "label": "荷塘",
+      "image": "/assets/wallpapers/impressionist-lotus.png",
+      "thumb": "/assets/wallpapers/thumbs/impressionist-lotus.png"
+    },
+    {
+      "id": "ukiyo-river",
+      "label": "深川",
+      "image": "/assets/wallpapers/ukiyo-river.png",
+      "thumb": "/assets/wallpapers/thumbs/ukiyo-river.png"
+    },
+    {
+      "id": "ink-mountains",
+      "label": "远岫",
+      "image": "/assets/wallpapers/ink-mountains.png",
+      "thumb": "/assets/wallpapers/thumbs/ink-mountains.png"
+    },
+    {
+      "id": "pointillist-harbour",
+      "label": "海港",
+      "image": "/assets/wallpapers/pointillist-harbour.png",
+      "thumb": "/assets/wallpapers/thumbs/pointillist-harbour.png"
+    },
+    {
+      "id": "expressionist-embers",
+      "label": "灼野",
+      "image": "/assets/wallpapers/expressionist-embers.png",
+      "thumb": "/assets/wallpapers/thumbs/expressionist-embers.png"
+    },
+    {
+      "id": "baroque-study",
+      "label": "烛阁",
+      "image": "/assets/wallpapers/baroque-study.png",
+      "thumb": "/assets/wallpapers/thumbs/baroque-study.png"
+    },
+    {
+      "id": "colorfield-dusk",
+      "label": "暮场",
+      "image": "/assets/wallpapers/colorfield-dusk.png",
+      "thumb": "/assets/wallpapers/thumbs/colorfield-dusk.png"
+    },
+    {
+      "id": "pop-dot-still",
+      "label": "网点",
+      "image": "/assets/wallpapers/pop-dot-still.png",
+      "thumb": "/assets/wallpapers/thumbs/pop-dot-still.png"
+    },
+    {
+      "id": "dunhuang-ribbons",
+      "label": "敦煌",
+      "image": "/assets/wallpapers/dunhuang-ribbons.png",
+      "thumb": "/assets/wallpapers/thumbs/dunhuang-ribbons.png"
+    },
+    {
+      "id": "charcoal-pier",
+      "label": "炭笔栈桥",
+      "image": "/assets/wallpapers/charcoal-pier.png",
+      "thumb": "/assets/wallpapers/thumbs/charcoal-pier.png"
+    },
+    {
+      "id": "rococo-morning",
+      "label": "晨妆",
+      "image": "/assets/wallpapers/rococo-morning.png",
+      "thumb": "/assets/wallpapers/thumbs/rococo-morning.png"
+    },
+    {
+      "id": "porcelain-vine",
+      "label": "青藤",
+      "image": "/assets/wallpapers/porcelain-vine.png",
+      "thumb": "/assets/wallpapers/thumbs/porcelain-vine.png"
+    },
+    {
+      "id": "op-art-moire",
+      "label": "叠纹",
+      "image": "/assets/wallpapers/op-art-moire.png",
+      "thumb": "/assets/wallpapers/thumbs/op-art-moire.png"
+    },
+    {
+      "id": "persian-garden",
+      "label": "波斯园",
+      "image": "/assets/wallpapers/persian-garden.png",
+      "thumb": "/assets/wallpapers/thumbs/persian-garden.png"
+    },
+    {
+      "id": "collage-shape",
+      "label": "剪贴",
+      "image": "/assets/wallpapers/collage-shape.png",
+      "thumb": "/assets/wallpapers/thumbs/collage-shape.png"
+    },
+    {
+      "id": "romantic-storm",
+      "label": "怒涛",
+      "image": "/assets/wallpapers/romantic-storm.png",
+      "thumb": "/assets/wallpapers/thumbs/romantic-storm.png"
+    },
+    {
+      "id": "constructivist-red",
+      "label": "斜红旗",
+      "image": "/assets/wallpapers/constructivist-red.png",
+      "thumb": "/assets/wallpapers/thumbs/constructivist-red.png"
+    },
+    {
+      "id": "deco-gold",
+      "label": "金阶",
+      "image": "/assets/wallpapers/deco-gold.png",
+      "thumb": "/assets/wallpapers/thumbs/deco-gold.png"
+    },
+    {
+      "id": "byzantine-mosaic",
+      "label": "金孔雀",
+      "image": "/assets/wallpapers/byzantine-mosaic.png",
+      "thumb": "/assets/wallpapers/thumbs/byzantine-mosaic.png"
+    },
+    {
+      "id": "watercolor-rain",
+      "label": "雨后",
+      "image": "/assets/wallpapers/watercolor-rain.png",
+      "thumb": "/assets/wallpapers/thumbs/watercolor-rain.png"
+    },
+    {
+      "id": "neoclassical-hall",
+      "label": "神殿",
+      "image": "/assets/wallpapers/neoclassical-hall.png",
+      "thumb": "/assets/wallpapers/thumbs/neoclassical-hall.png"
+    },
+    {
+      "id": "futurist-train",
+      "label": "疾驰",
+      "image": "/assets/wallpapers/futurist-train.png",
+      "thumb": "/assets/wallpapers/thumbs/futurist-train.png"
+    },
+    {
+      "id": "nouveau-vine",
+      "label": "藤韵",
+      "image": "/assets/wallpapers/nouveau-vine.png",
+      "thumb": "/assets/wallpapers/thumbs/nouveau-vine.png"
+    },
+    {
+      "id": "stained-glass-rose",
+      "label": "玫瑰窗",
+      "image": "/assets/wallpapers/stained-glass-rose.png",
+      "thumb": "/assets/wallpapers/thumbs/stained-glass-rose.png"
+    },
+    {
+      "id": "egg-tempera-flower",
+      "label": "蛋彩花",
+      "image": "/assets/wallpapers/egg-tempera-flower.png",
+      "thumb": "/assets/wallpapers/thumbs/egg-tempera-flower.png"
+    },
+    {
+      "id": "cubist-still",
+      "label": "碎器",
+      "image": "/assets/wallpapers/cubist-still.png",
+      "thumb": "/assets/wallpapers/thumbs/cubist-still.png"
+    },
+    {
+      "id": "bridge-woodcut",
+      "label": "林刻",
+      "image": "/assets/wallpapers/bridge-woodcut.png",
+      "thumb": "/assets/wallpapers/thumbs/bridge-woodcut.png"
+    },
+    {
+      "id": "secession-gold",
+      "label": "金叶",
+      "image": "/assets/wallpapers/secession-gold.png",
+      "thumb": "/assets/wallpapers/thumbs/secession-gold.png"
+    },
+    {
+      "id": "woodcut-birds",
+      "label": "木刻鸟",
+      "image": "/assets/wallpapers/woodcut-birds.png",
+      "thumb": "/assets/wallpapers/thumbs/woodcut-birds.png"
+    },
+    {
+      "id": "fresco-tuscany",
+      "label": "托斯卡纳",
+      "image": "/assets/wallpapers/fresco-tuscany.png",
+      "thumb": "/assets/wallpapers/thumbs/fresco-tuscany.png"
+    },
+    {
+      "id": "surreal-gallery",
+      "label": "浮廊",
+      "image": "/assets/wallpapers/surreal-gallery.png",
+      "thumb": "/assets/wallpapers/thumbs/surreal-gallery.png"
+    },
+    {
+      "id": "neo-expression-dance",
+      "label": "狂舞",
+      "image": "/assets/wallpapers/neo-expression-dance.png",
+      "thumb": "/assets/wallpapers/thumbs/neo-expression-dance.png"
+    },
+    {
+      "id": "rinpa-gold",
+      "label": "琳派",
+      "image": "/assets/wallpapers/rinpa-gold.png",
+      "thumb": "/assets/wallpapers/thumbs/rinpa-gold.png"
+    },
+    {
+      "id": "cyanotype-fern",
+      "label": "蓝晒蕨",
+      "image": "/assets/wallpapers/cyanotype-fern.png",
+      "thumb": "/assets/wallpapers/thumbs/cyanotype-fern.png"
+    },
+    {
+      "id": "gauguin-tahiti",
+      "label": "塔希提",
+      "image": "/assets/wallpapers/gauguin-tahiti.png",
+      "thumb": "/assets/wallpapers/thumbs/gauguin-tahiti.png"
+    },
+    {
+      "id": "lyric-abstract",
+      "label": "旋章",
+      "image": "/assets/wallpapers/lyric-abstract.png",
+      "thumb": "/assets/wallpapers/thumbs/lyric-abstract.png"
+    },
+    {
+      "id": "memphis-pattern",
+      "label": "孟菲斯",
+      "image": "/assets/wallpapers/memphis-pattern.png",
+      "thumb": "/assets/wallpapers/thumbs/memphis-pattern.png"
+    },
+    {
+      "id": "gongbi-bird",
+      "label": "工笔鸟",
+      "image": "/assets/wallpapers/gongbi-bird.png",
+      "thumb": "/assets/wallpapers/thumbs/gongbi-bird.png"
+    },
+    {
+      "id": "pastel-still",
+      "label": "粉彩",
+      "image": "/assets/wallpapers/pastel-still.png",
+      "thumb": "/assets/wallpapers/thumbs/pastel-still.png"
+    },
+    {
+      "id": "fauvist-garden",
+      "label": "狂园",
+      "image": "/assets/wallpapers/fauvist-garden.png",
+      "thumb": "/assets/wallpapers/thumbs/fauvist-garden.png"
+    },
+    {
+      "id": "anime-snow-train",
+      "label": "雪原列车",
+      "image": "/assets/wallpapers/anime-snow-train.png",
+      "thumb": "/assets/wallpapers/thumbs/anime-snow-train.png"
+    },
+    {
+      "id": "anime-lighthouse-dusk",
+      "label": "灯塔黄昏",
+      "image": "/assets/wallpapers/anime-lighthouse-dusk.png",
+      "thumb": "/assets/wallpapers/thumbs/anime-lighthouse-dusk.png"
+    },
+    {
+      "id": "anime-wet-alley",
+      "label": "雨后小巷",
+      "image": "/assets/wallpapers/anime-wet-alley.png",
+      "thumb": "/assets/wallpapers/thumbs/anime-wet-alley.png"
+    },
+    {
+      "id": "anime-sunflower-field",
+      "label": "向日葵田",
+      "image": "/assets/wallpapers/anime-sunflower-field.png",
+      "thumb": "/assets/wallpapers/thumbs/anime-sunflower-field.png"
+    },
+    {
+      "id": "anime-cherry-platform",
+      "label": "樱站台",
+      "image": "/assets/wallpapers/anime-cherry-platform.png",
+      "thumb": "/assets/wallpapers/thumbs/anime-cherry-platform.png"
+    },
+    {
+      "id": "anime-rooftop-garden",
+      "label": "屋顶菜园",
+      "image": "/assets/wallpapers/anime-rooftop-garden.png",
+      "thumb": "/assets/wallpapers/thumbs/anime-rooftop-garden.png"
+    },
+    {
+      "id": "anime-forest-stream",
+      "label": "林间溪水",
+      "image": "/assets/wallpapers/anime-forest-stream.png",
+      "thumb": "/assets/wallpapers/thumbs/anime-forest-stream.png"
+    },
+    {
+      "id": "anime-dune-sunset",
+      "label": "沙丘黄昏",
+      "image": "/assets/wallpapers/anime-dune-sunset.png",
+      "thumb": "/assets/wallpapers/thumbs/anime-dune-sunset.png"
+    },
+    {
+      "id": "anime-snow-cabin",
+      "label": "雪夜木屋",
+      "image": "/assets/wallpapers/anime-snow-cabin.png",
+      "thumb": "/assets/wallpapers/thumbs/anime-snow-cabin.png"
+    },
+    {
+      "id": "anime-rice-terrace",
+      "label": "稻田远山",
+      "image": "/assets/wallpapers/anime-rice-terrace.png",
+      "thumb": "/assets/wallpapers/thumbs/anime-rice-terrace.png"
+    },
+    {
+      "id": "anime-greenhouse",
+      "label": "玻璃温室",
+      "image": "/assets/wallpapers/anime-greenhouse.png",
+      "thumb": "/assets/wallpapers/thumbs/anime-greenhouse.png"
+    },
+    {
+      "id": "anime-cliff-windmill",
+      "label": "崖上风车",
+      "image": "/assets/wallpapers/anime-cliff-windmill.png",
+      "thumb": "/assets/wallpapers/thumbs/anime-cliff-windmill.png"
+    },
+    {
+      "id": "matte-storm-lighthouse",
+      "label": "风暴灯塔",
+      "image": "/assets/wallpapers/matte-storm-lighthouse.png",
+      "thumb": "/assets/wallpapers/thumbs/matte-storm-lighthouse.png"
+    },
+    {
+      "id": "matte-buried-temple",
+      "label": "沙下神殿",
+      "image": "/assets/wallpapers/matte-buried-temple.png",
+      "thumb": "/assets/wallpapers/thumbs/matte-buried-temple.png"
+    },
+    {
+      "id": "matte-volcano-pines",
+      "label": "火山黑林",
+      "image": "/assets/wallpapers/matte-volcano-pines.png",
+      "thumb": "/assets/wallpapers/thumbs/matte-volcano-pines.png"
+    },
+    {
+      "id": "matte-sunken-city",
+      "label": "沉没之城",
+      "image": "/assets/wallpapers/matte-sunken-city.png",
+      "thumb": "/assets/wallpapers/thumbs/matte-sunken-city.png"
+    },
+    {
+      "id": "matte-aurora-ice",
+      "label": "极夜冰原",
+      "image": "/assets/wallpapers/matte-aurora-ice.png",
+      "thumb": "/assets/wallpapers/thumbs/matte-aurora-ice.png"
+    },
+    {
+      "id": "matte-dune-caravan",
+      "label": "黄沙商队",
+      "image": "/assets/wallpapers/matte-dune-caravan.png",
+      "thumb": "/assets/wallpapers/thumbs/matte-dune-caravan.png"
+    },
+    {
+      "id": "matte-rainforest-tree",
+      "label": "巨木之森",
+      "image": "/assets/wallpapers/matte-rainforest-tree.png",
+      "thumb": "/assets/wallpapers/thumbs/matte-rainforest-tree.png"
+    },
+    {
+      "id": "matte-canyon-dawn",
+      "label": "峡谷日出",
+      "image": "/assets/wallpapers/matte-canyon-dawn.png",
+      "thumb": "/assets/wallpapers/thumbs/matte-canyon-dawn.png"
+    },
+    {
+      "id": "matte-shipwreck",
+      "label": "沉船之骨",
+      "image": "/assets/wallpapers/matte-shipwreck.png",
+      "thumb": "/assets/wallpapers/thumbs/matte-shipwreck.png"
+    },
+    {
+      "id": "matte-crater-lake",
+      "label": "火口湖",
+      "image": "/assets/wallpapers/matte-crater-lake.png",
+      "thumb": "/assets/wallpapers/thumbs/matte-crater-lake.png"
+    },
+    {
+      "id": "matte-salt-flats",
+      "label": "盐沼残柱",
+      "image": "/assets/wallpapers/matte-salt-flats.png",
+      "thumb": "/assets/wallpapers/thumbs/matte-salt-flats.png"
+    },
+    {
+      "id": "matte-lightship",
+      "label": "夜航灯船",
+      "image": "/assets/wallpapers/matte-lightship.png",
+      "thumb": "/assets/wallpapers/thumbs/matte-lightship.png"
+    },
+    {
+      "id": "cg-cable-car",
+      "label": "雪山缆车",
+      "image": "/assets/wallpapers/cg-cable-car.png",
+      "thumb": "/assets/wallpapers/thumbs/cg-cable-car.png"
+    },
+    {
+      "id": "cg-container-port",
+      "label": "港口晨光",
+      "image": "/assets/wallpapers/cg-container-port.png",
+      "thumb": "/assets/wallpapers/thumbs/cg-container-port.png"
+    },
+    {
+      "id": "cg-desert-station",
+      "label": "沙漠站台",
+      "image": "/assets/wallpapers/cg-desert-station.png",
+      "thumb": "/assets/wallpapers/thumbs/cg-desert-station.png"
+    },
+    {
+      "id": "cg-waterfall-gorge",
+      "label": "峡谷瀑布",
+      "image": "/assets/wallpapers/cg-waterfall-gorge.png",
+      "thumb": "/assets/wallpapers/thumbs/cg-waterfall-gorge.png"
+    },
+    {
+      "id": "cg-greenhouse-town",
+      "label": "温室小镇",
+      "image": "/assets/wallpapers/cg-greenhouse-town.png",
+      "thumb": "/assets/wallpapers/thumbs/cg-greenhouse-town.png"
+    },
+    {
+      "id": "cg-diner-rain",
+      "label": "霓虹餐馆",
+      "image": "/assets/wallpapers/cg-diner-rain.png",
+      "thumb": "/assets/wallpapers/thumbs/cg-diner-rain.png"
+    },
+    {
+      "id": "cg-snow-cabin-dawn",
+      "label": "雪原木屋",
+      "image": "/assets/wallpapers/cg-snow-cabin-dawn.png",
+      "thumb": "/assets/wallpapers/thumbs/cg-snow-cabin-dawn.png"
+    },
+    {
+      "id": "cg-harvest",
+      "label": "金色收割",
+      "image": "/assets/wallpapers/cg-harvest.png",
+      "thumb": "/assets/wallpapers/thumbs/cg-harvest.png"
+    },
+    {
+      "id": "cg-vineyard",
+      "label": "葡萄梯田",
+      "image": "/assets/wallpapers/cg-vineyard.png",
+      "thumb": "/assets/wallpapers/thumbs/cg-vineyard.png"
+    },
+    {
+      "id": "cg-fjord-dock",
+      "label": "峡湾码头",
+      "image": "/assets/wallpapers/cg-fjord-dock.png",
+      "thumb": "/assets/wallpapers/thumbs/cg-fjord-dock.png"
+    },
+    {
+      "id": "cg-desert-highway",
+      "label": "沙漠公路",
+      "image": "/assets/wallpapers/cg-desert-highway.png",
+      "thumb": "/assets/wallpapers/thumbs/cg-desert-highway.png"
+    },
+    {
+      "id": "cg-redwood-walk",
+      "label": "红木栈道",
+      "image": "/assets/wallpapers/cg-redwood-walk.png",
+      "thumb": "/assets/wallpapers/thumbs/cg-redwood-walk.png"
+    },
+    {
+      "id": "urban-overpass",
+      "label": "雨夜天桥",
+      "image": "/assets/wallpapers/urban-overpass.png",
+      "thumb": "/assets/wallpapers/thumbs/urban-overpass.png"
+    },
+    {
+      "id": "urban-subway",
+      "label": "末班地铁",
+      "image": "/assets/wallpapers/urban-subway.png",
+      "thumb": "/assets/wallpapers/thumbs/urban-subway.png"
+    },
+    {
+      "id": "urban-rooftop-night",
+      "label": "屋顶霓虹",
+      "image": "/assets/wallpapers/urban-rooftop-night.png",
+      "thumb": "/assets/wallpapers/thumbs/urban-rooftop-night.png"
+    },
+    {
+      "id": "urban-night-market",
+      "label": "夜市",
+      "image": "/assets/wallpapers/urban-night-market.png",
+      "thumb": "/assets/wallpapers/thumbs/urban-night-market.png"
+    },
+    {
+      "id": "urban-convenience",
+      "label": "便利店",
+      "image": "/assets/wallpapers/urban-convenience.png",
+      "thumb": "/assets/wallpapers/thumbs/urban-convenience.png"
+    },
+    {
+      "id": "urban-underpass",
+      "label": "高架桥下",
+      "image": "/assets/wallpapers/urban-underpass.png",
+      "thumb": "/assets/wallpapers/thumbs/urban-underpass.png"
+    },
+    {
+      "id": "urban-dusk-trails",
+      "label": "黄昏车流",
+      "image": "/assets/wallpapers/urban-dusk-trails.png",
+      "thumb": "/assets/wallpapers/thumbs/urban-dusk-trails.png"
+    },
+    {
+      "id": "urban-neon-alley",
+      "label": "霓虹小巷",
+      "image": "/assets/wallpapers/urban-neon-alley.png",
+      "thumb": "/assets/wallpapers/thumbs/urban-neon-alley.png"
+    },
+    {
+      "id": "concept-mountain-lake",
+      "label": "高山湖",
+      "image": "/assets/wallpapers/concept-mountain-lake.png",
+      "thumb": "/assets/wallpapers/thumbs/concept-mountain-lake.png"
+    },
+    {
+      "id": "concept-autumn-valley",
+      "label": "秋天山谷",
+      "image": "/assets/wallpapers/concept-autumn-valley.png",
+      "thumb": "/assets/wallpapers/thumbs/concept-autumn-valley.png"
+    },
+    {
+      "id": "concept-sea-cliff",
+      "label": "海岸悬崖",
+      "image": "/assets/wallpapers/concept-sea-cliff.png",
+      "thumb": "/assets/wallpapers/thumbs/concept-sea-cliff.png"
+    },
+    {
+      "id": "concept-desert-stars",
+      "label": "沙丘星夜",
+      "image": "/assets/wallpapers/concept-desert-stars.png",
+      "thumb": "/assets/wallpapers/thumbs/concept-desert-stars.png"
+    },
+    {
+      "id": "concept-terrace-rain",
+      "label": "雨后梯田",
+      "image": "/assets/wallpapers/concept-terrace-rain.png",
+      "thumb": "/assets/wallpapers/thumbs/concept-terrace-rain.png"
+    },
+    {
+      "id": "concept-aurora-lake",
+      "label": "冰湖极光",
+      "image": "/assets/wallpapers/concept-aurora-lake.png",
+      "thumb": "/assets/wallpapers/thumbs/concept-aurora-lake.png"
+    }
+  ]
+}

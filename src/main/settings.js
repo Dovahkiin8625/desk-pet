@@ -45,10 +45,11 @@ export const DEFAULT_SETTINGS = Object.freeze({
   debugMode: false,
   // 成长系统：默认开。关掉只是冻结（等级、徽章、已解锁的动作都保留）。
   growthEnabled: true,
-  // 外观：换过的头像 / 头像框 / 形象背景。空串 = 用默认。
+  // 外观：换过的头像 / 头像框。空串 = 用默认。
   avatarId: '',
   avatarFrame: '',
-  avatarBackground: '',
+  // 小窝的壁纸：选中的那张。空串 = 清单里的第一张。
+  wallpaperId: '',
 });
 
 const OPACITY_RANGE = { min: 0.2, max: 1.0 };
@@ -121,7 +122,7 @@ export function sanitizeSettings(raw) {
   if (typeof raw.debugMode === 'boolean') out.debugMode = raw.debugMode;
   if (typeof raw.growthEnabled === 'boolean') out.growthEnabled = raw.growthEnabled;
   // 外观 id：只认短字符串（是 id 不是路径），空串合法——空串就是「用默认」。
-  for (const key of ['avatarId', 'avatarFrame', 'avatarBackground']) {
+  for (const key of ['avatarId', 'avatarFrame', 'wallpaperId']) {
     if (typeof raw[key] === 'string' && raw[key].length <= 64) out[key] = raw[key].trim();
   }
   if (typeof raw.version === 'number') out.version = raw.version;

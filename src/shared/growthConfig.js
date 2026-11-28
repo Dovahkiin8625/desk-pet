@@ -1,14 +1,13 @@
 /**
- * 成长系统的配置：外观（头像 / 头像框 / 背景）、主题、徽章、动作解锁。
+ * 成长系统的配置：外观（头像 / 头像框）、主题、徽章、动作解锁。
  *
- * 清单都在 assets 下各自的目录里：assets/avatars|frames|backgrounds|themes|badges/manifest.json，
+ * 清单都在 assets 下各自的目录里：assets/avatars|frames|themes|badges/manifest.json，
  * 动作解锁在 assets/models/miya/unlock.json。改内容不用动代码。
  * 这个模块把 JSON 规整成冻结的表，主进程与渲染层共用同一份。
  */
 
 import avatarsManifest from '../../assets/avatars/manifest.json' with { type: 'json' };
 import framesManifest from '../../assets/frames/manifest.json' with { type: 'json' };
-import backgroundsManifest from '../../assets/backgrounds/manifest.json' with { type: 'json' };
 import themesManifest from '../../assets/themes/manifest.json' with { type: 'json' };
 import badgesManifest from '../../assets/badges/manifest.json' with { type: 'json' };
 import actionUnlockRaw from '../../assets/models/miya/unlock.json' with { type: 'json' };
@@ -54,15 +53,12 @@ function unlockPool(manifest, seed, pinned = '') {
 
 const avatarPool = unlockPool(avatarsManifest, 'avatar');
 const framePool = unlockPool(framesManifest, 'frame');
-const backgroundPool = unlockPool(backgroundsManifest, 'background');
 const themePool = unlockPool(themesManifest, 'theme', DEFAULT_THEME);
 
 /** 头像。 */
 export const APPEARANCE_AVATARS = Object.freeze(avatarPool.items);
 /** 头像框：中心透明的环，叠在头像上。 */
 export const APPEARANCE_FRAMES = Object.freeze(framePool.items);
-/** 形象背景：贴在总览页那张全身像后面。 */
-export const APPEARANCE_BACKGROUNDS = Object.freeze(backgroundPool.items);
 
 /** 主题：id、名字、解锁等级。 */
 export const THEME_ITEMS = Object.freeze(themePool.items);
