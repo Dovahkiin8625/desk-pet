@@ -1454,13 +1454,16 @@ body {
   max-height: 66vh;
 }
 
+/* 头像 / 头像框的大图：正方形，按窗口高度收，别撑到 720px 宽变扁。 */
 #preview-wrap.round {
+  width: min(62vh, 78vw);
+  height: min(62vh, 78vw);
   aspect-ratio: 1;
 }
 
 /* 头像框比头像大一圈（128%），留出位置别压到下面的字。 */
 #preview-wrap.framed {
-  margin: 46px;
+  margin: 8vh;
 }
 
 #preview-image {

@@ -788,8 +788,7 @@ function appearanceCell(
   onSelect,
 ) {
   const cell = document.createElement('div');
-  cell.className = 'appearance-item';
-  if (kind !== 'avatar') cell.classList.add('square');
+  cell.className = 'appearance-item square';
   if (!unlocked) cell.classList.add('locked');
   if (selected) cell.classList.add('selected');
 
