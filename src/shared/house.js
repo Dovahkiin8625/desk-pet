@@ -53,6 +53,19 @@ export function nextHouseClip(clips, currentId) {
 }
 
 /**
+ * 场景画面的缩图路径。
+ *
+ * 原图是 4K，几 MB 一张，界面里铺几十张会把窗口拖垮。
+ * `kind` 决定用哪一份：`thumbs` 给卡片，`preview` 给弹窗。
+ */
+export function houseImageVariant(image, kind) {
+  const base = String(image || '')
+    .replace(/^house\//, '')
+    .replace(/\.[^.]+$/, '');
+  return `house/${kind}/${base}.jpg`;
+}
+
+/**
  * 房间解锁：等级到了就是解锁了。
  */
 export function isHouseRoomUnlocked(room, level) {

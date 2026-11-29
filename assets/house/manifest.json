@@ -99,7 +99,7 @@
               "id": "night--lightswitch",
               "label": "关灯",
               "video": "house/living/night--lightswitch.mp4",
-              "image": "house/living/night--lightswitch.png"
+              "image": "house/living/night--lightswitch.jpg"
             }
           ]
         }
@@ -236,19 +236,19 @@
               "id": "day--water",
               "label": "浇花",
               "video": "house/garden/day--water.mp4",
-              "image": "house/garden/day--water.png"
+              "image": "house/garden/day--water.jpg"
             },
             {
               "id": "day--trim",
               "label": "修枝",
               "video": "house/garden/day--trim.mp4",
-              "image": "house/garden/day--trim.png"
+              "image": "house/garden/day--trim.jpg"
             },
             {
               "id": "day--rake",
               "label": "扫落叶",
               "video": "house/garden/day--rake.mp4",
-              "image": "house/garden/day--rake.png"
+              "image": "house/garden/day--rake.jpg"
             },
             {
               "id": "day--pick",
@@ -260,7 +260,7 @@
               "id": "day--pots",
               "label": "挪花盆",
               "video": "house/garden/day--pots.mp4",
-              "image": "house/garden/day--pots.png"
+              "image": "house/garden/day--pots.jpg"
             }
           ]
         },
@@ -285,31 +285,31 @@
               "id": "night--trim",
               "label": "夜里修枝",
               "video": "house/garden/night--trim.mp4",
-              "image": "house/garden/night--trim.png"
+              "image": "house/garden/night--trim.jpg"
             },
             {
               "id": "night--lantern",
               "label": "提灯看花",
               "video": "house/garden/night--lantern.mp4",
-              "image": "house/garden/night--lantern.png"
+              "image": "house/garden/night--lantern.jpg"
             },
             {
               "id": "night--stars",
               "label": "看星星",
               "video": "house/garden/night--stars.mp4",
-              "image": "house/garden/night--stars.png"
+              "image": "house/garden/night--stars.jpg"
             },
             {
               "id": "night--teaout",
               "label": "夜里喝茶",
               "video": "house/garden/night--teaout.mp4",
-              "image": "house/garden/night--teaout.png"
+              "image": "house/garden/night--teaout.jpg"
             },
             {
               "id": "night--hanglight",
               "label": "挂灯笼",
               "video": "house/garden/night--hanglight.mp4",
-              "image": "house/garden/night--hanglight.png"
+              "image": "house/garden/night--hanglight.jpg"
             }
           ]
         }

@@ -703,7 +703,7 @@ function collectHouse(view) {
         card.className = room.unlocked ? 'house-card' : 'house-card locked';
         if (room.unlocked) {
           const img = document.createElement('img');
-          img.src = clip.posterUrl || '';
+          img.src = clip.thumbUrl || clip.posterUrl || '';
           img.alt = '';
           card.appendChild(img);
         } else {
@@ -1137,10 +1137,10 @@ previewModalEl?.addEventListener('click', (e) => {
 function openHouseClip(clip, label) {
   if (!clip) return;
   housePreviewClip = clip;
-  houseClipImageEl.src = clip.posterUrl || '';
+  houseClipImageEl.src = clip.previewUrl || clip.posterUrl || '';
   houseClipImageEl.hidden = true;
   houseClipVideoEl.src = clip.url;
-  houseClipVideoEl.poster = clip.posterUrl || '';
+  houseClipVideoEl.poster = clip.thumbUrl || clip.posterUrl || '';
   houseClipVideoEl.hidden = false;
   houseClipLabelEl.textContent = label || '';
   houseClipModalEl.hidden = false;
@@ -1354,7 +1354,7 @@ function showHouseClip(clip, fade) {
     back.classList.remove('on');
     back.removeAttribute('src');
     front.src = clip.url;
-    front.poster = clip.posterUrl || '';
+    front.poster = clip.thumbUrl || clip.posterUrl || '';
     front.classList.add('on');
     if (currentTab === 'house') void front.play().catch(() => {});
     return;

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJson } from './store.js';
-import { houseRoomsFor } from '../shared/house.js';
+import { houseImageVariant, houseRoomsFor } from '../shared/house.js';
 import {
   ACHIEVEMENTS,
   APPEARANCE_KINDS,
@@ -283,6 +283,8 @@ export function createGrowth(opts = {}) {
             ...clip,
             url: `/assets/${clip.video}`,
             posterUrl: `/assets/${clip.image}`,
+            thumbUrl: `/assets/${houseImageVariant(clip.image, 'thumbs')}`,
+            previewUrl: `/assets/${houseImageVariant(clip.image, 'preview')}`,
           })),
         })),
       })),
