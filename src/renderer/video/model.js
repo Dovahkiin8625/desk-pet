@@ -29,6 +29,52 @@ const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
  */
 const MAX_RESIDENT = 8;
 
+/**
+ * 等纹理的尺寸出来。
+ *
+ * 0×0 的纹理画出来是**空的**——换 clip 时画面会整块空掉，
+ * 而不是显示旧画面。所以上屏前必须确认它有尺寸。
+ */
+function whenSized(item) {
+  const base = item?.texture?.baseTexture;
+  if (!base) return Promise.resolve();
+  if (base.valid && base.width > 0 && base.height > 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      if (base.valid && base.width > 0 && base.height > 0) {
+        base.off('loaded', done);
+        resolve();
+      }
+    };
+    base.on('loaded', done);
+    // 资源一直不报尺寸时也不能把切换卡死：超时照常往下走。
+    setTimeout(() => {
+      base.off('loaded', done);
+      resolve();
+    }, 2000);
+  });
+}
+
+/**
+ * 等纹理里真的有画面。
+ *
+ * 视频每解出一帧，纹理就会更新一次（PIXI 的 VideoResource 在播放时
+ * 每帧通知资源更新）。等到第一次更新，说明这一条已经有内容可画了。
+ */
+function whenHasFrame(item) {
+  const base = item?.texture?.baseTexture;
+  if (!base) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      base.off('update', done);
+      resolve();
+    };
+    base.on('update', done);
+    // 视频始终不产帧时也不能把切换卡死：超时照常往下走。
+    setTimeout(done, 1000);
+  });
+}
+
 /** 释放一条视频记录占着的资源（元素、blob URL、纹理）。 */
 function releaseItem(item) {
   if (!item) return false;
@@ -168,20 +214,28 @@ export async function loadVideoModel(manifest, opts = {}) {
       video.playsInline = true;
       // 一次性动作不打断观感：播完切回待机（见 motion()）。
       video.src = url;
-      // 等第一帧到手再往下走：loadedmetadata 只说明拿到了尺寸，
-      // 屏幕上画出什么来要等到第一帧解码完（loadeddata）。
+      // 等到「够播」再往下走（readyState ≥ 3 / HAVE_FUTURE_DATA）。
+      //
+      // 停在 readyState 2 就创建 PIXI 的 VideoResource 会有两个后果：
+      // 资源发现视频还没准备好，会调 video.load() 把元素**重置**一遍——
+      // 已经解出来的帧被丢掉，随后那次 play() 也被 load() 打断（AbortError）。
+      // 于是纹理始终拿不到内容，画面整块空掉。
       await new Promise((resolveMeta, rejectMeta) => {
         const ok = () => {
           video.removeEventListener('error', fail);
+          video.removeEventListener('canplay', ok);
+          video.removeEventListener('canplaythrough', ok);
           resolveMeta();
         };
         const fail = () => {
-          video.removeEventListener('loadeddata', ok);
+          video.removeEventListener('canplay', ok);
+          video.removeEventListener('canplaythrough', ok);
           rejectMeta(new Error(`视频无法读取：${item.clip.file}`));
         };
-        video.addEventListener('loadeddata', ok, { once: true });
+        video.addEventListener('canplay', ok, { once: true });
+        video.addEventListener('canplaythrough', ok, { once: true });
         video.addEventListener('error', fail, { once: true });
-        if (video.readyState >= 2 && video.videoWidth > 0) ok();
+        if (video.readyState >= 3 && video.videoWidth > 0) ok();
       });
       // VideoResource 默认 autoPlay：交给 PIXI 自己播的话，
       // 同一时刻会有多条视频在解码，而屏幕上只显示一个。
@@ -194,6 +248,8 @@ export async function loadVideoModel(manifest, opts = {}) {
       }
       item.video = video;
       item.url = url;
+      // 尺寸没出来的纹理画出来是一片空白：换 clip 时会整块空掉。
+      await whenSized(item);
       item.used = ++clock;
       resident.push(item);
       attachEnded(item);
@@ -264,6 +320,21 @@ export async function loadVideoModel(manifest, opts = {}) {
     requestAnimationFrame(tick);
   };
 
+  /**
+   * 切到 item：先播起来，等它真的有了画面，再淡入。
+   *
+   * 等这一下是关键：新 clip 的纹理里还没有内容时淡入，
+   * 交接的瞬间屏幕上就是一片空白——Miya 像是凭空消失了一下。
+   */
+  const switchTo = async (item) => {
+    if (disposed) return;
+    sprite.__currentClip?.video?.pause();
+    playItem(item);
+    await whenHasFrame(item);
+    if (disposed) return;
+    fadeTo(item);
+  };
+
   const playItem = (item) => {
     const v = item.video;
     if (!v) return;
@@ -277,11 +348,16 @@ export async function loadVideoModel(manifest, opts = {}) {
     // 池化模式：待机条目按一次性片段播放（播完换下一条），loop 失效。
     v.loop = item.clip.loop === true && !(inPoolMode() && isIdleClip(item));
     try {
-      v.currentTime = 0;
+      // 只在真的播过之后才回到开头：给还没开始播的视频设 currentTime
+      // 会打断正在进行的播放，画面整块空掉。
+      if (v.currentTime > 0) v.currentTime = 0;
     } catch {
       /* 元数据还没就绪时设 currentTime 会抛——忽略，播就行了 */
     }
-    v.play()?.catch?.(() => {});
+    v.play()?.catch?.(() => {
+      // 播放被拒时再试一次：这条 clip 停在空白上就等于 Miya 凭空消失。
+      setTimeout(() => v.play()?.catch?.(() => {}), 120);
+    });
   };
 
   /**
@@ -312,10 +388,8 @@ export async function loadVideoModel(manifest, opts = {}) {
     if (!item) return;
     await loadItem(item);
     if (disposed) return;
-    sprite.__currentClip?.video?.pause();
     sprite.__idleClip = item;
-    fadeTo(item);
-    playItem(item);
+    await switchTo(item);
     prefetchNextIdle(item.clip.id);
   };
 
@@ -328,9 +402,7 @@ export async function loadVideoModel(manifest, opts = {}) {
     if (!idle || sprite.__currentClip === idle) return;
     await loadItem(idle);
     if (disposed) return;
-    sprite.__currentClip?.video?.pause();
-    fadeTo(idle);
-    playItem(idle);
+    await switchTo(idle);
   };
 
   function attachEnded(item) {
@@ -394,6 +466,12 @@ export async function loadVideoModel(manifest, opts = {}) {
 
   // 待机视频先跑着——第一个上屏的画面就是它的第一帧。
   playItem(initialItem);
+  // 等第一帧真的解出来再交出去：空纹理上屏等于 Miya 一开始就不存在。
+  await whenHasFrame(initialItem);
+  if (disposed) {
+    releaseItem(initialItem);
+    return sprite;
+  }
   prefetchNextIdle(initialItem.clip.id);
 
   /**
@@ -431,9 +509,7 @@ export async function loadVideoModel(manifest, opts = {}) {
       playItem(item);
       return true;
     }
-    sprite.__currentClip?.video?.pause();
-    fadeTo(item);
-    playItem(item);
+    await switchTo(item);
     return true;
   };
 

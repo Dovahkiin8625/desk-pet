@@ -7,7 +7,7 @@ import { DEFAULT_TTS } from '../../src/shared/assistant.js';
 /**
  * 音色建议清单的形状检查。
  *
- * 清单里的 id 都是**用真实接口验过**的（见 scripts/verify-voices.mjs），
+ * 清单里的 id 都是**用真实接口验过**的（见 scripts/project/verify-voices.mjs），
  * 这条测试管不了「验没验」，只管形状——
  * 形状不对的话，下拉框里就会出现空白项或者重复项。
  */

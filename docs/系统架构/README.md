@@ -155,7 +155,7 @@ src/renderer/growth/badges.js 徽章图片路径与分组顺序（取自清单�
 设置页里可以关掉成长系统——关掉只是冻结，不惩罚。
 
 形象自己的小头像放在形象目录的 `avatar.png`（或注册表条目的 `avatar` 字段），
-内置 Miya 的那张由 `node scripts/gen-avatar.mjs` 生成。
+内置 Miya 的那张由 `node scripts/assets/models/gen-avatar.mjs` 生成。
 
 用户上传的头像与壁纸放在 userData 下（`avatars/` 与 `wallpapers/`），
 app:// 给它们各一个虚拟根（`/__avatars__` 与 `/__wallpapers__`）——

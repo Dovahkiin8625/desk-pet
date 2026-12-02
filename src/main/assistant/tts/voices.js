@@ -9,7 +9,7 @@
  * 验不过的 id 一律不放进来：给用户一个用不了的音色，
  * 比不给建议更糟。
  *
- * 验的方法是 `node scripts/verify-voices.mjs`（见那个脚本的说明）：
+ * 验的方法是 `node scripts/project/verify-voices.mjs`（见那个脚本的说明）：
  * 用真实的 key 真合成一遍，文档里有不等于你的账号能用——
  * 音色分大区，还有的只支持特定模型。
  *

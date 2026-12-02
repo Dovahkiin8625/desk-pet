@@ -4,7 +4,7 @@ import { readFile, mkdtemp, mkdir, writeFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { decodePng } from '../../scripts/png.js';
+import { decodePng } from '../../scripts/assets/lib/png.js';
 import { importModelDir, readMergedRegistry } from '../../src/main/live2dModels.js';
 
 const ROOT = process.cwd();

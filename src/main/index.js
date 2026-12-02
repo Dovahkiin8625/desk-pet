@@ -1651,7 +1651,7 @@ function actionLabel(id) {
 /**
  * 动作 id → 预览图地址。
  *
- * 预览图是当前形象的片段截成的小 GIF（`scripts/gen-action-previews.mjs` 生成的），
+ * 预览图是当前形象的片段截成的小 GIF（`scripts/assets/models/gen-action-previews.mjs` 生成的），
  * 放在模型目录里。别的形象没有预览图。
  */
 function actionPreviewUrl(id) {

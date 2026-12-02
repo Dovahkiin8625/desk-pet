@@ -1,7 +1,7 @@
 /**
  * 徽章的图片路径与分组顺序。
  *
- * 素材由 `scripts/gen-badges.mjs` 用 ComfyUI 的 z-image 工作流生成
+ * 素材由 `scripts/assets/badges/gen-badges.mjs` 用 ComfyUI 的 z-image 工作流生成
  * （离线跑一次，产物进仓库）。运行时只读文件，不连 ComfyUI。
  *
  * 徽章按稀有度分五档（黑铁 / 白银 / 黄金 / 钻石 / 王者），外圈金属色随档位变；
