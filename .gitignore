@@ -1,5 +1,8 @@
 node_modules/
+# 素材瘦身前的原始素材备份：只留本机，不进版本库。
+.assets/
 dist/
+release/
 out/
 build/
 *.log
@@ -61,3 +64,4 @@ assets/models/*/*
 todo.md
 .video-avatar
 .backup
+.assets

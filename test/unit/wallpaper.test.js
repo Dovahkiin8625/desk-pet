@@ -11,8 +11,8 @@ test('壁纸：清单里一百张，原图与缩略图都在 assets 下', () => 
   assert.equal(WALLPAPERS.length, 100);
   for (const w of WALLPAPERS) {
     assert.ok(w.id && w.label, 'id 与名字都要有');
-    assert.match(w.image, /^\/assets\/wallpapers\/.+\.png$/);
-    assert.match(w.thumb, /^\/assets\/wallpapers\/thumbs\/.+\.png$/);
+    assert.match(w.image, /^\/assets\/wallpapers\/.+\.jpg$/);
+    assert.match(w.thumb, /^\/assets\/wallpapers\/thumbs\/.+\.jpg$/);
     assert.ok(existsSync(join(ROOT, w.image.slice(1))), `${w.id} 的原图不在`);
     assert.ok(existsSync(join(ROOT, w.thumb.slice(1))), `${w.id} 的缩略图不在`);
   }

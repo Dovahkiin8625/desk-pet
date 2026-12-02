@@ -15,7 +15,47 @@
     "plugin:new": "node scripts/new-plugin.mjs",
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "node --test \"test/unit/**/*.test.js\"",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "dist": "electron-builder --win --publish never",
+    "dist:dir": "electron-builder --win --dir --publish never"
+  },
+  "build": {
+    "appId": "com.miya.deskpet",
+    "productName": "Miya",
+    "directories": {
+      "output": "out"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "plugins/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "assets/icons/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Miya",
+      "artifactName": "Miya-${version}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "Miya-${version}-portable.${ext}"
+    }
   },
   "dependencies": {
     "@esotericsoftware/spine-core": "^4.1.55",
@@ -27,6 +67,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.49.0",
-    "electron": "^45.0.0"
+    "electron": "^45.0.0",
+    "electron-builder": "^26.18.0"
   }
 }

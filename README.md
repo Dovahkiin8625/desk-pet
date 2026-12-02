@@ -457,6 +457,16 @@ npm run assets
 
 见 [scripts/asset-manager/README.md](./scripts/asset-manager/README.md)。
 
+### 打包
+
+```bash
+npm run dist       # Windows：NSIS 安装包 + 免安装版，产物在 out/
+npm run dist:dir   # 只出免安装目录（out/win-unpacked），跑起来快，适合试
+```
+
+产物：`out/Miya-<版本>-setup.exe`（安装向导）、`out/Miya-<版本>-portable.exe`（免安装）。
+没配代码签名，Windows 会弹「未知发布者」，属正常。
+
 ## 许可
 
 见 [NOTICE](./NOTICE)。Cubism Core 为 Live2D 专有许可代码，官方样例模型限非商业用途。

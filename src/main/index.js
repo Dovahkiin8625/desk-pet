@@ -2263,7 +2263,11 @@ app.whenReady().then(async () => {
   growth.start();
 
   // 桌面壁纸：把小窝里的壁纸或家的场景设成系统桌面壁纸。
-  desktopWallpaper = createDesktopWallpaper({ rootDir: ROOT, virtualRoots: virtualRoots() });
+  desktopWallpaper = createDesktopWallpaper({
+    rootDir: ROOT,
+    virtualRoots: virtualRoots(),
+    cacheDir: join(app.getPath('userData'), 'wallpaper-cache'),
+  });
 
   // 成长页窗口：等级、徽章墙、签到都在那儿。
   growthWindow = createGrowthWindowController({

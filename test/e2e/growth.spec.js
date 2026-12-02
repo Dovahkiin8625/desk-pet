@@ -1003,7 +1003,7 @@ test.describe('成长系统', () => {
     await seedProfile(dir, 1);
     await mkdir(join(dir, 'wallpapers'), { recursive: true });
     await copyFile(
-      join(ROOT, 'assets/wallpapers/thumbs/sakura-window.png'),
+      join(ROOT, 'assets/wallpapers/thumbs/sakura-window.jpg'),
       join(dir, 'wallpapers', 'wallpaper-111.png'),
     );
     await writeFile(
