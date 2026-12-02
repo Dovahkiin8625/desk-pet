@@ -206,6 +206,125 @@ export function resultText(task) {
   return String(task?.result || '');
 }
 
+/** 每个状态配一个图标（图标名见 src/shared/icons.js）。 */
+const STATUS_ICON = Object.freeze({
+  queued: 'clock',
+  running: 'activity',
+  waiting_approval: 'bell',
+  waiting_answer: 'chat',
+  done: 'check',
+  failed: 'close',
+  cancelled: 'close',
+  interrupted: 'clock',
+});
+
+/** 状态对应的图标名。 */
+export function statusIcon(status) {
+  return STATUS_ICON[status] || 'dot';
+}
+
+/** 任务从哪儿来。 */
+const ORIGIN_TEXT = Object.freeze({
+  chat: '前台派的',
+  plugin: '插件派的',
+});
+
+/** 任务来源的说法。 */
+export function originText(origin) {
+  return ORIGIN_TEXT[origin] || '插件派的';
+}
+
+/**
+ * 任务分成两堆：还在动的、已经结束的。
+ *
+ * **活动区按起跑时刻排**（刚起的在前），**已结束区按结束时刻排**。
+ */
+export function partitionTasks(tasks) {
+  const list = Array.isArray(tasks) ? tasks : [];
+  const active = list.filter((task) => isActive(task));
+  const finished = list.filter((task) => !isActive(task));
+  active.sort((a, b) => Number(b?.startedAt || b?.createdAt || 0) - Number(a?.startedAt || a?.createdAt || 0));
+  finished.sort(
+    (a, b) => Number(b?.finishedAt || b?.createdAt || 0) - Number(a?.finishedAt || a?.createdAt || 0),
+  );
+  return { active, finished };
+}
+
+/**
+ * 概览上的那几个数。
+ *
+ * **总耗时只算已经结束的**：跑着的任务随时会变，算进去只会让数字乱跳。
+ * **总 token 算所有还在列表里的**：额度花在哪了，用户要看得见。
+ */
+export function summaryStats(tasks, maxConcurrent) {
+  const list = Array.isArray(tasks) ? tasks : [];
+  let elapsedMs = 0;
+  let tokens = 0;
+  let running = 0;
+  for (const task of list) {
+    tokens += Number(task?.tokens) || 0;
+    if (isActive(task)) {
+      running += 1;
+      continue;
+    }
+    elapsedMs += Number(task?.elapsedMs) || 0;
+  }
+  const max = Number(maxConcurrent) || 0;
+  return { elapsedMs, tokens, running, max, maxConcurrent: max };
+}
+
+/** 步骤：一格一格看下去的样子。 */
+export function stepNodes(steps) {
+  const list = Array.isArray(steps) ? steps : [];
+  return list.map((step) => ({
+    index: Number(step?.index) || 0,
+    tool: String(step?.tool || ''),
+    label: String(step?.label || ''),
+    time: formatClock(step?.at),
+    durationMs: Number(step?.durationMs) || 0,
+    args: argsText(step?.args),
+    result: String(step?.result || ''),
+    error: String(step?.error || ''),
+    stdout: String(step?.stdout || ''),
+    stderr: String(step?.stderr || ''),
+    logPath: String(step?.logPath || ''),
+    failed: Boolean(step?.error),
+  }));
+}
+
+/**
+ * 一步的摘要：一行话说清「哪一步、做了什么、成了没」。
+ *
+ * 失败时先说哪一步失败——排查是从这里开始的。
+ */
+export function stepSummary(node) {
+  const tool = node?.tool || node?.label || '工具';
+  if (node?.failed) return `${tool} 失败：${firstLine(node.error, 80)}`;
+  const body = firstLine(node?.result || '', 80);
+  return body ? `${tool}：${body}` : tool;
+}
+
+/** 取出第一行（超长的截一段）。 */
+export function firstLine(text, limit = 120) {
+  const s = String(text ?? '').trim();
+  if (!s) return '';
+  const line = s.split('\n')[0].trim();
+  return line.length > limit ? `${line.slice(0, limit)}…` : line;
+}
+
+/** 参数摊成一行（详情页里看的是完整参数）。 */
+export function argsText(args) {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return '';
+  const parts = [];
+  for (const [key, value] of Object.entries(args)) {
+    if (value === undefined || value === null || value === '') continue;
+    const text = typeof value === 'string' ? value : safeJson(value);
+    if (!text) continue;
+    parts.push(`${key}: ${text}`);
+  }
+  return parts.join('\n');
+}
+
 /** 上次退出时中断了几个任务（从聊天记录里数）。 */
 export function countInterrupted(records) {
   const list = Array.isArray(records) ? records : [];

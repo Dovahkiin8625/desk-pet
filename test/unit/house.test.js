@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import {
   HOUSE_PERIODS,
   houseCondition,
+  houseClipKey,
   houseRoomsFor,
-  isHouseRoomUnlocked,
   nextHouseClip,
   periodForHour,
   pickHouseLook,
@@ -44,47 +44,41 @@ test('挑画面档：时段对上的那档', () => {
   assert.equal(pickHouseLook(null, { hour: 10 }), null);
 });
 
-test('房间解锁：等级够了才开', () => {
-  const room = { id: 'living', level: 5 };
-  assert.equal(isHouseRoomUnlocked(room, 4), false);
-  assert.equal(isHouseRoomUnlocked(room, 5), true);
-  assert.equal(isHouseRoomUnlocked(room, 9), true);
-  assert.equal(isHouseRoomUnlocked(null, 9), false);
-  // 等级缺省按 1 算
-  assert.equal(isHouseRoomUnlocked({ id: 'x' }, 1), true);
-});
-
-test('房间表：标出解锁与否，并给每间房选好当前该播的那条', () => {
+test('房间表：一段都没解锁的房间不进表', () => {
   const manifest = {
     rooms: [
-      { id: 'living', label: '客厅', level: 1, looks: LOOKS },
-      { id: 'study', label: '书房', level: 9, looks: LOOKS },
+      { id: 'living', label: '客厅', looks: LOOKS },
+      { id: 'study', label: '书房', looks: LOOKS },
     ],
   };
-  const rooms = houseRoomsFor(manifest, { level: 5, hour: 22 });
-  assert.equal(rooms.length, 2);
-  assert.equal(rooms[0].unlocked, true);
-  assert.equal(rooms[1].unlocked, false);
+  const rooms = houseRoomsFor(manifest, {
+    hour: 22,
+    isUnlocked: (key) => key === houseClipKey('living', 'night', 'night--tea'),
+  });
+  assert.equal(rooms.length, 1);
+  assert.equal(rooms[0].id, 'living');
   assert.equal(rooms[0].current.lookId, 'night');
-  // 没解锁的房也照样给一条当前片，界面上只是不给点
-  assert.equal(rooms[1].current.lookId, 'night');
+  // 场景跟着解锁的那一段一起出来
+  assert.equal(rooms[0].looks.length, 1);
+  assert.equal(rooms[0].looks[0].clips.length, 1);
 });
 
-test('房间表：按解锁等级从低到高排', () => {
-  const manifest = {
-    rooms: [
-      { id: 'garden', label: '花园', level: 20, looks: LOOKS },
-      { id: 'living', label: '客厅', level: 1, looks: LOOKS },
-      { id: 'study', label: '书房', level: 9, looks: LOOKS },
-    ],
-  };
-  const rooms = houseRoomsFor(manifest, { level: 1, hour: 10 });
-  assert.deepEqual(rooms.map((r) => r.id), ['living', 'study', 'garden']);
+test('房间表：一段都没解锁的时段不进表', () => {
+  const manifest = { rooms: [{ id: 'living', label: '客厅', looks: LOOKS }] };
+  const rooms = houseRoomsFor(manifest, {
+    hour: 22,
+    isUnlocked: (key) => key === houseClipKey('living', 'day', 'day--tea'),
+  });
+  assert.equal(rooms.length, 1);
+  assert.equal(rooms[0].looks.length, 1);
+  assert.equal(rooms[0].looks[0].id, 'day');
+  // 夜里没有解锁的片，就落到还解锁着的那一档
+  assert.equal(rooms[0].current.lookId, 'day');
 });
 
 test('房间表：清单为空时给出空表', () => {
-  assert.deepEqual(houseRoomsFor(null, { level: 3 }), []);
-  assert.deepEqual(houseRoomsFor({}, { level: 3 }), []);
+  assert.deepEqual(houseRoomsFor(null, { hour: 3 }), []);
+  assert.deepEqual(houseRoomsFor({}, { hour: 3 }), []);
 });
 
 test('时段档：只有白天与夜晚', () => {

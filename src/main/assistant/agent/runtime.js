@@ -38,14 +38,14 @@ function abortError() {
  * 造一个任务运行时。
  *
  * @param {object} options
- * @param {Function} [options.getMaxConcurrent] 同时跑几个任务（默认 1）
+ * @param {Function} [options.getMaxConcurrent] 同时跑几个任务（默认 2）
  * @param {Function} [options.onEvent] 状态变化事件
  * @param {object} [options.logger] 日志器
  * @param {Function} [options.now] 取当前时刻
  * @param {Function} [options.makeId] 造任务号
  */
 export function createAgentRuntime({
-  getMaxConcurrent = () => 1,
+  getMaxConcurrent = () => 2,
   onEvent = null,
   logger = console,
   now = () => Date.now(),
@@ -60,7 +60,7 @@ export function createAgentRuntime({
 
   function maxConcurrent() {
     const n = Number(getMaxConcurrent());
-    return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
+    return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 2;
   }
 
   function emit(event) {
@@ -132,7 +132,9 @@ export function createAgentRuntime({
     Promise.resolve()
       .then(() => task.run(scope))
       .then((result) => finish(task, { ok: true, result }))
-      .catch((error) => finish(task, { ok: false, error }));
+      // **错误上可能带着结果**：失败的任务也可能有话说
+      // （「做到哪一步了」），那是要给人看的，不能跟着错误一起丢掉。
+      .catch((error) => finish(task, { ok: false, error, result: error?.result }));
   }
 
   /** 任务结束：收尾、还槽、发事件、兑现承诺。 */

@@ -370,7 +370,7 @@ export const DEFAULT_AGENT = Object.freeze({
    */
   dispatch: 'auto',
   /** 同时跑几个后台任务。 */
-  maxConcurrent: 1,
+  maxConcurrent: 2,
   /** 一个任务最多走几步。 */
   maxSteps: 20,
   /** 工作目录（空 = 用户主目录）。 */
@@ -395,6 +395,20 @@ export const DEFAULT_AGENT = Object.freeze({
      * 默认就该能用——不然每装一个插件都得手动开一遍。
      */
     disabled: [],
+  },
+  /**
+   * 跨轮的工作记忆：上一件做完的事。
+   *
+   * **只留结论，不留原始输出**：结论是模型下一轮真正需要的，
+   * 原始输出几万字，进提示词就是烧钱。
+   */
+  lastWork: {
+    /** 上一件事的结论（一句话）。 */
+    summary: '',
+    /** 已经读过说明书的技能名：下一轮不用再读一遍。 */
+    skills: [],
+    /** 什么时候结束的（毫秒时间戳）。 */
+    at: 0,
   },
 });
 
@@ -617,7 +631,7 @@ export const APPROVAL_DECISION = Object.freeze({
   ALLOW: 'allow',
   /** 本次不给（喂回模型，模型可以换条路）。 */
   DENY: 'deny',
-  /** 本任务内同风险的后续调用都放行。 */
+  /** 本任务内这个工具不再问。 */
   ALWAYS: 'always',
   /** 用户要取消整个任务。 */
   CANCEL: 'cancel',

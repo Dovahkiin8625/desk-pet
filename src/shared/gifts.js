@@ -11,7 +11,8 @@ const KIND_LABEL = {
   theme: '新主题',
   avatar: '新头像',
   frame: '新头像框',
-  background: '新背景',
+  wallpaper: '新壁纸',
+  house: '新场景',
 };
 
 /** 一次最多念出几样东西。 */

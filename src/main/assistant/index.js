@@ -61,7 +61,12 @@ import {
   taskRecord,
 } from './agent/record.js';
 import { runForeground, FALLBACK_NOTICE } from './layer/foreground.js';
-import { buildSystemPrompt, buildPetSystemPrompt, buildChatMessages } from './chat/prompt.js';
+import {
+  buildSystemPrompt,
+  buildPetSystemPrompt,
+  buildChatMessages,
+  stripAnswerLike,
+} from './chat/prompt.js';
 import { mergeFacts, pickMemories } from './chat/memory.js';
 import { createRecordSink } from './chat/recordSink.js';
 import { createDebugRecorder } from '../debug/recorder.js';
@@ -582,6 +587,10 @@ export function createAssistant({  userDataDir,
     getPolicy: () => state?.agent?.approval?.policy || DEFAULT_AGENT.approval.policy,
     getAllowAlways: () => state?.agent?.approval?.allowAlways || [],
     getMaxSteps: () => state?.agent?.maxSteps || DEFAULT_AGENT.maxSteps,
+    // **一个工具最多跑多久**：统一超时的上限（工具自己声明的除外）。
+    getTimeoutMs: () => state?.agent?.timeoutMs || DEFAULT_AGENT.timeoutMs,
+    // **上一轮做完的事**：跨轮的工作记忆（只带结论）。
+    getWorkingMemory: () => state?.agent?.lastWork || null,
     // **token 预算**：0 = 不限。
     getTokenBudget: () => state?.agent?.maxTokensPerTask || DEFAULT_AGENT.maxTokensPerTask,
     getPersona: () => state?.llm?.persona || {},
@@ -609,12 +618,19 @@ export function createAssistant({  userDataDir,
         const task = agentTasks.submit({
           prompt,
           title: opts?.title || '',
+          // **做完的标准**：插件说得出「做到什么程度算做完」就带过来，
+          // 它会进 agent 的提示词（一份清单），模型照着对照。
+          criteria: opts?.criteria || '',
         });
         return { ok: true, taskId: task.taskId };
       },
       cancel: async (taskId) => agentTasks.cancel(taskId),
       // 插件的界面要给人看整个过程：看板视图（带步骤时间线）。
       board: () => agentTasks.board(),
+      // 详情：点开某个任务时取的那一份（步骤不截断）。
+      detail: (taskId) => agentTasks.detail(taskId),
+      // 计数：在跑几个、还能再跑几个。
+      counts: () => agentTasks.counts(),
       steer: (taskId, note) => agentTasks.steer(taskId, note),
       archive: (taskId) => agentTasks.archive(taskId),
       history: () => chatHistoryView().messages,
@@ -691,7 +707,7 @@ export function createAssistant({  userDataDir,
         layer: LAYER.EXECUTION,
       }),
     appendRecord: appendChatRecord,
-    notify: ({ title = '', ok = true, summary = '', reason = '', taskId = '', emotion = '', mood = 0, memories = [], action = '' }) => {
+    notify: ({ title = '', ok = true, summary = '', reason = '', taskId = '', emotion = '', mood = 0, memories = [], action = '', skills = [] }) => {
       // **送达走模板**：结果先变成一句话（结论或失败原因）——
       // 这句用户看得见，模型下一轮也会读到自己说过的话。
       const result = buildResult({ ok, title, summary, reason, taskId });
@@ -712,6 +728,9 @@ export function createAssistant({  userDataDir,
         state.chat.facts = mergeFacts(state.chat.facts, picked);
         scheduleSave();
       }
+      // **工作记忆**：下一轮带着上一件事的结论，
+      // 模型不用把做过的事再做一遍。
+      rememberWork({ summary: safe, skills });
       // **情绪只施加一次**：agent 的 META 情绪优先，没有就用成败推一个。
       const options = {
         emotion: String(emotion || '') || (ok ? 'happy' : 'sad'),
@@ -792,6 +811,34 @@ export function createAssistant({  userDataDir,
       saveTimer = null;
       void writeNow();
     }, 300);
+  }
+
+  /**
+   * 记住上一轮做完的事（跨轮的工作记忆）。
+   *
+   * **只留结论与已读过的说明书**：原始输出不进这里——
+   * 下一轮要的是「做完了什么」，不是几万字的日志。
+   *
+   * @param {object} patch
+   * @param {string} [patch.summary] 这一轮的结论
+   * @param {string[]} [patch.skills] 这一轮读过的说明书
+   */
+  function rememberWork({ summary = '', skills = [] } = {}) {
+    if (!state?.agent) return;
+    const prev = state.agent.lastWork || {};
+    const next = {
+      summary: String(summary || '').trim().slice(0, 500) || String(prev.summary || ''),
+      skills: [
+        ...new Set(
+          [...(Array.isArray(prev.skills) ? prev.skills : []), ...(Array.isArray(skills) ? skills : [])].filter(
+            (name) => typeof name === 'string' && name !== ''
+          )
+        ),
+      ].slice(0, 20),
+      at: Date.now(),
+    };
+    state.agent.lastWork = next;
+    scheduleSave();
   }
 
   /** 真正写一次盘（串行化，避免两次写入重叠时旧内容后落盘）。 */
@@ -1904,9 +1951,25 @@ export function createAssistant({  userDataDir,
       // 这一轮不再占着「忙」了（后台任务还在跑的话，那边自己记着）。
       markBusy(-1);
     }
+    // Miya 自己起头时，模型偶尔会回成「嗯？我在呢，怎么啦？」——
+    // 它在**应答**一件根本没人问的事。提示词里已经禁了，这里再兜一层：
+    // 这种话整句丢掉，这一轮当它没说话。
+    if (petInitiated) {
+      const cleaned = stripAnswerLike(result.text);
+      if (cleaned.dropped) {
+        reply?.cancel();
+        result = { ...result, text: '' };
+      } else if (cleaned.text !== result.text) {
+        result = { ...result, text: cleaned.text };
+      }
+    }
     // 自发反应整轮没说一句（模型决定沉默）：不开气泡、不进历史、不记记忆——
     // 只把情绪/动作施加出去。历史里不该有空答复。
     const spoke = Boolean(result.text);
+    // **工作记忆**：这一轮读过的说明书，下一轮不用再读一遍。
+    if (Array.isArray(result?.revealed) && result.revealed.length) {
+      rememberWork({ skills: result.revealed });
+    }
 
     // **这一轮的答案怎么送到用户眼前**。
     //

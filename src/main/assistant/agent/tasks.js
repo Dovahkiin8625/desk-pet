@@ -1,7 +1,7 @@
 import { createAgentRuntime } from './runtime.js';
 import { createApprovalGate } from './approval.js';
 import { approvalRecord, stepRecord, taskRecord } from './record.js';
-import { userReason } from './result.js';
+import { failureReason } from './result.js';
 import { AGENT_EVENT, APPROVAL_DECISION, TASK_STATUS } from '../../../shared/assistant.js';
 
 /** 终态：这些任务已经结束了，停不掉也不该停。 */
@@ -34,7 +34,7 @@ const FINAL_STATUS = new Set([
  *
  * 每秒推一份快照，步骤是唯一会长大的部分——留太多，界面会被压垮。
  */
-const MAX_BOARD_STEPS = 20;
+const MAX_BOARD_STEPS = 100;
 
 /** 一步的结果最多留多少字。 */
 const MAX_STEP_RESULT_CHARS = 120;
@@ -42,6 +42,23 @@ const MAX_STEP_RESULT_CHARS = 120;
 /** 步骤参数最多留几个键、每个值最多留多少字。 */
 const MAX_STEP_ARG_KEYS = 2;
 const MAX_STEP_ARG_CHARS = 60;
+
+/**
+ * 详情页里的那一份：结果与参数不截到预览那么短。
+ *
+ * **快照与详情分开**：快照每秒推一份，带着全文会把它压垮；
+ * 详情是点开时才取的那一份，可以给全。
+ */
+const MAX_STEP_FULL_CHARS = 4000;
+const MAX_STEP_FULL_ARG_KEYS = 8;
+const MAX_STEP_FULL_ARG_CHARS = 2000;
+
+/**
+ * 工具的原始输出留多少字。
+ *
+ * shell 的输出在采集时就截到 8KB（见 tools/builtin.js），这里不再多留。
+ */
+const MAX_STEP_STDOUT_CHARS = 8000;
 
 /**
  * 造一个任务中枢。
@@ -65,7 +82,7 @@ export function createAgentTasks({
   appendRecord = () => {},
   notify = () => {},
   onEvent = () => {},
-  getMaxConcurrent = () => 1,
+  getMaxConcurrent = () => 2,
   getPolicy = () => 'graded',
   getAllowAlways = () => [],
   getConfig = null,
@@ -115,6 +132,10 @@ export function createAgentTasks({
    * 只留最近的几步：老步骤没人看，留着白占内存。
    */
   const stepLogs = new Map();
+  /** 每个任务上一步的时刻（算这一步用了多久）。 */
+  const stepTimes = new Map();
+  /** 任务是从哪儿来的：前台交接的对话，还是插件自己派的。 */
+  const origins = new Map();
 
   /** 记一步。 */
   function recordStep(taskId, step) {
@@ -136,15 +157,28 @@ export function createAgentTasks({
         index: Number(event.index) || 0,
         failed: Boolean(event.error),
       });
+      const at = Number(event.at) || 0;
+      const prev = stepTimes.get(event.taskId) || 0;
+      // **这一步用了多久**：与上一步之间的间隔。
+      //
+      // 运行时只在事件发生的那一刻打时间戳，没有更细的计时——
+      // 这个间隔就是用户看到的那段等待。
+      stepTimes.set(event.taskId, at);
       // **记下这一步**：详情页那条竖向时间线从这里来。
       recordStep(event.taskId, {
         index: Number(event.index) || 0,
         tool: name,
-        args: clipArgs(event.args),
-        result: event.error ? '' : clipText(event.result, MAX_STEP_RESULT_CHARS),
-        error: String(event.error || ''),
         label: String(event.label || ''),
-        at: Number(event.at) || 0,
+        args: clipArgsFull(event.args),
+        result: event.error ? '' : clipText(event.result, MAX_STEP_FULL_CHARS),
+        error: String(event.error || ''),
+        // **工具的原始输出**：event.data 里带着（shell 是 stdout/stderr，
+        // 外部 harness 是日志文件的路径）。以前这一步被丢掉了。
+        stdout: clipText(event.data?.stdout ?? '', MAX_STEP_STDOUT_CHARS),
+        stderr: clipText(event.data?.stderr ?? '', MAX_STEP_STDOUT_CHARS),
+        logPath: String(event.data?.logPath || ''),
+        at,
+        durationMs: prev && at > prev ? at - prev : 0,
       });
     }
     try {
@@ -267,7 +301,7 @@ export function createAgentTasks({
             : typeof getMessages === 'function'
               ? getMessages(text)
               : [{ role: 'user', content: text }];
-          return backend.chat({
+          const result = await backend.chat({
             messages: convo,
             config: useConfig,
             criteria,
@@ -287,8 +321,25 @@ export function createAgentTasks({
             steer: scope.steer,
             trigger: 'user',
           });
+          // **后端自己说没做成**：任务就没做成，状态得是 failed。
+          //
+          // 运行时只看有没有抛错——不抛错它就记成 done。
+          // 于是一个「步数用完了」的任务在看板上显示着「完成」，
+          // 定时任务那边还会把它记成「成功」。
+          if (result && result.ok === false) {
+            const error = new Error(String(result.reason || '这件事没做成'));
+            // **把结果留在错误上**：模型虽然没做完，但它可能说了做到哪一步——
+            // 那句话要让人看得见（看板与定时任务都看它）。
+            error.result = result;
+            throw error;
+          }
+          return result;
         },
       });
+
+      // **任务从哪儿来的**：前台把对话交过来了（模型派的单），
+      // 还是只有一句 prompt（插件自己派的）。界面要说清楚这件事。
+      origins.set(job.taskId, messages ? 'chat' : 'plugin');
 
       // `done` 兑现的是**后端的返回**（与 backend.chat 一样）。
       //
@@ -334,6 +385,8 @@ export function createAgentTasks({
             mood: ok ? Number(result?.mood) || 0 : 0,
             memories: ok && Array.isArray(result?.memories) ? result.memories : [],
             action: ok ? String(result?.action || '') : '',
+            // **这一轮读过哪些说明书**：下一轮不用再读一遍。
+            skills: Array.isArray(result?.revealed) ? result.revealed : [],
           });
         },
         (err) => {
@@ -342,13 +395,20 @@ export function createAgentTasks({
           notify({
             title: job.title,
             ok: false,
-            // **失败原因要用户读得懂**：工具名、路径、堆栈都不该出现。
-            reason: userReason(err) || '中间出了点问题',
+            // 失败没有结论：留一句「找到 3 个视频」配上「没能做完」，
+            // 用户会以为结论是真的。
+            summary: '',
+            // **失败原因要用户读得懂**：工具名、路径、堆栈都不该出现，
+            // 接口的英文原话也不该（用户看不懂「maximum context length」）。
+            reason: failureReason(err) || '中间出了点问题',
             taskId: job.taskId,
             // 失败没有情绪也没有记忆——那是 agent 没交卷，不是它不想说。
             emotion: '',
             mood: 0,
             memories: [],
+            action: '',
+            // **这一轮读过哪些说明书**：下一轮不用再读一遍。
+            skills: Array.isArray(err?.result?.revealed) ? err.result.revealed : [],
           });
         }
       );
@@ -402,8 +462,12 @@ export function createAgentTasks({
     /**
      * 任务看板的视图：**给人看的完整版**。
      *
-     * 比 `list()` 多三样：创建时刻、完整结果、步骤时间线——
+     * 比 `list()` 多几样：创建时刻、完整结果、步骤时间线、原始指令——
      * 那是任务板详情页要的。
+     *
+     * **步骤是预览**：结果截到一行、原始输出不带——
+     * 这份每秒推一次，全文会把它压垮。
+     * 要全文用 `detail()`。
      */
     board() {
       return runtime.list().map((task) => ({
@@ -414,8 +478,33 @@ export function createAgentTasks({
         tokens: Number(task.result?.tokens) || 0,
         createdAt: task.createdAt,
         startedAt: task.startedAt,
-        steps: stepLogs.get(task.id) || [],
+        // 原始指令：任务到底是让谁去干什么。
+        prompt: clipText(task.prompt, 400),
+        origin: origins.get(task.id) || 'plugin',
+        steps: (stepLogs.get(task.id) || []).map(previewStep),
       }));
+    },
+
+    /**
+     * 一个任务的详情：**给眼睛看的那一份**，不截断。
+     *
+     * 与 `board()` 的差别只有一处：步骤是全文（参数、结果、原始输出）。
+     * 快照那么重不能每秒推，详情是点开时才取的。
+     */
+    detail(taskId) {
+      const task = runtime.get(String(taskId || ''));
+      if (!task) return null;
+      return {
+        ...brief(task),
+        result: task.result?.text ? String(task.result.text) : '',
+        tokens: Number(task.result?.tokens) || 0,
+        createdAt: task.createdAt,
+        startedAt: task.startedAt,
+        finishedAt: task.finishedAt,
+        prompt: String(task.prompt || ''),
+        origin: origins.get(task.id) || 'plugin',
+        steps: stepLogs.get(task.id) || [],
+      };
     },
 
     /**
@@ -438,7 +527,7 @@ export function createAgentTasks({
           queued += 1;
         }
       }
-      return { running, queued };
+      return { running, queued, maxConcurrent: Number(getMaxConcurrent?.()) || 2 };
     },
 
     /** 给正在跑的任务追加一句要求。 */
@@ -453,6 +542,8 @@ export function createAgentTasks({
       if (r?.ok) {
         stepLogs.delete(taskId);
         lastSteps.delete(taskId);
+        stepTimes.delete(taskId);
+        origins.delete(taskId);
       }
       return r;
     },
@@ -478,18 +569,52 @@ function clipText(text, limit) {
  * 每秒推一份快照就能把界面压垮。
  */
 function clipArgs(args) {
+  return clipArgsWith(args, MAX_STEP_ARG_KEYS, MAX_STEP_ARG_CHARS);
+}
+
+/**
+ * 步骤参数：详情页里的那一份（键多、值长）。
+ *
+ * 还是截——参数里可能有整个文件的内容。
+ */
+function clipArgsFull(args) {
+  return clipArgsWith(args, MAX_STEP_FULL_ARG_KEYS, MAX_STEP_FULL_ARG_CHARS);
+}
+
+/** 参数截断的统一写法。 */
+function clipArgsWith(args, maxKeys, maxChars) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return null;
   const out = {};
   let n = 0;
   for (const [key, value] of Object.entries(args)) {
-    if (n >= MAX_STEP_ARG_KEYS) break;
+    if (n >= maxKeys) break;
     if (value === undefined || value === null || value === '') continue;
     const text = typeof value === 'string' ? value : safeJson(value);
     if (!text) continue;
-    out[key] = clipText(text, MAX_STEP_ARG_CHARS);
+    out[key] = clipText(text, maxChars);
     n += 1;
   }
   return Object.keys(out).length ? out : null;
+}
+
+/**
+ * 快照里的一步：给列表用的一行摘要。
+ *
+ * **原始输出不带**：原始输出可能有几 KB，
+ * 每秒推一份快照扛不住（要看全文用 detail()）。
+ */
+function previewStep(step) {
+  return {
+    index: Number(step?.index) || 0,
+    tool: String(step?.tool || ''),
+    label: String(step?.label || ''),
+    args: clipArgs(step?.args),
+    result: clipText(step?.result ?? '', MAX_STEP_RESULT_CHARS),
+    error: String(step?.error || ''),
+    at: Number(step?.at) || 0,
+    durationMs: Number(step?.durationMs) || 0,
+    hasOutput: Boolean(step?.stdout || step?.stderr || step?.logPath),
+  };
 }
 
 /** JSON.stringify 不炸的那一版。 */

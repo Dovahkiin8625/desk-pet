@@ -10,6 +10,7 @@ import {
   parseReply,
   stripLeadingTimePrefix,
   buildChatMessages,
+  stripAnswerLike,
 } from '../../src/main/assistant/chat/prompt.js';
 import { buildAgentSystemPrompt } from '../../src/main/assistant/agent/prompt.js';
 import { dayPeriod } from '../../src/main/assistant/clock.js';
@@ -89,9 +90,10 @@ test('buildSystemPrompt：clip 清单带进提示词', () => {
   assert.match(system, /greet=挥手打招呼/);
 });
 
-test('buildChatMessages：ambient 触发用自发反应的话术', () => {
+test('buildChatMessages：ambient 触发要交代清楚这是它自己的时刻', () => {
   const messages = buildChatMessages({ history: [], trigger: 'ambient', now: AFTERNOON });
-  assert.match(messages.at(-1).content, /自发反应/);
+  assert.match(messages.at(-1).content, /看了看四周/);
+  assert.match(messages.at(-1).content, /没想好就什么都别说/);
 });
 
 test('Miya 自己起头：用的是自己的系统提示词，不提工具', () => {
@@ -156,4 +158,66 @@ test('createStreamSplitter：开头是别的括号不当成时间标记', () => 
   out += splitter.push('[注] 这是正文');
   out += splitter.finish();
   assert.equal(out, '[注] 这是正文');
+});
+
+test('Miya 自己起头：告诉模型这是它开口的时刻，不是回应', () => {
+  // 光给一个「（搭话）」的标记，模型会当成用户说了句什么，
+  // 然后回一句「嗯？我在呢，怎么啦？」——它在应答一件没人问的事。
+  const messages = buildChatMessages({ history: [], trigger: 'proactive', now: AFTERNOON });
+  const last = messages[messages.length - 1];
+  assert.match(last.content, /主动搭话的时刻/);
+  assert.match(last.content, /此刻/);
+});
+
+test('搭话与自发反应：不许反问用户，也不许用没内容的招呼', () => {
+  for (const trigger of ['proactive', 'ambient']) {
+    const system = buildPetSystemPrompt({ trigger, now: AFTERNOON });
+    assert.match(system, /别反问/, `${trigger} 少了反问禁令`);
+    assert.match(system, /我在呢/, `${trigger} 少了招呼禁令`);
+    assert.match(system, /历史里用户说过的话不是你此刻要回答的/, `${trigger} 少了历史那条`);
+  }
+});
+
+test('普通对话：开口就给内容', () => {
+  const system = buildSystemPrompt({ now: AFTERNOON });
+  assert.match(system, /开口就给内容/);
+});
+
+test('Miya 自己起头：说成「应答」的那几句整句丢掉', () => {
+  for (const text of [
+    '嗯？我在呢，怎么啦？',
+    '我在呢，怎么啦？',
+    '怎么了？',
+    '有什么事吗？',
+    '嗯？',
+    '我在呢，',
+  ]) {
+    const cleaned = stripAnswerLike(text);
+    assert.equal(cleaned.dropped, true, `「${text}」该被丢掉`);
+    assert.equal(cleaned.text, '');
+  }
+});
+
+test('Miya 自己起头：句子里有正经内容就不动它', () => {
+  const text = '怎么了？你看起来不太开心。';
+  const cleaned = stripAnswerLike(text);
+  assert.equal(cleaned.dropped, false);
+  assert.equal(cleaned.text, text);
+
+  const offer = stripAnswerLike('有什么需要我帮忙的吗？');
+  assert.equal(offer.dropped, false, 'Miya 自己能提的不能丢');
+  assert.equal(offer.text, offer.text);
+
+  const mixed = stripAnswerLike('怎么啦？有什么需要我帮忙的吗？');
+  assert.equal(mixed.dropped, false, '有正经内容的不能整句丢');
+});
+
+test('Miya 自己起头：没内容的招呼剥掉，后面的内容留下', () => {
+  const greeting = stripAnswerLike('嗯？窗外的天暗下来了。');
+  assert.equal(greeting.dropped, false);
+  assert.equal(greeting.text, '窗外的天暗下来了。');
+
+  const head = stripAnswerLike('我在呢，外面的雨好像停了。');
+  assert.equal(head.dropped, false);
+  assert.equal(head.text, '外面的雨好像停了。');
 });

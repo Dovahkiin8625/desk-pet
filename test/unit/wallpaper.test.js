@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { WALLPAPERS, wallpaperById } from '../../src/shared/wallpaper.js';
+import { WALLPAPERS, wallpaperById, resolveWallpaper } from '../../src/shared/wallpaper.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 
@@ -34,4 +34,29 @@ test('壁纸：没选过就给第一张', () => {
 
 test('壁纸：不认识的 id 也给第一张', () => {
   assert.equal(wallpaperById('nope').id, WALLPAPERS[0].id);
+});
+
+test('壁纸：上传的那张优先于清单里的', () => {
+  const custom = {
+    id: 'wallpaper-1700000000000',
+    label: '我的壁纸',
+    url: '/__wallpapers__/wallpaper-1700000000000.png',
+  };
+  const picked = resolveWallpaper(custom.id, [custom]);
+  assert.equal(picked.id, custom.id);
+  assert.equal(picked.label, '我的壁纸');
+  assert.equal(picked.image, custom.url);
+  assert.equal(picked.thumb, custom.url);
+  assert.equal(picked.custom, true);
+});
+
+test('壁纸：没上传过就照旧用清单里的', () => {
+  const second = WALLPAPERS[1];
+  assert.equal(resolveWallpaper(second.id, []).id, second.id);
+  assert.equal(resolveWallpaper('', []).id, WALLPAPERS[0].id);
+});
+
+test('壁纸：上传的那张被删掉之后回落到清单里的第一张', () => {
+  const picked = resolveWallpaper('wallpaper-1700000000000', []);
+  assert.equal(picked.id, WALLPAPERS[0].id);
 });

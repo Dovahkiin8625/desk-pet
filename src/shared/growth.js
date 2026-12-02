@@ -6,6 +6,7 @@
  */
 
 import { BUILTIN_MIYA_CLIP_ID_LIST } from './growthClipIds.js';
+import { defaultAffection, sanitizeAffection } from './affection.js';
 import { pickQuote } from './growthQuotes.js';
 import { GIFT_CLIP_ID } from './gifts.js';
 import {
@@ -15,11 +16,11 @@ import {
   APPEARANCE_FRAMES,
   BADGE_GROUPS,
   BADGE_TIERS,
-  THEME_LEVELS,
-  unlockLevelFor,
 } from './growthConfig.js';
+import { collectibleKey, isUnlocked, unlockedKeys } from './unlocks.js';
+import { DEFAULT_THEME } from './theme.js';
 
-/** 外观、主题、徽章与动作解锁的配置都在 assets 下的清单里，这里转出去。 */
+/** 外观、主题、徽章与动作的配置都在 assets 下的清单里，这里转出去。 */
 export {
   ACHIEVEMENTS,
   ACTION_UNLOCK,
@@ -27,7 +28,6 @@ export {
   APPEARANCE_FRAMES,
   BADGE_GROUPS,
   BADGE_TIERS,
-  THEME_LEVELS,
 };
 
 /** 挂机经验：每分钟。 */
@@ -76,11 +76,10 @@ export function appearanceList(kind) {
   return [];
 }
 
-/** 某个外观条目是不是已解锁（按等级）。 */
-export function isAppearanceUnlocked(state, item) {
+/** 某个外观条目是不是已解锁。 */
+export function isAppearanceUnlocked(state, kind, item) {
   if (!item) return false;
-  const level = Math.max(1, Number(state?.level) || 1);
-  return level >= (Number(item.level) || 1);
+  return isUnlocked(state, collectibleKey(kind, item.id));
 }
 
 /** 升到 level+1 需要的累计经验。 */
@@ -191,10 +190,14 @@ export function defaultGrowthState(now) {
     theme: { id: '', sinceDate: '', days: 0 },
     achievements: {},
     badgePicks: [],
-    unlockedActions: {},
-    lockedActions: {},
-    unlockedThemes: {},
-    lockedThemes: {},
+    /** 随机解锁的种子：同一份存档，抽到的藏品永远一样。 */
+    unlockSeed: Math.floor(Math.random() * 0x100000000),
+    /** 已解锁的藏品：键 → 解锁时的等级。 */
+    unlocked: {},
+    /** 每一级开了几件：等级 → 件数。发过的等级不再重发。 */
+    unlockLevels: {},
+    /** 好感度：点数、攒进度、翻出来的小玩意。 */
+    affection: defaultAffection(),
   };
 }
 
@@ -280,14 +283,26 @@ export function sanitizeGrowthState(raw, now) {
   out.badgePicks = normalizeBadgePicks(src.badgePicks, (id) =>
     Boolean(out.achievements[id]),
   );
-  out.unlockedActions =
-    src.unlockedActions && typeof src.unlockedActions === 'object' ? { ...src.unlockedActions } : {};
-  out.lockedActions =
-    src.lockedActions && typeof src.lockedActions === 'object' ? { ...src.lockedActions } : {};
-  out.unlockedThemes =
-    src.unlockedThemes && typeof src.unlockedThemes === 'object' ? { ...src.unlockedThemes } : {};
-  out.lockedThemes =
-    src.lockedThemes && typeof src.lockedThemes === 'object' ? { ...src.lockedThemes } : {};
+  out.unlockSeed = Number.isFinite(Number(src.unlockSeed))
+    ? Number(src.unlockSeed) >>> 0
+    : base.unlockSeed;
+  out.unlocked =
+    src.unlocked && typeof src.unlocked === 'object'
+      ? Object.fromEntries(
+          Object.entries(src.unlocked)
+            .filter(([key, lv]) => typeof key === 'string' && key && Number.isFinite(Number(lv)))
+            .map(([key, lv]) => [key, Math.max(1, Math.floor(Number(lv))) || 1]),
+        )
+      : {};
+  out.unlockLevels =
+    src.unlockLevels && typeof src.unlockLevels === 'object'
+      ? Object.fromEntries(
+          Object.entries(src.unlockLevels)
+            .filter(([lv, n]) => /^\d+$/.test(lv) && Number.isFinite(Number(n)))
+            .map(([lv, n]) => [lv, Math.max(0, Math.floor(Number(n))) || 0]),
+        )
+      : {};
+  out.affection = sanitizeAffection(src.affection);
   // 等级以经验为准：数据被手改过时等级要跟得上。
   out.level = levelFromExp(out.exp).level;
   return out;
@@ -439,8 +454,7 @@ function quizRate(state) {
 
 /** 已解锁的主题个数。 */
 function unlockedThemeCount(state) {
-  const level = Math.max(1, Number(state?.level) || 1);
-  return Object.values(THEME_LEVELS).filter((lv) => level >= lv).length;
+  return unlockedKeys(state, 'theme').length;
 }
 
 /**
@@ -484,7 +498,7 @@ export function achievementProgress(state, now) {
         out[a.id] = Math.max(1, Number(s.level) || 1);
         break;
       case 'unlockedActions':
-        out[a.id] = Object.keys(s.unlockedActions || {}).length;
+        out[a.id] = unlockedKeys(s, 'action').length;
         break;
       case 'themes':
         out[a.id] = unlockedThemeCount(s);
@@ -529,19 +543,13 @@ export function evaluateAchievements(state, now) {
   return { state: { ...s, achievements }, unlocked };
 }
 
-/** 分类排序用的次序表（未知分类排在后面，按首次出现顺序）。 */
-function categoryRank(category) {
-  const i = ACTION_UNLOCK.categoryOrder.indexOf(category);
-  return i === -1 ? ACTION_UNLOCK.categoryOrder.length : i;
-}
-
 /**
- * 解锁表：Lv.1 免费的几个 + 其余动作各解锁到哪一级。
+ * 免解锁的待机片段。
  *
- * 顺序：先补齐剩下的待机，再按分类顺序排后面的。
- * 送礼片段不在表里：它不是解锁物。
+ * 先用点名的那些，不够再拿别的待机补齐——一件都没有的话桌宠没法呼吸。
+ * 送礼片段不在名单里：它不是解锁物。
  */
-export function buildActionUnlockPlan(clips) {
+export function freeIdleClipIds(clips) {
   const list = Array.isArray(clips)
     ? clips.filter((c) => c && typeof c.id === 'string' && c.id !== GIFT_CLIP_ID)
     : [];
@@ -555,24 +563,7 @@ export function buildActionUnlockPlan(clips) {
     if (free.length >= ACTION_UNLOCK.freeIdleCount) break;
     if (c.semantic === 'idle' && !free.includes(c.id)) free.push(c.id);
   }
-
-  const pool = list.filter((c) => !free.includes(c.id));
-  const indexed = pool.map((c, i) => ({ c, i }));
-  indexed.sort((a, b) => {
-    const ia = a.c.semantic === 'idle' ? 0 : 1;
-    const ib = b.c.semantic === 'idle' ? 0 : 1;
-    if (ia !== ib) return ia - ib;
-    const ra = categoryRank(a.c.category);
-    const rb = categoryRank(b.c.category);
-    if (ra !== rb) return ra - rb;
-    return a.i - b.i;
-  });
-
-  const levels = {};
-  indexed.forEach((entry, i) => {
-    levels[entry.c.id] = unlockLevelFor(i);
-  });
-  return { free, levels };
+  return free;
 }
 
 /**
@@ -590,18 +581,14 @@ export function unlockedActionIds(state, clips, isBuiltin = null) {
       : list.length > 0 && list.every((c) => isBuiltinMiyaClip(c.id));
   if (!builtin) return list.map((c) => c.id);
 
-  const plan = buildActionUnlockPlan(list);
-  const level = Math.max(1, Number(s.level) || 1);
-  const granted = s.unlockedActions || {};
-  const locked = s.lockedActions || {};
+  const free = new Set(freeIdleClipIds(list));
   return list
-    .filter((c) => {
-      if (locked[c.id]) return false;
-      if (plan.free.includes(c.id)) return true;
-      if (granted[c.id]) return true;
-      const need = plan.levels[c.id];
-      return need === undefined || level >= need;
-    })
+    .filter(
+      (c) =>
+        c.id === GIFT_CLIP_ID ||
+        free.has(c.id) ||
+        isUnlocked(s, collectibleKey('action', c.id)),
+    )
     .map((c) => c.id);
 }
 
@@ -613,25 +600,21 @@ export function isBuiltinMiyaClip(id) {
 /** 内置 Miya 的片段 id 集合。 */
 const BUILTIN_MIYA_CLIP_IDS = new Set(BUILTIN_MIYA_CLIP_ID_LIST);
 
-/** 主题是否已解锁。 */
+/** 主题是否已解锁。默认主题一直有。 */
 export function isThemeUnlocked(state, themeId) {
-  const s = state || defaultGrowthState(0);
-  if (s.lockedThemes && s.lockedThemes[themeId]) return false;
-  if (s.unlockedThemes && s.unlockedThemes[themeId]) return true;
-  const need = THEME_LEVELS[themeId];
-  if (need === undefined) return true;
-  return Math.max(1, Number(s.level) || 1) >= need;
+  if (themeId === DEFAULT_THEME) return true;
+  return isUnlocked(state, collectibleKey('theme', themeId));
 }
 
 /**
  * 按解锁状态过滤片段。
  *
- * `isUnlocked` 缺省（或不是函数）时一律放行——没接上门禁的形象不该被误伤。
+ * `gate` 缺省（或不是函数）时一律放行——没接上门禁的形象不该被误伤。
  */
-export function filterClipsByUnlock(clips, isUnlocked) {
+export function filterClipsByUnlock(clips, gate) {
   const list = Array.isArray(clips) ? clips.filter((c) => c && typeof c.id === 'string') : [];
-  if (typeof isUnlocked !== 'function') return list;
-  return list.filter((c) => isUnlocked(c.id) !== false);
+  if (typeof gate !== 'function') return list;
+  return list.filter((c) => gate(c.id) !== false);
 }
 
 /**

@@ -3,7 +3,7 @@
   "name": "提醒",
   "icon": "bell",
   "description": "到点提醒你做事",
-  "keywords": ["reminder", "remind", "alarm", "tixing", "tx", "naozhong", "闹钟", "备忘"],
+  "keywords": ["reminder", "remind", "alarm", "tixing", "tx", "naozhong", "闹钟", "备忘", "提醒", "别忘了"],
   "skill": {
     "name": "reminders",
     "description": "用户要设提醒、闹钟、别忘了某件事的时候用它",

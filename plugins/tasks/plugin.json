@@ -8,8 +8,8 @@
   "window": {
     "title": "后台任务",
     "page": "pages/board.html",
-    "width": 760,
-    "height": 620,
+    "width": 1040,
+    "height": 720,
     "refreshMs": 1000
   },
   "widget": {

@@ -1066,6 +1066,12 @@ export async function createPluginHost({
         {
           name: skill.name,
           description: skill.description || record.manifest.description,
+          // **关键词**：宿主靠它对上用户的话，自动打开这份说明书
+          // （见 agent/skills.js 的 matchSkills）。
+          keywords: record.manifest.keywords || [],
+          // **动作名**：提示词里要给模型看「读完能用哪些动作」，
+          // 它才知道该用这个插件，而不是自己去重造一遍。
+          actions: (record.manifest.tools || []).map((t) => t.name),
           read: (path) => readSkillFile(record, skill, path),
         },
         { owner: id }

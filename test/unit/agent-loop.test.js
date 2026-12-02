@@ -18,6 +18,21 @@ function readTool(onRun = () => {}) {
   };
 }
 
+/** 造一个写文件的工具。 */
+function writeTool(onRun = () => {}) {
+  return {
+    name: 'fs.write',
+    label: '写文件',
+    description: '写文件',
+    parameters: { type: 'object', properties: {} },
+    risk: 'write',
+    async run(args) {
+      onRun(args);
+      return { text: '写好了', data: { args } };
+    },
+  };
+}
+
 /** 造一个必失败的工具。 */
 function brokenTool(message = '文件不存在') {
   return {
@@ -61,13 +76,17 @@ function fakeModel(script) {
 }
 
 /** 把一次调用接成循环。 */
-function loop(model, { tools = [], gate = null, maxSteps = 20, summarize = true } = {}) {
+function loop(
+  model,
+  { tools = [], gate = null, maxSteps = 20, summarize = true, converge = false } = {}
+) {
   return createAgentLoop({
     callModel: model.callModel,
     resolveTool: (name) => tools.find((t) => t.name === name) || null,
     gate,
     maxSteps,
     summarize,
+    converge,
   });
 }
 
@@ -133,6 +152,28 @@ test('工具的参数不是合法 JSON：不终止，把错误喂回模型', asy
   assert.equal(result.outcome, AGENT_OUTCOME.DONE);
   const toolMsg = model.seen[1].find((m) => m.role === 'tool');
   assert.match(toolMsg.content, /JSON/);
+});
+
+test('工具的参数被截断了：说清「太长，分几次写」', async () => {
+  // 模型一次装不下这么多字：JSON 断在半路。
+  const cut = '{"path":"E:/a.md","content":"# 日报这一行还没写完';
+  const model = fakeModel([
+    {
+      toolCalls: [
+        { id: 'c1', type: 'function', function: { name: 'fs.write', arguments: cut } },
+      ],
+    },
+    { text: '我分几次写' },
+  ]);
+  const result = await loop(model, { tools: [readTool(), writeTool()] }).run({
+    system: 's',
+    messages: [{ role: 'user', content: 'u' }],
+  });
+  assert.equal(result.outcome, AGENT_OUTCOME.DONE);
+  const toolMsg = model.seen[1].find((m) => m.role === 'tool');
+  // 关键：它得知道**该怎么办**——原样重写一遍是白烧步数。
+  assert.match(toolMsg.content, /截断/);
+  assert.match(toolMsg.content, /分几次写|追加/);
 });
 
 test('工具报错：错误喂回模型，模型换条路就成功', async () => {
@@ -961,4 +1002,155 @@ test('要等用户回话的工具：不跟别的调用并发', async () => {
   // 前一个只读的工具跑完（60ms）才轮到 ask.user：没有重叠。
   assert.ok(askAt - readA.at >= 40, 'ask.user 跟前面的调用重叠了');
   assert.ok(readB - askAt >= 40, 'ask.user 跟后面的调用重叠了');
+});
+
+test('同一个坑：报错里的时间戳与路径不同，也算同一个错', async () => {
+  // 同一个错每次都带不一样的时间戳与路径——按全文比，
+  // 每次都算「换了个错」，模型就能在同一个坑里绕到步数用尽。
+  let n = 0;
+  const tool = {
+    name: 'fs.read',
+    label: '读文件',
+    description: '读文件',
+    parameters: { type: 'object', properties: {} },
+    risk: 'read',
+    async run() {
+      n += 1;
+      throw new Error(`ENOENT: no such file, open 'C:\data\${n}.txt' at 2026-01-0${n}T10:00:0${n}`);
+    },
+  };
+  const model = fakeModel([{ toolCalls: [call('fs.read', { path: 'x' })] }]);
+  const result = await loop(model, { tools: [tool] }).run({
+    system: 's',
+    messages: [{ role: 'user', content: 'u' }],
+  });
+  assert.equal(result.outcome, AGENT_OUTCOME.REPEATED_ERRORS);
+  assert.equal(n, 3, `应该在第三次就停下来，实际调了 ${n} 次`);
+});
+
+test('真的换了错：不算同一个错，继续往下试', async () => {
+  let n = 0;
+  const tool = {
+    name: 'fs.read',
+    label: '读文件',
+    description: '读文件',
+    parameters: { type: 'object', properties: {} },
+    risk: 'read',
+    async run() {
+      n += 1;
+      throw new Error(n % 2 ? '文件不存在' : '权限不足');
+    },
+  };
+  const model = fakeModel([{ toolCalls: [call('fs.read', { path: 'x' })] }]);
+  const result = await loop(model, { tools: [tool], maxSteps: 5 }).run({
+    system: 's',
+    messages: [{ role: 'user', content: 'u' }],
+  });
+  assert.equal(result.outcome, AGENT_OUTCOME.MAX_STEPS);
+  assert.ok(n >= 4, `换错了就该继续试，实际只试了 ${n} 次`);
+});
+
+test('工具超时：算一次失败喂回模型，循环不等它', async () => {
+  const model = fakeModel([
+    { toolCalls: [call('fs.read')] },
+    { text: '读不到就算了' },
+  ]);
+  const l = createAgentLoop({
+    callModel: model.callModel,
+    resolveTool: () => ({
+      name: 'fs.read',
+      label: '读文件',
+      risk: 'read',
+      // 卡住不动：只有超时才能把它从循环里拽出来。
+      run: () => new Promise(() => {}),
+    }),
+    getToolTimeoutMs: () => 20,
+  });
+  const run = await l.run({ system: 's', messages: [{ role: 'user', content: 'u' }] });
+  assert.equal(run.outcome, AGENT_OUTCOME.DONE);
+  // 超时要**喂回模型**：它得看得见这次失败。
+  const toolMessage = run.convo.find((m) => m.role === 'tool');
+  assert.ok(toolMessage, '没有 tool 消息');
+  assert.match(toolMessage.content, /超时/);
+});
+
+test('工具自己声明的超时优先于统一上限', async () => {
+  const model = fakeModel([
+    { toolCalls: [call('fs.read')] },
+    { text: '好了' },
+  ]);
+  const l = createAgentLoop({
+    callModel: model.callModel,
+    resolveTool: () => ({
+      name: 'fs.read',
+      label: '读文件',
+      risk: 'read',
+      timeoutMs: 20,
+      run: () => new Promise(() => {}),
+    }),
+    getToolTimeoutMs: () => 60000,
+  });
+  const started = Date.now();
+  const run = await l.run({ system: 's', messages: [{ role: 'user', content: 'u' }] });
+  assert.ok(Date.now() - started < 5000, '用的不是工具自己声明的超时');
+  const toolMessage = run.convo.find((m) => m.role === 'tool');
+  assert.match(toolMessage.content, /超时/);
+});
+
+test('等用户回话的工具不包超时', async () => {
+  const model = fakeModel([
+    { toolCalls: [call('ask.user')] },
+    { text: '问完了' },
+  ]);
+  const l = createAgentLoop({
+    callModel: model.callModel,
+    resolveTool: () => ({
+      name: 'ask.user',
+      label: '问用户',
+      risk: 'read',
+      waitsForUser: true,
+      run: async () => ({ text: '用户选了：甲' }),
+    }),
+    getToolTimeoutMs: () => 20,
+  });
+  const run = await l.run({ system: 's', messages: [{ role: 'user', content: 'u' }] });
+  const toolMessage = run.convo.find((m) => m.role === 'tool');
+  assert.match(toolMessage.content, /用户选了/);
+});
+
+test('步数过半时催一句：先把产出落下来', async () => {
+  const model = fakeModel([{ toolCalls: [call('fs.read', {})] }]);
+  await loop(model, { tools: [readTool()], maxSteps: 8, converge: true }).run({
+    system: 's',
+    messages: [{ role: 'user', content: 'u' }],
+  });
+  const notes = model.seen
+    .flat()
+    .filter((m) => m.role === 'user' && /步数/.test(String(m.content || '')));
+  assert.ok(notes.length, '没催收尾');
+  assert.match(notes[0].content, /一半/, '没催「先把产出落下来」');
+});
+
+test('步数快用完时催一句：别再查了，交卷', async () => {
+  const model = fakeModel([{ toolCalls: [call('fs.read', {})] }]);
+  await loop(model, { tools: [readTool()], maxSteps: 8, converge: true }).run({
+    system: 's',
+    messages: [{ role: 'user', content: 'u' }],
+  });
+  const notes = model.seen
+    .flat()
+    .filter((m) => m.role === 'user' && /步数快用完了/.test(String(m.content || '')));
+  assert.ok(notes.length, '没催收尾');
+});
+
+test('前台不催收尾（它做不完就交出去，不是草草答一句）', async () => {
+  const model = fakeModel([{ toolCalls: [call('fs.read', {})] }]);
+  await loop(model, { tools: [readTool()], maxSteps: 8, converge: false }).run({
+    system: 's',
+    messages: [{ role: 'user', content: 'u' }],
+  });
+  const notes = model.seen
+    .flat()
+    .filter((m) => m.role === 'user' && /步数/.test(String(m.content || '')));
+  assert.equal(notes.length, 0, '不该催');
 });

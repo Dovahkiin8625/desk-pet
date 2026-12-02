@@ -414,7 +414,8 @@ test('中枢：取消一个任务', async () => {
 test('中枢：第二个任务知道自己排第 2 位', async () => {
   // 规格 §7.2：排队时要告诉用户「排第 N 位」。
   // 所以中枢得把位置算出来——不然界面上只能说「排队中」。
-  const tasks = createAgentTasks({ backend: neverEndingBackend() });
+  // 只跑一个任务，第二个才排得上队（默认并发是 2）。
+  const tasks = createAgentTasks({ backend: neverEndingBackend(), getMaxConcurrent: () => 1 });
   const first = tasks.submit({ prompt: '甲', messages: [] });
   const second = tasks.submit({ prompt: '乙', messages: [] });
   assert.equal(first.queued, false, '第一个任务直接开跑');
@@ -491,7 +492,7 @@ test('任务没交卷：通知按失败报，不按成功报', async () => {
     notify: (n) => notices.push(n),
   });
   const t = tasks.submit({ prompt: '放首歌', messages: [] });
-  await t.done;
+  await assert.rejects(() => t.done);
   await tick();
   assert.equal(notices.length, 1);
   assert.equal(notices[0].ok, false, '没交卷就不是做成了');
@@ -503,6 +504,7 @@ test('cancelAll：未结束的任务全被停掉', async () => {
   // 一个 running、一个 queued、一个 done。
   const tasks = createAgentTasks({
     backend: { id: 'agent', chat: () => new Promise(() => {}) },
+    getMaxConcurrent: () => 1,
   });
   tasks.submit({ prompt: '找视频', messages: [] });
   tasks.submit({ prompt: '查天气', messages: [] });
@@ -534,4 +536,130 @@ test('cancelAll：已经结束的任务不动', async () => {
 test('cancelAll：没有任务时返回 stopped: 0', () => {
   const tasks = createAgentTasks({ backend: fakeBackend() });
   assert.deepEqual(tasks.cancelAll(), { stopped: 0 });
+});
+
+test('中枢：快照里的步骤是预览，详情里才是全文', async () => {
+  const long = 'x'.repeat(500);
+  const tasks = createAgentTasks({
+    backend: {
+      id: 'agent',
+      chat: async (ctx) => {
+        ctx.onEvent?.({ type: 'step', index: 1, tool: 'fs.read', args: {}, result: long, error: '' });
+        return { text: '做完了', emotion: 'happy', mood: 1, memories: [] };
+      },
+    },
+  });
+  const t = tasks.submit({ prompt: '读个文件', messages: [] });
+  await t.done;
+  const preview = tasks.board()[0].steps[0];
+  assert.equal(preview.result.length < 200, true, '每秒推的快照不能带着全文');
+  const full = tasks.detail(t.taskId).steps[0];
+  assert.equal(full.result.length, 500, '详情里要看得到全文');
+});
+
+test('中枢：工具的原始输出被接住了', async () => {
+  const tasks = createAgentTasks({
+    backend: {
+      id: 'agent',
+      chat: async (ctx) => {
+        ctx.onEvent?.({
+          type: 'step',
+          index: 1,
+          tool: 'shell.exec',
+          args: { command: 'ls' },
+          result: 'a.md',
+          error: '',
+          data: { stdout: 'a.md\nb.md', stderr: '' },
+        });
+        return { text: '做完了', emotion: 'happy', mood: 1, memories: [] };
+      },
+    },
+  });
+  const t = tasks.submit({ prompt: '列个目录', messages: [] });
+  await t.done;
+  const step = tasks.detail(t.taskId).steps[0];
+  assert.equal(step.stdout, 'a.md\nb.md');
+  const preview = tasks.board()[0].steps[0];
+  assert.equal(preview.hasOutput, true, '列表上要看得见这一步有原始输出');
+  assert.equal(preview.stdout, undefined, '快照不带原始输出');
+});
+
+test('中枢：这一步用了多久', async () => {
+  let clock = 1000;
+  const tasks = createAgentTasks({
+    now: () => (clock += 100),
+    backend: {
+      id: 'agent',
+      chat: async (ctx) => {
+        ctx.onEvent?.({ type: 'step', index: 1, tool: 'fs.read', args: {}, result: 'a', error: '' });
+        ctx.onEvent?.({ type: 'step', index: 2, tool: 'fs.read', args: {}, result: 'b', error: '' });
+        return { text: '做完了', emotion: 'happy', mood: 1, memories: [] };
+      },
+    },
+  });
+  const t = tasks.submit({ prompt: '读两个文件', messages: [] });
+  await t.done;
+  const steps = tasks.detail(t.taskId).steps;
+  assert.equal(steps[0].durationMs, 0, '第一步前面没有别的步');
+  assert.equal(steps[1].durationMs > 0, true, '第二步与上一步之间是有时间的');
+});
+
+test('中枢：计数里带着能同时跑几个', async () => {
+  const tasks = createAgentTasks({ backend: fakeBackend(), getMaxConcurrent: () => 3 });
+  assert.equal(tasks.counts().maxConcurrent, 3);
+});
+
+test('中枢：详情里说得清原始指令与它从哪儿来', async () => {
+  const tasks = createAgentTasks({ backend: fakeBackend() });
+  const withConvo = tasks.submit({ prompt: '查天气', messages: [{ role: 'user', content: '查天气' }] });
+  await withConvo.done;
+  const plain = tasks.submit({ prompt: '自己查' });
+  await plain.done;
+  assert.equal(tasks.detail(withConvo.taskId).prompt, '查天气');
+  assert.equal(tasks.detail(withConvo.taskId).origin, 'chat', '前台把对话交过来了');
+  assert.equal(tasks.detail(plain.taskId).origin, 'plugin', '插件自己派的只有一句 prompt');
+});
+
+test('中枢：后端说没做成，任务就是 failed（不能显示成「完成」）', async () => {
+  const seen = [];
+  const tasks = createAgentTasks({
+    backend: {
+      id: 'agent',
+      chat: async () => ({
+        ok: false,
+        text: '没能做完：步数用完了',
+        reason: '步数用完了',
+        emotion: '',
+        mood: 0,
+        memories: [],
+      }),
+    },
+    notify: (payload) => seen.push(payload),
+  });
+  const t = tasks.submit({ prompt: '写一份日报' });
+  await assert.rejects(() => t.done);
+  const board = tasks.board();
+  assert.equal(board[0].status, TASK_STATUS.FAILED, '没做成却显示成完成');
+  assert.match(board[0].error, /步数用完了/);
+  assert.equal(seen[0].ok, false, '通知也要说没做成');
+});
+
+test('中枢：没做成时，模型说到哪一步的那句话要留着', async () => {
+  const tasks = createAgentTasks({
+    backend: {
+      id: 'agent',
+      chat: async () => ({
+        ok: false,
+        text: '材料都整理好了，就差写文件这一步。',
+        reason: '步数用完了',
+        emotion: '',
+        mood: 0,
+        memories: [],
+      }),
+    },
+    notify: () => {},
+  });
+  const t = tasks.submit({ prompt: '写一份日报' });
+  await assert.rejects(() => t.done);
+  assert.match(tasks.board()[0].result, /就差写文件/);
 });

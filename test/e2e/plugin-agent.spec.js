@@ -130,7 +130,7 @@ test.describe('插件接给后台任务的 agent', () => {
     await rm(USER_DATA, { recursive: true, force: true });
   });
 
-  test('执行层的工具表里有插件的工具；技能的正文不进提示词', async () => {
+  test('执行层的工具表里有插件的工具；沾边的技能直接打开', async () => {
     const stub = await startStubLlm({
       // 交互层：第一轮派单，第二轮给答复。
       interaction: (body) => {
@@ -167,29 +167,21 @@ test.describe('插件接给后台任务的 agent', () => {
 
       const first = stub.seen[0];
       const firstNames = (first.tools || []).map((t) => t?.function?.name || '');
-      // **插件的动作默认不在请求里**：模型要先读这个插件的说明书（skill.read），
-      // 读过之后那些动作才进来（渐进式披露）。
       expect(firstNames, '内置的读技能工具不在工具表里').toContain('skill.read');
-      expect(firstNames, '没读过说明书的插件动作不该在请求里').not.toContain('todos.add');
-      // 读过说明书之后，那个插件的动作就进请求了。
-      // **要等**：读完说明书那一步之后的下一次请求才带着它，
-      // 两次请求之间只隔几十毫秒——不等就是撞运气。
-      const revealDeadline = Date.now() + 30000;
-      let revealed = null;
-      while (Date.now() < revealDeadline && !revealed) {
-        revealed = stub.seen.find((req) =>
-          (req.tools || []).some((t) => t?.function?.name === 'todos.add')
-        );
-        if (!revealed) await new Promise((r) => setTimeout(r, 50));
-      }
-      expect(revealed, '读过说明书之后插件的动作还没进请求').toBeTruthy();
+      // **沾边的技能直接打开**：话里说的是待办，那个插件的动作就在工具表里，
+      // 不用先花一步去读说明书。
+      expect(firstNames, '沾边的插件动作不该在请求里').toContain('todos.add');
+      // **不沾边的插件仍然是渐进式披露**：没读说明书就调不着它的动作。
+      expect(firstNames, '没读说明书的插件动作不该在请求里').not.toContain('reminders.add');
 
-      // 技能清单进提示词，但**只有名字与说明**。
+      // 技能清单进提示词，但**只有名字与说明**；打开的那份才给正文。
       const system = first.messages?.[0]?.content || '';
       expect(system, '提示词里没有技能清单').toContain('todos');
       expect(system, '提示词里没有提醒插件的技能').toContain('reminders');
-      // 技能正文里的那句话不该出现在提示词里（只该有「名字：说明」那一行）。
-      expect(system, '技能正文漏进提示词了').not.toContain('一次只处理一条');
+      expect(system, '打开的技能没标出来').toContain('［说明书已读］');
+      expect(system, '打开的技能正文没进提示词').toContain('一次只处理一条');
+      // 不沾边的技能，正文不该进提示词。
+      expect(system, '没打开的技能正文漏进提示词了').not.toContain('这个插件管理定时提醒');
       // 技能的说明写的是**什么时候用**，不是「它是什么」——
       // 模型只看这一行决定要不要读正文。
       expect(system, '技能说明还在写功能描述').not.toContain('管理待办清单：添加、列出、勾选完成、清理已完成');

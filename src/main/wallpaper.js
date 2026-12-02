@@ -39,12 +39,14 @@ try {
 /**
  * @param {object} [options]
  * @param {string} [options.rootDir] 项目根目录（用于把 app:// 路径解为磁盘路径）
+ * @param {object} [options.virtualRoots] URL 前缀 → 真实目录（用户上传的图在 userData 里）
  * @param {Function} [options.spawn] 起子进程（测试注入假的）
  * @param {string} [options.command] PowerShell 可执行文件
  * @returns {object} { set(imageUrlPath) }
  */
 export function createDesktopWallpaper({
   rootDir,
+  virtualRoots = null,
   spawn: run = spawn,
   command = 'powershell.exe',
 } = {}) {
@@ -56,7 +58,7 @@ export function createDesktopWallpaper({
    */
   function toFilePath(imageUrlPath) {
     if (!imageUrlPath || typeof imageUrlPath !== 'string') return null;
-    const resolved = resolveStaticFile(rootDir, imageUrlPath);
+    const resolved = resolveStaticFile(rootDir, imageUrlPath, virtualRoots);
     return resolved ? resolved.filePath : null;
   }
 

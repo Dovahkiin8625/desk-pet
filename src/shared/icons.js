@@ -27,6 +27,9 @@ export const ICONS = Object.freeze({
   check: '<polyline points="20 6 9 17 4 12"></polyline>',
   dot: '<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"></circle>',
   ring: '<circle cx="12" cy="12" r="5"></circle>',
+  heart:
+    '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>',
+  bag: '<path d="M5 8a7 7 0 0 1 14 0v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path>',
 
   // —— 方向 ——
   back: '<polyline points="15 18 9 12 15 6"></polyline>',

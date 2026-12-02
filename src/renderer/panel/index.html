@@ -184,6 +184,19 @@
       text-overflow: ellipsis;
       max-width: 45%;
     }
+    /* 插件条目右端的「在新窗口打开」。 */
+    #results .open-window {
+      flex: none;
+      width: 24px; height: 24px;
+      display: flex; align-items: center; justify-content: center;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--dp-text-faint);
+      cursor: pointer;
+      padding: 0;
+    }
+    #results .open-window:hover { background: var(--dp-surface-active); color: var(--dp-text); }
     #empty {
       padding: 26px 16px;
       text-align: center;

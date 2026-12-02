@@ -10,7 +10,7 @@ import { APPROVAL_DECISION, TOOL_RISK } from '../../../shared/assistant.js';
  * - **允许**：本次放行这一次调用；
  * - **拒绝**：本次不给，**把「不给」喂回模型**——
  *   模型可以换个参数再试，而不是整个任务死掉；
- * - **自动**：本任务内，后续**同风险等级**的操作全部自动放行。
+ * - **自动**：本任务内，**这个工具**不再问。
  *
  * 「拒绝」不是终止任务：把它当异常抛出，
  * agent 就只会「失败」，而不会「换条路」。
@@ -46,6 +46,54 @@ export function decideApproval({ policy = 'graded', allowAlways = [], tool = {},
 }
 
 /**
+ * 「自动」的键：风险等级 + 工具名。
+ *
+ * 用户点的是「这个工具以后别问我」，不是「所有同等级的都别问」。
+ */
+function autoKey(tool, level) {
+  return `${level}:${String(tool?.name || '')}`;
+}
+
+/**
+ * 等多久还没答复，就当没等到（毫秒）。
+ *
+ * 用户可能开着气泡就不管了。任务不该永远挂在等他点——
+ * 挂着的任务占着记录的位置，用户自己也会以为 Miya 死了。
+ */
+export const APPROVAL_TIMEOUT_MS = 300000;
+
+/**
+ * 答复与超时赛跑。
+ *
+ * 超时给的是「没等到」而不是「拒绝」：用户没点过按钮，
+ * 说成拒绝是冤枉人。
+ *
+ * @param {Promise} pending 等答复的那个承诺
+ * @param {number} ms 等多久（毫秒；0 或非数 = 不限时）
+ * @param {*} fallback 超时给什么
+ */
+export function raceTimeout(pending, ms, fallback) {
+  const limit = Number(ms);
+  if (!Number.isFinite(limit) || limit <= 0) return pending;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), limit);
+    // **不吊着进程**：这个计时器只是兜底，
+    // 不该让进程（或者测试）因为它多活五分钟。
+    timer.unref?.();
+    pending.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallback);
+      }
+    );
+  });
+}
+
+/**
  * 造一个审批闸门。
  *
  * **一个闸门管一个任务**：「自动」是任务级的，
@@ -70,12 +118,19 @@ export function createApprovalGate({
   ask = null,
   hooks = null,
   taskId = '',
+  timeoutMs = APPROVAL_TIMEOUT_MS,
   onRequest = null,
   onDecision = null,
   cancelTask = null,
 } = {}) {
-  /** 本任务里被「自动」放行的风险等级。 */
-  const autoRisks = new Set();
+  /**
+   * 本任务里被「自动」放行的工具。
+   *
+   * **键是「风险等级 + 工具名」**：用户点的是「这个工具以后别问我」，
+   * 不是「所有同等级的都别问」——按等级放开的话，
+   * 放行一个无害的写文件就会连跑命令也一起放行。
+   */
+  const autoTools = new Set();
 
   return {
     /**
@@ -91,8 +146,8 @@ export function createApprovalGate({
      */
     wouldAsk({ tool = {}, risk = '' } = {}) {
       const level = String(risk || tool?.risk || TOOL_RISK.READ);
-      // 本任务里点过「自动」：同风险等级的直接放行。
-      if (autoRisks.has(level)) return false;
+      // 本任务里点过「自动」：这个工具直接放行。
+      if (autoTools.has(autoKey(tool, level))) return false;
       const verdict = decideApproval({
         policy: getPolicy(),
         allowAlways: getAllowAlways(),
@@ -113,8 +168,8 @@ export function createApprovalGate({
       const name = String(tool?.name || '');
       const level = String(risk || tool?.risk || TOOL_RISK.READ);
 
-      // 本任务里点过「自动」：同风险等级的直接放行。
-      if (autoRisks.has(level)) {
+      // 本任务里点过「自动」：这个工具直接放行。
+      if (autoTools.has(autoKey(tool, level))) {
         return { allowed: true, decision: APPROVAL_DECISION.ALWAYS };
       }
 
@@ -148,9 +203,11 @@ export function createApprovalGate({
         // 记成「用户拒绝」会冤枉人，模型也会据此换路重试。
         return APPROVAL_DECISION.SUPERSEDE;
       });
+      // **等太久就当没等到**：用户一直不点，任务不能永远挂着。
+      const timed = raceTimeout(pending, timeoutMs, APPROVAL_DECISION.SUPERSEDE);
       if (hooks?.wait) {
         const waiting = hooks.wait('approval');
-        pending.then(() => hooks.wake?.());
+        timed.then(() => hooks.wake?.());
         try {
           await waiting;
         } catch {
@@ -158,10 +215,10 @@ export function createApprovalGate({
         }
       }
       // 任务被取消时，用户可能一直不答复——不能干等着。
-      const outcome = await raceAbort(pending, signal);
+      const outcome = await raceAbort(timed, signal);
       const decision = normalizeDecision(outcome);
 
-      if (decision === APPROVAL_DECISION.ALWAYS) autoRisks.add(level);
+      if (decision === APPROVAL_DECISION.ALWAYS) autoTools.add(autoKey(tool, level));
 
       onDecision?.({
         taskId,

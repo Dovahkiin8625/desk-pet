@@ -368,7 +368,7 @@ test('工具：没有闸门时，写与执行类工具不执行，模型能换�
   assert.equal(result.text, '这个我没法直接做。');
 });
 
-test('maxTokens：agent 的下限是 2048（工具参数不能被截断）', async () => {
+test('maxTokens：agent 的下限是 8192（工具参数不能被截断）', async () => {
   const { calls, fetchImpl } = fakeFetch([say('你好。')]);
   const backend = createAgentBackend({
     fetchImpl,
@@ -378,10 +378,10 @@ test('maxTokens：agent 的下限是 2048（工具参数不能被截断）', asy
     messages: [{ role: 'user', content: '你好' }],
     config: { ...CONFIG, maxTokens: 800 },
   });
-  assert.equal(calls[0].body.max_tokens, 2048);
+  assert.equal(calls[0].body.max_tokens, 8192);
 });
 
-test('maxTokens：用户自己调大的照旧尊重', async () => {
+test('maxTokens：用户自己调得比下限大的照旧尊重', async () => {
   const { calls, fetchImpl } = fakeFetch([say('你好。')]);
   const backend = createAgentBackend({
     fetchImpl,
@@ -389,9 +389,9 @@ test('maxTokens：用户自己调大的照旧尊重', async () => {
   });
   await backend.chat({
     messages: [{ role: 'user', content: '你好' }],
-    config: { ...CONFIG, maxTokens: 4000 },
+    config: { ...CONFIG, maxTokens: 12000 },
   });
-  assert.equal(calls[0].body.max_tokens, 4000);
+  assert.equal(calls[0].body.max_tokens, 12000);
 });
 
 // ---------------------------------------------------------------------------

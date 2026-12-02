@@ -3,7 +3,7 @@
   "name": "待办",
   "icon": "check-square",
   "description": "查看与添加待办",
-  "keywords": ["todo", "todos", "daiban", "dai", "qingdan", "清单", "任务", "事项"],
+  "keywords": ["todo", "todos", "daiban", "dai", "qingdan", "清单", "任务", "事项", "待办"],
   "skill": {
     "name": "todos",
     "description": "用户要记待办、要买菜、要列自己还有什么没做的时候用它",

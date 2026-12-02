@@ -26,14 +26,15 @@ async function makeGrowth(now = () => Date.now()) {
   return g;
 }
 
-test('调试：看得到等级、经验与解锁计划', async () => {
+test('调试：看得到等级、经验与藏品池', async () => {
   const g = await makeGrowth();
   const view = g.debug.view();
   assert.equal(view.level, 1);
   assert.equal(view.exp, 0);
   assert.equal(view.need, 100);
-  assert.ok(view.actions.length >= 1);
-  assert.ok(view.themes.some((t) => t.id === 'warm'));
+  assert.ok(view.collectibles.length >= 1);
+  assert.ok(view.collectibles.some((c) => c.kind === 'avatar'));
+  assert.ok(view.collectibles.every((c) => c.key && c.label));
 });
 
 test('调试：设为某一级，经验跟着走', async () => {
@@ -84,26 +85,28 @@ test('调试：答题与陪伴数据可以改', async () => {
   assert.equal(g.state().theme.days, 5);
 });
 
-test('调试：锁住的动作即使等级够了也不解锁', async () => {
+test('调试：藏品可以直接指定开哪些', async () => {
   const g = await makeGrowth();
-  await g.debug.apply({ level: 30, lockedActions: ['sleepy'] });
+  await g.debug.apply({ level: 30, unlocked: ['action:sleepy'] });
   const ids = g.unlockedActionIds();
   assert.ok(ids.includes('idle-1'));
-  assert.ok(!ids.includes('sleepy'));
+  assert.ok(ids.includes('sleepy'));
+  // 指定的名单就是全部：不会再自动补发。
+  assert.equal(Object.keys(g.state().unlocked).length, 1);
 });
 
 test('调试：解锁的动作在等级不够时也能用', async () => {
   const g = await makeGrowth();
-  await g.debug.apply({ unlockedActions: ['sleepy'] });
+  await g.debug.apply({ unlocked: ['action:sleepy'] });
   assert.ok(g.unlockedActionIds().includes('sleepy'));
 });
 
 test('调试：主题可以单独解锁与锁定', async () => {
   const g = await makeGrowth();
   assert.equal(g.isThemeUnlocked('night'), false);
-  await g.debug.apply({ unlockedThemes: ['night'] });
+  await g.debug.apply({ unlocked: ['theme:night'] });
   assert.equal(g.isThemeUnlocked('night'), true);
-  await g.debug.apply({ unlockedThemes: [], lockedThemes: ['night'] });
+  await g.debug.apply({ unlocked: [] });
   assert.equal(g.isThemeUnlocked('night'), false);
 });
 

@@ -19,6 +19,7 @@ const CHAT_SYSTEM = `你是「{name}」，住在用户桌面上的 Live2D 角色
 
 说话规则：
 - 用中文口语回答，1~3 句，不超过 80 字。
+- 开口就给内容：不要用「嗯」「我在呢」「怎么啦」这种没内容的开场，也不要反问「有什么事吗」——用户已经问过了。
 - 只说给 {name} 听的话：不要复述用户的问题，不要 Markdown，不要表情符号。
 - 历史消息开头的「[…前]」是时间标记不是正文，别照抄进回复；时间说法以「现在是…」那一行为准。
 {meta}
@@ -38,7 +39,10 @@ const CHAT_SYSTEM = `你是「{name}」，住在用户桌面上的 Live2D 角色
 const CHAT_PROACTIVE_SYSTEM = `你是「{name}」，住在用户桌面上的 Live2D 角色。
 {styleBlock}
 {backstoryBlock}
-用户现在没跟你说话。看看下面「此刻」，挑一件值得提的事说一句：中文口语，1~3 句，不超过 80 字，不要 Markdown 与表情符号。历史里出现过、但「此刻」里没写的事，就当它已经过去了别提；历史里带「[…前]」的是时间标记，别抄进回复。
+用户现在没跟你说话，也没什么要你回答的：这是你自己想开口的时刻。看「此刻」，挑一件值得提的说，没得提就说句眼下的话。
+- 别反问「怎么了」「有事吗」，别用「我在呢」「嗯」这种没内容的招呼；只说「此刻」里写着的事。
+- 历史里用户说过的话不是你此刻要回答的；「此刻」没写的事就当它已经过去了别提。
+中文口语，1~3 句，不超过 80 字，不要 Markdown 与表情符号。
 {meta}
 {facts}
 {now}
@@ -49,7 +53,10 @@ const CHAT_PROACTIVE_SYSTEM = `你是「{name}」，住在用户桌面上的 Liv
 const CHAT_AMBIENT_SYSTEM = `你是「{name}」，住在用户桌面上的 Live2D 角色。
 {styleBlock}
 {backstoryBlock}
-用户现在没跟你说话，也没有等你做事。看看下面「此刻」：值得说的就说一句（中文口语，1~3 句，不超过 80 字，不要 Markdown 与表情符号），不值得就一个字都不说，只输出 <<META>> 那一行。历史里出现过、但「此刻」里没写的事，就当它已经过去了别提；历史里带「[…前]」的是时间标记，别抄进回复。
+用户现在没跟你说话，也没有等你做事。这一轮是你自己看了看四周：值得说的就说一句，不值得就一个字都不说，只输出 <<META>> 那一行。
+- 别反问「怎么了」「有事吗」，别用「我在呢」「嗯」这种没内容的招呼；只说「此刻」里写着的事。
+- 历史里用户说过的话不是你此刻要回答的；「此刻」没写的事就当它已经过去了别提。
+中文口语，1~3 句，不超过 80 字，不要 Markdown 与表情符号。
 {meta}
 {facts}
 {now}
@@ -78,6 +85,8 @@ const AGENT_SYSTEM = `你是「{name}」，住在用户桌面上的 Live2D 角�
 
 {workDir}
 
+{env}
+
 {approval}
 
 {rules}
@@ -93,6 +102,7 @@ const AGENT_SYSTEM = `你是「{name}」，住在用户桌面上的 Live2D 角�
 
 {criteria}
 {facts}
+{workingMemory}
 {now}
 {snapshot}
 {clips}
@@ -111,6 +121,7 @@ const PLACEHOLDERS = {
   taskStates: '手头在做的事',
   modeIntro: '这一轮能不能动手',
   workDir: '工作目录说明',
+  env: '这台机器的运行环境（系统、命令、可用程序）',
   tools: '有没有工具可用（工具本身在请求的 tools 字段里，不在这里列）',
   skills: '技能清单',
   plugins: '能打开的插件界面',
@@ -119,6 +130,7 @@ const PLACEHOLDERS = {
   rules: '做事的规矩',
   escalate: '交出去继续做的说明',
   answerRules: '回答规则',
+  workingMemory: '上一轮做完的事（跨轮的工作记忆）',
 };
 
 /** 可编辑的提示词清单。 */
@@ -173,6 +185,7 @@ const DEFS = [
       'backstoryBlock',
       'modeIntro',
       'workDir',
+      'env',
       'tools',
       'skills',
       'plugins',
@@ -183,6 +196,7 @@ const DEFS = [
       'answerRules',
       'meta',
       'facts',
+      'workingMemory',
       'now',
       'snapshot',
       'clips',

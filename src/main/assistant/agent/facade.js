@@ -66,6 +66,29 @@ export function createAgentFacade({
     },
 
     /**
+     * 一个任务的详情（不截断的那一份）。
+     *
+     * 快照里每一步都是预览；要看全文的结果、参数与原始输出，
+     * 点开详情时取这份。
+     *
+     * @returns {Promise<object|null>}
+     */
+    async task(taskId) {
+      if (typeof runtime?.detail === 'function') return runtime.detail(taskId);
+      return null;
+    },
+
+    /**
+     * 在跑的和排队的各有几个，同时能跑几个。
+     *
+     * @returns {Promise<{running: number, queued: number, maxConcurrent: number}>}
+     */
+    async counts() {
+      if (typeof runtime?.counts === 'function') return runtime.counts();
+      return { running: 0, queued: 0, maxConcurrent: 2 };
+    },
+
+    /**
      * 取消一个后台任务。
      *
      * @returns {Promise<{ok: boolean, message?: string}>}

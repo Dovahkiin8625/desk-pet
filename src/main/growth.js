@@ -1,15 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJson } from './store.js';
-import { houseImageVariant, houseRoomsFor } from '../shared/house.js';
+import { houseClipKey, houseImageVariant, houseRoomsFor } from '../shared/house.js';
 import {
   ACHIEVEMENTS,
-  APPEARANCE_KINDS,
-  THEME_LEVELS,
   achievementGoal,
   achievementProgress,
   appearanceList,
-  buildActionUnlockPlan,
   cumulativeExp,
   dateKey,
   defaultGrowthState,
@@ -17,6 +14,7 @@ import {
   evaluateAchievements,
   EXP_MULTIPLIER_MAX,
   expMultiplierOf,
+  freeIdleClipIds,
   grantExp,
   grantQuiz,
   isThemeUnlocked as themeUnlockedOf,
@@ -30,7 +28,21 @@ import {
   settleIdle,
   unlockedActionIds as unlockedIdsOf,
 } from '../shared/growth.js';
+import { MIYA_CLIPS } from '../shared/growthConfig.js';
+import { collectible, collectibleKey, grantUnlocks, isUnlocked } from '../shared/unlocks.js';
+import {
+  accrueAffection,
+  affectionStage,
+  CHECKIN_AFFECTION,
+  FOCUS_PER_FIND,
+  grantAffection,
+  QUIZ_AFFECTION,
+  visitHouse as visitHouseAffection,
+} from '../shared/affection.js';
+import { TRINKETS } from '../shared/trinkets.js';
+import { GIFT_CLIP_ID } from '../shared/gifts.js';
 import { pickQuote } from '../shared/growthQuotes.js';
+import { WALLPAPERS } from '../shared/wallpaper.js';
 
 const FILE = 'growth.json';
 /** 结算心跳：成长系统自带的唯一定时器（60 秒）。 */
@@ -63,51 +75,46 @@ export function createGrowth(opts = {}) {
     await writeJson(userDataDir, FILE, state);
   }
 
+  /**
+   * 藏品池：六类全放进来，抽到哪件算哪件。
+   *
+   * 动作取内置 Miya 的清单，不看当前形象——换形象不该换掉已经开出来的东西。
+   */
+  function collectiblePool() {
+    const pool = [];
+    for (const item of appearanceList('avatar')) pool.push(collectible('avatar', item.id, item.label));
+    for (const item of appearanceList('frame')) pool.push(collectible('frame', item.id, item.label));
+    for (const item of WALLPAPERS) pool.push(collectible('wallpaper', item.id, item.label));
+    for (const item of listThemes()) pool.push(collectible('theme', item.id, item.label));
+    const free = new Set(freeIdleClipIds(MIYA_CLIPS));
+    for (const clip of MIYA_CLIPS) {
+      if (free.has(clip.id) || clip.id === GIFT_CLIP_ID) continue;
+      pool.push(collectible('action', clip.id, clip.label));
+    }
+    for (const room of houseManifest.rooms || []) {
+      for (const look of room.looks || []) {
+        for (const clip of look.clips || []) {
+          pool.push(
+            collectible(
+              'house',
+              houseClipKey(room.id, look.id, clip.id),
+              `${room.label} · ${look.label} · ${clip.label}`,
+            ),
+          );
+        }
+      }
+    }
+    return pool;
+  }
+
   /** 把新状态落盘，并把该通知外面的都通知一遍。 */
   async function commit(next) {
     const before = state;
     state = next;
 
-    // 新解锁的动作：记进数据，升级后菜单与渲染层才知道。
-    const plan = buildActionUnlockPlan(getClips());
-    const unlockedActions = [];
-    for (const [id, need] of Object.entries(plan.levels)) {
-      if (state.level >= need && !before.unlockedActions[id] && !state.lockedActions?.[id]) {
-        state.unlockedActions[id] = state.level;
-        unlockedActions.push(id);
-      }
-    }
-    const unlockedThemes = Object.keys(THEME_LEVELS).filter((id) => {
-      const need = THEME_LEVELS[id];
-      return state.level >= need && before.level < need;
-    });
-    // 达级的主题记进数据：解锁过一次就一直是解锁的。
-    for (const id of unlockedThemes) {
-      if (state.lockedThemes?.[id]) continue;
-      state.unlockedThemes = { ...(state.unlockedThemes || {}), [id]: state.level };
-    }
-
-    // 送礼：这次新解锁的东西，Miya 当面送给你。
-    const gifts = [];
-    const pushGift = (kind, itemId, label) => {
-      if (!itemId || !label) return;
-      gifts.push({ kind, id: itemId, label });
-    };
-    const clipLabels = new Map(getClips().map((c) => [c.id, c.label || c.id]));
-    for (const id of unlockedActions) {
-      pushGift('action', id, clipLabels.get(id) || id);
-    }
-    const themeLabels = new Map(listThemes().map((t) => [t.id, t.label || t.id]));
-    for (const id of unlockedThemes) {
-      pushGift('theme', id, themeLabels.get(id) || id);
-    }
-    for (const kind of APPEARANCE_KINDS) {
-      for (const item of appearanceList(kind)) {
-        if (item.level > before.level && item.level <= state.level) {
-          pushGift(kind, item.id, item.label);
-        }
-      }
-    }
+    // 每升一级随机开出一两件藏品：开过的等级会跳过，不会重复发。
+    const { unlocked, unlockLevels, granted } = grantUnlocks(state, collectiblePool(), state.level);
+    state = { ...state, unlocked, unlockLevels };
 
     const evaluated = evaluateAchievements(state, now());
     state = evaluated.state;
@@ -115,36 +122,46 @@ export function createGrowth(opts = {}) {
     await persist();
     onChange(state);
     if (state.level > before.level) {
-      onLevelUp({ level: state.level, unlockedActions, unlockedThemes });
+      onLevelUp({ level: state.level, granted });
     }
     if (evaluated.unlocked.length) onAchievement(evaluated.unlocked);
-    if (unlockedActions.length || state.level > before.level) onUnlock(unlockedActionIds());
-    if (gifts.length) onGift(gifts);
-    return { unlockedActions, unlockedThemes, achievements: evaluated.unlocked, gifts };
+    if (granted.some((g) => g.kind === 'action')) onUnlock(unlockedActionIds());
+    if (granted.length) onGift(granted);
+    return { granted, achievements: evaluated.unlocked };
   }
 
   /** 结算一次挂机经验。`offline` 表示这是启动时补算的离线时长。 */
   async function settle({ offline = false } = {}) {
-    if (!isEnabled()) return { gained: 0, levels: [] };
-    const r = settleIdle(state, now(), { offline });
+    if (!isEnabled()) return { gained: 0, levels: [], found: [] };
+    const t = now();
+    const elapsed = Math.max(0, t - (Number(state.lastSettleAt) || 0));
+    const r = settleIdle(state, t, { offline });
     let next = r.state;
     let counted = false;
+    const found = [];
     // 离线补算不算「在场」：那段时间用户根本没在用。
     if (!offline) {
-      const night = noteNight(next, now());
+      const night = noteNight(next, t);
       if (night.state !== next) {
         next = night.state;
         counted = true;
       }
-      const theme = noteThemeUsage(next, getThemeId(), now());
+      const theme = noteThemeUsage(next, getThemeId(), t);
       if (theme.state !== next) {
         next = theme.state;
         counted = true;
       }
+      // 在场的每一分钟都算好感度，攒够了 Miya 会翻出一件小玩意。
+      const aff = accrueAffection(next, Math.floor(elapsed / 60000), t);
+      if (aff.state !== next) {
+        next = aff.state;
+        counted = true;
+        found.push(...aff.found);
+      }
     }
     if (r.gained > 0 || offline || counted) await commit(next);
     else state = next;
-    return { gained: r.gained, levels: r.levels };
+    return { gained: r.gained, levels: r.levels, found };
   }
 
   /** 加经验（外部奖励、测试用）。 */
@@ -160,7 +177,8 @@ export function createGrowth(opts = {}) {
     const quote = pickQuote(Math.random, dateKey(now()));
     const r = doCheckin(state, now(), now(), quote);
     if (!r.ok) return { ok: false, reason: r.reason, gained: 0 };
-    await commit(r.state);
+    const aff = grantAffection(r.state, CHECKIN_AFFECTION, now());
+    await commit(aff.state);
     return { ok: true, reason: '', gained: r.gained, record: quote };
   }
 
@@ -168,8 +186,18 @@ export function createGrowth(opts = {}) {
   async function recordQuiz(correct) {
     if (!isEnabled()) return { gained: 0 };
     const r = grantQuiz(state, correct, now());
-    await commit(r.state);
+    const aff = correct ? grantAffection(r.state, QUIZ_AFFECTION, now()) : { state: r.state };
+    await commit(aff.state);
     return { gained: r.gained };
+  }
+
+  /** 打开一次家页：好感度加一点，冷却期内不加。 */
+  async function visitHouse() {
+    if (!isEnabled()) return { gained: 0, cooled: true };
+    const r = visitHouseAffection(state, now());
+    if (!r.gained) return { gained: 0, cooled: true };
+    await commit(r.state);
+    return { gained: r.gained, cooled: false };
   }
 
   /** 记一次出题（模型出了题、卡片弹了）。 */
@@ -179,9 +207,15 @@ export function createGrowth(opts = {}) {
     await commit(r.state);
   }
 
-  /** 当前解锁的动作 id。 */
+  /**
+   * 当前解锁的动作 id。
+   *
+   * 成长模式关着的时候全放行：没有等级，也没有小窝，动作不该锁着。
+   */
   function unlockedActionIds() {
-    return unlockedIdsOf(state, getClips());
+    const clips = getClips();
+    if (!isEnabled()) return clips.map((c) => c.id);
+    return unlockedIdsOf(state, clips);
   }
 
   /**
@@ -197,34 +231,15 @@ export function createGrowth(opts = {}) {
     return picks;
   }
 
-  /** 主题是否已解锁。 */
+  /** 主题是否已解锁。成长模式关着时全放行。 */
   function isThemeUnlocked(themeId) {
+    if (!isEnabled()) return true;
     return themeUnlockedOf(state, themeId);
   }
 
-  /** 下一档解锁物（动作与主题各一个）。 */
-  function nextRewards() {
-    const out = [];
-    const clips = getClips();
-    const labelOf = new Map(clips.map((c) => [c.id, c.label || c.id]));
-    const plan = buildActionUnlockPlan(clips);
-    let best = null;
-    for (const [id, need] of Object.entries(plan.levels)) {
-      if (state.level >= need || state.unlockedActions[id]) continue;
-      if (!best || need < best.level) best = { kind: 'action', label: labelOf.get(id) || id, level: need };
-    }
-    if (best) out.push(best);
-
-    const themeNames = new Map(listThemes().map((t) => [t.id, t.label || t.id]));
-    let theme = null;
-    for (const [id, need] of Object.entries(THEME_LEVELS)) {
-      if (state.level >= need) continue;
-      if (!theme || need < theme.level) {
-        theme = { kind: 'theme', label: themeNames.get(id) || id, level: need };
-      }
-    }
-    if (theme) out.push(theme);
-    return out;
+  /** 某件藏品解锁了没。 */
+  function isUnlockedCollectible(kind, id) {
+    return isUnlocked(state, collectibleKey(kind, id));
   }
 
   /** 给界面看的快照。 */
@@ -259,20 +274,53 @@ export function createGrowth(opts = {}) {
         unlocked: Boolean(s.achievements[a.id]),
         unlockedAt: s.achievements[a.id] || 0,
       })),
-      unlockedActionCount: Object.keys(s.unlockedActions || {}).length,
-      nextRewards: nextRewards(),
+      unlockedActionCount: Object.keys(s.unlocked || {}).filter((k) => k.startsWith('action:')).length,
+      unlockedCount: Object.keys(s.unlocked || {}).length,
       house: houseView(),
+      affection: affectionView(),
     };
   }
 
   /**
-   * 「家」的场景表：按当前时间给每间房选好该播的那条。
+   * 好感度与小玩意：给界面看的。
+   *
+   * `found` 是找到过的（带发现时间），`trinkets` 是整份目录——
+   * 没找到的那几件也画出来，只是压成剪影。
+   */
+  function affectionView() {
+    const aff = state.affection || { points: 0, focus: 0, found: [] };
+    const stage = affectionStage(aff.points);
+    const foundMap = new Map((aff.found || []).map((f) => [f.id, f]));
+    return {
+      points: aff.points,
+      stage: stage.index,
+      stageName: stage.name,
+      nextName: stage.nextName,
+      into: stage.into,
+      need: stage.need,
+      ratio: stage.ratio,
+      max: stage.max,
+      focus: aff.focus,
+      focusNeed: FOCUS_PER_FIND,
+      focusRatio: Math.min(1, aff.focus / FOCUS_PER_FIND),
+      foundCount: foundMap.size,
+      total: TRINKETS.length,
+      trinkets: TRINKETS.map((t) => ({
+        ...t,
+        found: foundMap.has(t.id),
+        foundAt: foundMap.get(t.id)?.at || 0,
+      })),
+    };
+  }
+
+  /**
+   * 「家」的场景表：只留解锁了的，并按当前时间给每间房选好该播的那条。
    */
   function houseView() {
     const d = new Date(now());
     const rooms = houseRoomsFor(houseManifest, {
-      level: state.level,
       hour: d.getHours(),
+      isUnlocked: (key) => isUnlocked(state, collectibleKey('house', key)),
     });
     return {
       rooms: rooms.map((room) => ({
@@ -291,30 +339,13 @@ export function createGrowth(opts = {}) {
     };
   }
 
-  /** 调试：每个动作解锁到几级、现在是不是解锁了。 */
-  function debugActions() {
-    const clips = getClips();
-    const labels = new Map(clips.map((c) => [c.id, c.label || c.id]));
-    const plan = buildActionUnlockPlan(clips);
-    const level = Math.max(1, Number(state.level) || 1);
-    const out = [];
-    const seen = new Set();
-    const push = (id, need, free) => {
-      if (seen.has(id)) return;
-      seen.add(id);
-      const locked = Boolean(state.lockedActions?.[id]);
-      out.push({
-        id,
-        label: labels.get(id) || id,
-        level: need,
-        free,
-        locked,
-        unlocked: !locked && (Boolean(state.unlockedActions?.[id]) || level >= need),
-      });
-    };
-    for (const [id, need] of Object.entries(plan.levels)) push(id, need, false);
-    for (const id of plan.free) push(id, 1, true);
-    return out;
+  /** 调试：整份藏品池，标出每件解锁了没。 */
+  function debugCollectibles() {
+    return collectiblePool().map((item) => ({
+      ...item,
+      unlocked: isUnlocked(state, item.key),
+      level: Number(state.unlocked?.[item.key]) || 0,
+    }));
   }
 
   /** 调试：给界面看的一份完整状态。 */
@@ -334,13 +365,14 @@ export function createGrowth(opts = {}) {
       quiz: { ...state.quiz },
       night: { ...state.night },
       theme: { ...state.theme },
-      actions: debugActions(),
-      themes: Object.keys(THEME_LEVELS).map((id) => ({
-        id,
-        label: themeLabels.get(id) || id,
-        level: THEME_LEVELS[id],
-        unlocked: themeUnlockedOf(state, id),
-      })),
+      collectibles: debugCollectibles(),
+      affection: { ...state.affection },
+      themes: Object.keys(state.unlocked || {})
+        .filter((k) => k.startsWith('theme:'))
+        .map((k) => {
+          const id = k.slice('theme:'.length);
+          return { id, label: themeLabels.get(id) || id, unlocked: true };
+        }),
       achievements: ACHIEVEMENTS.map((a) => ({
         id: a.id,
         name: a.name,
@@ -377,9 +409,9 @@ export function createGrowth(opts = {}) {
       night: { ...state.night },
       theme: { ...state.theme },
       achievements: { ...state.achievements },
-      unlockedActions: { ...state.unlockedActions },
-      lockedActions: { ...state.lockedActions },
-      unlockedThemes: { ...state.unlockedThemes },
+      unlocked: { ...state.unlocked },
+      unlockLevels: { ...state.unlockLevels },
+      affection: { ...state.affection, found: [...(state.affection?.found || [])] },
     };
 
     if (p.exp !== undefined) {
@@ -449,7 +481,21 @@ export function createGrowth(opts = {}) {
       if (p.theme.sinceDate !== undefined) next.theme.sinceDate = String(p.theme.sinceDate || '');
     }
 
-    // 成就与解锁物：给的是**完整名单**，不是增量。
+    if (p.affection && typeof p.affection === 'object') {
+      if (p.affection.points !== undefined) {
+        next.affection.points = Math.max(0, Math.floor(Number(p.affection.points)) || 0);
+      }
+      if (p.affection.focus !== undefined) {
+        next.affection.focus = Math.max(0, Math.floor(Number(p.affection.focus)) || 0);
+      }
+      if (Array.isArray(p.affection.found)) {
+        next.affection.found = p.affection.found
+          .map((id) => ({ id: String(id || ''), at: now() }))
+          .filter((f) => f.id);
+      }
+    }
+
+    // 成就与藏品：给的是**完整名单**，不是增量。
     if (Array.isArray(p.achievements)) {
       next.achievements = {};
       for (const id of p.achievements) {
@@ -457,33 +503,15 @@ export function createGrowth(opts = {}) {
         if (key) next.achievements[key] = Number(state.achievements[key]) || now();
       }
     }
-    if (Array.isArray(p.unlockedActions)) {
-      next.unlockedActions = {};
-      for (const id of p.unlockedActions) {
-        const key = String(id || '');
-        if (key) next.unlockedActions[key] = now();
+    if (Array.isArray(p.unlocked)) {
+      next.unlocked = {};
+      for (const key of p.unlocked) {
+        const k = String(key || '');
+        if (k) next.unlocked[k] = next.level;
       }
-    }
-    if (Array.isArray(p.lockedActions)) {
-      next.lockedActions = {};
-      for (const id of p.lockedActions) {
-        const key = String(id || '');
-        if (key) next.lockedActions[key] = now();
-      }
-    }
-    if (Array.isArray(p.unlockedThemes)) {
-      next.unlockedThemes = {};
-      for (const id of p.unlockedThemes) {
-        const key = String(id || '');
-        if (key) next.unlockedThemes[key] = now();
-      }
-    }
-    if (Array.isArray(p.lockedThemes)) {
-      next.lockedThemes = {};
-      for (const id of p.lockedThemes) {
-        const key = String(id || '');
-        if (key) next.lockedThemes[key] = now();
-      }
+      // 藏品是直接指定的：每一级都算发过了，别再自动补发。
+      next.unlockLevels = {};
+      for (let l = 1; l <= next.level; l += 1) next.unlockLevels[l] = 0;
     }
 
     await commit(next);
@@ -541,13 +569,14 @@ export function createGrowth(opts = {}) {
     addExp,
     checkin,
     recordQuiz,
+    visitHouse,
     recordQuizAsked,
     unlockedActionIds,
     setBadgePicks,
     isThemeUnlocked,
+    isUnlockedCollectible,
     // 调试控制台用：看状态、改状态、清空重来。
     debug: { view: debugView, apply: debugApply, reset: debugReset },
-    nextRewards,
     setEnabled: async (on) => {
       if (!on) {
         stop();
@@ -588,13 +617,12 @@ export function unlockedMotionList(motions, isUnlocked) {
   return out;
 }
 
-/** 主题清单（成长页的「收藏」用）：带上解锁等级与是否已解锁。 */
+/** 主题清单（成长页的「收藏」用）。 */
 export function themeList(themes, isUnlocked) {
   const list = Array.isArray(themes) ? themes : [];
   return list.map((t) => ({
     id: t.id,
     label: t.label || t.id,
-    unlockLevel: Number(t.unlockLevel) || 1,
     unlocked: typeof isUnlocked === 'function' ? isUnlocked(t.id) !== false : true,
     // 预览用的颜色：主进程从主题 css 里解析出来的。
     palette: t.palette && typeof t.palette === 'object' ? t.palette : null,

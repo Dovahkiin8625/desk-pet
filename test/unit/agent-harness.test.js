@@ -89,7 +89,7 @@ test('审批档位翻译成 CLI 的权限模式', () => {
   assert.equal(permissionModeForPolicy('胡说'), 'acceptEdits');
 });
 
-test('启动器：立刻返回，prompt 走 stdin，输出以事件的形式流出来', async () => {
+test('启动器：run 立刻返回，prompt 走 stdin，输出以事件的形式流出来', async () => {
   const child = fakeChild();
   const events = [];
   const runner = createHarnessRunner({
@@ -233,4 +233,50 @@ test('只有一个外部助手时，命令与参数是固定的那一套', () =>
     [...HARNESS_AGENTS.claude.args],
     ['--print', '--output-format', 'stream-json', '--verbose', '--no-session-persistence']
   );
+});
+
+test('启动器：done 等到进程退出才落定，带上它的结论', async () => {
+  const child = fakeChild();
+  const runner = createHarnessRunner({ spawn: () => child, killTree: () => {} });
+  const started = await runner.run({ agent: 'claude', prompt: '干活' });
+
+  let settled = false;
+  started.done.then(() => {
+    settled = true;
+  });
+  await tick();
+  assert.equal(settled, false, '进程还没退出，done 不该落定');
+
+  child.stdout.emit('data', '{"type":"result","subtype":"success","result":"干完了"}\n');
+  child.emit('close', 0);
+  const finished = await started.done;
+  assert.equal(finished.ok, true);
+  assert.equal(finished.text, '干完了');
+});
+
+test('启动器：退出码非 0 时 done 拒绝', async () => {
+  const child = fakeChild();
+  const runner = createHarnessRunner({ spawn: () => child, killTree: () => {} });
+  const started = await runner.run({ agent: 'claude', prompt: '干活' });
+  child.emit('close', 1);
+  await assert.rejects(() => started.done, /退出码 1/);
+});
+
+test('启动器：result 自己说没做成时 done 拒绝', async () => {
+  const child = fakeChild();
+  const runner = createHarnessRunner({ spawn: () => child, killTree: () => {} });
+  const started = await runner.run({ agent: 'claude', prompt: '干活' });
+  child.stdout.emit(
+    'data',
+    '{"type":"result","subtype":"error","is_error":true,"result":"文件不存在"}\n'
+  );
+  child.emit('close', 0);
+  await assert.rejects(() => started.done, /文件不存在/);
+});
+
+test('启动器：超时时 done 拒绝', async () => {
+  const child = fakeChild();
+  const runner = createHarnessRunner({ spawn: () => child, killTree: () => {} });
+  const started = await runner.run({ agent: 'claude', prompt: '干活', timeoutMs: 20 });
+  await assert.rejects(() => started.done, /超时/);
 });

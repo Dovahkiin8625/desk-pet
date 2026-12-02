@@ -1,30 +1,20 @@
 /**
  * 主题清单。
  *
- * 主题就是 `assets/themes/` 里的 css 文件，名字与解锁等级写在
+ * 主题就是 `assets/themes/` 里的 css 文件，名字写在
  * `assets/themes/manifest.json` 里：**加一个主题 = 放一个 css 进去，清单里加一行**。
  */
 
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { THEME_ITEMS, THEME_LEVELS } from '../shared/growthConfig.js';
+import { THEME_ITEMS } from '../shared/growthConfig.js';
 
 /** 主题目录（相对项目根）。 */
 const THEMES_DIR = path.join('assets', 'themes');
 
 /** 拼出来的那张样式表在 app:// 下的路径。 */
 export const THEMES_STYLESHEET_PATH = '/__dp-themes.css';
-
-/**
- * 主题的解锁等级。
- *
- * 清单里没有的主题（以后新加的）算 1 —— 不锁它。
- */
-export function themeUnlockLevel(themeId) {
-  const level = THEME_LEVELS[themeId];
-  return typeof level === 'number' ? level : 1;
-}
 
 /** 预览图要用的颜色变量（顺序即画出来的顺序）。 */
 const PALETTE_VARS = Object.freeze([
@@ -73,7 +63,7 @@ export function themePalette(css) {
  * 读出全部主题。
  *
  * @param {string} rootDir 项目根目录
- * @returns {Promise<Array<{id: string, label: string, css: string, unlockLevel: number}>>}
+ * @returns {Promise<Array<{id: string, label: string, css: string}>>}
  */
 export async function readThemes(rootDir) {
   const dir = path.join(rootDir, THEMES_DIR);
@@ -81,7 +71,7 @@ export async function readThemes(rootDir) {
   for (const item of THEME_ITEMS) {
     const css = await readFile(path.join(dir, `${item.id}.css`), 'utf8').catch(() => null);
     if (css === null) continue;
-    themes.push({ id: item.id, label: item.label, css, unlockLevel: item.level });
+    themes.push({ id: item.id, label: item.label, css });
   }
   return themes;
 }
@@ -93,10 +83,9 @@ export async function readThemes(rootDir) {
  */
 export async function listThemes(rootDir, opts = {}) {
   const list = await readThemes(rootDir);
-  return list.map(({ id, label, css, unlockLevel }) => ({
+  return list.map(({ id, label, css }) => ({
     id,
     label,
-    unlockLevel,
     palette: themePalette(css),
     unlocked: typeof opts.unlocked === 'function' ? opts.unlocked(id) !== false : true,
   }));

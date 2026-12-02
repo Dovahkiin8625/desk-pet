@@ -79,7 +79,7 @@ const MAX_MOOD = 10;
 export function metaContractLines() {
   return [
     `- 回答写完后另起一行输出 ${META_MARKER}，紧跟一个 JSON 对象（不要代码块围栏）：` +
-      `{"emotion":"<情绪>","mood":<整数>,"action":"<动作编号，可选>","memories":[{"text":"<一句话事实>","kind":"<类型>"}]}`,
+      `{"emotion":"<情绪>","mood":<整数>,"action":"<动作编号，可选>","memories":[{"text":"<一句话事实>","kind":"<类型>"}],"evidence":[]}`,
     `- emotion 只能是 ${EMOTIONS.join(' / ')}；mood 是 -${MAX_MOOD}~${MAX_MOOD} 的整数（正=更开心，负=更闷）；` +
       'action 是「你能做出的动作」那张表里的编号，表上没有的 id 等于没做，不想做就省略。',
     `- memories 只记「重要、而且长期有效」的事，最多 ${MAX_NEW_MEMORIES} 条，没有就写 []；` +
@@ -214,12 +214,77 @@ export function buildHistoryMessages({
 }
 
 /**
+ * 「应答」——回应一件根本没人问的事。
+ *
+ * Miya 自己起头的时候偶尔会回成「嗯？我在呢，怎么啦？」：
+ * 它在应答一件不存在的事，用户只会莫名其妙。
+ * 提示词里已经禁了，但模型偶尔还会犯，所以这里再兜一层。
+ *
+ * **只动开头**：招呼（「嗯？」）与应答口吻（「我在呢，」）剥掉，
+ * 句子其余部分一个字不改——
+ * 把「怎么了，你看起来不太开心」削成「你看起来不太开心」是帮倒忙。
+ */
+
+/** 前面挂着的没内容招呼：「嗯？」「诶？」。 */
+const GREETING_PREFIX = /^\s*(?:嗯+|诶+|哎+|唔+)\s*[？?]\s*/;
+
+/** 「我在呢，」这种应答口吻的开头。 */
+const ANSWER_HEAD = /^\s*(?:我)?(?:在呢|在的|在哦)\s*[，,、]\s*/;
+
+/**
+ * 只会出现在应答里的那几句反问。
+ *
+ * **只收「假定用户问过什么」的说法**：
+ * 「怎么啦」「怎么了」「有事吗」都是在回应一个根本没发生的问题。
+ * 「需要我做什么吗」「有什么需要帮忙的吗」不算——那是 Miya 自己能提的。
+ */
+const ASK = '(?:有什么事|有事|怎么啦|怎么了)(?:吗)?';
+
+/** 整句就是应答的样子。 */
+const ANSWER_ONLY = [
+  // 「怎么了？有什么事吗？」
+  new RegExp(`^\\s*${ASK}(?:\\s*[？?。！!]?\\s*${ASK})*\\s*[？?。！!]*\\s*$`),
+  // 「我在呢」——没内容的招呼
+  /^\s*(?:我)?(?:在呢|在的|在哦)[？?。！!]*\s*$/,
+];
+
+/**
+ * 处理「应答」式的话。
+ *
+ * - 整句都是应答 → `dropped`：这一轮当它没说话。
+ * - 前面挂着招呼或应答口吻 → 剥掉，后面的内容留下。
+ * - 没认出 → 原样返回。
+ *
+ * @param {string} text Miya 说的话
+ * @returns {{text: string, dropped: boolean}}
+ */
+export function stripAnswerLike(text) {
+  const s = String(text ?? '').trim();
+  if (!s) return { text: '', dropped: false };
+
+  const rest = s.replace(GREETING_PREFIX, '').replace(ANSWER_HEAD, '').trim();
+  if (ANSWER_ONLY.some((re) => re.test(rest))) return { text: '', dropped: true };
+  if (rest !== s) {
+    if (!rest) return { text: '', dropped: true };
+    return { text: rest, dropped: false };
+  }
+  return { text: s, dropped: false };
+}
+
+/**
  * Miya 自己起头时替用户发的那句话。
  *
  * **只是两个标记**：规矩全在系统提示词里（`chat.proactive.system` /
  * `chat.ambient.system`），所以它们不值得占一个可编辑的模板位。
+ *
+ * **标记要写成一句交代**：光写「（搭话）」，模型会当成用户说了句什么，
+ * 然后回一句「嗯？我在呢，怎么啦？」——它在应答一件根本没人问的事。
+ * 写清楚「这是你自己开口的时刻」，它才知道该**开口**而不是**应答**。
  */
-const PET_TRIGGER_MARK = { proactive: '（搭话）', ambient: '（自发反应）' };
+const PET_TRIGGER_MARK = {
+  proactive: '（现在没人跟你说话，也没有什么要你回答的。这是你主动搭话的时刻：说一件此刻值得提的事。）',
+  ambient: '（你刚看了看四周。现在没人跟你说话，也没有要你回答的。想到什么就说什么，没想好就什么都别说。）',
+};
 
 /**
  * 组装要发给接口的消息数组：历史 + 当前这一句。
@@ -273,7 +338,7 @@ export function parseReply(raw) {
     const reply = firstString(parsed, ['reply', 'text', 'content', 'message']);
     if (reply !== null) return { text: reply, ...readMeta(parsed) };
   }
-  return { text: trimmed, emotion: 'neutral', mood: 0, memories: [], action: '', quiz: null };
+  return { text: trimmed, emotion: 'neutral', mood: 0, memories: [], action: '', quiz: null, evidence: [] };
 }
 
 /** 去掉 ```json … ``` 的围栏。 */
@@ -321,7 +386,17 @@ function readMeta(meta) {
     if (entry) memories.push(entry);
     if (memories.length >= MAX_NEW_MEMORIES) break;
   }
-  return { emotion, mood, action, memories, quiz: parseQuizMeta(meta?.quiz) };
+  return { emotion, mood, action, memories, quiz: parseQuizMeta(meta?.quiz), evidence: readEvidenceMeta(meta?.evidence) };
+}
+
+/**
+ * 证据清单：模型说它动过哪些东西，宿主照着去核。
+ *
+ * **只认数组**：别的形状（对象、字符串）一律当成没有。
+ * 清单的规整与核验在 agent/evidence.js 里做。
+ */
+function readEvidenceMeta(raw) {
+  return Array.isArray(raw) ? raw : [];
 }
 
 /**

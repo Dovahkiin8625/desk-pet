@@ -1,10 +1,11 @@
 // 后台任务插件的端到端验证（规格 §5 T3/T4、§6）。
 //
 // 验的是**用户在任务界面上真能办的事**：
-// - 看板上看得见派出去的任务与它的状态；
-// - 在看板上答「允许」→ 工具真的执行了（文件写出来了）；
-// - 在看板上把任务停掉；
-// - 归档后任务从板上消失，但记录还留着；
+// - 独立窗口的板上看得见派出去的任务与它的状态；
+// - 在板上答「允许」→ 工具真的执行了（文件写出来了）；
+// - 在板上把任务停掉；
+// - 从列表移除后任务从板上消失，但记录还留着；
+// - 面板里是一张状态卡（详细的调试在独立窗口里）；
 // - 小部件窗口能开出来，显示同一份数据。
 //
 // 桩模型照 approval-bubble.spec.js 那一套：
@@ -155,6 +156,20 @@ async function openTasksPlugin(panel) {
   return panel.frameLocator('#plugin-frame');
 }
 
+/**
+ * 打开独立窗口，返回装着插件页面的 iframe。
+ *
+ * 详细的调试都在独立窗口里（面板只留一张状态卡）。
+ */
+async function openTasksWindow(app, panel) {
+  await openTasksPlugin(panel);
+  await panel.click('#detach');
+  const win = await findWindow(app, 'plugin-window/index.html');
+  expect(win, '独立窗口没有出现').toBeTruthy();
+  await win.waitForLoadState('domcontentloaded');
+  return win.frameLocator('#plugin-frame');
+}
+
 /** 读工作区里的文件（没有就返回 null）。 */
 async function readWorkspaceFile(name) {
   try {
@@ -219,19 +234,19 @@ test.describe('后台任务插件', () => {
       await panel.fill('#query', '在工作区写个 note.txt');
       await panel.press('#query', 'Control+Enter');
 
-      // 任务界面里看得见这个任务：状态是「等你点头」。
-      const frame = await openTasksPlugin(panel);
-      const row = frame.locator('#tasks .row[data-task]').first();
-      await expect(row).toBeVisible({ timeout: 30000 });
-      await expect(row.locator('.tag')).toHaveText('等你点头');
+      // 独立窗口的板上看得见这个任务：状态是「等你点头」。
+      const frame = await openTasksWindow(app, panel);
+      const card = frame.locator('#active .tcard[data-task]').first();
+      await expect(card).toBeVisible({ timeout: 30000 });
+      await expect(card.locator('.tc-tag')).toHaveText('等你点头');
 
-      // 待答的审批也在看板上（它与 Miya 气泡是同一份队列）。
-      const card = frame.locator('#pending .card').first();
-      await expect(card).toBeVisible();
-      await expect(card.locator('.card-text')).toContainText('写文件');
+      // 待答的审批也在板上（它与 Miya 气泡是同一份队列）。
+      const appr = frame.locator('#pending .appr').first();
+      await expect(appr).toBeVisible();
+      await expect(appr.locator('.appr-text')).toContainText('写文件');
 
       // 在**任务界面**上点「允许」。
-      await card.locator('button[data-decision="allow"]').click();
+      await appr.locator('button[data-decision="allow"]').click();
 
       // 文件真的写了。
       const content = await waitForFile('note.txt');
@@ -242,7 +257,7 @@ test.describe('后台任务插件', () => {
     }
   });
 
-  test('前台的审批在看板上说得清是谁要做的', async () => {
+  test('前台的审批在界面上说得清是谁要做的', async () => {
     const stub = await startStubLlm({
       interaction: (body) => {
         const last = (body.messages || []).at(-1) || {};
@@ -262,12 +277,12 @@ test.describe('后台任务插件', () => {
       await panel.fill('#query', '帮我写个 note.txt');
       await panel.press('#query', 'Control+Enter');
 
-      const frame = await openTasksPlugin(panel);
-      const card = frame.locator('#pending .card').first();
-      await expect(card).toBeVisible({ timeout: 30000 });
-      await expect(card.locator('.card-text')).toContainText('写文件');
+      const frame = await openTasksWindow(app, panel);
+      const appr = frame.locator('#pending .appr').first();
+      await expect(appr).toBeVisible({ timeout: 30000 });
+      await expect(appr.locator('.appr-text')).toContainText('写文件');
       // 归属不能是空白：它来自当前这一轮对话。
-      await expect(card.locator('.card-task')).toHaveText('当前对话');
+      await expect(appr.locator('.appr-owner')).toHaveText('当前对话');
     } finally {
       await app.close();
       await stub.close();
@@ -294,24 +309,24 @@ test.describe('后台任务插件', () => {
       await panel.fill('#query', '慢慢查点东西');
       await panel.press('#query', 'Control+Enter');
 
-      const frame = await openTasksPlugin(panel);
-      const row = frame.locator('#tasks .row[data-task]').first();
-      await expect(row).toBeVisible({ timeout: 30000 });
+      const frame = await openTasksWindow(app, panel);
+      const card = frame.locator('#active .tcard[data-task]').first();
+      await expect(card).toBeVisible({ timeout: 30000 });
 
-      await row.locator('button[data-act="cancel"]').click();
+      await card.locator('button[data-act="cancel"]').click();
       await expect(frame.locator('#message')).toHaveText('停掉了');
 
       // 停掉的任务还在列表里，只是状态变了。
-      const stopped = frame.locator('#tasks .row[data-task]').first();
+      const stopped = frame.locator('.tcard[data-task]').first();
       await expect(stopped).toBeVisible({ timeout: 10000 });
-      await expect(stopped.locator('.tag')).toHaveText('已取消');
+      await expect(stopped.locator('.tc-tag')).toHaveText('已取消');
     } finally {
       await app.close();
       await stub.close();
     }
   });
 
-  test('归档后任务从板上消失，记录还留着', async () => {
+  test('从列表移除后任务消失，记录还留着', async () => {
     const stub = await startStubLlm({
       interaction: (body) => {
         const last = (body.messages || []).at(-1) || {};
@@ -335,25 +350,60 @@ test.describe('后台任务插件', () => {
       await panel.fill('#query', '查点东西');
       await panel.press('#query', 'Control+Enter');
 
-      const frame = await openTasksPlugin(panel);
-      const finished = frame.locator('#tasks .row[data-task]').first();
+      const frame = await openTasksWindow(app, panel);
+      const finished = frame.locator('.tcard[data-task]').first();
       await expect(finished).toBeVisible({ timeout: 30000 });
       const taskId = await finished.getAttribute('data-task');
 
-      // 归档在详情页里：点开那个任务再归档。
+      // 移除在详情页里：点开那个任务再移除。
       await finished.click();
       await expect(frame.locator('#detail-title')).toBeVisible();
-      await frame.locator('#detail-archive').click();
-      await expect(frame.locator('#message')).toHaveText('归档了');
-      await expect(frame.locator('#tasks .row[data-task]')).toHaveCount(0);
+      await frame.locator('#detail-remove').click();
+      await expect(frame.locator('#message')).toHaveText('从列表里移走了');
+      await expect(frame.locator('.tcard[data-task]')).toHaveCount(0);
 
-      // 记录还留着（归档只是把它从列表里收起来）。
+      // 记录还留着（移除只是把它从列表里收起来）。
       await new Promise((r) => setTimeout(r, 1000));
       const state = await readState();
       const records = (state?.chat?.messages || []).filter(
         (m) => m.kind === 'task' && m.meta?.taskId === taskId
       );
-      expect(records.length, '归档后记录不见了').toBeGreaterThan(0);
+      expect(records.length, '移除后记录不见了').toBeGreaterThan(0);
+    } finally {
+      await app.close();
+      await stub.close();
+    }
+  });
+
+  test('面板里是一张状态卡：点一下能开独立窗口', async () => {
+    const stub = await startStubLlm({
+      interaction: (body) => {
+        const last = (body.messages || []).at(-1) || {};
+        if (last.role === 'tool') return say('我去看看。');
+        return toolCall('task.run', { goal: '慢慢查', done_when: '查到东西' });
+      },
+      execution: null,
+    });
+    await writeAssistantState(USER_DATA);
+    const app = await launch(USER_DATA, stub.baseUrl);
+    try {
+      const pet = await app.firstWindow();
+      await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
+      const panel = await openPanel(app, pet);
+
+      await panel.fill('#query', '慢慢查点东西');
+      await panel.press('#query', 'Control+Enter');
+
+      // 面板里只有状态卡：没有任务列表。
+      const frame = await openTasksPlugin(panel);
+      await expect(frame.locator('#panel-card')).toBeVisible({ timeout: 30000 });
+      await expect(frame.locator('.tcard[data-task]')).toHaveCount(0);
+      await expect(frame.locator('#pc-title')).toHaveText('慢慢查', { timeout: 30000 });
+
+      // 卡上那个按钮把独立窗口开出来。
+      await frame.locator('#pc-open').click();
+      const win = await findWindow(app, 'plugin-window/index.html');
+      expect(win, '独立窗口没有出现').toBeTruthy();
     } finally {
       await app.close();
       await stub.close();
@@ -379,21 +429,19 @@ test.describe('后台任务插件', () => {
       await panel.fill('#query', '慢慢查点东西');
       await panel.press('#query', 'Control+Enter');
 
-      const frame = await openTasksPlugin(panel);
-      await expect(frame.locator('#tasks .row[data-task]').first()).toBeVisible({ timeout: 30000 });
-
+      await openTasksPlugin(panel);
       // 变成桌面小部件：页面原样加载，壳不参与。
       await panel.evaluate(() => document.querySelector('#widget')?.click());
       const widget = await findWindow(app, 'plugins/tasks/pages/board.html');
       expect(widget, '小部件窗口没有出现').toBeTruthy();
       await widget.waitForLoadState('domcontentloaded');
 
-      await expect(widget.locator('#tasks .row[data-task]').first()).toBeVisible({ timeout: 30000 });
-      // 小部件是紧凑版：按钮那些不画。
-      await expect(widget.locator('#tasks .row-actions')).toBeHidden();
+      // 小部件是个状态灯：环、当前任务名、状态字。
+      await expect(widget.locator('#wg-ring')).toBeVisible({ timeout: 30000 });
+      await expect(widget.locator('#wg-name')).toHaveText('慢慢查', { timeout: 30000 });
 
       // 小部件自己能收起：头上那个 ✕ 就是干这个的。
-      const close = widget.locator('#widget-close');
+      const close = widget.locator('#wg-close');
       await expect(close).toBeVisible();
       await close.click();
       await expect.poll(() => widget.isClosed(), { timeout: 10000 }).toBe(true);
@@ -426,7 +474,7 @@ test.describe('后台任务插件', () => {
       const widget = await findWindow(app, 'plugins/tasks/pages/board.html');
       expect(widget, '小部件窗口没有出现').toBeTruthy();
       await widget.waitForLoadState('domcontentloaded');
-      await expect(widget.locator('#tasks .row[data-task]')).toHaveCount(0);
+      await expect(widget.locator('#wg-name')).toHaveText('现在没有在跑的任务');
 
       // 回到搜索视图：现在只有小部件这一个界面挂着这个插件。
       await panel.click('#back');
@@ -436,15 +484,14 @@ test.describe('后台任务插件', () => {
       await panel.press('#query', 'Control+Enter');
 
       // 小部件自己就更新了——它每秒拿一份新的。
-      await expect(widget.locator('#tasks .row[data-task]').first()).toBeVisible({ timeout: 15000 });
-      await expect(widget.locator('#tasks .row-title').first()).toHaveText('慢慢查');
+      await expect(widget.locator('#wg-name')).toHaveText('慢慢查', { timeout: 15000 });
     } finally {
       await app.close();
       await stub.close();
     }
   });
 
-  test('点开任务看得见详情：创建时刻、耗时与最后一步', async () => {
+  test('点开任务看得见详情：创建时刻、耗时与每一步', async () => {
     const stub = await startStubLlm({
       interaction: (body) => {
         const last = (body.messages || []).at(-1) || {};
@@ -468,22 +515,27 @@ test.describe('后台任务插件', () => {
       await panel.fill('#query', '列一下工作区');
       await panel.press('#query', 'Control+Enter');
 
-      const frame = await openTasksPlugin(panel);
-      const row = frame.locator('#tasks .row[data-task]').first();
-      await expect(row).toBeVisible({ timeout: 30000 });
+      const frame = await openTasksWindow(app, panel);
+      const card = frame.locator('.tcard[data-task]').first();
+      await expect(card).toBeVisible({ timeout: 30000 });
 
       // 点开它：进详情。
-      await row.click();
+      await card.click();
       await expect(frame.locator('#detail-title')).toHaveText('列个目录');
       await expect(frame.locator('#detail-meta')).toContainText('创建于');
       await expect(frame.locator('#detail-meta')).toContainText(/已用|耗时/);
+      // 原始指令也在：任务到底让谁去干什么。
+      await expect(frame.locator('#detail-prompt')).toContainText('列个目录');
 
-      // 最后一步：说的是调了什么工具。
-      await expect(frame.locator('#detail-step-tool')).toHaveText('fs.list', {
+      // 每一步：说的是调了什么工具。
+      await expect(frame.locator('#detail-steps .sp-tool').first()).toHaveText('fs.list', {
         timeout: 30000,
       });
       // 人话标签改成悬停提示：看板是排查用的，悬停能看懂就行。
-      await expect(frame.locator('#detail-step-tool')).toHaveAttribute('title', '列目录');
+      await expect(frame.locator('#detail-steps .sp-tool').first()).toHaveAttribute(
+        'title',
+        '列目录',
+      );
 
       // 回总览。
       await frame.locator('#detail-back').click();

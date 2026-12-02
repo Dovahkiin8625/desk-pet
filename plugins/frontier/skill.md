@@ -6,9 +6,9 @@
 
 ## 工具
 
-- `frontier.github(since?)` — 查 GitHub Trending 热门仓库（前 15 个，含语言、星数、新增星数与简介）。since 取 `daily`（今日，默认）/ `weekly`（本周）。
-- `frontier.news(source?, limit?)` — 查某个 AI 资讯源最新的文章标题。source 取 `qbitai`（量子位，中文，默认）/ `openai`（OpenAI News）/ `deepmind`（Google DeepMind）/ `google-ai`（Google AI 博客）/ `decoder`（THE DECODER）/ `simonw`（Simon Willison）；limit 默认 10，最大 20。
-- `frontier.hn(limit?)` — 查 Hacker News 上最近 7 天 AI 相关、按热度排序的讨论（默认 10 条）。
+- `frontier.github(since?)` — 查 GitHub Trending 热门仓库（前 15 个，含语言、星数、新增星数、简介与仓库链接）。since 取 `daily`（今日，默认）/ `weekly`（本周）。
+- `frontier.news(source?, limit?)` — 查某个 AI 资讯源最新的文章标题与链接。source 取 `qbitai`（量子位，中文，默认）/ `openai`（OpenAI News）/ `deepmind`（Google DeepMind）/ `google-ai`（Google AI 博客）/ `decoder`（THE DECODER）/ `simonw`（Simon Willison）；limit 默认 10，最大 20。
+- `frontier.hn(limit?)` — 查 Hacker News 上最近 7 天 AI 相关、按热度排序的讨论（默认 10 条，含链接）。
 
 ## 用法
 
@@ -21,5 +21,7 @@
 
 - **都要联网**，可能失败。工具报错时说一声「暂时查不到 / 拉不到」，不要凭印象编榜单或编新闻。
 - GitHub Trending 是实时榜，前后两次查的结果可能不一样。
+- **每条都带来源链接**：要交出去的东西（写文件、出清单）里就把链接带上，
+  别自己编链接，也别为了拿链接自己去抓一遍网页——工具给的就是全部。
 - 这些源只给标题、日期和链接，**正文要自己点开看**；不要假装读过全文。
 - Hacker News 的条目带分数和评论数，分数高的通常代表关注度更高，可以优先讲。

@@ -207,3 +207,24 @@ test('注册表：关掉的工具 has() 也是 false', () => {
   assert.equal(reg.has('fs.write'), false, '关掉的工具等于不存在');
   assert.equal(reg.has('fs.read'), true);
 });
+
+test('注册表：工具声明的脾气要留下来', () => {
+  // 这三个字段决定循环怎么调度它——规整时丢了，行为就变了。
+  const t = normalizeTool({
+    name: 'ask.user',
+    label: '问用户',
+    risk: 'read',
+    waitsForUser: true,
+    handsOver: true,
+    timeoutMs: 30000,
+    run: async () => ({ text: '' }),
+  });
+  assert.equal(t.waitsForUser, true);
+  assert.equal(t.handsOver, true);
+  assert.equal(t.timeoutMs, 30000);
+
+  const plain = normalizeTool(tool('fs.read', 'read'));
+  assert.equal(plain.waitsForUser, false);
+  assert.equal(plain.handsOver, false);
+  assert.equal(plain.timeoutMs, null, '没声明就是没有自己的上限');
+});

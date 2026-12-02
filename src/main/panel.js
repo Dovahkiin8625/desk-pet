@@ -628,6 +628,13 @@ export function createPanelController({
     hide();
   });
 
+  // 从搜索列表里直接把插件开到独立窗口：面板**留着**，
+  // 用户还要接着搜下一个。
+  ipcMain.on('panel:open-window', (event, pluginId) => {
+    if (!win || event.sender !== win.webContents) return;
+    plugins.openWindow?.(String(pluginId || ''), 'window');
+  });
+
   // 插件里的一个动作。
   ipcMain.on('panel:action', (event, payload) => {
     if (!win || event.sender !== win.webContents) return;

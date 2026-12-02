@@ -30,9 +30,14 @@ export function personaText(text) {
   return substitute(text);
 }
 
-/** 换名的**原文**：每次按当前名字从头替换，不把旧名字当原文。 */
-const pristineText = new WeakMap(); // Text → 原文
-const pristineAttrs = new WeakMap(); // Element → Map<属性名, 原值>
+/**
+ * 换名的**原文**：每次按当前名字从头替换，不把旧名字当原文。
+ *
+ * 原文之外还记着**自己上次写进去的值**：脚本后来把这个节点／属性改了，
+ * 原文就该跟着改成新值，否则 observer 会把改动按旧原文盖回去。
+ */
+const pristineText = new WeakMap(); // Text → { pristine, applied }
+const pristineAttrs = new WeakMap(); // Element → Map<属性名, { pristine, applied }>
 let pristineTitle; // document.title 的原文
 
 const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
@@ -41,13 +46,18 @@ const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
 let applying = false;
 
 function substituteNode(node) {
-  let pristine = pristineText.get(node);
-  if (pristine === undefined) {
-    pristine = node.nodeValue ?? '';
-    pristineText.set(node, pristine);
+  const current = node.nodeValue ?? '';
+  let entry = pristineText.get(node);
+  if (!entry) {
+    entry = { pristine: current, applied: '' };
+    pristineText.set(node, entry);
+  } else if (entry.applied !== current) {
+    // 脚本改过这个节点：原文跟着换新，否则会被按旧原文盖回去。
+    entry.pristine = current;
   }
-  const next = substitute(pristine);
-  if (node.nodeValue !== next) node.nodeValue = next;
+  const next = substitute(entry.pristine);
+  if (current !== next) node.nodeValue = next;
+  entry.applied = next;
 }
 
 function walkText(root) {
@@ -63,13 +73,18 @@ function substituteAttr(el, attr) {
     map = new Map();
     pristineAttrs.set(el, map);
   }
-  let pristine = map.get(attr);
-  if (pristine === undefined) {
-    pristine = el.getAttribute(attr) ?? '';
-    map.set(attr, pristine);
+  const current = el.getAttribute(attr) ?? '';
+  let entry = map.get(attr);
+  if (!entry) {
+    entry = { pristine: current, applied: '' };
+    map.set(attr, entry);
+  } else if (entry.applied !== current) {
+    // 脚本改过这个属性：原文跟着换新，否则会被按旧原文盖回去。
+    entry.pristine = current;
   }
-  const next = substitute(pristine);
-  if (el.getAttribute(attr) !== next) el.setAttribute(attr, next);
+  const next = substitute(entry.pristine);
+  if (current !== next) el.setAttribute(attr, next);
+  entry.applied = next;
 }
 
 function walkAttrs(root) {

@@ -140,20 +140,26 @@ src/shared/wallpaper.js     壁纸清单与按 id 取一张（纯函数，无 el
 src/shared/cardImage.js     打卡卡片的在线配图地址（纯函数，无 electron）
 src/main/growth.js         运行时：读盘、结算、升级事件（userData/growth.json）
 src/main/growthWindow.js   「{人设名} 的信息」窗口
-src/renderer/growth/       成长页：等级、徽章墙、打卡日历、奖励预告
+src/renderer/growth/       成长页：等级、徽章墙、打卡日历、藏品
 src/renderer/growth/badges.js 徽章图片路径与分组顺序（取自清单）
 ```
 
 外观、主题与徽章的清单都在 assets 下各自的目录里，改内容不用动代码。
-清单里**不写解锁等级**：每一类按自己的节奏（每 N 级一件）随机解锁一件。
+清单里**不写解锁等级**：藏品一律由升级随机解锁——每升一级开出一两件，
+六类轮着来，抽中哪一件由存档里的种子决定。
 
-挂机长经验、每日打卡、搭话里出题答题；等级解锁动作片段与主题；
+挂机长经验、每日打卡、搭话里出题答题；升级解锁藏品（头像、头像框、壁纸、
+主题、动作片段与家的场景）；
 成就即徽章。成长页是独立窗口（640×640），
 从面板输入框左侧的头像或 Miya 的右键菜单进入。
 设置页里可以关掉成长系统——关掉只是冻结，不惩罚。
 
 形象自己的小头像放在形象目录的 `avatar.png`（或注册表条目的 `avatar` 字段），
 内置 Miya 的那张由 `node scripts/gen-avatar.mjs` 生成。
+
+用户上传的头像与壁纸放在 userData 下（`avatars/` 与 `wallpapers/`），
+app:// 给它们各一个虚拟根（`/__avatars__` 与 `/__wallpapers__`）——
+它们没有解锁门槛，谁都能换。
 
 ## 规矩
 

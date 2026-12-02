@@ -144,7 +144,7 @@ function renderCard(card) {
  * 审批卡片的四个按钮。
  *
  * **四个按钮的语义不对称**：允许（这次放行）、拒绝（这次不给）、
- * 自动（本任务内同风险的后续操作都放行）、取消任务（整个任务停掉）。
+ * 自动（本任务内这个工具不再问）、取消任务（整个任务停掉）。
  */
 function renderApprovalButtons(card) {
   clearActions();
@@ -153,7 +153,7 @@ function renderApprovalButtons(card) {
   const buttons = [
     { decision: 'allow', text: '允许', title: '这一次放行' },
     { decision: 'deny', text: '拒绝', title: '这一次不给（模型会换条路）' },
-    { decision: 'always', text: '自动', title: '本任务内，同风险的操作都自动放行' },
+    { decision: 'always', text: '自动', title: '本任务内，这个工具不再问' },
     { decision: 'cancel', text: '取消任务', title: '把这个任务停掉' },
   ];
   for (const item of buttons) {

@@ -505,6 +505,18 @@ function renderResults() {
     desc.textContent = row.desc || '';
 
     li.append(iconBox, name, desc);
+    // 插件条目右边挂一个「在新窗口打开」：不用先进插件界面再点分离。
+    if (row.kind === 'plugin' || row.kind === 'panelInput') {
+      const openWindow = document.createElement('button');
+      openWindow.className = 'open-window';
+      openWindow.title = '在新窗口打开';
+      openWindow.append(iconSvg('external'));
+      openWindow.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.panel?.openWindow?.(row.pluginId || row.id);
+      });
+      li.append(openWindow);
+    }
     li.addEventListener('click', () => openResult(row));
     // 右键：打开 / 打开所在目录（原生菜单，由主进程弹）。
     li.addEventListener('contextmenu', (e) => {

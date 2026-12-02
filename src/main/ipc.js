@@ -47,6 +47,7 @@ export function registerIpc({
   getPersonaName,
   getGrowthView,
   checkinGrowth,
+  visitHouseGrowth,
   playGrowthMotion,
   setGrowthTheme,
   setGrowthAppearance,
@@ -54,6 +55,8 @@ export function registerIpc({
   setGrowthBadgePicks,
   pickGrowthAvatar,
   deleteGrowthAvatar,
+  pickGrowthWallpaper,
+  deleteGrowthWallpaper,
   setDesktopWallpaper,
 }) {
   ipcMain.handle('pet:getSettings', () => getSettings());
@@ -154,6 +157,8 @@ export function registerIpc({
   // 成长页的第一份数据与签到。
   ipcMain.handle('pet:growthView', () => getGrowthView?.());
   ipcMain.handle('pet:growthCheckin', () => checkinGrowth?.());
+  // 成长页打开了「家」页：好感度加一点。
+  ipcMain.handle('pet:growthVisitHouse', () => visitHouseGrowth?.());
   // 成长页的「收藏」点了某个已解锁的动作：让它播出来。
   ipcMain.handle('pet:growthPlayMotion', (_e, payload) => playGrowthMotion?.(payload));
   // 成长页的「收藏」点了某个已解锁的主题：切过去。
@@ -175,6 +180,10 @@ export function registerIpc({
   ipcMain.handle('pet:growthPickAvatar', () => pickGrowthAvatar?.());
   // 成长页里删掉一张上传的头像。
   ipcMain.handle('pet:growthDeleteAvatar', (_e, id) => deleteGrowthAvatar?.(id));
+  // 成长页「形象 → 壁纸」里那个加号：挑一张本地图片当壁纸。
+  ipcMain.handle('pet:growthPickWallpaper', () => pickGrowthWallpaper?.());
+  // 成长页里删掉一张上传的壁纸。
+  ipcMain.handle('pet:growthDeleteWallpaper', (_e, id) => deleteGrowthWallpaper?.(id));
   // 关掉自己这一扇窗：无边框窗口没有系统的 ✕。
   ipcMain.handle('pet:closeWindow', (event) => {
     const target = BrowserWindow.fromWebContents(event.sender);

@@ -6,15 +6,12 @@
     <link rel="stylesheet" href="/src/renderer/ui/theme.css" />
     <link rel="stylesheet" href="/src/renderer/ui/widget.css" />
     <style>
-      #counts {
-        color: var(--dp-text-soft);
-        font-size: 12px;
-      }
-      #interrupted {
-        color: var(--dp-text-soft);
-        font-size: 12px;
-      }
-      section {
+      /* —— 三种形态 ——
+         独立窗口：完整的板（概览 + 列表 + 详情）。
+         面板：一张状态卡（点一下开独立窗口）。
+         挂件：一个状态灯（点一下弹浮层）。
+         同一个页面文件，靠 body 上的类切。 */
+      .stack {
         display: flex;
         flex-direction: column;
         gap: 6px;
@@ -22,185 +19,259 @@
       section:empty {
         display: none;
       }
-      /* 空了的分节整段藏起来（section 的 display 盖过了 [hidden]）。 */
-      section[hidden],
-      #overview[hidden],
-      #detail[hidden] {
-        display: none;
-      }
-      /* 一行任务。 */
-      .row {
-        border: 1px solid var(--dp-border-soft);
-        border-radius: var(--dp-radius);
-        background: var(--dp-surface);
-        padding: 8px 10px;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-      .row-head {
-        display: flex;
-        align-items: baseline;
-        gap: 6px;
-      }
-      .row-title {
-        flex: 1;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-weight: 600;
-        font-size: 13px;
-      }
-      .row-id {
-        flex: none;
-        font-size: 11px;
-        color: var(--dp-text-faint);
-        font-variant-numeric: tabular-nums;
-      }
-      .row-time {
-        flex: none;
-        font-size: 12px;
-        color: var(--dp-text-faint);
-        font-variant-numeric: tabular-nums;
-      }
-      .row-sub {
+      /* —— 顶上的计数 —— */
+      .counts {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
+        flex-wrap: wrap;
       }
-      .row-step {
-        flex: 1;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
         font-size: 12px;
-        color: var(--dp-text-soft);
-      }
-      .dot {
-        flex: none;
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: var(--dp-text-faint);
-        align-self: center;
-      }
-      .dot[data-status='running'] {
-        background: var(--dp-accent-strong);
-      }
-      .dot[data-status='waiting_approval'] {
-        background: var(--dp-danger);
-      }
-      .dot[data-status='waiting_answer'] {
-        background: var(--dp-accent);
-      }
-      .dot[data-status='done'] {
-        background: var(--dp-text-soft);
-      }
-      .dot[data-status='failed'] {
-        background: var(--dp-danger);
-      }
-      /* 状态标签。 */
-      .tag {
-        flex: none;
-        font-size: 11px;
-        padding: 1px 6px;
+        line-height: 1.4;
+        padding: 2px 9px;
         border-radius: 999px;
         border: 1px solid var(--dp-border-soft);
         color: var(--dp-text-soft);
-        background: var(--dp-bg);
+        background: var(--dp-surface);
+        font-variant-numeric: tabular-nums;
       }
-      .tag[data-status='running'] {
+      .chip[data-tone='accent'] {
         color: var(--dp-accent-ink);
         border-color: var(--dp-accent);
         background: var(--dp-accent);
       }
-      .tag[data-status='waiting_approval'],
-      .tag[data-status='waiting_answer'],
-      .tag[data-status='failed'] {
+      .chip[data-tone='danger'] {
         color: var(--dp-danger);
         border-color: var(--dp-danger);
-        background: transparent;
       }
-      .row-actions {
+      /* —— 概览上的几个数 —— */
+      .summary {
         display: flex;
-        gap: 6px;
+        gap: 8px;
         flex-wrap: wrap;
       }
-      /* 点一行就进详情。 */
-      .row,
-      .current {
-        cursor: pointer;
-      }
-      .row-actions button {
-        padding: 2px 10px;
-        font-size: 12px;
-      }
-      /* 当前任务：总览顶上那一栏。 */
-      .current {
-        border: 1px solid var(--dp-accent);
+      .stat {
+        flex: 0 1 auto;
+        min-width: 116px;
+        padding: 8px 13px;
+        border: 1px solid var(--dp-border-soft);
         border-radius: var(--dp-radius);
-        background: var(--dp-bg);
-        padding: 8px 10px;
+        background: var(--dp-surface);
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 1px;
+      }
+      .stat-label {
+        font-size: 11px;
+        color: var(--dp-text-faint);
+      }
+      .stat-value {
+        font-size: 16px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat-value small {
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--dp-text-faint);
+      }
+      /* —— 任务卡 —— */
+      .tcard {
+        border: 1px solid var(--dp-border-soft);
+        border-left: 3px solid var(--dp-border-soft);
+        border-radius: var(--dp-radius);
+        background: var(--dp-surface);
+        padding: 9px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
         cursor: pointer;
       }
-      .current-title {
+      .tcard:hover {
+        border-color: var(--dp-border);
+        background: var(--dp-surface-hover);
+      }
+      .tcard[data-status='running'] {
+        border-left-color: var(--dp-accent-strong);
+      }
+      .tcard[data-status='waiting_approval'],
+      .tcard[data-status='waiting_answer'] {
+        border-left-color: var(--dp-danger);
+      }
+      .tcard[data-status='done'] {
+        border-left-color: var(--dp-accent);
+      }
+      .tcard[data-status='failed'] {
+        border-left-color: var(--dp-danger);
+      }
+      .tc-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .tc-icon {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        color: var(--dp-text-faint);
+      }
+      .tcard[data-status='running'] .tc-icon {
+        color: var(--dp-accent-strong);
+      }
+      .tcard[data-status='waiting_approval'] .tc-icon,
+      .tcard[data-status='waiting_answer'] .tc-icon,
+      .tcard[data-status='failed'] .tc-icon {
+        color: var(--dp-danger);
+      }
+      .tcard[data-status='done'] .tc-icon {
+        color: var(--dp-accent);
+      }
+      .tc-title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         font-weight: 600;
         font-size: 13px;
-        overflow: hidden;
-        text-overflow: ellipsis;
+      }
+      .tc-tag {
+        flex: none;
+        font-size: 11px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        border: 1px solid var(--dp-border-soft);
+        color: var(--dp-text-soft);
         white-space: nowrap;
       }
-      .current-step {
+      .tcard[data-status='running'] .tc-tag {
+        color: var(--dp-accent-ink);
+        border-color: var(--dp-accent);
+        background: var(--dp-accent);
+      }
+      .tcard[data-status='waiting_approval'] .tc-tag,
+      .tcard[data-status='waiting_answer'] .tc-tag,
+      .tcard[data-status='failed'] .tc-tag {
+        color: var(--dp-danger);
+        border-color: var(--dp-danger);
+      }
+      .tc-time {
+        flex: none;
+        font-size: 12px;
+        color: var(--dp-text-faint);
+        font-variant-numeric: tabular-nums;
+      }
+      /* 耗时条：跟这一堆里跑得最久的那个比。 */
+      .tc-bar {
+        height: 3px;
+        border-radius: 999px;
+        background: var(--dp-surface-2);
+        overflow: hidden;
+      }
+      .tc-bar i {
+        display: block;
+        height: 100%;
+        border-radius: 999px;
+        background: var(--dp-accent-strong);
+      }
+      .tc-sub {
+        display: flex;
+        align-items: center;
+        gap: 8px;
         font-size: 12px;
         color: var(--dp-text-soft);
+      }
+      .tc-step {
+        flex: 1;
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      /* 待答审批：一张卡片。 */
-      .card {
+      .tc-step[data-failed='true'] {
+        color: var(--dp-danger);
+      }
+      .tc-token {
+        flex: none;
+        color: var(--dp-text-faint);
+        font-variant-numeric: tabular-nums;
+      }
+      /* —— 表格视图 —— */
+      .dtable {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      .dtable th {
+        text-align: left;
+        font-weight: 600;
+        color: var(--dp-text-faint);
+        padding: 4px 8px;
+        border-bottom: 1px solid var(--dp-border-soft);
+        white-space: nowrap;
+      }
+      .dtable td {
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--dp-border-soft);
+        vertical-align: middle;
+      }
+      .dtable tr:hover td {
+        background: var(--dp-surface-hover);
+        cursor: pointer;
+      }
+      .dtable .t-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+      }
+      .dtable .t-title {
+        max-width: 320px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .dtable .num {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      /* —— 待点头的审批 —— */
+      .appr {
         border: 1px solid var(--dp-border);
         border-radius: var(--dp-radius);
         background: var(--dp-bg);
-        padding: 8px 10px;
+        padding: 9px 11px;
         display: flex;
         flex-direction: column;
         gap: 6px;
       }
-      .card-text {
+      .appr-risk {
+        align-self: flex-start;
+        font-size: 11px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        border: 1px solid var(--dp-danger);
+        color: var(--dp-danger);
+      }
+      .appr-text {
         font-size: 13px;
         word-break: break-word;
+        white-space: pre-wrap;
       }
-      .card-task {
+      .appr-owner {
         font-size: 12px;
         color: var(--dp-text-faint);
       }
-      .card-actions {
+      .appr-actions {
         display: flex;
         gap: 6px;
         flex-wrap: wrap;
       }
-      .card-actions button {
-        padding: 2px 10px;
-        font-size: 12px;
-      }
-      #message {
-        font-size: 12px;
-        color: var(--dp-text-soft);
-        min-height: 18px;
-      }
-      body.dp-panel #overview,
-      body.dp-panel #detail {
-        flex: 1;
-        min-height: 0;
-        overflow-y: auto;
-      }
-      /* —— 详情层 —— */
+      /* —— 详情 —— */
       #detail {
         display: flex;
         flex-direction: column;
@@ -225,18 +296,6 @@
         font-size: 12px;
         color: var(--dp-text-soft);
       }
-      #detail-result {
-        font-size: 12px;
-        color: var(--dp-text-soft);
-        white-space: pre-wrap;
-        word-break: break-word;
-        border-left: 2px solid var(--dp-border-soft);
-        padding-left: 8px;
-      }
-      #detail-result.is-error {
-        color: var(--dp-danger);
-        border-left-color: var(--dp-danger);
-      }
       #detail-actions {
         display: flex;
         gap: 6px;
@@ -246,148 +305,254 @@
         display: flex;
         gap: 6px;
       }
-      #detail-steer[hidden] {
-        display: none;
-      }
       #detail-steer input {
         flex: 1;
         min-width: 0;
         font-size: 12px;
       }
-      /* 最后一步：一格。 */
-      #detail-step {
+      .block {
+        border: 1px solid var(--dp-border-soft);
+        border-radius: var(--dp-radius);
+        background: var(--dp-surface);
+        padding: 9px 11px;
+      }
+      .block-text {
+        font-size: 12px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        color: var(--dp-text-soft);
+      }
+      .block-text.is-error {
+        color: var(--dp-danger);
+      }
+      .mono {
+        font-family: Consolas, 'Cascadia Mono', monospace;
+        font-size: 12px;
+      }
+      /* —— 步骤 —— */
+      #detail-steps {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 8px;
       }
-      #detail-step[hidden] {
-        display: none;
+      .step {
+        border-left: 2px solid var(--dp-border-soft);
+        padding: 2px 0 2px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
       }
-      .st-head {
+      .step[data-failed='true'] {
+        border-left-color: var(--dp-danger);
+      }
+      .sp-head {
         display: flex;
         align-items: baseline;
         gap: 8px;
+        flex-wrap: wrap;
       }
-      .st-time {
+      .sp-time,
+      .sp-dur {
         font-size: 11px;
         color: var(--dp-text-faint);
         font-variant-numeric: tabular-nums;
       }
-      .st-tool {
+      .sp-tool {
         font-size: 12px;
         font-weight: 600;
         word-break: break-word;
       }
-      .st-args,
-      .st-result {
+      .sp-line {
         font-size: 12px;
         color: var(--dp-text-soft);
         word-break: break-word;
         white-space: pre-wrap;
       }
-      #detail-step[data-failed='true'] .st-result {
+      .sp-line[data-failed='true'] {
         color: var(--dp-danger);
       }
-      /* 小部件：紧凑版。同一个页面文件，靠 body 上的类切。 */
-      /* 卡片只在小部件里出现：面板与独立窗口不需要它。 */
-      #card {
-        display: contents;
-      }
-      body.dp-widget {
+      .sp-toggle {
+        align-self: flex-start;
+        font: inherit;
+        font-size: 12px;
+        padding: 1px 0;
+        border: none;
         background: transparent;
-        height: 100vh;
+        color: var(--dp-accent-strong);
+        cursor: pointer;
+      }
+      .sp-full {
+        margin: 2px 0 0;
+        padding: 8px 9px;
+        border-radius: var(--dp-radius-sm);
+        background: var(--dp-surface-2);
+        color: var(--dp-text);
+        font-family: Consolas, 'Cascadia Mono', monospace;
+        font-size: 12px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: 280px;
+        overflow: auto;
+      }
+      #message {
+        font-size: 12px;
+        color: var(--dp-text-soft);
+        min-height: 18px;
+      }
+      /* —— 面板里那张状态卡 —— */
+      .pcard {
+        border: 1px solid var(--dp-border-soft);
+        border-radius: var(--dp-radius-lg);
+        background: var(--dp-surface);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .pcard-head {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .pcard-title {
+        font-size: 13px;
         overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .pcard-step {
+        font-size: 12px;
+        color: var(--dp-text-soft);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .dot {
+        flex: none;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--dp-text-faint);
+      }
+      .dot[data-status='running'] {
+        background: var(--dp-accent-strong);
+      }
+      .dot[data-status='waiting_approval'],
+      .dot[data-status='waiting_answer'],
+      .dot[data-status='failed'] {
+        background: var(--dp-danger);
+      }
+      .dot[data-status='done'] {
+        background: var(--dp-accent);
+      }
+      /* —— 挂件：状态灯 —— */
+      #wg-body {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex: 1;
+        min-height: 0;
+      }
+      #wg-ring {
+        flex: none;
+        width: 46px;
+        height: 46px;
+      }
+      #wg-ring .track {
+        fill: none;
+        stroke: var(--dp-border-soft);
+        stroke-width: 4;
+      }
+      #wg-ring .arc {
+        fill: none;
+        stroke: var(--dp-accent-strong);
+        stroke-width: 4;
+        stroke-linecap: round;
+        transform: rotate(-90deg);
+        transform-origin: 24px 24px;
+        transition: stroke-dashoffset 0.2s ease;
+      }
+      #wg-ring[data-tone='danger'] .arc {
+        stroke: var(--dp-danger);
+      }
+      #wg-ring[data-tone='idle'] .arc {
+        stroke: var(--dp-border-soft);
+      }
+      #wg-name {
+        font-size: 12px;
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #wg-status {
+        font-size: 11px;
+        color: var(--dp-text-faint);
+      }
+      #wg-pop {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        background: color-mix(in srgb, var(--dp-bg) 96%, transparent);
+        padding: 8px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        overflow-y: auto;
+        -webkit-app-region: no-drag;
+      }
+      #wg-pop .wg-row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12px;
+      }
+      #wg-pop .wg-name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /* —— 三种形态的开关（显隐在脚本里切）—— */
+      body.dp-page:not(.dp-widget) #card {
+        display: contents;
       }
       body.dp-widget #card {
         display: flex;
       }
+      /* 独立窗口的壳上已经有插件名了：页面里不再重复一遍。 */
+      body.dp-page:not(.dp-panel):not(.dp-widget) #head h1 {
+        display: none;
+      }
       body.dp-widget #wrap {
         padding: 0;
-        gap: 4px;
+        gap: 5px;
+        flex: 1;
+        min-height: 0;
+      }
+      body.dp-widget #message {
+        display: none;
+      }
+      body.dp-panel #overview,
+      body.dp-panel #detail {
         flex: 1;
         min-height: 0;
         overflow-y: auto;
       }
-      body.dp-widget #head {
-        align-items: center;
+      body.dp-page:not(.dp-widget) #overview,
+      body.dp-page:not(.dp-widget) #detail {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
       }
-      /* 小部件专属的按钮（变回窗口、收起）：别的地方不显示。 */
-      .widget-btn {
-        display: none;
-        width: 24px;
-        height: 24px;
-        padding: 0;
-        align-items: center;
-        justify-content: center;
-        border: none;
-        border-radius: 6px;
-        background: transparent;
-        color: var(--dp-text-soft);
-        cursor: pointer;
-      }
-      body.dp-widget #head .widget-btn {
-        display: inline-flex;
-      }
-      .widget-btn:hover {
-        background: var(--dp-surface-hover);
-        color: var(--dp-text);
-      }
-      body.dp-widget #head h1 {
-        font-size: 12px;
-      }
-      body.dp-widget #counts {
-        font-size: 11px;
-      }
-      /* 小部件里不画分节标题：地方小，标题把任务挤没了。 */
-      body.dp-widget .dp-section-title {
-        display: none;
-      }
-      body.dp-widget #empty {
-        padding: 14px 0;
-      }
-      /* 小部件里的任务行：只留身份与状态，行内那些藏起来。 */
-      body.dp-widget .row-step,
-      body.dp-widget .row-actions,
-      body.dp-widget .row-sub,
-      /* 任务号在小部件里把名字挤没了（它还藏在悬停提示里）。 */
-      body.dp-widget .row-id,
-      body.dp-widget #message {
-        display: none;
-      }
-      body.dp-widget .row {
-        padding: 4px 8px;
-        /* 小部件里点不开详情。 */
-        cursor: default;
-      }
-      body.dp-widget .card {
-        padding: 4px 8px;
-      }
-      body.dp-widget .card-actions {
-        display: none;
-      }
-      body.dp-widget .current {
-        padding: 4px 8px;
-      }
-      /* 宽版（独立窗口）：左边当前任务，右边待点头与任务列表。 */
-      @media (min-width: 560px) {
-        #overview {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-          gap: 0 20px;
-          align-items: start;
-        }
-        #interrupted {
-          grid-column: 1 / -1;
-        }
-        #current-sec {
-          grid-column: 1;
-        }
-        #pending-sec,
-        #tasks-sec {
-          grid-column: 2;
-        }
-        #empty {
-          grid-column: 1 / -1;
+      /* 窄一点（窗口被拖小了）：表格少两列，概览的数字换行。 */
+      @media (max-width: 620px) {
+        .dtable .col-step,
+        .dtable .col-token {
+          display: none;
         }
       }
     </style>
@@ -395,58 +560,102 @@
   <body class="dp-page">
     <div id="card" class="dp-widget-card">
       <div id="wrap" class="dp-page-wrap">
-        <div id="head" class="dp-page-head">
-          <h1>后台任务</h1>
-          <span id="counts"></span>
-          <span class="spacer"></span>
-          <button id="widget-expand" class="widget-btn" title="变回独立窗口"><span class="icon" data-icon="frame"></span></button>
-          <button id="widget-close" class="widget-btn" title="收起来"><span class="icon" data-icon="close"></span></button>
-        </div>
-
-        <!-- 总览层 -->
-        <div id="overview">
-          <div id="interrupted" hidden></div>
-          <section id="current-sec" hidden>
-            <h2 class="dp-section-title">当前任务</h2>
-            <div id="current"></div>
-          </section>
-          <section id="pending-sec" hidden>
-            <h2 class="dp-section-title">待你点头</h2>
-            <div id="pending"></div>
-          </section>
-          <section id="tasks-sec" hidden>
-            <h2 class="dp-section-title">任务</h2>
-            <div id="tasks"></div>
-          </section>
-          <div id="empty" class="dp-empty">现在没有后台任务</div>
-        </div>
-
-        <!-- 详情层 -->
-        <div id="detail" hidden>
-          <div id="detail-bar">
-            <button id="detail-back" class="dp-button"><span class="icon" data-icon="back"></span>返回</button>
-            <span id="detail-id"></span>
-          </div>
-          <div id="detail-title"></div>
-          <div id="detail-meta"></div>
-          <div id="detail-result" hidden></div>
-          <div id="detail-actions">
-            <button id="detail-cancel" class="dp-button" data-act="cancel">停掉</button>
-            <button id="detail-archive" class="dp-button" data-act="archive">归档</button>
-          </div>
-          <div id="detail-steer" hidden>
-            <input id="detail-note" class="dp-input" type="text" placeholder="要追加的一句话" />
-            <button id="detail-send" class="dp-button" data-act="steer-send">发送</button>
-          </div>
-          <h2 class="dp-section-title" id="detail-step-title">最后一步</h2>
-          <div id="detail-step" hidden>
-            <div class="st-head">
-              <span class="st-time" id="detail-step-time"></span>
-              <span class="st-tool" id="detail-step-tool"></span>
+        <!-- 独立窗口：完整的板 -->
+        <div id="board">
+          <div id="head" class="dp-page-head">
+            <h1>后台任务</h1>
+            <div id="counts" class="counts"></div>
+            <span class="spacer"></span>
+            <div id="view-toggle" class="dp-segmented">
+              <button type="button" data-view="cards" aria-pressed="true">卡片</button>
+              <button type="button" data-view="table" aria-pressed="false">表格</button>
             </div>
-            <div class="st-args" id="detail-step-args"></div>
-            <div class="st-result" id="detail-step-result"></div>
           </div>
+
+          <div id="summary" class="summary"></div>
+
+          <div id="overview">
+            <section id="pending-sec" hidden>
+              <h2 class="dp-section-title">待你点头</h2>
+              <div id="pending" class="stack"></div>
+            </section>
+            <section id="active-sec" hidden>
+              <h2 class="dp-section-title">活动</h2>
+              <div id="active" class="stack"></div>
+            </section>
+            <div id="table-wrap" hidden>
+              <div id="table"></div>
+            </div>
+            <section id="done-sec" hidden>
+              <h2 class="dp-section-title">已结束</h2>
+              <div id="done" class="stack"></div>
+            </section>
+            <div id="empty" class="dp-empty">现在没有后台任务</div>
+          </div>
+
+          <!-- 详情 -->
+          <div id="detail" hidden>
+            <div id="detail-bar">
+              <button id="detail-back" class="dp-button small"><span class="icon" data-icon="back"></span>返回</button>
+              <span id="detail-id"></span>
+            </div>
+            <div id="detail-title"></div>
+            <div id="detail-meta"></div>
+            <div id="detail-actions">
+              <button id="detail-cancel" class="dp-button small" data-act="cancel">停掉</button>
+              <button id="detail-remove" class="dp-button small" data-act="archive">从列表移除</button>
+            </div>
+            <div id="detail-steer" hidden>
+              <input id="detail-note" class="dp-input" type="text" placeholder="要追加的一句话" />
+              <button id="detail-send" class="dp-button small" data-act="steer-send">发送</button>
+            </div>
+            <div>
+              <h2 class="dp-section-title">指令</h2>
+              <div id="detail-prompt" class="block block-text"></div>
+            </div>
+            <div>
+              <h2 class="dp-section-title">结果</h2>
+              <div id="detail-result" class="block block-text" hidden></div>
+            </div>
+            <div>
+              <h2 class="dp-section-title">步骤 <span id="detail-step-count"></span></h2>
+              <div id="detail-steps"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 面板：一张状态卡 -->
+        <div id="panel-card" class="pcard" hidden>
+          <div class="pcard-head">
+            <span id="pc-dot" class="dot"></span>
+            <span id="pc-count">没有在跑的任务</span>
+          </div>
+          <div id="pc-title" class="pcard-title"></div>
+          <div id="pc-step" class="pcard-step"></div>
+          <div>
+            <button id="pc-open" class="dp-button small primary">打开后台任务</button>
+          </div>
+        </div>
+
+        <!-- 挂件：状态灯 -->
+        <div id="widget-card" hidden>
+          <div id="wg-head" class="dp-widget-head">
+            <span>后台任务</span>
+            <span class="spacer"></span>
+            <button id="wg-expand" title="变回独立窗口"><span class="icon" data-icon="frame"></span></button>
+            <button id="wg-close" title="收起来"><span class="icon" data-icon="close"></span></button>
+          </div>
+          <div id="wg-body">
+            <svg id="wg-ring" viewBox="0 0 48 48" data-tone="idle">
+              <circle class="track" cx="24" cy="24" r="20"></circle>
+              <circle class="arc" id="wg-arc" cx="24" cy="24" r="20"></circle>
+            </svg>
+            <div style="min-width: 0">
+              <div id="wg-name">现在没有在跑的任务</div>
+              <div id="wg-status">空闲</div>
+            </div>
+          </div>
+          <div id="wg-pop" hidden></div>
         </div>
 
         <div id="message"></div>

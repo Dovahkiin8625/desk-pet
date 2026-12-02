@@ -3,9 +3,11 @@ import { createStreamSplitter, parseReply, META_MARKER } from './prompt.js';
 import { buildAgentSystemPrompt } from '../agent/prompt.js';
 import { AGENT_OUTCOME, createAgentLoop, safeConvo } from '../agent/loop.js';
 import { createToolReveal } from '../agent/tools/reveal.js';
+import { matchSkills, readSkillBody } from '../agent/skills.js';
 import { DEFAULT_AGENT } from '../../../shared/assistant.js';
 import { createModelCaller } from './caller.js';
 import { promisesAction } from '../layer/promise.js';
+import { verifyEvidence } from '../agent/evidence.js';
 
 /**
  * 前台一轮最多走几步。
@@ -89,6 +91,10 @@ export function createAgentBackend({
   getPolicy = () => DEFAULT_AGENT.approval.policy,
   getAllowAlways = () => [],
   getMaxSteps = () => DEFAULT_AGENT.maxSteps,
+  /** 一个工具最多跑多久（毫秒）：统一超时的上限。 */
+  getTimeoutMs = () => DEFAULT_AGENT.timeoutMs,
+  /** 上一轮做完的事（跨轮的工作记忆）。 */
+  getWorkingMemory = () => null,
   /**
    * 一个任务最多用多少 token（0 = 不限）。
    *
@@ -164,6 +170,9 @@ export function createAgentBackend({
         answerFromTool = false,
       } = ctx;
 
+      // **这一轮开始的时间**：核验「动过没有」以它为准。
+      const startedAt = Date.now();
+
       // 闸门是**每个任务一个**（「自动」是任务级的），
       // 所以由调用方按任务给；没给就用全局那个。
       const gate = ctx.gate ?? getGate();
@@ -197,6 +206,33 @@ export function createAgentBackend({
         listTools: () => (registry && typeof registry.list === 'function' ? registry.list() : []),
         listSkills: () => getSkills(),
       });
+      // **自动打开沾边的技能**。
+      //
+      // 「有插件工具就别自己造」写进提示词是不够的：模型手上没有那个插件的动作，
+      // 就只能自己去抓一遍——而让它自己先读说明书是要花一步的，
+      // 那一步常常就没花在正事上（前一版就是这么白烧光步数的）。
+      //
+      // 所以由宿主替它对上：用户这句话里出现了某个技能的关键词，
+      // 就把那份说明书读出来给它，顺手把那个插件的动作放进工具表。
+      const skills = getSkills();
+      const openedSkills = [];
+      if (includeRegistryTools && Array.isArray(skills) && skills.length) {
+        const ask = messages
+          .filter((m) => m?.role === 'user')
+          .map((m) => String(m?.content || ''))
+          .join('\n');
+        for (const skill of matchSkills(skills, ask)) {
+          let body = '';
+          try {
+            body = await readSkillBody(skill);
+          } catch {
+            body = '';
+          }
+          if (!body) continue;
+          openedSkills.push({ name: skill.name, body });
+          reveal.reveal(skill.name);
+        }
+      }
       // **披露状态是对话的函数**：对话里读过哪个技能的说明书，
       // 那个插件的动作这轮就能调。
       //
@@ -268,12 +304,14 @@ export function createAgentBackend({
         facts: getFacts(),
         tools,
         skills: getSkills(),
+        openedSkills,
         plugins: getPlugins(),
         workspace: getWorkspace(),
         approval: { policy: getPolicy(), allowAlways: getAllowAlways() },
         snapshot: getSnapshot(),
         taskStates: getTaskStates(),
         clips: getClips(),
+        workingMemory: getWorkingMemory(),
         criteria,
         canEscalate,
         now: getNow(),
@@ -285,6 +323,8 @@ export function createAgentBackend({
       // 重来一轮时**换一个新的**：上一轮可能留下了半截元数据，
       // 接着往下解析就会把元数据当成正文（漏进气泡）。
       let splitter = createStreamSplitter();
+      // **这一轮流给用户多少字**：重跑之前要看它（见下面那段）。
+      let deliveredChars = 0;
 
       const modelCaller = createModelCaller({
         fetchImpl,
@@ -333,12 +373,16 @@ export function createAgentBackend({
         gate,
         hooks,
         maxSteps: Number(maxSteps) > 0 ? Number(maxSteps) : getMaxSteps(),
+        getToolTimeoutMs: getTimeoutMs,
         // token 预算：0 = 不限。
         maxTokens: Math.max(0, Number(getTokenBudget()) || 0),
         onEvent,
         onRound,
         logger,
         summarize,
+        // **催收尾只给后台**：前台步数少是做不完就交出去，
+        // 催它收尾只会让它草草答一句（见 loop.js 的 converge 说明）。
+        converge: summarize,
         answerFromTool,
         steer: typeof steer === 'function' ? steer : null,
         onState: ({ convo }) => {
@@ -348,7 +392,8 @@ export function createAgentBackend({
 
       /** 跑一轮循环。 */
       async function runOnce(systemText) {
-        return loop.run({
+        const before = deliveredChars;
+        const result = await loop.run({
           system: systemText,
           messages,
           // **每一步重新算工具**：读完说明书，插件的动作就进来了。
@@ -357,34 +402,47 @@ export function createAgentBackend({
           taskId,
           onDelta: (delta) => {
             const out = splitter.push(delta);
-            if (out) onDelta?.(out);
+            if (!out) return;
+            // **只算真的说给用户听的**：没有 onDelta 的那一轮是后台，
+            // 它的话没出过门，重跑一遍谁也看不见。
+            if (onDelta) deliveredChars += out.length;
+            onDelta?.(out);
           },
         });
+        return { result, delivered: deliveredChars - before };
       }
 
-      let run;
+      let attempt;
       try {
-        run = await runOnce(system);
+        attempt = await runOnce(system);
       } catch (err) {
         throw translateError(err, (tools || []).length > 0);
       }
+      let run = attempt.result;
 
       // **说了要做，却一个工具都没调**：再来一轮，逼它动手。
       //
       // 只有「模型给出了答复但没动手」才重来：
       // 用户看到一句「我去查一下」却什么都没发生，是最伤信任的一种失败。
       // 只重来一次——再失败就交出去（下面那段）。
+      //
+      // **已经说出口的话不算**：用户已经看见「我去查一下」了，
+      // 再跑一轮只会让他看见两遍一模一样的话（还多花一次模型的钱）。
+      // 这种情况下交给后台接着做（下面那段），别在这儿重跑。
       if (
         run.outcome === AGENT_OUTCOME.DONE &&
         run.toolCalls === 0 &&
         tools?.length &&
-        promisesAction(run.text)
+        promisesAction(run.text) &&
+        attempt.delivered === 0
       ) {
         try {
           // 新一轮从干净的缓冲开始（见 splitter 那句说明）。
           splitter = createStreamSplitter();
           const again = await runOnce(`${system}${NUDGE}`);
-          if (again.text) run = again;
+          if (again.result.text) {
+            run = again.result;
+          }
         } catch {
           // 重来失败就用原来那轮：有个答复总比没有强。
         }
@@ -429,6 +487,7 @@ export function createAgentBackend({
             outcome: run.outcome,
             escalated: true,
             taskId: String(handed.taskId || ''),
+            revealed: reveal.revealedSkills(),
           };
         }
       }
@@ -454,15 +513,35 @@ export function createAgentBackend({
       // 报成成功的话，它会被当成做成了的东西送到用户面前——
       // 用户看到的是一句自认失败的话，配上「做完了」的口气。
       const delivered = Boolean(parsed.text);
+      // **做成没做成，看的是走没走完，不是说了什么**。
+      //
+      // 步数用尽时也有正文（那是「做到哪一步」的总结），
+      // 拿它当成功，用户收到的就是一句「做完了」配一个只做了一半的事实。
+      // **只有正常收尾（outcome 是 done）才算做成**。
+      const finished = delivered && run.outcome === AGENT_OUTCOME.DONE;
+
+      // **证据核验**：模型说它做了什么，宿主自己去核对一遍。
+      //
+      // 模型说「改好了」不算数——它报了什么，宿主就去看看那东西在不在、
+      // 动没动、条数对不对。对不上就是没做完，而且要把真实状态告诉用户，
+      // 不能让一句「好了」蒙混过去。
+      const verify = await verifyEvidence(parsed.evidence, {
+        getWorkspace,
+        since: startedAt,
+      });
+      // **报了证据却对不上**：模型说的与做的不符，这是最坏的一种失败。
+      const unproven = finished && !verify.ok;
+      const ok = finished && verify.ok;
 
       return {
         // 内部术语只靠提示词约束（人设规矩），这里不再过滤。
-        text,
-        // **有没有真的交卷**：任务结果按它决定报成功还是报失败。
-        ok: delivered,
-        reason: delivered ? '' : deliveryFailureReason(run),
-        emotion: parsed.emotion,
-        mood: parsed.mood,
+        text: unproven ? `没能做完：${verify.reason}` : text,
+        // **有没有真的做成**：任务结果按它决定报成功还是报失败。
+        ok,
+        reason: ok ? '' : unproven ? verify.reason : deliveryFailureReason(run),
+        // **说了没做成，就别配一张高兴的脸**（也别让心情往上走）。
+        emotion: unproven ? 'sad' : parsed.emotion,
+        mood: unproven ? 0 : parsed.mood,
         action: parsed.action || '',
         memories: parsed.memories,
         baseUrl: run.baseUrl,
@@ -471,6 +550,8 @@ export function createAgentBackend({
         // 这一轮花了多少 token：看板与预算都要看它。
         tokens: Number(run.tokens) || 0,
         escalated: false,
+        // **这一轮读过哪些说明书**：下一轮不用再读一遍。
+        revealed: reveal.revealedSkills(),
       };
     },
   };
@@ -483,10 +564,15 @@ export function createAgentBackend({
  * 参数会被截断成非法 JSON，于是每一轮都在「参数坏了」上白转——
  * 用户看到的是 agent 一直重复同一件事，却不知道为什么。
  *
- * 普通对话的 800 对 agent 来说太小了，这里抬到 2048。
+ * **8192 是这么定的**：要交出去的东西（一份日报、一个脚本）整个装在
+ * 工具参数里，两千来字的中文就已经顶到 2048 的边上了——
+ * 参数在最后一句中间断掉，工具直接不认。
+ * 再加上 thinking 也要吃这个额度，实际能装下的更少。
+ *
+ * 普通对话的 800 对 agent 来说太小了。
  * （设置界面到 L6 才做，那之后用户可以自己调。）
  */
-const AGENT_MIN_MAX_TOKENS = 2048;
+const AGENT_MIN_MAX_TOKENS = 8192;
 
 /**
  * 没走完的循环也要给用户一句人话。
@@ -503,7 +589,9 @@ function fallbackText(run) {
     return '这件事的额度用完了，我先停下了。';
   }
   if (run.outcome === AGENT_OUTCOME.REPEATED_ERRORS) {
-    return `这个工具连着出了几次错，我先停下了：${run.error || ''}`;
+    // **不把报错原文拼进来**：里面有工具名、路径、堆栈。
+    // 真要查，agent 自己的日志里有（那里本来就是给人查的）。
+    return '有个动作连着失败了几次，我先停下了。';
   }
   if (run.outcome === AGENT_OUTCOME.ABORTED) {
     return '这件事取消了。';
@@ -523,7 +611,8 @@ function deliveryFailureReason(run) {
   if (run?.outcome === AGENT_OUTCOME.MAX_STEPS) return '步数用完了';
   if (run?.outcome === AGENT_OUTCOME.BUDGET) return '额度用完了';
   if (run?.outcome === AGENT_OUTCOME.REPEATED_ERRORS) {
-    return String(run?.error || '工具连着出了几次错');
+    // **不给原文**：工具名与路径不该出现在用户面前。
+    return '有个动作连着失败了几次';
   }
   if (run?.outcome === AGENT_OUTCOME.ABORTED) return '这件事取消了';
   return '模型没有给出答复';

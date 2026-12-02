@@ -118,11 +118,6 @@ function checkedIds(rootEl, name) {
   return out;
 }
 
-/** 清单里出现过的全部 id。 */
-function allIds(rootEl, name) {
-  return [...rootEl.querySelectorAll(`input[data-name="${name}"]`)].map((i) => i.value);
-}
-
 /** 数字输入框的值。 */
 function num(input) {
   const n = Number(input?.value);
@@ -220,18 +215,7 @@ function paint() {
   );
 
   // —— 藏品解锁 ——
-  const actions = (view.actions || []).map((a) => ({
-    id: a.id,
-    label: a.label,
-    note: a.free ? 'Lv.1 待机' : `Lv.${a.level}`,
-    checked: Boolean(a.unlocked),
-  }));
-  const themes = (view.themes || []).map((t) => ({
-    id: t.id,
-    label: t.label,
-    note: `Lv.${t.level}`,
-    checked: Boolean(t.unlocked),
-  }));
+  const collectibles = view.collectibles || [];
   const badges = (view.achievements || []).map((a) => ({
     id: a.id,
     label: a.name,
@@ -241,23 +225,35 @@ function paint() {
 
   const unlockBox = document.createElement('div');
   unlockBox.className = 'growth-unlocks';
-  const actTitle = document.createElement('div');
-  actTitle.className = 'growth-subtitle';
-  actTitle.textContent = '动作';
-  const themeTitle = document.createElement('div');
-  themeTitle.className = 'growth-subtitle';
-  themeTitle.textContent = '主题';
+  const kindTitles = {
+    avatar: '头像',
+    frame: '头像框',
+    wallpaper: '壁纸',
+    theme: '主题',
+    action: '动作',
+    house: '家',
+  };
+  for (const kind of ['avatar', 'frame', 'wallpaper', 'theme', 'action', 'house']) {
+    const items = collectibles
+      .filter((c) => c.kind === kind)
+      .map((c) => ({
+        id: c.key,
+        label: c.label,
+        note: c.unlocked ? `Lv.${c.level}` : '',
+        checked: Boolean(c.unlocked),
+      }));
+    const title = document.createElement('div');
+    title.className = 'growth-subtitle';
+    title.textContent = kindTitles[kind] || kind;
+    unlockBox.append(
+      title,
+      checklist('collectibles', items, { empty: '没有可选项' }),
+    );
+  }
   const badgeTitle = document.createElement('div');
   badgeTitle.className = 'growth-subtitle';
   badgeTitle.textContent = '徽章';
-  unlockBox.append(
-    actTitle,
-    checklist('actions', actions, { empty: '当前形象没有动作' }),
-    themeTitle,
-    checklist('themes', themes, { empty: '没有主题' }),
-    badgeTitle,
-    checklist('badges', badges, { empty: '没有徽章' }),
-  );
+  unlockBox.append(badgeTitle, checklist('badges', badges, { empty: '没有徽章' }));
   root.appendChild(
     card('藏品解锁', [
       unlockBox,
@@ -279,18 +275,9 @@ function paint() {
 
 /** 把勾选结果整理成补丁。 */
 function unlockPatch(rootEl) {
-  const actionIds = allIds(rootEl, 'actions');
-  const themeIds = allIds(rootEl, 'themes');
-  const badgeIds = allIds(rootEl, 'badges');
-  const actions = checkedIds(rootEl, 'actions');
-  const themes = checkedIds(rootEl, 'themes');
-  const badges = checkedIds(rootEl, 'badges');
   return {
-    unlockedActions: actions,
-    lockedActions: actionIds.filter((id) => !actions.includes(id)),
-    unlockedThemes: themes,
-    lockedThemes: themeIds.filter((id) => !themes.includes(id)),
-    achievements: badges,
+    unlocked: checkedIds(rootEl, 'collectibles'),
+    achievements: checkedIds(rootEl, 'badges'),
   };
 }
 

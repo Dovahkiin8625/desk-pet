@@ -29,27 +29,63 @@ const NEWS_FEEDS = [
 
 const NUMBERED = new Set(['gh-daily', 'gh-weekly', 'hn-ai']);
 
+/**
+ * 一条简介在给模型的正文里最多留多少字。
+ *
+ * **链接比简介重要**：正文里必须带来源链接（要交出去的东西靠它核对），
+ * 而 15 条简介全塞进去会把工具结果顶到上下文的截断线以上——
+ * 一旦被截断，模型看到的就是**缺了几条**的榜单，它会以为榜单就这么多。
+ * 简介截短，榜单才是完整的。
+ */
+const DESC_CHARS = 70;
+
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const TIMEOUT_MS = 10000;
+/**
+ * GitHub 热门页：慢，而且偶发超时。
+ *
+ * **它一挂，agent 就自己去抓网页了**——那是一堆白烧的步数，
+ * 还有抓错的风险。所以这里给它更宽的时限与一次重试。
+ */
+const GITHUB_TIMEOUT_MS = 25000;
 const CACHE_MS = 5 * 60 * 1000;
 const ERROR_CACHE_MS = 60 * 1000;
 const SHOW = 15;
 const WIDGET_ITEMS = 8;
 
-async function getRaw(url, headers = {}) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { 'User-Agent': UA, ...headers },
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res;
-  } finally {
-    clearTimeout(timer);
+/**
+ * 抓一个网址。
+ *
+ * **失败可以重试**：网络抖一下不算什么，
+ * 但对 agent 来说「工具报错」往往意味着它要自己另想办法——
+ * 那比慢一点贵得多。
+ *
+ * @param {string} url
+ * @param {object} [headers]
+ * @param {object} [options]
+ * @param {number} [options.timeoutMs]
+ * @param {number} [options.retries] 失败后再试几次
+ */
+async function getRaw(url, headers = {}, { timeoutMs = TIMEOUT_MS, retries = 0 } = {}) {
+  let lastError = null;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: { 'User-Agent': UA, ...headers },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res;
+    } catch (err) {
+      lastError = err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  throw lastError || new Error('没抓到');
 }
 
 async function getJson(url, headers) {
@@ -62,8 +98,16 @@ function fmtNum(n) {
   return num.toLocaleString('en-US');
 }
 
+/** 简介截短。 */
+function clipDesc(text) {
+  const s = String(text || '').trim();
+  return s.length > DESC_CHARS ? `${s.slice(0, DESC_CHARS)}…` : s;
+}
+
 async function fetchGithub(since) {
-  const html = await (await getRaw(`https://github.com/trending?since=${since}`)).text();
+  const html = await (
+    await getRaw(`https://github.com/trending?since=${since}`, {}, { timeoutMs: GITHUB_TIMEOUT_MS, retries: 1 })
+  ).text();
   const articles = html.match(/<article class="Box-row">[\s\S]*?<\/article>/g) || [];
   const repos = [];
   for (const block of articles) {
@@ -421,14 +465,21 @@ export default function createFrontierPlugin() {
             try {
               items = await fetchGithub(s);
             } catch (err) {
-              throw new Error(`GitHub 热门暂时查不到：${err?.message || err}`);
+              // **说清楚是「暂时拿不到」**：模型看到明确的暂时性失败，
+              // 会换个来源接着做；看到一堆乱码般的报错，它会以为工具坏了，
+              // 于是自己去抓网页（白烧步数）。
+              const why =
+                err?.name === 'AbortError' ? 'GitHub 没在规定时间内回应' : String(err?.message || err);
+              throw new Error(`GitHub 热门暂时查不到：${why}`);
             }
             const top = items.slice(0, 15);
             const perLabel = s === 'weekly' ? '本周' : '今日';
-            const lines = top.map(
-              (item, i) =>
-                `${i + 1}. ${item.title}（${item.hint}${item.desc ? `，${item.desc}` : ''}）`,
-            );
+            // **链接写进正文**：模型只看得见正文（data 是给界面看的）。
+            // 没有链接它就得自己去抓网页重抓一遍——那是白烧步数。
+            const lines = top.map((item, i) => {
+              const desc = clipDesc(item.desc);
+              return `${i + 1}. ${item.title}（${item.hint}）${item.url}${desc ? ` — ${desc}` : ''}`;
+            });
             return {
               text: `GitHub ${perLabel}热门（实时）：\n${lines.join('\n')}`,
               data: { since: s, items: top },
@@ -453,7 +504,7 @@ export default function createFrontierPlugin() {
             const top = items.slice(0, n);
             const lines = top.map((item, i) => {
               const date = fmtDate(item.hint);
-              return `${i + 1}. ${item.title}${date ? `（${date}）` : ''}`;
+              return `${i + 1}. ${item.title}${date ? `（${date}）` : ''} ${item.url}`;
             });
             return {
               text: `${feed.label}最新：\n${lines.join('\n')}`,
@@ -472,7 +523,7 @@ export default function createFrontierPlugin() {
               throw new Error(`HN 暂时查不到：${err?.message || err}`);
             }
             const top = items.slice(0, n);
-            const lines = top.map((item, i) => `${i + 1}. ${item.title}（${item.hint}）`);
+            const lines = top.map((item, i) => `${i + 1}. ${item.title}（${item.hint}） ${item.url}`);
             return {
               text: `HN · AI 热议（最近 7 天）：\n${lines.join('\n')}`,
               data: { items: top },

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildResult, isNotable, resultLine, userReason } from '../../src/main/assistant/agent/result.js';
+import { buildResult, failureReason, isNotable, resultLine, userReason } from '../../src/main/assistant/agent/result.js';
+import { LLM_ERRORS, LlmError } from '../../src/main/assistant/llm/openai.js';
 
 /**
  * 任务结果的结构化与送达。
@@ -85,4 +86,44 @@ test('userReason：多行日志只留第一行', () => {
 test('userReason：没有可读的原因时是空串', () => {
   assert.equal(userReason(new Error('')), '');
   assert.equal(userReason(null), '');
+});
+
+test('failureReason：接口的英文原文换成一句人话', () => {
+  const err = new LlmError('Bad Request', {
+    code: LLM_ERRORS.BAD_REQUEST,
+    body: '{"error":{"message":"This model\'s maximum context length is 8192 tokens"}}',
+  });
+  const reason = failureReason(err);
+  assert.match(reason, /太长/);
+  assert.ok(!/context length/i.test(reason), `漏了英文：${reason}`);
+});
+
+test('failureReason：余额不足、限流、模型不存在都有人话', () => {
+  assert.match(
+    failureReason(new LlmError('x', { body: 'insufficient balance' })),
+    /额度/
+  );
+  assert.match(failureReason(new LlmError('x', { body: 'rate limit exceeded' })), /慢一点/);
+  assert.match(failureReason(new LlmError('x', { body: 'model_not_found' })), /模型名/);
+});
+
+test('failureReason：按错误码兜底', () => {
+  assert.match(
+    failureReason(new LlmError('x', { code: LLM_ERRORS.NETWORK })),
+    /连不上/
+  );
+  assert.match(
+    failureReason(new LlmError('x', { code: LLM_ERRORS.AUTH })),
+    /API Key/
+  );
+});
+
+test('failureReason：认不出又不含中文时就不给用户看', () => {
+  assert.equal(failureReason(new LlmError('Something exploded badly', {})), '');
+});
+
+test('failureReason：工具出的错仍然走清洗那一套', () => {
+  const reason = failureReason(new Error('工具「fs.read」出错：C:\data\a.txt 不存在'));
+  assert.ok(!/fs\.read/.test(reason), `漏了工具名：${reason}`);
+  assert.ok(!/C:\data/.test(reason), `漏了路径：${reason}`);
 });

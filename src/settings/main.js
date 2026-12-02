@@ -497,7 +497,7 @@ let modeSent = '';
 
 /** 把主题定到控件上（并记住，免得广播把它弹回去）。 */
 function setTheme(theme) {
-  const ids = themeList.map((t) => t.id);
+  const ids = themeList.filter((t) => t.unlocked !== false).map((t) => t.id);
   const value = ids.includes(theme) ? theme : ids[0];
   if (value) {
     themeCurrent = value;
@@ -514,21 +514,10 @@ function setMode(mode) {
   modeSent = value;
 }
 
-/** 主题的解锁等级。 */
-function themeLevelText(level) {
-  const span = document.createElement('span');
-  span.className = 'lv-text';
-  span.textContent = `Lv.${level || 1}`;
-  return span;
-}
-
-/** 按钮上显示当前主题：名字 + 解锁等级。 */
+/** 按钮上显示当前主题的名字。 */
 function renderThemeButton() {
   const theme = themeList.find((t) => t.id === themeCurrent);
-  themeButton.replaceChildren(
-    document.createTextNode(theme?.label || ''),
-    themeLevelText(theme?.unlockLevel || 1)
-  );
+  themeButton.replaceChildren(document.createTextNode(theme?.label || ''));
 }
 
 /** 菜单里标出当前选中的那一项。 */
@@ -538,20 +527,17 @@ function markCurrentTheme() {
   }
 }
 
-/** 下拉框按主题清单填。未解锁的显示出来但不能选。 */
+/** 下拉框按主题清单填：只列解锁了的主题。 */
 function fillThemeMenu() {
   themeMenu.replaceChildren();
   for (const t of themeList) {
+    if (t.unlocked === false) continue;
     const item = document.createElement('button');
     item.type = 'button';
     item.className = 'dropdown-item';
     item.dataset.themeId = t.id;
     item.setAttribute('role', 'option');
-    item.disabled = t.unlocked === false;
-    const state = document.createElement('span');
-    state.className = 'state';
-    state.textContent = t.unlocked === false ? `Lv.${t.unlockLevel} 解锁` : '';
-    item.append(themeLevelText(t.unlockLevel || 1), document.createTextNode(t.label), state);
+    item.append(document.createTextNode(t.label));
     item.addEventListener('click', () => void chooseTheme(t.id));
     themeMenu.appendChild(item);
   }
@@ -582,14 +568,14 @@ async function chooseTheme(id) {
   }
 }
 
-/** 重新拉主题清单并重填下拉框（等级到了会有新主题解锁）。 */
+/** 重新拉主题清单并重填下拉框（解锁了新主题就会多一项）。 */
 async function refreshThemeList() {
   themeList = (await window.pet.themes?.()) || [];
   fillThemeMenu();
   renderThemeButton();
 }
 
-// 成长数据变了：等级到了会有新主题解锁，下拉框要跟着更新。
+// 成长数据变了：解锁了新主题，下拉框要跟着更新。
 window.pet.onGrowthData?.(() => {
   void refreshThemeList();
 });

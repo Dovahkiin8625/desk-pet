@@ -329,3 +329,94 @@ test('定时任务：工具的参数不对要说清楚', async () => {
     /跑什么命令/
   );
 });
+
+test('定时任务：派单时告诉 agent 用户不在跟前', async () => {
+  const dir = await tempDir();
+  const runs = [];
+  const { ctx } = fakeCtx({
+    agent: {
+      run: async (prompt, opts) => {
+        runs.push({ prompt, opts });
+        return { ok: true, taskId: 'agent-1' };
+      },
+      tasks: async () => [],
+    },
+  });
+  let clock = new Date(2026, 0, 1, 8, 0, 0).getTime();
+  const plugin = createSchedulerPlugin(ctx, { userDataDir: dir, now: () => clock, tickMs: 20 });
+  await plugin.act(ctx, 'save', {
+    name: '整理文件',
+    type: 'agent',
+    content: '把旧文件挪到归档目录',
+    schedule: { kind: 'interval', everyMinutes: 1 },
+  });
+  clock += 61 * 1000;
+  await waitFor(() => runs.length > 0);
+  // 停下来问一句，等来的是没人回答——那一步就白花了。
+  assert.match(runs[0].prompt, /不在跟前/);
+  // **优先用现成的工具**：工具明明有，模型却自己去写脚本重造一遍，
+  // 是定时任务最常见的岔子。
+  assert.match(runs[0].prompt, /优先用现成的工具/);
+  assert.doesNotMatch(runs[0].prompt, /要写脚本/);
+});
+
+test('定时任务：页面没开着，做完了也记得到', async () => {
+  const dir = await tempDir();
+  let board = [];
+  const { ctx } = fakeCtx({
+    agent: {
+      run: async () => ({ ok: true, taskId: 'agent-1' }),
+      tasks: async () => board,
+    },
+  });
+  let clock = new Date(2026, 0, 1, 8, 0, 0).getTime();
+  const plugin = createSchedulerPlugin(ctx, { userDataDir: dir, now: () => clock, tickMs: 20 });
+  await plugin.act(ctx, 'save', {
+    name: '整理文件',
+    type: 'agent',
+    content: '把旧文件挪到归档目录',
+    schedule: { kind: 'daily', at: '09:00' },
+  });
+  clock += 25 * 60 * 60 * 1000;
+  await waitFor(async () => (await plugin.data()).tasks[0].lastStatus === 'dispatched');
+  board = [{ taskId: 'agent-1', status: 'failed', result: '做到一半', error: '步数用完了' }];
+  // **不碰界面的数据接口**：只有插件自己的钟在转——
+  // 页面没开着，做完了也得有人记下来。
+  await waitFor(async () => {
+    const raw = JSON.parse(await readFile(join(dir, 'scheduler.json'), 'utf8'));
+    return raw.tasks[0].lastStatus === 'failed';
+  });
+});
+
+test('定时任务：agent 没做成，就记成没做成', async () => {
+  const dir = await tempDir();
+  let board = [];
+  const { ctx } = fakeCtx({
+    agent: {
+      run: async () => ({ ok: true, taskId: 'agent-1' }),
+      tasks: async () => board,
+    },
+  });
+  let clock = new Date(2026, 0, 1, 8, 0, 0).getTime();
+  const plugin = createSchedulerPlugin(ctx, { userDataDir: dir, now: () => clock, tickMs: 20 });
+  await plugin.act(ctx, 'save', {
+    name: '整理文件',
+    type: 'agent',
+    content: '把旧文件挪到归档目录',
+    schedule: { kind: 'interval', everyMinutes: 1 },
+  });
+  clock += 61 * 1000;
+  await waitFor(async () => (await plugin.data()).tasks[0].lastStatus === 'dispatched');
+  board = [
+    {
+      taskId: 'agent-1',
+      status: 'failed',
+      result: '材料都整理好了，就差写文件这一步。',
+      error: '步数用完了',
+    },
+  ];
+  const data = await plugin.data();
+  assert.equal(data.tasks[0].lastStatus, 'failed', '没做成却记成成功');
+  assert.match(data.tasks[0].lastResult, /步数用完了/);
+  assert.match(data.tasks[0].lastResult, /就差写文件/, '做到哪一步也要看得见');
+});

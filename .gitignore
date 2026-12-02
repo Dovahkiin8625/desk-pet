@@ -49,8 +49,15 @@ assets/models/*/*
 !assets/models/miya/avatar-head.png
 # Miya 的动作解锁规则（等级表）也要入库：成长系统读它来解锁动作片段。
 !assets/models/miya/unlock.json
+# 新版形象 miya_new 同理：WebM、预览图、小头像与解锁规则都入库。
+!assets/models/miya_new/webm/
+!assets/models/miya_new/preview/
+!assets/models/miya_new/avatar-head.png
+!assets/models/miya_new/unlock.json
 .VSCodeCounter
 .tmp*
+# 本地临时目录：出图与合成的中间产物，不入库。
+/tmp/
 todo.md
 .video-avatar
 .backup

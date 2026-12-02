@@ -43,7 +43,7 @@ import {
   isBuiltinMiyaClip,
   isQuizCorrect,
 } from '../shared/growth.js';
-import { WALLPAPERS, wallpaperById } from '../shared/wallpaper.js';
+import { WALLPAPERS, resolveWallpaper, customWallpaperItem } from '../shared/wallpaper.js';
 import { createSystemController } from './system.js';
 import { visibleRectOnScreen } from '../shared/petRect.js';
 import { normalizeMode, resolveMode, MODE_SYSTEM, DEFAULT_THEME } from '../shared/theme.js';
@@ -76,6 +76,28 @@ const CLIPBOARD_IMAGES_URL_PREFIX = '/__clipboard-images__';
  * 同样给它一个虚拟根：渲染层用 `app://bundle/__avatars__/<文件名>` 去取。
  */
 const USER_AVATARS_URL_PREFIX = '/__avatars__';
+
+/**
+ * 用户自己上传的壁纸放在 userData 里（`userData/wallpapers/wallpaper-<时间戳>.*`），
+ * 同样给它一个虚拟根：渲染层用 `app://bundle/__wallpapers__/<文件名>` 去取。
+ */
+const USER_WALLPAPERS_URL_PREFIX = '/__wallpapers__';
+
+/**
+ * app:// 的虚拟根：URL 前缀 → 真实目录。
+ *
+ * 用户自己的东西都在 userData 里（安装目录可能没有写权限），
+ * 渲染层用和内置资源一样的 URL 形状去取它们。
+ */
+function virtualRoots() {
+  return {
+    [USER_MODELS_URL_PREFIX]: userModelsDir(app.getPath('userData')),
+    [USER_PLUGINS_URL_PREFIX]: userPluginsDir(app.getPath('userData')),
+    [CLIPBOARD_IMAGES_URL_PREFIX]: join(app.getPath('userData'), 'clipboard-images'),
+    [USER_AVATARS_URL_PREFIX]: join(app.getPath('userData'), 'avatars'),
+    [USER_WALLPAPERS_URL_PREFIX]: join(app.getPath('userData'), 'wallpapers'),
+  };
+}
 
 if (process.env.DESK_PET_USER_DATA) {
   // setPath 要求目标目录已存在，否则会抛错（Task 1 的 E2E 用例依赖这一点）。
@@ -365,6 +387,106 @@ async function deleteCustomAvatar(id) {
 }
 
 /**
+ * 用户上传的壁纸放在 `userData/wallpapers/` 下，可以上传多张。
+ *
+ * 只认 png 与 jpg——别的后缀 app:// 没有对应的 MIME。
+ */
+const CUSTOM_WALLPAPER_DIR = 'wallpapers';
+
+/** 上传过的壁纸：[{ id, file, url, label }]。id 是文件名（不含扩展名）。 */
+let customWallpapers = [];
+
+/** 上传壁纸的目录。 */
+function customWallpaperDir() {
+  return join(app.getPath('userData'), CUSTOM_WALLPAPER_DIR);
+}
+
+/** 某张上传壁纸的 URL。 */
+function customWallpaperUrl(id) {
+  const hit = customWallpapers.find((w) => w.id === id);
+  return hit ? hit.url : '';
+}
+
+/**
+ * 上传壁纸的原文件名。
+ *
+ * 存的是拷贝过去的名字（`wallpaper-<时间戳>.png`），原名另记在
+ * `wallpapers/index.json` 里——界面上要显示「这是哪个文件」。
+ */
+async function customWallpaperLabels(dir) {
+  const map = await readJson(dir, 'index.json', {});
+  return map && typeof map === 'object' ? map : {};
+}
+
+/** 启动时把之前上传过的壁纸都找出来。 */
+async function loadCustomWallpapers() {
+  const dir = customWallpaperDir();
+  let names = [];
+  try {
+    names = await readdir(dir);
+  } catch {
+    return;
+  }
+  const labels = await customWallpaperLabels(dir);
+  customWallpapers = names
+    .filter((n) => /^wallpaper-\d+\.(png|jpg)$/.test(n))
+    .sort()
+    .map((n) => ({
+      id: n.replace(/\.(png|jpg)$/, ''),
+      file: n,
+      url: `${USER_WALLPAPERS_URL_PREFIX}/${n}`,
+      label: typeof labels[n] === 'string' ? labels[n] : n.replace(/\.(png|jpg)$/, ''),
+    }));
+}
+
+/**
+ * 选一张本地图片当小窝的壁纸。
+ *
+ * 壁纸没有等级门槛（谁都能换），但换完要落盘、要广播。
+ */
+async function pickCustomWallpaper() {
+  const res = await dialog.showOpenDialog({
+    properties: ['openFile'],
+    filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg'] }],
+  });
+  const file = res?.filePaths?.[0];
+  if (!file) return null;
+  const ext = extname(file).toLowerCase() === '.png' ? 'png' : 'jpg';
+  const id = `wallpaper-${Date.now()}`;
+  const name = `${id}.${ext}`;
+  const label = basename(file, extname(file));
+  const dir = customWallpaperDir();
+  await mkdir(dir, { recursive: true });
+  await copyFile(file, join(dir, name));
+  customWallpapers.push({ id, file: name, url: `${USER_WALLPAPERS_URL_PREFIX}/${name}`, label });
+  const labels = await customWallpaperLabels(dir);
+  labels[name] = label;
+  await writeJson(dir, 'index.json', labels);
+  const next = persist({ wallpaperId: id });
+  broadcastSettings(next);
+  broadcastGrowth();
+  return customWallpaperUrl(id);
+}
+
+/** 删掉一张上传的壁纸：文件删掉，正在用的那张壁纸回到清单里的第一张。 */
+async function deleteCustomWallpaper(id) {
+  const hit = customWallpapers.find((w) => w.id === id);
+  if (!hit) return false;
+  const dir = customWallpaperDir();
+  await unlink(join(dir, hit.file)).catch(() => {});
+  const labels = await customWallpaperLabels(dir);
+  delete labels[hit.file];
+  await writeJson(dir, 'index.json', labels);
+  customWallpapers = customWallpapers.filter((w) => w.id !== hit.id);
+  if (String(settings?.wallpaperId || '') === hit.id) {
+    const next = persist({ wallpaperId: '' });
+    broadcastSettings(next);
+  }
+  broadcastGrowth();
+  return true;
+}
+
+/**
  * 当前生效的头像 URL（成长页与面板的圆形头像）。
  *
  * 用户在成长页换过头像就用换的那张（外观是全局的，跟形象无关）；
@@ -392,7 +514,7 @@ function pickedAppearance(kind) {
   }
   const item = appearanceList(kind).find((a) => a.id === id);
   if (!item) return null;
-  if (!isAppearanceUnlocked(growth?.state?.(), item)) return null;
+  if (!isAppearanceUnlocked(growth?.state?.(), kind, item)) return null;
   return item;
 }
 
@@ -404,10 +526,10 @@ function currentFrameUrl() {
 /**
  * 当前用的那张壁纸。
  *
- * 用户在「藏品 → 壁纸」里挑的；没挑过就用清单里的第一张。
+ * 用户在「形象 → 壁纸」里挑的；没挑过就用清单里的第一张。
  */
 function currentWallpaper() {
-  return wallpaperById(String(settings?.wallpaperId || ''));
+  return resolveWallpaper(String(settings?.wallpaperId || ''), customWallpapers);
 }
 
 /**
@@ -1478,12 +1600,15 @@ function actionLabel(id) {
 /**
  * 动作 id → 预览图地址。
  *
- * 预览图是内置 Miya 的片段截成的小 GIF（`scripts/gen-action-previews.mjs` 生成的），
+ * 预览图是当前形象的片段截成的小 GIF（`scripts/gen-action-previews.mjs` 生成的），
  * 放在模型目录里。别的形象没有预览图。
  */
 function actionPreviewUrl(id) {
   if (!isBuiltinMiyaClip(id)) return '';
-  return `/assets/models/miya/preview/${id}.gif`;
+  const list = Array.isArray(modelRegistry) ? modelRegistry : [];
+  const entry = list.find((m) => m.id === settings?.modelId);
+  const dir = entry?.source === 'bundled' ? `/assets/models/${entry.id}/preview` : '/assets/models/miya/preview';
+  return `${dir}/${id}.gif`;
 }
 
 /** 把已解锁的动作集合推给宠物渲染层（播放层的门禁）。 */
@@ -1538,35 +1663,42 @@ function growthPayload() {
     // 形象自己那张头像：换过外观之后，「原头像」那一格还得指着它。
     modelAvatar: currentModelAvatarUrl(),
     portrait: currentPortraitUrl(),
-    // 壁纸：现在用的那张 + 全部清单（「藏品 → 壁纸」里挑）。
+    // 壁纸：现在用的那张 + 已解锁的清单（「藏品 → 壁纸」里挑）。
     wallpaper: currentWallpaper(),
-    wallpapers: WALLPAPERS,
-    // 外观：解锁表 + 当前选中的那几样。
+    wallpapers: WALLPAPERS.filter((w) => growth?.isUnlockedCollectible('wallpaper', w.id)),
+    // 外观：已解锁的那几样 + 当前选中的。
     appearance: {
       avatars: appearanceItems('avatar', state),
       frames: appearanceItems('frame', state),
+      // 「形象 → 壁纸」：已解锁的清单 + 用户自己上传的那几张。
+      wallpapers: [
+        ...WALLPAPERS.filter((w) => growth?.isUnlockedCollectible('wallpaper', w.id)),
+        ...customWallpapers.map(customWallpaperItem),
+      ],
       avatarId: String(settings?.avatarId || ''),
       frameId: String(settings?.avatarFrame || ''),
       frame: currentFrameUrl(),
     },
-    // 「收藏」页用：已解锁的动作与主题的解锁状态。
+    // 「收藏」页用：已解锁的动作与主题。
     motions: unlockedMotionList(petMotions, isActionUnlocked).map((m) => ({
       ...m,
       preview: actionPreviewUrl(m.group),
     })),
-    themes: themeList(themes, (id) => growth?.isThemeUnlocked(id) !== false),
+    themes: themeList(themes, (id) => growth?.isThemeUnlocked(id) !== false).filter(
+      (t) => t.unlocked,
+    ),
   };
 }
 
-/** 一类外观的清单：带上解锁状态与还差几级。 */
+/** 一类外观的清单：只列解锁了的那几样。 */
 function appearanceItems(kind, state) {
-  const list = appearanceList(kind).map((item) => ({
-    id: item.id,
-    label: item.label,
-    image: item.image,
-    unlockLevel: item.level,
-    unlocked: isAppearanceUnlocked(state, item),
-  }));
+  const list = appearanceList(kind)
+    .filter((item) => isAppearanceUnlocked(state, kind, item))
+    .map((item) => ({
+      id: item.id,
+      label: item.label,
+      image: item.image,
+    }));
   // 用户自己上传的那几张头像也列进去。
   if (kind === 'avatar') {
     customAvatars.forEach((a) => {
@@ -1574,8 +1706,6 @@ function appearanceItems(kind, state) {
         id: a.id,
         label: a.label,
         image: a.url,
-        unlockLevel: 1,
-        unlocked: true,
         custom: true,
       });
     });
@@ -1598,7 +1728,7 @@ function setGrowthAppearance(kind, id) {
     } else {
       const item = appearanceList(kind).find((a) => a.id === value);
       if (!item) return false;
-      if (!isAppearanceUnlocked(growth?.state?.(), item)) return false;
+      if (!isAppearanceUnlocked(growth?.state?.(), kind, item)) return false;
     }
   }
   const next = persist({ [key]: value });
@@ -1610,13 +1740,21 @@ function setGrowthAppearance(kind, id) {
 }
 
 /**
- * 换壁纸（「藏品 → 壁纸」里点一下）。
+ * 换壁纸（「形象 → 壁纸」里点一下）。
  *
- * 渲染层不是可信边界：id 不在清单里的一律不换。
+ * 渲染层不是可信边界：id 不在清单里、或者还没解锁的，一律不换。
+ * 用户自己上传的壁纸没有等级门槛。
  */
 function setGrowthWallpaper(id) {
   const value = String(id || '').trim();
-  if (value && !WALLPAPERS.some((w) => w.id === value)) return false;
+  if (value) {
+    if (customWallpaperUrl(value)) {
+      // 用户自己上传的壁纸：没有等级门槛。
+    } else {
+      if (!WALLPAPERS.some((w) => w.id === value)) return false;
+      if (growth && !growth.isUnlockedCollectible('wallpaper', value)) return false;
+    }
+  }
   const next = persist({ wallpaperId: value });
   broadcastSettings(next);
   broadcastGrowth();
@@ -1737,14 +1875,10 @@ app.whenReady().then(async () => {
   //
   // 用户自己的插件也在 userData 里（userData/plugins/<插件名>/），
   // 同样给它一个虚拟根——插件的页面就是这么被加载的。
-  registerAppProtocol(ROOT, {
-    [USER_MODELS_URL_PREFIX]: userModelsDir(app.getPath('userData')),
-    [USER_PLUGINS_URL_PREFIX]: userPluginsDir(app.getPath('userData')),
-    [CLIPBOARD_IMAGES_URL_PREFIX]: join(app.getPath('userData'), 'clipboard-images'),
-    [USER_AVATARS_URL_PREFIX]: join(app.getPath('userData'), 'avatars'),
-  }, () => themeState());
+  registerAppProtocol(ROOT, virtualRoots(), () => themeState());
   settings = await loadSettings(app.getPath('userData'));
   await loadCustomAvatars();
+  await loadCustomWallpapers();
   // 主题清单：themes 目录里的 css 文件（设置页来问的时候会现读一遍）。
   themes = await loadThemeList(ROOT);
   // 主题要在窗口起来之前就定好：原生控件（滚动条、菜单）也跟它走。
@@ -1954,6 +2088,11 @@ app.whenReady().then(async () => {
       const r = await growth?.checkin?.();
       return { ...(r || { ok: false, gained: 0 }), view: growthPayload() };
     },
+    // 成长页打开了「家」页：好感度加一点，冷却期内不加。
+    visitHouseGrowth: async () => {
+      const r = await growth?.visitHouse?.();
+      return { ...(r || { gained: 0, cooled: true }), view: growthPayload() };
+    },
     // 成长页「收藏」点了某个动作：让它播出来。
     playGrowthMotion: (payload) => {
       const group = String(payload?.group || '');
@@ -1988,6 +2127,10 @@ app.whenReady().then(async () => {
     pickGrowthAvatar: () => pickCustomAvatar(),
     // 成长页里删掉一张上传的头像。
     deleteGrowthAvatar: (id) => deleteCustomAvatar(id),
+    // 成长页「形象 → 壁纸」里那个加号：挑一张本地图片当壁纸。
+    pickGrowthWallpaper: () => pickCustomWallpaper(),
+    // 成长页里删掉一张上传的壁纸。
+    deleteGrowthWallpaper: (id) => deleteCustomWallpaper(id),
   });
 
   // 显示器拓扑变化时缓存失效：拖拽夹紧必须按当前屏幕算。
@@ -2099,14 +2242,8 @@ app.whenReady().then(async () => {
       refreshTrayMenu();
       broadcastUnlockedActions();
     },
-    onLevelUp: ({ level, unlockedActions: ids }) => {
-      const names = (ids || []).map(actionLabel).filter(Boolean);
-      bubble?.show?.({
-        text: names.length
-          ? `升级啦！现在是 Lv.${level}，解锁了「${names.join('、')}」`
-          : `升级啦！现在是 Lv.${level}`,
-        ttlMs: 8000,
-      });
+    onLevelUp: ({ level }) => {
+      bubble?.show?.({ text: `升级啦！现在是 Lv.${level}`, ttlMs: 8000 });
     },
     onAchievement: (ids) => {
       for (const id of ids || []) {
@@ -2126,7 +2263,7 @@ app.whenReady().then(async () => {
   growth.start();
 
   // 桌面壁纸：把小窝里的壁纸或家的场景设成系统桌面壁纸。
-  desktopWallpaper = createDesktopWallpaper({ rootDir: ROOT });
+  desktopWallpaper = createDesktopWallpaper({ rootDir: ROOT, virtualRoots: virtualRoots() });
 
   // 成长页窗口：等级、徽章墙、签到都在那儿。
   growthWindow = createGrowthWindowController({

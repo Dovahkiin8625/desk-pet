@@ -1,3 +1,5 @@
+import { LLM_ERRORS } from '../llm/openai.js';
+
 /**
  * 任务结果：结构化 + 送达模板。
  *
@@ -117,6 +119,63 @@ export function userReason(err) {
   const at = text.search(/[。！？；]/);
   if (at > 0) text = text.slice(0, at);
   return clip(text.replace(/[。\s]+$/, ''), MAX_REASON_CHARS);
+}
+
+/**
+ * 接口/模型侧的错误 → 一句用户读得懂的话。
+ *
+ * **不许把英文原句端到用户面前**：上下文超窗、余额不足、模型不存在，
+ * 这些接口原文全是英文，用户看不懂（「Bad Request: maximum context length
+ * is 8192 tokens」对用户来说等于没说）。
+ *
+ * 认不出的一律**不说**：宁可给一句笼统的「中间出了点问题」，
+ * 也不要拿一堆黑话吓人。
+ *
+ * @param {Error|object} err
+ * @returns {string} 空串表示没有能给人看的说法
+ */
+export function failureReason(err) {
+  const text = `${err?.message || ''} ${err?.body || ''}`.toLowerCase();
+
+  // **接口原文里的关键词**：比错误码准（同一个 400 能是好几种事）。
+  if (/insufficient_balance|insufficient balance|余额|quota|billing|payment|credit/.test(text)) {
+    return '接口那边的额度不够了，充好值才能继续';
+  }
+  if (/context[_ ]length|maximum context|too many tokens|上下文.*(超|长)/.test(text)) {
+    return '这次的内容太长了，我装不下';
+  }
+  if (/model[_ ]not[_ ]found|model does not exist|no such model|模型.*不存在/.test(text)) {
+    return '这个模型名接口那边没有';
+  }
+  if (/rate[_ ]limit|too many requests|限流/.test(text)) {
+    return '接口那边让我慢一点，过会儿再试';
+  }
+  if (/invalid[_ ]api[_ ]key|unauthorized|incorrect api key|api key.*(错|无效)/.test(text)) {
+    return '接口那边不认这个 API Key';
+  }
+  if (/content[_ ]policy|safety|敏感/.test(text)) {
+    return '这句话被接口那边拦下来了';
+  }
+
+  // **按错误码兜底**。
+  const byCode = {
+    [LLM_ERRORS.CONFIG]: '接口还没配好（去设置里检查一下）',
+    [LLM_ERRORS.AUTH]: '接口那边不认这个 API Key',
+    [LLM_ERRORS.RATE_LIMIT]: '接口那边让我慢一点，过会儿再试',
+    [LLM_ERRORS.BAD_REQUEST]: '这个请求接口那边不认',
+    [LLM_ERRORS.SERVER]: '接口那边出错了',
+    [LLM_ERRORS.NETWORK]: '连不上接口',
+    [LLM_ERRORS.TIMEOUT]: '接口那边超时了',
+    [LLM_ERRORS.MALFORMED]: '接口返回的东西我看不懂',
+  };
+  const byCodeText = byCode[String(err?.code || '')];
+  if (byCodeText) return byCodeText;
+
+  // **不是接口错误**：那是工具出错，用工具那套清洗（去路径、去工具名）。
+  const cleaned = userReason(err);
+  // 洗完还是英文：不给用户看。
+  if (!cleaned || /[a-z]{4,}/i.test(cleaned)) return '';
+  return cleaned;
 }
 
 /** 截断。 */

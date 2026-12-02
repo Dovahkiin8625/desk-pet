@@ -16,8 +16,13 @@ import {
   resultText,
   shortId,
   sortTasks,
+  statusIcon,
   statusText,
   stepLabel,
+  stepNodes,
+  stepSummary,
+  summaryStats,
+  partitionTasks,
 } from '../../plugins/tasks/pages/format.js';
 
 /**
@@ -189,4 +194,61 @@ test('任务板：从记录里数出上次中断了几个', () => {
   ];
   assert.equal(countInterrupted(records), 2);
   assert.equal(countInterrupted([]), 0);
+});
+
+test('任务板：任务分成活动与已结束两堆', () => {
+  const { active, finished } = partitionTasks([
+    { taskId: 'a', status: 'running', startedAt: 20 },
+    { taskId: 'b', status: 'queued', startedAt: 30 },
+    { taskId: 'c', status: 'done', createdAt: 10 },
+    { taskId: 'd', status: 'failed', createdAt: 40 },
+  ]);
+  assert.deepEqual(active.map((t) => t.taskId), ['b', 'a'], '活动区按起跑时刻排');
+  assert.deepEqual(finished.map((t) => t.taskId), ['d', 'c'], '已结束区按结束时刻排');
+});
+
+test('任务板：概览上的几个数怎么算', () => {
+  const stats = summaryStats(
+    [
+      { status: 'running', elapsedMs: 5000, tokens: 100 },
+      { status: 'done', elapsedMs: 2000, tokens: 50 },
+    ],
+    3,
+  );
+  assert.equal(stats.elapsedMs, 2000, '总耗时只算已经结束的');
+  assert.equal(stats.tokens, 150, 'token 算所有还在列表里的');
+  assert.equal(stats.running, 1);
+  assert.equal(stats.maxConcurrent, 3);
+});
+
+test('任务板：一步的摘要说得清哪一步、做了什么', () => {
+  const nodes = stepNodes([
+    {
+      index: 2,
+      tool: 'fs.write',
+      args: { path: 'a.md', content: 'hello' },
+      result: '写好了',
+      error: '',
+      at: 1700000000000,
+      durationMs: 1200,
+    },
+  ]);
+  assert.equal(nodes[0].tool, 'fs.write');
+  assert.equal(nodes[0].args, 'path: a.md\ncontent: hello');
+  assert.equal(stepSummary(nodes[0]), 'fs.write：写好了');
+});
+
+test('任务板：失败的步骤先说哪一步失败了', () => {
+  const nodes = stepNodes([
+    { index: 1, tool: 'shell.exec', args: {}, result: '', error: '权限不够' },
+  ]);
+  assert.equal(nodes[0].failed, true);
+  assert.equal(stepSummary(nodes[0]), 'shell.exec 失败：权限不够');
+});
+
+test('任务板：每个状态有配的图标', () => {
+  assert.equal(statusIcon('running'), 'activity');
+  assert.equal(statusIcon('failed'), 'close');
+  assert.equal(statusIcon('done'), 'check');
+  assert.equal(statusIcon('不认识的'), 'dot');
 });

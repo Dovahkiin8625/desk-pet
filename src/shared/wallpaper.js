@@ -28,3 +28,28 @@ export function wallpaperById(id) {
   const found = WALLPAPERS.find((w) => w.id === id);
   return found || WALLPAPERS[0] || null;
 }
+
+/** 用户上传的壁纸：id、名字、原图。 */
+export function customWallpaperItem(item) {
+  const image = String(item?.image || item?.url || '');
+  return {
+    id: String(item?.id || ''),
+    label: String(item?.label || item?.id || ''),
+    image,
+    thumb: String(item?.thumb || image),
+    custom: true,
+  };
+}
+
+/**
+ * 当前该用哪张壁纸。
+ *
+ * 上传的那张优先——用户自己传的，总比清单里的更该被选中；
+ * 没传过（或传的那张已被删掉）才回落到清单里选中的那张。
+ */
+export function resolveWallpaper(id, customs = []) {
+  const key = String(id || '').trim();
+  const custom = customs.find((w) => w?.id === key);
+  if (custom) return customWallpaperItem(custom);
+  return wallpaperById(key);
+}

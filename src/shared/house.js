@@ -66,36 +66,43 @@ export function houseImageVariant(image, kind) {
 }
 
 /**
- * 房间解锁：等级到了就是解锁了。
+ * 场景片的键：房间 / 时段 / 片段。
+ *
+ * 家的藏品按片段解锁，键就是这一段的身份。
  */
-export function isHouseRoomUnlocked(room, level) {
-  if (!room) return false;
-  const need = Math.max(1, Number(room.level) || 1);
-  return Number(level || 1) >= need;
+export function houseClipKey(roomId, lookId, clipId) {
+  return `${roomId}/${lookId}/${clipId}`;
 }
 
 /**
- * 给界面用的房间表：标出解锁与否，并给每间房选好当前该播的那条。
+ * 给界面用的房间表：只留解锁了的，并给每间房选好当前该播的那条。
  *
- * 按解锁等级从低到高排：房间是随等级一个个开的，
- * 列表顺序就该是解锁顺序，跟清单里写入的先后无关。
+ * `isUnlocked` 回答某段场景片解锁了没：一段都没解锁的房间不进表。
  */
-export function houseRoomsFor(manifest, { level = 1, hour } = {}) {
+export function houseRoomsFor(manifest, { hour = 12, isUnlocked } = {}) {
   const rooms = Array.isArray(manifest?.rooms) ? manifest.rooms : [];
-  const sorted = [...rooms].sort(
-    (a, b) => (Math.max(1, Number(a?.level) || 1)) - (Math.max(1, Number(b?.level) || 1)),
-  );
-  return sorted.map((room) => {
-    const unlocked = isHouseRoomUnlocked(room, level);
-    const looks = Array.isArray(room.looks) ? room.looks : [];
+  const gate = typeof isUnlocked === 'function' ? isUnlocked : () => true;
+  const out = [];
+  for (const room of rooms) {
+    if (!room || typeof room.id !== 'string') continue;
+    const looks = [];
+    for (const look of Array.isArray(room.looks) ? room.looks : []) {
+      if (!look || typeof look.id !== 'string') continue;
+      const clips = (Array.isArray(look.clips) ? look.clips : []).filter(
+        (c) => c && gate(houseClipKey(room.id, look.id, c.id)),
+      );
+      if (!clips.length) continue;
+      looks.push({ id: look.id, label: look.label, period: look.period, clips });
+    }
+    if (!looks.length) continue;
     const look = pickHouseLook(looks, { hour });
-    return {
+    out.push({
       id: room.id,
       label: room.label,
-      level: Math.max(1, Number(room.level) || 1),
-      unlocked,
+      unlocked: true,
       looks,
       current: look ? { lookId: look.id } : null,
-    };
-  });
+    });
+  }
+  return out;
 }

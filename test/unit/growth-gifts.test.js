@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { GIFT_CLIP_ID, giftLine } from '../../src/shared/gifts.js';
 import { createGrowth } from '../../src/main/growth.js';
-import { buildActionUnlockPlan, unlockedActionIds } from '../../src/shared/growth.js';
+import { unlockedActionIds } from '../../src/shared/growth.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 
@@ -40,7 +40,7 @@ test('东西太多：只念前几样，其余算个数', () => {
   assert.match(line, /共 5 样/);
 });
 
-test('解锁动作时：Miya 把它当礼物送出去', async () => {
+test('解锁东西时：Miya 把它当礼物送出去', async () => {
   const dir = await tempDir();
   const sent = [];
   const g = createGrowth({
@@ -53,13 +53,17 @@ test('解锁动作时：Miya 把它当礼物送出去', async () => {
   await g.init();
   await g.addExp(100);
 
-  const action = sent.find((x) => x.kind === 'action');
-  assert.deepEqual(action, { kind: 'action', id: 'dance-1', label: '跳舞' });
+  assert.ok(sent.length > 0, '升级后应该有东西被送出来');
+  assert.ok(sent.every((x) => x.label && x.kind));
 });
 
 test('送礼片段不是解锁物：它一直能播', () => {
-  const clips = [{ id: 'dance-1', label: '跳舞', category: '舞蹈与律动' }, { id: GIFT_CLIP_ID, label: '送礼' }];
-  const plan = buildActionUnlockPlan(clips);
-  assert.equal(plan.levels[GIFT_CLIP_ID], undefined);
-  assert.ok(unlockedActionIds({ level: 1, unlockedActions: {} }, clips).includes(GIFT_CLIP_ID));
+  const clips = [
+    { id: 'idle-1', label: '待机', category: '待机与呼吸', semantic: 'idle' },
+    { id: 'idle-2', label: '待机', category: '待机与呼吸', semantic: 'idle' },
+    { id: 'idle-3', label: '待机', category: '待机与呼吸', semantic: 'idle' },
+    { id: GIFT_CLIP_ID, label: '送礼' },
+  ];
+  const ids = unlockedActionIds({ level: 1, unlocked: {} }, clips);
+  assert.ok(ids.includes(GIFT_CLIP_ID));
 });

@@ -10,7 +10,7 @@ import { APPROVAL_DECISION, MESSAGE_KIND } from '../shared/assistant.js';
  * ## 两种卡片
  *
  * - **审批**（`approval`）：问「这么干行不行」。用户能给的决议有四种：
- *   allow（本次放行）/ deny（本次不给）/ always（本任务内同风险都放行）/
+ *   allow（本次放行）/ deny（本次不给）/ always（本任务内这个工具不再问）/
  *   cancel（取消整个任务）。
  *   **不认识的一律当 deny**——宁可多问一次，也不要因为一个坏值就放行。
  * - **选择**（`choice`）：问「你要哪个」。用户回的就是**选项本身**，

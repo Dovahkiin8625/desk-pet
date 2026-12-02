@@ -14,8 +14,8 @@ import { APPROVAL_DECISION } from '../../src/shared/assistant.js';
  * 两条语义最容易做错：
  * 1. **「拒绝」不是终止任务**，是给模型一个否定的信号——
  *    模型可以换个参数再试。把它当异常抛出，agent 就只会「失败」。
- * 2. **「自动」是任务级的**：本任务内后续**同风险等级**的操作不再问，
- *    别的任务还要问。
+ * 2. **「自动」是任务级 + 工具级**：本任务内这个工具不再问，
+ *    同风险但别的工具还要问，别的任务也要问。
  */
 
 const READ_TOOL = { name: 'fs.read', label: '读文件', risk: 'read' };
@@ -85,6 +85,24 @@ test('闸门：点「自动」后，本任务内同风险的后续调用不再�
   const second = await gate.request({ tool: EXEC_TOOL, args: {}, risk: 'exec' });
   assert.equal(second.allowed, true);
   assert.equal(asked, 1, '第二次不该再问');
+});
+
+test('闸门：点「自动」只对这个工具——同风险的别的工具还要问', async () => {
+  let asked = 0;
+  const gate = createApprovalGate({
+    getPolicy: () => 'graded',
+    ask: async () => { asked += 1; return APPROVAL_DECISION.ALWAYS; },
+  });
+  const first = await gate.request({ tool: EXEC_TOOL, args: {}, risk: 'exec' });
+  assert.equal(first.allowed, true);
+  // 同为执行级，但**不是同一个工具**：还要问。
+  const other = await gate.request({
+    tool: { name: 'app.launch', label: '打开程序', risk: 'exec' },
+    args: {},
+    risk: 'exec',
+  });
+  assert.equal(other.allowed, true);
+  assert.equal(asked, 2, '别的工具还要再问一次');
 });
 
 test('闸门：点「自动」只管本任务——别的任务还要问', async () => {
@@ -204,4 +222,16 @@ test('闸门：问不出去不算用户拒绝', async () => {
   assert.equal(v.allowed, false);
   assert.equal(v.decision, APPROVAL_DECISION.SUPERSEDE, '不能记成用户拒绝');
   assert.equal(seen[0].decision, APPROVAL_DECISION.SUPERSEDE);
+});
+
+test('闸门：等太久没等到确认，不当成用户拒绝', async () => {
+  const gate = createApprovalGate({
+    getPolicy: () => 'graded',
+    ask: () => new Promise(() => {}),
+    timeoutMs: 20,
+  });
+  const v = await gate.request({ tool: EXEC_TOOL, args: {}, risk: 'exec' });
+  assert.equal(v.allowed, false);
+  assert.equal(v.decision, APPROVAL_DECISION.SUPERSEDE);
+  assert.match(v.reason, /没有等到确认/);
 });

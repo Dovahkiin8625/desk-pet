@@ -15,6 +15,10 @@ import { TOOL_RISK, TOOL_RISK_ORDER, TOOL_NAME_RE } from '../../../../shared/ass
  * - `run(args, ctx)` 是干活的那一口，返回 `{ text, data }`：
  *   `text` 给模型（会被截断后进上下文），`data` 给界面（不进上下文）。
  *
+ * 工具还可以声明三件事（循环靠它们调度）：
+ * `waitsForUser`（要等用户回话）、`handsOver`（把活儿交出去了）、
+ * `timeoutMs`（它自己的超时上限）。
+ *
  * **注册表只管「有哪些工具」，不管「怎么执行」**——
  * 怎么执行是 agent 循环（L2）的事，怎么审批是 L3 的事。
  */
@@ -109,6 +113,13 @@ export function normalizeTool(raw, { source = 'builtin', allowAlways = [] } = {}
     // **盖掉声明值**：调用方拿到的就是生效值，绕不过去。
     risk: effectiveRisk({ name, risk: raw.risk }, { source, allowAlways }),
     source,
+    // **工具自己声明的脾气**：循环靠它们调度。
+    // - `waitsForUser`：它要等用户回话，不能跟别的调用并发跑；
+    // - `handsOver`：它把活儿交出去了，别再交一次；
+    // - `timeoutMs`：它自己的超时上限（0 = 它自己管，null = 用统一的）。
+    waitsForUser: Boolean(raw.waitsForUser),
+    handsOver: Boolean(raw.handsOver),
+    timeoutMs: raw.timeoutMs === undefined || raw.timeoutMs === null ? null : Number(raw.timeoutMs),
     run: raw.run,
   };
 }

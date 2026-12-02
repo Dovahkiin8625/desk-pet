@@ -1,0 +1,39 @@
+{
+  "freeIdleIds": [
+    "idle-1",
+    "idle-tilt",
+    "idle-think"
+  ],
+  "freeIdleCount": 3,
+  "categoryOrder": [
+    "开心与喜悦",
+    "害羞与心动",
+    "困倦与放松",
+    "问候与礼仪",
+    "舞蹈与律动",
+    "卖萌与搞怪",
+    "音乐自娱",
+    "惊讶与疑惑",
+    "闹别扭与生气",
+    "低落与委屈",
+    "撒娇与祈求",
+    "生活小动作"
+  ],
+  "levelRules": [
+    {
+      "count": 30,
+      "start": 2,
+      "step": 3
+    },
+    {
+      "count": 24,
+      "start": 12,
+      "step": 2
+    },
+    {
+      "count": null,
+      "start": 24,
+      "step": 1
+    }
+  ]
+}

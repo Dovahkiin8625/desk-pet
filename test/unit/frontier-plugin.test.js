@@ -127,3 +127,38 @@ test('refresh：强制重新拉，且与进行中的请求共用一个', async (
     globalThis.fetch = originalFetch;
   }
 });
+
+/** 一条 GitHub Trending 条目的网页片段（照着解析规则拼的）。 */
+const TRENDING = `<article class="Box-row">
+  <h2 class="h3 lh-condensed"><a href="/owner/repo">owner / repo</a></h2>
+  <p class="col-9 color-fg-muted my-1">一个测试用的仓库</p>
+  <span itemprop="programmingLanguage">Python</span>
+  <a href="/owner/repo/stargazers"><svg></svg>12,345</a>
+  <span>1,234 stars today</span>
+</article>`;
+
+test('工具的正文里带链接：模型只看得见正文', async () => {
+  // 链接不在正文里，模型就得自己去抓一遍网页重抓——
+  // 那是十几步白烧的步数。
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('/feed')) return { ok: true, text: async () => RSS };
+    if (u.includes('trending')) return { ok: true, text: async () => TRENDING };
+    throw new Error('没这个源');
+  };
+  try {
+    const plugin = createFrontierPlugin();
+    const tools = plugin.tools();
+
+    const news = await tools.find((t) => t.name === 'frontier.news').run({ source: 'qbitai', limit: 5 });
+    assert.match(news.text, /https:\/\/example\.com\/1/, '资讯正文里没有链接');
+
+    const gh = await tools.find((t) => t.name === 'frontier.github').run({ since: 'daily' });
+    assert.match(gh.text, /https:\/\/github\.com\/owner\/repo/, '榜单正文里没有链接');
+    // 链接与标题在一行里：模型照着写进清单就行。
+    assert.match(gh.text, /owner\/repo.*https:\/\/github\.com\/owner\/repo/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

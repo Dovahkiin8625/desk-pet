@@ -110,10 +110,19 @@ test('技能表：注册、列出、摘掉', () => {
   skills.register({ name: 'a', description: '甲', read: async () => '正文' });
   skills.register({ name: 'b', description: '乙', read: async () => '正文' }, { owner: 'p1' });
   assert.equal(skills.size, 2);
-  assert.deepEqual(skills.list(), [
-    { name: 'a', description: '甲', owner: '' },
-    { name: 'b', description: '乙', owner: 'p1' },
-  ]);
+  assert.deepEqual(
+    skills.list().map((s) => ({
+      name: s.name,
+      description: s.description,
+      owner: s.owner,
+      keywords: s.keywords,
+      actions: s.actions,
+    })),
+    [
+      { name: 'a', description: '甲', owner: '', keywords: [], actions: [] },
+      { name: 'b', description: '乙', owner: 'p1', keywords: [], actions: [] },
+    ]
+  );
   assert.equal(skills.unregister('p1'), 1);
   assert.equal(skills.size, 1);
 });
@@ -155,7 +164,13 @@ test('宿主：插件的技能挂进技能表，正文从插件目录读', async
     await makePlugin(
       root,
       'weather',
-      { id: 'weather', name: '天气', skill: SKILL_DECL },
+      {
+        id: 'weather',
+        name: '天气',
+        keywords: ['天气', 'weather'],
+        skill: SKILL_DECL,
+        tools: [{ name: 'weather.get', label: '查天气', description: '查天气', risk: 'read' }],
+      },
       `export default function create() { return {}; }`,
       { 'skill.md': '# 天气\n\n查天气的说明书。' }
     );
@@ -167,9 +182,14 @@ test('宿主：插件的技能挂进技能表，正文从插件目录读', async
       skillRegistry: skills,
     });
     await host.load();
-    assert.deepEqual(skills.list(), [
-      { name: 'weather', description: '查天气', owner: 'weather' },
-    ]);
+    const entry = skills.list()[0];
+    assert.equal(entry.name, 'weather');
+    assert.equal(entry.description, '查天气');
+    assert.equal(entry.owner, 'weather');
+    // **关键词与动作名**：宿主靠关键词对上用户的话，
+    // 提示词里靠动作名告诉模型「这个插件会什么」。
+    assert.deepEqual(entry.keywords, ['天气', 'weather']);
+    assert.deepEqual(entry.actions, ['weather.get']);
     const [tool] = createSkillTools({ registry: skills });
     const out = await tool.run({ skill: 'weather' });
     assert.ok(out.text.includes('查天气的说明书'));

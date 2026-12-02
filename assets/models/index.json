@@ -7,6 +7,14 @@
       "manifest": "miya/avatar.json",
       "avatar": "miya/avatar-head.png",
       "portrait": "miya/avatar-full.png"
+    },
+    {
+      "id": "miya_new",
+      "name": "Miya 新版",
+      "type": "video",
+      "manifest": "miya_new/avatar.json",
+      "avatar": "miya_new/avatar-head.png",
+      "portrait": "miya_new/avatar-full.png"
     }
   ]
 }

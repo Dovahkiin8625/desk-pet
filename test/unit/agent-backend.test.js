@@ -166,3 +166,91 @@ test('后端取值：llm.backend 已退役，磁盘上的旧值不再被认', ()
   assert.equal(clean.llm.backend, undefined);
   assert.equal(clean.agent.dispatch, 'auto');
 });
+
+/** 造一个按顺序回话的假接口。 */
+function scriptedFetch(replies) {
+  const calls = [];
+  let i = 0;
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    const reply = replies[Math.min(i, replies.length - 1)];
+    i += 1;
+    return new Response(JSON.stringify(reply), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  return { calls, fetchImpl };
+}
+
+/** 一条「调工具」的回复。 */
+function toolCallReply(name = 'fs.read', args = {}) {
+  return {
+    choices: [
+      {
+        message: {
+          content: '',
+          tool_calls: [
+            { id: 'call_1', type: 'function', function: { name, arguments: JSON.stringify(args) } },
+          ],
+        },
+      },
+    ],
+  };
+}
+
+/** 一条纯文字的回复。 */
+function textReply(text) {
+  return { choices: [{ message: { content: text } }] };
+}
+
+test('agent 后端：步数用尽（有总结正文）不算做成', async () => {
+  // 步数用尽时模型会给一段总结——**有正文不等于做成了**。
+  // 拿它当成功，用户收到的就是「做完了」配一个只做了一半的事实。
+  const { calls, fetchImpl } = scriptedFetch([toolCallReply(), textReply('我读了一下就停下了')]);
+  const backend = createAgentBackend({
+    fetchImpl,
+    getTools: () => registryWithTool(),
+    getGate: () => null,
+  });
+  const result = await backend.chat({
+    messages: [{ role: 'user', content: '读一下' }],
+    config: CONFIG,
+    maxSteps: 1,
+    onDelta: () => {},
+  });
+  assert.equal(result.outcome, 'max_steps');
+  assert.equal(result.ok, false, '步数用尽不能报成功');
+  assert.equal(result.reason, '步数用完了');
+  assert.equal(calls.length, 2);
+});
+
+test('agent 后端：说出口的话不重跑（不重复输出，也不重复计费）', async () => {
+  const { calls, fetchImpl } = scriptedFetch([textReply('我去给你找找看')]);
+  const backend = createAgentBackend({
+    fetchImpl,
+    getTools: () => registryWithTool(),
+    getGate: () => null,
+  });
+  await backend.chat({
+    messages: [{ role: 'user', content: '找首歌' }],
+    config: CONFIG,
+    onDelta: () => {},
+  });
+  assert.equal(calls.length, 1, '用户已经看见那句话了，不该再跑一遍');
+});
+
+test('agent 后端：后台那一轮没出过门，说了要做就重跑一次', async () => {
+  const { calls, fetchImpl } = scriptedFetch([textReply('我去给你找找看')]);
+  const backend = createAgentBackend({
+    fetchImpl,
+    getTools: () => registryWithTool(),
+    getGate: () => null,
+  });
+  // **没有 onDelta**：后台的话没出过门，重跑一遍用户看不见。
+  await backend.chat({
+    messages: [{ role: 'user', content: '找首歌' }],
+    config: CONFIG,
+  });
+  assert.equal(calls.length, 2, '后台该重跑一次，逼它真的动手');
+});

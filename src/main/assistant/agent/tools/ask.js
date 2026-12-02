@@ -1,5 +1,5 @@
 import { TOOL_RISK } from '../../../../shared/assistant.js';
-import { raceAbort } from '../approval.js';
+import { raceAbort, raceTimeout } from '../approval.js';
 
 /**
  * 「问用户」这个工具。
@@ -34,6 +34,17 @@ import { raceAbort } from '../approval.js';
 export const MAX_ASK_OPTIONS = 6;
 
 /**
+ * 等多久还没人回答，就当没人回答（毫秒）。
+ *
+ * 用户可能看了一眼就走开了。任务不能永远挂在那里等他——
+ * 挂着不答，模型就等在那儿，别的任务也排不上队。
+ */
+export const ASK_TIMEOUT_MS = 300000;
+
+/** 超时了也没有回答：跟「没人回答」分开，模型的话术不一样。 */
+const NO_ANSWER = Symbol('no-answer');
+
+/**
  * 造「问用户」这个工具。
  *
  * @param {object} options
@@ -43,7 +54,7 @@ export const MAX_ASK_OPTIONS = 6;
  *   宁可让模型直接告诉用户这件事它做不到，
  *   也不要让它以为问过了。
  */
-export function createAskTools({ ask = null } = {}) {
+export function createAskTools({ ask = null, timeoutMs = ASK_TIMEOUT_MS } = {}) {
   return [
     {
       name: 'ask.user',
@@ -94,11 +105,13 @@ export function createAskTools({ ask = null } = {}) {
         const pending = Promise.resolve(
           ask({ question, options, taskId: String(ctx?.taskId || '') })
         ).catch(() => '');
+        // **等太久就当没人回答**：用户一直没点，任务不能永远挂着。
+        const timed = raceTimeout(pending, timeoutMs, NO_ANSWER);
         if (ctx?.hooks?.wait) {
           // 理由是「question」不是「approval」：
           // 这是在等用户回话，不是在等点头——任务状态要分得开。
           const waiting = ctx.hooks.wait('question');
-          pending.then(() => ctx.hooks.wake?.());
+          timed.then(() => ctx.hooks.wake?.());
           try {
             await waiting;
           } catch {
@@ -106,7 +119,13 @@ export function createAskTools({ ask = null } = {}) {
           }
         }
         // 任务被取消时，用户可能一直不选——不能干等着。
-        const answer = await raceAbort(pending, ctx?.signal, '');
+        const answer = await raceAbort(timed, ctx?.signal, '');
+        if (answer === NO_ANSWER) {
+          return {
+            text: '用户一直没回答这个问题，别再问同一个问题了。',
+            data: { answered: false, timedOut: true },
+          };
+        }
         const chosen = String(answer || '');
         if (!chosen) {
           return {

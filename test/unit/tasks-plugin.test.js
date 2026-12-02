@@ -87,3 +87,57 @@ test('任务插件：任务刚好结束时，追加的要求没送出去', async
   assert.equal(res.ok, true);
   assert.match(res.message, /没送出去/);
 });
+
+test('任务插件：快照里带着能同时跑几个', async () => {
+  const plugin = createTasksPlugin({ agent: fakeAgent({ counts: async () => ({ running: 1, queued: 0, maxConcurrent: 3 }) }) });
+  const data = await plugin.data();
+  assert.equal(data.maxConcurrent, 3);
+});
+
+test('任务插件：详情给的是不截断的那一份', async () => {
+  const agent = fakeAgent({
+    task: async (taskId) => ({ taskId, title: '翻文件', steps: [{ index: 1, tool: 'fs.read', result: '全文' }] }),
+  });
+  const plugin = createTasksPlugin({ agent });
+  const res = await plugin.act({ agent }, 'detail', { taskId: 't1' });
+  assert.equal(res.ok, true);
+  assert.equal(res.task.steps[0].result, '全文');
+});
+
+test('任务插件：开独立窗口', async () => {
+  let opened = null;
+  const ctx = {
+    agent: fakeAgent(),
+    plugin: { id: 'tasks' },
+    host: {
+      openWindow: (id, mode) => {
+        opened = { id, mode };
+        return { ok: true };
+      },
+    },
+  };
+  const plugin = createTasksPlugin(ctx);
+  const res = await plugin.act(ctx, 'open-window', {});
+  assert.equal(res.ok, true);
+  assert.deepEqual(opened, { id: 'tasks', mode: 'window' });
+});
+
+test('任务插件：agent 有动静就把事件推给界面', () => {
+  const pushed = [];
+  let listener = null;
+  const ctx = {
+    agent: fakeAgent({
+      onEvent: (cb) => {
+        listener = cb;
+        return () => {};
+      },
+    }),
+    plugin: { id: 'tasks' },
+    push: (data) => pushed.push(data),
+  };
+  createTasksPlugin(ctx);
+  listener({ kind: 'step', meta: { taskId: 't1', index: 1, tool: 'fs.read' } });
+  listener({ kind: 'user', meta: {} });
+  assert.equal(pushed.length, 1, '只有任务的动静才推');
+  assert.equal(pushed[0].entry.meta.tool, 'fs.read');
+});

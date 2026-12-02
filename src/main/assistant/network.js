@@ -1,6 +1,8 @@
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 
+import { decodeCommandOutput } from './decode.js';
+
 /**
  * 网络采样。
  *
@@ -35,25 +37,6 @@ let busy = false;
 let prevBytes = null;
 /** 上次读到的 Wi-Fi 接口（数组）。 */
 let wlanList = [];
-
-/**
- * 解码 Windows 命令的输出。
- *
- * 中文 Windows 的 netsh 输出是 UTF-8，但也有机器是 GBK：
- * 先按 UTF-8 严格解，失败再按 GBK 解。
- */
-function decodeWindows(buf) {
-  const bytes = Buffer.isBuffer(buf) ? buf : Buffer.from(String(buf ?? ''), 'utf8');
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    try {
-      return new TextDecoder('gbk').decode(bytes);
-    } catch {
-      return bytes.toString('utf8');
-    }
-  }
-}
 
 /**
  * 解析 `netstat -e` 的输出，取「字节」那一行。
@@ -114,7 +97,7 @@ function runCommand(run, cmd, args) {
         resolve('');
         return;
       }
-      resolve(decodeWindows(out));
+      resolve(decodeCommandOutput(out));
     });
   });
 }

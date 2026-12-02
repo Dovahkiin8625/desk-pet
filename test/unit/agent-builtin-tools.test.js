@@ -171,6 +171,19 @@ test('fs.write：写得进文件', async () => {
   }
 });
 
+test('fs.write：内容太长时能分几次写（追加）', async () => {
+  const dir = await tmpDir();
+  try {
+    const tools = createBuiltinTools({ getWorkspace: () => dir });
+    await pick(tools, 'fs.write').run({ path: '日报.md', content: '第一段\n' });
+    const out = await pick(tools, 'fs.write').run({ path: '日报.md', content: '第二段', append: true });
+    assert.equal(await readFile(join(dir, '日报.md'), 'utf8'), '第一段\n第二段');
+    assert.equal(out.data.append, true);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('shell.exec：跑一条命令，拿到输出', async () => {
   const tools = createBuiltinTools({});
   const out = await pick(tools, 'shell.exec').run({ command: 'echo hello-from-shell' });
@@ -181,6 +194,26 @@ test('shell.exec：跑一条命令，拿到输出', async () => {
 test('shell.exec：命令起不来要抛错', async () => {
   const tools = createBuiltinTools({});
   await assert.rejects(() => pick(tools, 'shell.exec').run({ command: '' }), /命令/);
+});
+
+test('shell.exec：输出太长时给预览，全文落盘让模型自己回去读', async () => {
+  const tools = createBuiltinTools({});
+  const out = await pick(tools, 'shell.exec').run({
+    command: 'node -e "console.log(\'a\'.repeat(10000))"',
+  });
+  // 给模型看的是头尾两截：**中间那部分它自己读文件拿**。
+  assert.match(out.text, /中间省略了|完整输出在/);
+  assert.ok(out.data.outputPath, '没有给出全文的路径');
+  const full = await readFile(out.data.outputPath, 'utf8');
+  assert.match(full, /a{5000}/, '落盘的那份不完整');
+  assert.ok(full.includes('a'.repeat(9000)));
+});
+
+test('shell.exec：输出不长就原样给，不落盘', async () => {
+  const tools = createBuiltinTools({});
+  const out = await pick(tools, 'shell.exec').run({ command: 'echo short-output' });
+  assert.match(out.text, /short-output/);
+  assert.equal(out.data.outputPath, '');
 });
 
 /**

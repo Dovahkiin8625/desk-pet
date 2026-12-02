@@ -186,10 +186,11 @@ export function createHarnessRunner({
   /**
    * 起一个外部助手。
    *
-   * **立刻返回**：不等它跑完——它可能跑好几分钟，
-   * agent 循环不能卡在这儿（规格 §9）。后续输出走 `onEvent`。
+   * **立刻返回**，但带一个 `done`：它在进程退出时才落定。
+   * 工具层 await 它——外部助手没跑完，这件事就不算做完。
+   * 过程走 `onEvent`。
    *
-   * @returns {Promise<{ok: boolean, agent: string, logPath: string}>}
+   * @returns {Promise<{ok: boolean, agent: string, logPath: string, done: Promise}>}
    */
   async function run({
     agent = 'claude',
@@ -244,6 +245,18 @@ export function createHarnessRunner({
     let settled = false;
     let timer = null;
     let onAbort = null;
+    // **它最后的结论**（result 那一行的正文）。
+    let finalText = '';
+    // result 那一行自己说没做成：退出码也可能是 0。
+    let resultError = '';
+
+    // **跑完才落定**：进程退出时才解决，失败就拒绝。
+    let settleDone;
+    const done = new Promise((resolve, reject) => {
+      settleDone = { resolve, reject };
+    });
+    // 没人等它，也不算未处理的拒绝。
+    done.catch(() => {});
 
     const emit = (event) => {
       try {
@@ -324,10 +337,12 @@ export function createHarnessRunner({
             data: { sessionId: event.sessionId, model: event.model, cwd: event.cwd },
           });
         } else if (event.kind === 'result') {
+          finalText = truncate(event.text, MAX_RESULT_TEXT);
+          if (event.isError) resultError = truncate(event.text || '它没做成这件事', MAX_RESULT_TEXT);
           emit({
             kind: 'result',
             label: event.isError ? `${spec.label} 没做成` : `${spec.label} 跑完了`,
-            result: truncate(event.text, MAX_RESULT_TEXT),
+            result: finalText,
             error: event.isError ? event.text || '它没做成这件事' : '',
             data: { subtype: event.subtype, cost: event.cost },
           });
@@ -342,6 +357,7 @@ export function createHarnessRunner({
       const message = `${spec.label} 起不来：${err?.message || err}`;
       writeLog('error', message);
       emit({ kind: 'error', label: message, error: message });
+      settleDone.reject(new Error(message));
     });
 
     child.on('close', (code) => {
@@ -353,7 +369,17 @@ export function createHarnessRunner({
         const message = `${spec.label} 退出了（退出码 ${code}）`;
         writeLog('exit', message);
         emit({ kind: 'error', label: message, error: message });
+        settleDone.reject(new Error(message));
+        return;
       }
+      // 退出码 0，但它自己说没做成——那也是没做成。
+      if (resultError) {
+        const message = `${spec.label} 没做成：${resultError}`;
+        writeLog('result', message);
+        settleDone.reject(new Error(message));
+        return;
+      }
+      settleDone.resolve({ ok: true, code: 0, text: finalText });
     });
 
     // 超时：杀掉整棵树，别让它在后台继续改用户的东西。
@@ -361,9 +387,13 @@ export function createHarnessRunner({
     if (limit > 0) {
       timer = setTimeout(() => {
         killTree?.(child);
+        if (settled) return;
+        settled = true;
+        cleanup();
         const message = `${spec.label} 超时了（${limit} 毫秒），已经把它杀掉`;
         writeLog('timeout', message);
         emit({ kind: 'error', label: message, error: message });
+        settleDone.reject(new Error(message));
       }, limit);
     }
 
@@ -371,13 +401,17 @@ export function createHarnessRunner({
     if (signal?.addEventListener) {
       onAbort = () => {
         killTree?.(child);
+        if (settled) return;
+        settled = true;
+        cleanup();
         writeLog('cancel', '任务被取消了');
         emit({ kind: 'cancelled', label: `${spec.label} 被取消了` });
+        settleDone.reject(new Error(`${spec.label} 被取消了`));
       };
       signal.addEventListener('abort', onAbort, { once: true });
     }
 
-    return { ok: true, agent: name, label: spec.label, logPath };
+    return { ok: true, agent: name, label: spec.label, logPath, done };
   }
 
   return { run };

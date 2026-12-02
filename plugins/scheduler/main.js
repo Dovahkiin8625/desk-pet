@@ -123,6 +123,9 @@ export default function createSchedulerPlugin(ctx, options = {}) {
       dirty = true;
       void fire(task, at);
     }
+    // **派出去的单子有没有做完**：这里查一次，
+    // 不然页面没开着的时候，做完了也没人知道。
+    if (await syncAgentStatus()) dirty = true;
     if (dirty) await save();
   }
 
@@ -201,7 +204,7 @@ export default function createSchedulerPlugin(ctx, options = {}) {
   async function snapshot() {
     await ready;
     const board = await listAgentTasks();
-    syncAgentStatus(board);
+    if (await syncAgentStatus(board)) await save();
     const at = now();
     return {
       rev,
@@ -237,19 +240,32 @@ export default function createSchedulerPlugin(ctx, options = {}) {
     };
   }
 
-  /** agent 那边的事做完了没：做完了就把结果记到这条任务上。 */
-  function syncAgentStatus(board) {
+  /**
+   * agent 那边的事做完了没：做完了就把结果记到这条任务上。
+   *
+   * @param {Array<object>} [board] agent 的任务清单（不给就自己去取）
+   * @returns {Promise<boolean>} 有没有记上新的结果
+   */
+  async function syncAgentStatus(board) {
+    const list = Array.isArray(board) ? board : await listAgentTasks();
+    let changed = false;
     for (const task of tasks) {
       if (task.type !== 'agent' || !task.agentTaskId) continue;
       if (task.lastStatus !== 'dispatched') continue;
-      const live = board.find((b) => b.taskId === task.agentTaskId);
+      const live = list.find((b) => b.taskId === task.agentTaskId);
       if (!live) continue;
       if (live.status !== 'done' && live.status !== 'failed') continue;
       task.lastStatus = live.status === 'done' ? 'ok' : 'failed';
-      task.lastResult = live.status === 'done' ? live.result || '做完了' : live.error || '没做成';
+      // **没做成就说没做成**：失败时把原因与「做到哪一步」都摆出来，
+      // 只报一句「没做成」的话，用户不知道该重跑还是该改要求。
+      task.lastResult =
+        live.status === 'done'
+          ? live.result || '做完了'
+          : [live.error, live.result].filter(Boolean).join('：') || '没做成';
       rev++;
-      void save();
+      changed = true;
     }
+    return changed;
   }
 
   /** agent 现在有哪些后台任务。 */

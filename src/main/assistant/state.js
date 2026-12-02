@@ -246,6 +246,7 @@ export function sanitizeAssistant(raw) {
     // 夹一遍——这些值会直接决定「几个任务同时跑」与「工具多久算超时」。
     const approval = isPlainObject(raw.agent.approval) ? raw.agent.approval : {};
     const tools = isPlainObject(raw.agent.tools) ? raw.agent.tools : {};
+    const lastWork = isPlainObject(raw.agent.lastWork) ? raw.agent.lastWork : {};
     out.agent = {
       maxConcurrent: Math.round(
         clampNumber(raw.agent.maxConcurrent, 1, 8, DEFAULT_AGENT.maxConcurrent)
@@ -280,6 +281,17 @@ export function sanitizeAssistant(raw) {
             )
           ),
         ],
+      },
+      lastWork: {
+        summary: str(lastWork.summary).slice(0, 500),
+        skills: [
+          ...new Set(
+            (Array.isArray(lastWork.skills) ? lastWork.skills : []).filter(
+              (name) => typeof name === 'string' && name !== ''
+            )
+          ),
+        ],
+        at: Number.isFinite(lastWork.at) ? lastWork.at : 0,
       },
     };
   }

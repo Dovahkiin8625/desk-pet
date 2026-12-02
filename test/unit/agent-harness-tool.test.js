@@ -7,11 +7,34 @@ import { TOOL_RISK } from '../../src/shared/assistant.js';
 /**
  * `harness.run` 工具（规格 §9）。
  *
- * 它跟别的内置工具不一样：**立刻返回**，过程靠异步事件往外送。
+ * 它跟别的内置工具不一样：**等到外部助手跑完才返回**。
+ * 没跑完就没有结果——不许模型凭空编一个。
  */
 
 function findTool(tools, name) {
   return tools.find((t) => t.name === name) || null;
+}
+
+/**
+ * 假的外部助手。
+ *
+ * @param {object} [opts]
+ * @param {string} [opts.text] 跑完的结论
+ * @param {Error} [opts.error] 跑砸的原因
+ */
+function fakeHarness({ text = '改完了。', error = null, onRun = null } = {}) {
+  return {
+    run: async (opts) => {
+      onRun?.(opts);
+      return {
+        ok: true,
+        agent: opts.agent || 'claude',
+        label: 'claude code',
+        logPath: 'x.log',
+        done: error ? Promise.reject(error) : Promise.resolve({ ok: true, code: 0, text }),
+      };
+    },
+  };
 }
 
 test('工具表里有 harness.run，且是执行级', () => {
@@ -22,27 +45,39 @@ test('工具表里有 harness.run，且是执行级', () => {
   assert.deepEqual(tool.parameters.required, ['prompt']);
 });
 
-test('工具立刻返回，不等外部助手跑完', async () => {
+test('工具等到外部助手跑完才返回，返回的是它的结论', async () => {
   const tools = createBuiltinTools({
     getWorkspace: () => '',
-    harness: {
-      run: async (opts) => {
-        // 真的开跑之后才 resolve——工具不能等它。
-        return { ok: true, agent: opts.agent, label: 'claude code', logPath: 'x.log' };
-      },
-    },
+    harness: fakeHarness({ text: 'README 已经改短了。' }),
   });
   const tool = findTool(tools, 'harness.run');
   const out = await tool.run({ prompt: '把 README 改短一点' }, {});
-  assert.match(out.text, /已启动/);
-  assert.match(out.text, /别凭空编结果/);
+  assert.equal(out.text, 'README 已经改短了。');
   assert.equal(out.data.agent, 'claude');
 });
 
-test('没有 prompt 就报错', async () => {
+test('外部助手跑砸了要抛出去，错误回到模型那里', async () => {
   const tools = createBuiltinTools({
-    harness: { run: async () => ({ ok: true }) },
+    harness: fakeHarness({ error: new Error('claude code 退出了（退出码 1）') }),
   });
+  const tool = findTool(tools, 'harness.run');
+  await assert.rejects(
+    () => tool.run({ prompt: '干活' }, {}),
+    /退出码 1/
+  );
+});
+
+test('跑完了但没留下结论，要说清楚', async () => {
+  const tools = createBuiltinTools({
+    harness: fakeHarness({ text: '   ' }),
+  });
+  const tool = findTool(tools, 'harness.run');
+  const out = await tool.run({ prompt: '干活' }, {});
+  assert.match(out.text, /没留下结论/);
+});
+
+test('没有 prompt 就报错', async () => {
+  const tools = createBuiltinTools({ harness: fakeHarness() });
   const tool = findTool(tools, 'harness.run');
   await assert.rejects(() => tool.run({ prompt: '   ' }, {}), /prompt/);
 });
@@ -56,12 +91,7 @@ test('没接上外部助手时说不接上了', async () => {
 test('审批档位翻译成 CLI 的权限模式', async () => {
   const seen = [];
   const tools = createBuiltinTools({
-    harness: {
-      run: async (opts) => {
-        seen.push(opts.permissionMode);
-        return { ok: true, agent: 'claude', label: 'claude code', logPath: '' };
-      },
-    },
+    harness: fakeHarness({ onRun: (opts) => seen.push(opts.permissionMode) }),
     getPolicy: () => 'auto',
   });
   const tool = findTool(tools, 'harness.run');
@@ -73,14 +103,12 @@ test('任务号与事件一起送过去', async () => {
   const events = [];
   let captured = null;
   const tools = createBuiltinTools({
-    harness: {
-      run: async (opts) => {
+    harness: fakeHarness({
+      onRun: (opts) => {
         captured = opts;
-        // 工具返回之后事件才来——这正是 harness 的形态。
         opts.onEvent({ kind: 'text', label: 'claude code 说了一句', result: '在干了' });
-        return { ok: true, agent: 'claude', label: 'claude code', logPath: 'a.log' };
       },
-    },
+    }),
   });
   const tool = findTool(tools, 'harness.run');
   await tool.run({ prompt: '干活' }, {
@@ -98,12 +126,7 @@ test('工作目录：相对路径按工作区解析，绝对路径原样用', as
   const seen = [];
   const tools = createBuiltinTools({
     getWorkspace: () => 'C:\\work',
-    harness: {
-      run: async (opts) => {
-        seen.push(opts.cwd);
-        return { ok: true, agent: 'claude', label: 'claude code', logPath: '' };
-      },
-    },
+    harness: fakeHarness({ onRun: (opts) => seen.push(opts.cwd) }),
   });
   const tool = findTool(tools, 'harness.run');
   await tool.run({ prompt: '干活' }, {});
@@ -118,12 +141,7 @@ test('超时：模型给的优先，没给就用设置里的上限', async () =>
   const seen = [];
   const tools = createBuiltinTools({
     getTimeoutMs: () => 60000,
-    harness: {
-      run: async (opts) => {
-        seen.push(opts.timeoutMs);
-        return { ok: true, agent: 'claude', label: 'claude code', logPath: '' };
-      },
-    },
+    harness: fakeHarness({ onRun: (opts) => seen.push(opts.timeoutMs) }),
   });
   const tool = findTool(tools, 'harness.run');
   await tool.run({ prompt: '干活' }, {});

@@ -63,6 +63,11 @@ body {
   z-index: 1;
 }
 
+/* 顶栏比页签高一层：那颗心的悬浮提示要能压在页签上面。 */
+#page-body>#top {
+  z-index: 2;
+}
+
 /* ---- 顶栏：头像 + 名字 + 等级 + 打卡 ---- */
 /* 顶栏：一块搁板，头像与名牌都摆在上头。 */
 #top {
@@ -126,7 +131,7 @@ body {
   flex: 1;
 }
 
-/* 名字、那句话与两个按钮同处一行。 */
+/* 名字与两个按钮同处一行。 */
 .head-line {
   display: flex;
   align-items: center;
@@ -181,7 +186,6 @@ body {
 #quote {
   color: var(--dp-text-soft);
   font-size: 12px;
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -835,24 +839,6 @@ body {
   color: var(--dp-accent-strong);
 }
 
-/* ---- 奖励预告 ---- */
-#rewards {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.reward {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.reward .lv {
-  color: var(--dp-text-faint);
-  font-variant-numeric: tabular-nums;
-}
-
 /* ---- 家：场景视频 ---- */
 /* 画面按素材的比例摆，居中：上下各留一点空白，不堆在下面。 */
 #panel-house {
@@ -995,6 +981,178 @@ body {
 .house-set-wallpaper .dp-icon {
   width: 18px;
   height: 18px;
+}
+
+/* ---- 好感度：顶部信息行里的一颗心 ---- */
+.affection-chip {
+  position: relative;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  cursor: default;
+  color: var(--dp-accent-strong);
+}
+
+.affection-chip .dp-icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* 悬浮提示：阶段、进度、小玩意件数。 */
+.affection-tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 20;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  width: 190px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dp-text);
+  background: var(--dp-surface);
+  border: 1px solid var(--dp-border);
+  border-radius: 12px;
+  box-shadow: 0 12px 24px -12px var(--dp-shadow-strong);
+  transform: translateX(-50%);
+}
+
+.affection-chip:hover .affection-tip,
+.affection-chip:focus .affection-tip {
+  display: flex;
+}
+
+.affection-tip b {
+  font-size: 13px;
+}
+
+/* ---- 背包：小玩意 ---- */
+.backpack-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.backpack-stage {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.backpack-count {
+  font-size: 12px;
+  color: var(--dp-text-soft);
+}
+
+.trinket-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 10px;
+}
+
+#backpack-empty {
+  padding: 40px 16px;
+  text-align: center;
+}
+
+#backpack-empty[hidden] {
+  display: none;
+}
+
+.trinket-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  cursor: pointer;
+  background: var(--dp-surface-2);
+  border: 1px solid var(--dp-border-soft);
+  border-radius: 12px;
+}
+
+.trinket-slot img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.trinket-slot .name {
+  font-size: 11px;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.trinket-slot:hover {
+  border-color: var(--dp-border);
+}
+
+#trinket-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 14, 8, 0.45);
+}
+
+#trinket-modal[hidden] {
+  display: none;
+}
+
+.trinket-card {
+  position: relative;
+  width: 260px;
+  padding: 20px;
+  text-align: center;
+  border-radius: 18px;
+  background: var(--dp-surface);
+  border: 1px solid var(--dp-border);
+  box-shadow: 0 20px 40px -20px var(--dp-shadow-strong);
+}
+
+.trinket-card img {
+  width: 128px;
+  height: 128px;
+  object-fit: contain;
+}
+
+.trinket-name {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.trinket-word {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--dp-text-soft);
+  line-height: 1.6;
+}
+
+.trinket-date {
+  margin-top: 8px;
+  font-size: 11px;
+}
+
+.trinket-card button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--dp-text-soft);
+  background: none;
+  border: none;
 }
 
 /* ---- 形象：头像 / 头像框 ---- */
@@ -1682,6 +1840,53 @@ body {
 
 .wallpaper-cell.on .name {
   color: var(--dp-accent-strong);
+}
+
+/* 「形象 → 壁纸」那一格：外层套一个盒子，好挂删除按钮。 */
+.wallpaper-item {
+  position: relative;
+}
+
+.wallpaper-item > .wallpaper-cell {
+  width: 100%;
+}
+
+.wallpaper-item .appearance-del {
+  top: 4px;
+  right: 4px;
+  background: var(--dp-surface-2);
+}
+
+.wallpaper-upload {
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  cursor: pointer;
+  border: 1px dashed var(--dp-border-soft);
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface-2);
+  color: var(--dp-text-soft);
+}
+
+.wallpaper-upload:hover {
+  border-color: var(--dp-accent);
+}
+
+.wallpaper-upload .plus {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.wallpaper-upload .name {
+  padding: 0;
+  font-size: 12px;
+  color: var(--dp-text-soft);
 }
 
 /* ---- 藏品里放家的画面 ---- */

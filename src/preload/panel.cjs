@@ -270,6 +270,8 @@ contextBridge.exposeInMainWorld('panel', {
   // 把插件分离出去：`window` = 独立窗口，`widget` = 桌面小部件。
   detach: (pluginId, mode) =>
     ipcRenderer.send('panel:detach', { pluginId: String(pluginId || ''), mode: String(mode || '') }),
+  // 直接把插件开到独立窗口（面板不关）。
+  openWindow: (pluginId) => ipcRenderer.send('panel:open-window', String(pluginId || '')),
   // 本机程序清单：一次性拿下来，页面本地做模糊搜索。
   //
   // 用 invoke 而不是 send：主进程要等索引扫完才能给清单，

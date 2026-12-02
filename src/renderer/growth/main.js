@@ -4,6 +4,7 @@ import { hydrateIcons, iconSvg } from '../ui/icons.js';
 import { createDrawer } from '../ui/drawer.js';
 import { BADGE_TIERS, monthGrid, dateKey } from '../../shared/growth.js';
 import { cardImageUrl } from '../../shared/cardImage.js';
+import { preloadCardImage } from './cardImageCache.js';
 import { nextHouseClip } from '../../shared/house.js';
 import { BADGE_IMG, BADGE_GROUPS } from './badges.js';
 
@@ -80,7 +81,6 @@ const runtimeEl = el('runtime');
 const quoteEl = el('quote');
 const unlockedEl = el('unlocked-badges');
 const checkinBtn = el('checkin');
-const rewardsEl = el('rewards');
 const badgeDetailEl = el('badge-detail');
 const badgeGroupsEl = el('badge-groups');
 const collectionEl = el('collection-body');
@@ -111,6 +111,18 @@ const houseSetWallpaperEl = el('house-set-wallpaper');
 const houseClipModalEl = el('house-clip-modal');
 const houseClipVideoEl = el('house-clip-video');
 const houseClipLabelEl = el('house-clip-label');
+const affectionTipStageEl = el('affection-tip-stage');
+const affectionTipDetailEl = el('affection-tip-detail');
+const affectionTipCountEl = el('affection-tip-count');
+const backpackStageEl = el('backpack-stage');
+const backpackCountEl = el('backpack-count');
+const backpackEmptyEl = el('backpack-empty');
+const trinketShelfEl = el('trinket-shelf');
+const trinketModalEl = el('trinket-modal');
+const trinketImageEl = el('trinket-image');
+const trinketNameEl = el('trinket-name');
+const trinketWordEl = el('trinket-word');
+const trinketDateEl = el('trinket-date');
 
 initPersonaName();
 bindTheme(window.pet);
@@ -149,6 +161,7 @@ const panels = {
   badges: el('panel-badges'),
   collection: el('panel-collection'),
   house: el('panel-house'),
+  backpack: el('panel-backpack'),
 };
 
 /** 最近一次数据里的成就，按 id 查。 */
@@ -195,7 +208,12 @@ function switchTab(name) {
 
 tabsEl.addEventListener('click', (e) => {
   const btn = e.target.closest('.tab');
-  if (btn) switchTab(btn.dataset.tab);
+  if (!btn) return;
+  switchTab(btn.dataset.tab);
+  // 来看她就是陪伴：好感度加一点，冷却由主进程管。
+  if (btn.dataset.tab === 'house' || btn.dataset.tab === 'backpack') {
+    void window.pet?.growthVisitHouse?.();
+  }
 });
 
 /** 陪伴时长：「3 天 2 小时」。 */
@@ -400,29 +418,6 @@ function focusBadge(id) {
   if (a) showBadgeDetail(a);
 }
 
-function renderRewards(view) {
-  const list = Array.isArray(view.nextRewards) ? view.nextRewards : [];
-  rewardsEl.replaceChildren();
-  if (!list.length) {
-    const empty = document.createElement('div');
-    empty.className = 'muted';
-    empty.textContent = '全部解锁了';
-    rewardsEl.appendChild(empty);
-    return;
-  }
-  for (const r of list) {
-    const row = document.createElement('div');
-    row.className = 'reward';
-    const label = document.createElement('span');
-    label.textContent = `${r.kind === 'theme' ? '主题' : '动作'}「${r.label}」`;
-    const lv = document.createElement('span');
-    lv.className = 'lv';
-    lv.textContent = `Lv.${r.level}`;
-    row.append(label, lv);
-    rewardsEl.appendChild(row);
-  }
-}
-
 /** 藏品 tab 当前看哪一组。 */
 let collectTab = 'motions';
 
@@ -533,7 +528,7 @@ function themeSwatch(palette) {
   return swatch;
 }
 
-/** 藏品里的主题：带配色预览，解锁了就能点一下切过去。 */
+/** 藏品里的主题：带配色预览，点一下就切过去。 */
 function collectThemes(view) {
   const themes = Array.isArray(view.themes) ? view.themes : [];
   const list = document.createElement('div');
@@ -547,25 +542,19 @@ function collectThemes(view) {
   }
   for (const t of themes) {
     const row = document.createElement('div');
-    row.className = t.unlocked ? 'theme-item unlocked' : 'theme-item';
+    row.className = 'theme-item unlocked switchable';
+    row.title = '点一下切到这个主题';
     const swatch = themeSwatch(t.palette);
     const body = document.createElement('div');
     body.className = 'theme-body';
     const label = document.createElement('span');
     label.className = 'theme-name';
     label.textContent = t.label;
-    const state = document.createElement('span');
-    state.className = 'state';
-    state.textContent = t.unlocked ? '已解锁' : `Lv.${t.unlockLevel} 解锁`;
-    body.append(label, state);
+    body.append(label);
     row.append(swatch, body);
-    if (t.unlocked) {
-      row.classList.add('switchable');
-      row.title = '点一下切到这个主题';
-      row.addEventListener('click', () => {
-        window.pet?.growthSetTheme?.(t.id);
-      });
-    }
+    row.addEventListener('click', () => {
+      window.pet?.growthSetTheme?.(t.id);
+    });
     list.appendChild(row);
   }
   return list;
@@ -575,8 +564,12 @@ function collectThemes(view) {
  * 壁纸格子：缩略图 + 名字，点一下就换成它。
  *
  * 正在用的那张描一圈边。用于「形象」抽屉里的壁纸列表：直接点即换。
+ * 用户自己上传的那张带一个删除按钮。
  */
 function wallpaperCell(item, currentId) {
+  const wrap = document.createElement('div');
+  wrap.className = 'wallpaper-item';
+
   const cell = document.createElement('button');
   cell.type = 'button';
   cell.className = item.id === currentId ? 'wallpaper-cell on' : 'wallpaper-cell';
@@ -596,7 +589,55 @@ function wallpaperCell(item, currentId) {
   cell.addEventListener('click', async () => {
     await window.pet?.growthSetWallpaper?.(item.id);
   });
-  return cell;
+  wrap.appendChild(cell);
+
+  if (item.custom) {
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'appearance-del';
+    del.textContent = '×';
+    del.title = '删掉这个上传的壁纸';
+    del.addEventListener('click', async () => {
+      try {
+        await window.pet?.growthDeleteWallpaper?.(item.id);
+      } catch (err) {
+        console.warn('[miya] 壁纸删除失败：', err?.message);
+      }
+    });
+    wrap.appendChild(del);
+  }
+  return wrap;
+}
+
+/** 壁纸区末尾那个加号：挑一张本地图片。 */
+function wallpaperUploadCell() {
+  const wrap = document.createElement('div');
+  wrap.className = 'wallpaper-item';
+
+  const pick = document.createElement('button');
+  pick.type = 'button';
+  pick.className = 'wallpaper-upload';
+  pick.title = '用本地图片当壁纸';
+
+  const plus = document.createElement('span');
+  plus.className = 'plus';
+  plus.textContent = '+';
+  pick.appendChild(plus);
+
+  const name = document.createElement('span');
+  name.className = 'name';
+  name.textContent = '上传';
+  pick.appendChild(name);
+
+  pick.addEventListener('click', async () => {
+    try {
+      await window.pet?.growthPickWallpaper?.();
+    } catch (err) {
+      console.warn('[miya] 壁纸上传失败：', err?.message);
+    }
+  });
+  wrap.appendChild(pick);
+  return wrap;
 }
 
 /**
@@ -648,7 +689,7 @@ function collectWallpapers(view) {
 /** 藏品里的外观：只列解锁了的那几样。上传的头像不算藏品。 */
 function collectAppearance(view, key) {
   const kind = { avatars: 'avatar', frames: 'frame' }[key] || key;
-  const items = (view.appearance?.[key] || []).filter((i) => i.unlocked && !i.custom);
+  const items = (view.appearance?.[key] || []).filter((i) => !i.custom);
   const grid = document.createElement('div');
   grid.className = 'collect-grid';
   if (!items.length) {
@@ -660,7 +701,7 @@ function collectAppearance(view, key) {
   }
   for (const item of items) {
     grid.appendChild(
-      appearanceCell(kind, item.id, item.label, item.image, true, item.unlockLevel, false, '', false, () =>
+      appearanceCell(kind, item.id, item.label, item.image, false, '', false, () =>
         openPreview(kind, item),
       ),
     );
@@ -691,7 +732,7 @@ function collectHouse(view) {
 
     const title = document.createElement('summary');
     title.className = 'card-title';
-    title.textContent = room.unlocked ? room.label : `${room.label} · Lv.${room.level} 解锁`;
+    title.textContent = room.label;
 
     const row = document.createElement('div');
     row.className = 'house-cards';
@@ -700,28 +741,18 @@ function collectHouse(view) {
         if (!clip.url) continue;
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = room.unlocked ? 'house-card' : 'house-card locked';
-        if (room.unlocked) {
-          const img = document.createElement('img');
-          img.src = clip.thumbUrl || clip.posterUrl || '';
-          img.alt = '';
-          card.appendChild(img);
-        } else {
-          const ph = document.createElement('span');
-          ph.className = 'ph';
-          card.appendChild(ph);
-        }
+        card.className = 'house-card';
+        const img = document.createElement('img');
+        img.src = clip.thumbUrl || clip.posterUrl || '';
+        img.alt = '';
+        card.appendChild(img);
         const name = document.createElement('span');
         name.className = 'name';
         name.textContent = `${look.label} · ${clip.label || ''}`;
         card.appendChild(name);
-        if (room.unlocked) {
-          const clipTitle = `${room.label} · ${look.label} · ${clip.label || ''}`;
-          card.title = clipTitle;
-          card.addEventListener('click', () => openHouseClip(clip, clipTitle));
-        } else {
-          card.disabled = true;
-        }
+        const clipTitle = `${room.label} · ${look.label} · ${clip.label || ''}`;
+        card.title = clipTitle;
+        card.addEventListener('click', () => openHouseClip(clip, clipTitle));
         row.appendChild(card);
       }
     }
@@ -731,7 +762,7 @@ function collectHouse(view) {
   return box;
 }
 
-/** 藏品 tab：奖励预告在上，下面按小 tab 看解锁了的东西。 */
+/** 藏品 tab：按小 tab 看解锁了的东西。 */
 function renderCollection(view) {
   const motions = Array.isArray(view.motions) ? view.motions : [];
   const themes = Array.isArray(view.themes) ? view.themes : [];
@@ -739,10 +770,10 @@ function renderCollection(view) {
   const rooms = Array.isArray(view.house?.rooms) ? view.house.rooms : [];
   const wallpapers = Array.isArray(view.wallpapers) ? view.wallpapers : [];
   const sig = `${collectTab}#${motions.map((m) => `${m.group}:${m.index}`).join(',')}#${themes
-    .map((t) => `${t.id}:${t.unlocked ? 1 : 0}`)
+    .map((t) => t.id)
     .join(',')}#${['avatars', 'frames']
-    .map((k) => (appear[k] || []).map((i) => `${i.id}:${i.unlocked ? 1 : 0}`).join(','))
-    .join('|')}#${rooms.map((r) => `${r.id}:${r.unlocked ? 1 : 0}`).join(',')}#${view.wallpaper?.id || ''}#${wallpapers
+    .map((k) => (appear[k] || []).map((i) => i.id).join(','))
+    .join('|')}#${rooms.map((r) => r.id).join(',')}#${view.wallpaper?.id || ''}#${wallpapers
     .map((w) => w.id)
     .join(',')}`;
   if (sig === collectionSig) return;
@@ -775,21 +806,9 @@ document.getElementById('collection-tabs')?.addEventListener('click', (e) => {
  * `defaultThumb` 是「默认」那一格要画的图：头像组指着形象自己那张，
  * 头像框没有默认图（画一个虚线空框）。
  */
-function appearanceCell(
-  kind,
-  id,
-  label,
-  image,
-  unlocked,
-  unlockLevel,
-  selected,
-  defaultThumb,
-  custom,
-  onSelect,
-) {
+function appearanceCell(kind, id, label, image, selected, defaultThumb, custom, onSelect) {
   const cell = document.createElement('div');
   cell.className = 'appearance-item square';
-  if (!unlocked) cell.classList.add('locked');
   if (selected) cell.classList.add('selected');
 
   const pick = document.createElement('button');
@@ -815,23 +834,14 @@ function appearanceCell(
   name.textContent = label;
   pick.append(name);
 
-  if (!unlocked) {
-    pick.title = `Lv.${unlockLevel} 解锁`;
-    const lv = document.createElement('span');
-    lv.className = 'lv';
-    lv.textContent = `Lv.${unlockLevel}`;
-    pick.appendChild(lv);
-    pick.disabled = true;
-  } else {
-    pick.title = label;
-    pick.addEventListener('click', () => {
-      if (onSelect) {
-        onSelect();
-        return;
-      }
-      void window.pet?.growthSetAppearance?.(kind, id);
-    });
-  }
+  pick.title = label;
+  pick.addEventListener('click', () => {
+    if (onSelect) {
+      onSelect();
+      return;
+    }
+    void window.pet?.growthSetAppearance?.(kind, id);
+  });
   cell.appendChild(pick);
 
   if (custom) {
@@ -883,25 +893,13 @@ function appearanceUploadCell() {
   return cell;
 }
 
-/** 一组外观的格子：默认那一格 + 解锁表里的那些。 */
+/** 一组外观的格子：默认那一格 + 已解锁的那些。 */
 function appearanceGrid(box, kind, items, currentId, defaultLabel, defaultThumb) {
   box.replaceChildren();
-  box.appendChild(
-    appearanceCell(kind, '', defaultLabel, '', true, 1, !currentId, defaultThumb),
-  );
+  box.appendChild(appearanceCell(kind, '', defaultLabel, '', !currentId, defaultThumb, false, null));
   for (const item of items) {
     box.appendChild(
-      appearanceCell(
-        kind,
-        item.id,
-        item.label,
-        item.image,
-        item.unlocked,
-        item.unlockLevel,
-        currentId === item.id,
-        '',
-        item.custom,
-      ),
+      appearanceCell(kind, item.id, item.label, item.image, currentId === item.id, '', item.custom, null),
     );
   }
   if (kind === 'avatar') box.appendChild(appearanceUploadCell());
@@ -923,7 +921,8 @@ function renderAppearance(view) {
   const box = el('appearance-wallpapers');
   box.replaceChildren();
   const current = view.wallpaper?.id || '';
-  for (const item of view.wallpapers || []) box.appendChild(wallpaperCell(item, current));
+  for (const item of a.wallpapers || []) box.appendChild(wallpaperCell(item, current));
+  box.appendChild(wallpaperUploadCell());
 }
 
 /** 形象区里那排小 tab：头像 / 头像框 / 壁纸。 */
@@ -972,6 +971,8 @@ function renderCalendar(view) {
     if (record) {
       box.title = record.text;
       box.addEventListener('click', () => openCard(record));
+      // 鼠标停在格子上就把那张图拉进缓存：接着点开就是立刻出图。
+      box.addEventListener('mouseenter', () => preloadCardImage(cardImageUrl(cell.date)));
     }
     calGridEl.appendChild(box);
   }
@@ -982,6 +983,16 @@ function randomWallpaperImage(view) {
   const list = Array.isArray(view?.wallpapers) ? view.wallpapers : [];
   if (!list.length) return '';
   return list[Math.floor(Math.random() * list.length)].image || '';
+}
+
+/**
+ * 今天的打卡卡片用的那张图。
+ *
+ * 图片地址只跟日期有关，所以此刻就能拉进缓存——
+ * 用户点「打卡」时图早就躺在浏览器缓存里，立刻就出。
+ */
+function preloadTodayCardImage() {
+  preloadCardImage(cardImageUrl(dateKey(Date.now())));
 }
 
 /** 打卡卡片：一张图配一句话。 */
@@ -1206,6 +1217,7 @@ document.addEventListener('keydown', (e) => {
   else if (!avatarModalEl.hidden) closeAvatarLarge();
   else if (!previewModalEl.hidden) closePreview();
   else if (!houseClipModalEl.hidden) closeHouseClip();
+  else if (!trinketModalEl.hidden) closeTrinket();
 });
 
 el('cal-prev')?.addEventListener('click', () => {
@@ -1268,6 +1280,89 @@ let houseSwapSeq = 0;
 /** 窗口里正在预览的那一段（独立于家页自动播放的当前片）。 */
 let housePreviewClip = null;
 
+/** 已经见过的小玩意：用来判断哪一件是刚翻出来的。 */
+let knownTrinkets = null;
+
+/**
+ * 画好感度与小玩意。
+ *
+ * 顶部那颗心悬停看亲密度；背包里只摆已经翻出来的那些。
+ */
+function renderAffection(view) {
+  const aff = view?.affection;
+  if (!aff) return;
+
+  if (affectionTipStageEl) affectionTipStageEl.textContent = aff.stageName || '';
+  if (affectionTipDetailEl) {
+    affectionTipDetailEl.textContent = aff.max
+      ? '已经是最亲近的时候了'
+      : `离「${aff.nextName}」还差 ${Math.max(0, (aff.need || 0) - (aff.into || 0))} 点`;
+  }
+  if (affectionTipCountEl) {
+    affectionTipCountEl.textContent = `小玩意 ${aff.foundCount || 0} / ${aff.total || 0}`;
+  }
+
+  if (backpackStageEl) backpackStageEl.textContent = aff.stageName || '';
+  if (backpackCountEl) {
+    backpackCountEl.textContent = `${aff.foundCount || 0} / ${aff.total || 0}`;
+  }
+
+  const trinkets = (Array.isArray(aff.trinkets) ? aff.trinkets : []).filter((t) => t.found);
+  if (backpackEmptyEl) backpackEmptyEl.hidden = trinkets.length > 0;
+  if (trinketShelfEl) {
+    trinketShelfEl.replaceChildren();
+    for (const t of trinkets) {
+      const slot = document.createElement('button');
+      slot.type = 'button';
+      slot.className = 'trinket-slot';
+      slot.title = t.label;
+
+      const img = document.createElement('img');
+      img.src = t.image;
+      img.alt = '';
+      slot.appendChild(img);
+
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = t.label;
+      slot.appendChild(name);
+
+      slot.addEventListener('click', () => openTrinket(t));
+      trinketShelfEl.appendChild(slot);
+    }
+  }
+
+  // 刚翻出来的那一件：报个信。
+  const foundIds = new Set(trinkets.map((t) => t.id));
+  if (knownTrinkets) {
+    for (const t of trinkets) {
+      if (!knownTrinkets.has(t.id)) {
+        showToast(`她在${t.place}翻出了「${t.label}」`);
+      }
+    }
+  }
+  knownTrinkets = foundIds;
+}
+
+/** 打开一件小玩意。 */
+function openTrinket(t) {
+  if (!trinketModalEl) return;
+  trinketImageEl.src = t.image;
+  trinketNameEl.textContent = t.label;
+  trinketWordEl.textContent = t.word || '';
+  trinketDateEl.textContent = t.foundAt ? `${dateKey(t.foundAt)} 找到` : '';
+  trinketModalEl.hidden = false;
+}
+
+function closeTrinket() {
+  if (trinketModalEl) trinketModalEl.hidden = true;
+}
+
+el('trinket-close')?.addEventListener('click', closeTrinket);
+trinketModalEl?.addEventListener('click', (e) => {
+  if (e.target === trinketModalEl) closeTrinket();
+});
+
 /**
  * 画「家」页。
  *
@@ -1276,15 +1371,14 @@ let housePreviewClip = null;
  */
 function renderHouse(view) {
   const rooms = Array.isArray(view.house?.rooms) ? view.house.rooms : [];
-  const unlocked = rooms.filter((r) => r.unlocked);
-  const sig = `${rooms.map((r) => `${r.id}:${r.unlocked ? 1 : 0}:${r.current?.lookId || ''}`).join(',')}#${houseRoomId}`;
+  const sig = `${rooms.map((r) => `${r.id}:${r.current?.lookId || ''}`).join(',')}#${houseRoomId}`;
   if (sig === houseSig) return;
   houseSig = sig;
 
-  houseEmptyEl.hidden = unlocked.length > 0;
+  houseEmptyEl.hidden = rooms.length > 0;
 
-  // 手选的房间解锁了就用它，否则回到第一间能进的房。
-  const room = unlocked.find((r) => r.id === houseRoomId) || unlocked[0];
+  // 手选的房间还在就用它，否则回到第一间能进的房。
+  const room = rooms.find((r) => r.id === houseRoomId) || rooms[0];
   if (!room) {
     houseRoomsEl.replaceChildren();
     clearHouseVideo();
@@ -1296,21 +1390,19 @@ function renderHouse(view) {
   for (const r of rooms) {
     const chip = document.createElement('button');
     chip.type = 'button';
-    chip.className = r.unlocked ? 'house-chip' : 'house-chip locked';
-    chip.title = r.unlocked ? r.label : `${r.label} · Lv.${r.level} 解锁`;
+    chip.className = 'house-chip';
+    chip.title = r.label;
     chip.setAttribute('aria-pressed', String(r.id === room.id));
     chip.setAttribute('aria-label', chip.title);
     const icon = document.createElement('span');
     icon.className = 'icon';
     icon.dataset.icon = HOUSE_ROOM_ICON[r.id] || 'plugin';
     chip.append(icon);
-    if (r.unlocked) {
-      chip.addEventListener('click', () => {
-        houseRoomId = r.id;
-        houseSig = '';
-        renderHouse(lastView);
-      });
-    }
+    chip.addEventListener('click', () => {
+      houseRoomId = r.id;
+      houseSig = '';
+      renderHouse(lastView);
+    });
     houseRoomsEl.appendChild(chip);
   }
   hydrateIcons(houseRoomsEl);
@@ -1494,15 +1586,16 @@ function render(view) {
   const canCheckin = Boolean(view.checkin?.canCheckin);
   checkinBtn.disabled = !canCheckin;
   checkinBtn.textContent = canCheckin ? '打卡' : '已打卡';
+  preloadTodayCardImage();
 
   pickedIds = Array.isArray(view.badgePicks) ? [...view.badgePicks] : [];
   renderUnlockedBadges(view);
   renderBadges(view);
   renderAppearance(view);
-  renderRewards(view);
   renderCollection(view);
   renderCalendar(view);
   renderHouse(view);
+  renderAffection(view);
 }
 
 async function load() {
@@ -1515,6 +1608,8 @@ async function load() {
 
 load();
 window.pet?.onGrowthData?.((view) => render(view));
+
+checkinBtn.addEventListener('mouseenter', preloadTodayCardImage);
 
 checkinBtn.addEventListener('click', async () => {
   checkinBtn.disabled = true;

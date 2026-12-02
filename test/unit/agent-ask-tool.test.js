@@ -109,3 +109,39 @@ test('问用户：选项太多时只留前几个', async () => {
   await t.run({ question: '你要哪个？', options: many }, {});
   assert.equal(seen.length, MAX_ASK_OPTIONS);
 });
+
+test('问用户：等太久没人回答，就当没人回答', async () => {
+  const list = createAskTools({
+    ask: () => new Promise(() => {}),
+    timeoutMs: 20,
+  });
+  const t = list[0];
+  const out = await t.run({ question: '你要哪个？', options: ['甲'] }, {});
+  assert.equal(out.data.answered, false);
+  assert.equal(out.data.timedOut, true);
+  assert.match(out.text, /别再问同一个问题/);
+});
+
+test('问用户：等太久也要把并发槽还回去', async () => {
+  const events = [];
+  let releaseWait = null;
+  const hooks = {
+    wait: () => {
+      events.push('wait');
+      return new Promise((resolve) => {
+        releaseWait = resolve;
+      });
+    },
+    wake: () => {
+      events.push('wake');
+      releaseWait?.();
+    },
+  };
+  const list = createAskTools({
+    ask: () => new Promise(() => {}),
+    timeoutMs: 20,
+  });
+  const out = await list[0].run({ question: '你要哪个？', options: ['甲'] }, { hooks });
+  assert.equal(out.data.timedOut, true);
+  assert.deepEqual(events, ['wait', 'wake']);
+});

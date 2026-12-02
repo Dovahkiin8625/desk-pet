@@ -1,4 +1,4 @@
-import { TOOL_RISK } from '../../../shared/assistant.js';
+import { DEFAULT_AGENT, TOOL_RISK } from '../../../shared/assistant.js';
 import { toRequestTools } from '../llm/openai.js';
 import { usageTokens } from '../chat/caller.js';
 import {
@@ -122,6 +122,26 @@ const SKIPPED_TEXT = '（已跳过：这个工具连着出错，任务已经停�
 const BUDGET_SKIPPED_TEXT = '（这一步前台没做：步数用完了，剩下的交给后台接着做）';
 
 /**
+ * 步数用了一半时，提醒模型先把产出落下来。
+ *
+ * **为什么要催**：步数用尽时模型只剩一次说话的机会，
+ * 而那一轮**不给工具**（见 SUMMARY_INSTRUCTION）——到那时它什么都交不出去。
+ * 攒到最后再交，等于没交。
+ */
+const CONVERGE_MID_TEXT =
+  '（进度提醒：步数已经用掉一半。手上的材料如果够交卷，先落下来——写文件、出清单——' +
+  '别把产出全留到最后。）';
+
+/**
+ * 步数快用完时，提醒模型收尾。
+ *
+ * **说清「先交卷」**：这时候再开新的调查，交卷的那一步就没了。
+ */
+const CONVERGE_LAST_TEXT =
+  '（步数快用完了：不要再开新的调查。把已经拿到的材料整理成交付物（写文件、出清单），' +
+  '然后直接给结论。）';
+
+/**
  * 把一段对话修成**可以直接发出去**的样子。
  *
  * **为什么需要**：交出去的时候，对话可能正好停在一轮的半截上——
@@ -195,6 +215,14 @@ export function createAgentLoop({
    * 不会半路掐断——半路掐断会留下悬空的 tool_calls，接口直接 400。
    */
   maxTokens = 0,
+  /**
+   * 一个工具最多跑多久（毫秒）。
+   *
+   * **超时算一次失败**：错误喂回模型，它能换个做法再来一次。
+   * 工具自己声明了 `timeoutMs` 就用它的（0 = 它自己管，别包）。
+   * 等用户回话的工具不包——它有自己的一套（问用户、审批）。
+   */
+  getToolTimeoutMs = () => DEFAULT_AGENT.timeoutMs,
   onEvent = null,
   /**
    * 每轮模型调用之后，把这一轮的正文交出来。
@@ -211,6 +239,15 @@ export function createAgentLoop({
    * 它要的是秒级回应，多一次模型往返就慢一倍（前台要交出去，不是总结）。
    */
   summarize = true,
+  /**
+   * 步数快用尽时，要不要提醒模型收尾。
+   *
+   * **后台要，前台不要**：前台步数少是设计如此——它做不完就交给后台，
+   * 催它「赶紧交卷」只会让它草草答一句就结束，不如交给后台接着做。
+   * 后台的步数是它唯一的预算：预算耗尽时它连工具都拿不到，
+   * 所以要**提前**告诉它：把东西落下来。
+   */
+  converge = false,
   /**
    * 工具自己带回的答复（`data.answer`）算不算这一轮的最终答复。
    *
@@ -302,6 +339,11 @@ export function createAgentLoop({
     const budget = Math.max(0, Number(maxSteps) || 0);
     // 轮次的硬上限：干活预算 + 定位额度 + 收尾的几轮。
     const maxRounds = budget + MAX_ORIENTATION_ROUNDS + 3;
+    // **催交的两道门槛**：先催「把产出落下来」，再催「别再查了，收尾」。
+    const convergeMid = Math.ceil(budget / 2);
+    const convergeLast = Math.max(2, Math.ceil(budget / 4));
+    // 催到哪一档了（0 = 还没催过）。
+    let converged = 0;
 
     while (rounds < maxRounds) {
       if (signal?.aborted) {
@@ -358,6 +400,29 @@ export function createAgentLoop({
           convo.push({
             role: 'user',
             content: `（用户追加的要求）\n${notes.map((n) => `- ${n}`).join('\n')}`,
+          });
+        }
+      }
+
+      // **步数快用尽了**：催模型把东西交出来。
+      //
+      // 步数用尽时模型只剩一次说话的机会，而那一轮不给工具——
+      // 到那时它什么都交不出去。所以要提前说。
+      //
+      // **催的次数有上限**：同一档只催一次，不然每轮都插一句，
+      // 上下文里全是催的话，模型反而听不进去。
+      if (converge && budget > 0) {
+        const remaining = budget - work;
+        let level = 0;
+        if (remaining > 0) {
+          if (remaining <= convergeLast) level = 2;
+          else if (remaining <= convergeMid) level = 1;
+        }
+        if (level > converged) {
+          converged = level;
+          convo.push({
+            role: 'user',
+            content: level >= 2 ? CONVERGE_LAST_TEXT : CONVERGE_MID_TEXT,
           });
         }
       }
@@ -525,7 +590,7 @@ export function createAgentLoop({
             errorKey = '';
             errorCount = 0;
           } else {
-            const key = `${one.tool || ''}:${one.error || ''}`;
+            const key = errorFingerprint(one.tool, one.error);
             if (key === errorKey) errorCount += 1;
             else {
               errorKey = key;
@@ -743,7 +808,24 @@ export function createAgentLoop({
     if (rawArgs) {
       try {
         args = JSON.parse(rawArgs);
-      } catch {
+      } catch (err) {
+        // **参数被截断**：模型一次装不下这么多字，JSON 断在半路。
+        //
+        // 只说「不是合法 JSON」，它会原样再写一遍（同样长，同样断）。
+        // 说清「太长了，分几次写」，它才知道该换什么。
+        //
+        // **看长度**：短的 JSON 没写完是模型自己写错了（说「不是合法 JSON」）；
+        // 长的没写完是它一次装不下（说「被截断，分几次写」）。
+        const long = rawArgs.length > 1000;
+        const cut =
+          /unterminated/i.test(String(err?.message || '')) ||
+          (long && !rawArgs.trimEnd().endsWith('}'));
+        if (cut) {
+          const msg =
+            `工具「${name}」的参数在传输中被截断了（内容太长，一次装不下）：` +
+            '请把内容分成几次写——先写第一段，再用 append 追加剩下的。';
+          return { ok: false, tool: name, args: null, text: msg, error: msg, label };
+        }
         // **把刚写的那一串回给它**：模型得看见自己写了什么，
         // 才知道该改哪儿。只说「不是合法 JSON」，它只能瞎猜重试。
         const shown = rawArgs.length > 200 ? `${rawArgs.slice(0, 200)}…` : rawArgs;
@@ -772,13 +854,13 @@ export function createAgentLoop({
     }
 
     try {
-      const out = await tool.run(args, {
+      const out = await runTool(tool, args, {
         signal,
         taskId,
         // **要等用户回话的工具靠它让出并发槽**（问用户、审批）。
         hooks,
         // **工具要能异步地往记录里塞东西**（规格 §9）：
-        // 外部 harness 可能跑很久，它不能占着这个循环等到结束。
+        // 外部 harness 跑的时候，过程一条条进记录。
         onEvent: (payload) => {
           onEvent?.({
             type: 'step',
@@ -799,6 +881,54 @@ export function createAgentLoop({
       const msg = `工具「${name}」出错：${err?.message || err}`;
       return { ok: false, tool: name, args, text: msg, error: msg, label };
     }
+  }
+
+  /**
+   * 跑一个工具，**统一包一层超时**。
+   *
+   * 没有超时的工具会一直占着这个步骤：
+   * 模型等它，循环等模型，整个任务就停在那儿——
+   * 用户只看到 Miya 半天没动静。
+   *
+   * **超时的后果是一次失败**，不是终止：错误喂回模型，
+   * 它能换个做法再来一次。
+   *
+   * 底层那个动作停不下来（工具自己管），但**循环不再等它**——
+   * 这才是要紧的：槽位与步数都还回来了。
+   */
+  async function runTool(tool, args, ctx) {
+    const limit = toolTimeout(tool);
+    const running = Promise.resolve().then(() => tool.run(args, ctx));
+    if (limit <= 0) return running;
+    let timer = null;
+    try {
+      return await Promise.race([
+        running,
+        new Promise((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error(`超时了（${limit} 毫秒），这次没等完`)),
+            limit
+          );
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /**
+   * 这个工具该包多长的超时（毫秒）。0 = 不包。
+   */
+  function toolTimeout(tool) {
+    // 等用户回话的工具不包：它有自己的一套（问用户、审批）。
+    if (tool?.waitsForUser) return 0;
+    const declared = tool?.timeoutMs;
+    // 工具自己声明过：0 = 它自己管超时（外部助手就是）。
+    if (declared !== undefined && declared !== null) {
+      const n = Number(declared);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+    return Math.max(0, Number(getToolTimeoutMs()) || 0);
   }
 
   /**
@@ -836,6 +966,34 @@ export function createAgentLoop({
   }
 
   return { run };
+}
+
+/**
+ * 同一个错误的指纹。
+ *
+ * **不能拿报错全文来比**：同一个坑里的报错常常带时间戳、路径、行号，
+ * 差一个字符就算「换了个错」——模型就能在同一个坑里绕到步数用尽，
+ * 而「早一点停下来换条路」正是这里要治的毛病。
+ *
+ * 所以先把**会变的部分**抹掉再比：路径、时间、引号里的内容、
+ * 大数字（id、大小）、行号。抹完还一样的，才算同一个错。
+ *
+ * @param {string} tool 工具名
+ * @param {string} error 报错原文
+ * @returns {string}
+ */
+export function errorFingerprint(tool, error) {
+  const s = String(error || '')
+    .replace(/[A-Za-z]:\\[^\s，。；、）)"]+/g, '<path>')
+    .replace(/\/(?:[^\s，。；、）)"]+\/)+[^\s，。；、）)"]*/g, '<path>')
+    .replace(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?/g, '<time>')
+    .replace(/\b\d{1,2}:\d{2}:\d{2}\b/g, '<time>')
+    .replace(/(['"]).*?\1/g, '<val>')
+    .replace(/\b\d{5,}\b/g, '<num>')
+    .replace(/第\s*\d+\s*行|line\s*\d+/gi, '<pos>')
+    .trim()
+    .toLowerCase();
+  return `${String(tool || '')}:${s}`;
 }
 
 /**

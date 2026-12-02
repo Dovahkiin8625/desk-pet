@@ -3,7 +3,6 @@
     {
       "id": "living",
       "label": "客厅",
-      "level": 1,
       "looks": [
         {
           "id": "day",
@@ -108,7 +107,6 @@
     {
       "id": "bedroom",
       "label": "卧室",
-      "level": 5,
       "looks": [
         {
           "id": "day",
@@ -213,7 +211,6 @@
     {
       "id": "garden",
       "label": "花园",
-      "level": 20,
       "looks": [
         {
           "id": "day",
@@ -318,7 +315,6 @@
     {
       "id": "study",
       "label": "书房",
-      "level": 9,
       "looks": [
         {
           "id": "day",
@@ -399,7 +395,6 @@
     {
       "id": "kitchen",
       "label": "厨房",
-      "level": 14,
       "looks": [
         {
           "id": "day",
@@ -474,7 +469,6 @@
     {
       "id": "studio",
       "label": "画室",
-      "level": 3,
       "looks": [
         {
           "id": "day",
@@ -579,7 +573,6 @@
     {
       "id": "balcony",
       "label": "阳台",
-      "level": 17,
       "looks": [
         {
           "id": "day",

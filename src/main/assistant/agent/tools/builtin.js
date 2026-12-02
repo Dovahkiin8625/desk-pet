@@ -1,9 +1,11 @@
-import { readFile, writeFile, readdir, mkdir, stat, rm, rename } from 'node:fs/promises';
+import { readFile, writeFile, appendFile, readdir, mkdir, stat, rm, rename } from 'node:fs/promises';
 import { spawn as nodeSpawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 
 import { DEFAULT_AGENT, TOOL_RISK } from '../../../../shared/assistant.js';
+import { decodeCommandOutput } from '../../decode.js';
+import { writeScratch } from '../../scratch.js';
 import { permissionModeForPolicy } from '../harness.js';
 
 /**
@@ -32,8 +34,14 @@ import { permissionModeForPolicy } from '../harness.js';
 /** 给模型看的结果正文，最多多少字。 */
 const MAX_RESULT_TEXT = 4000;
 
-/** 命令输出最多留多少字（再多对模型也没用，还会把上下文冲垮）。 */
-const MAX_OUTPUT = 8000;
+/**
+ * 命令输出最多抓多少字节。
+ *
+ * **抓得比给得多**：抓满了才谈得上「给模型看哪一段」。
+ * 抓少了的话，被丢掉的那部分连落盘的机会都没有——
+ * 模型想回头看也看不到了。
+ */
+const MAX_OUTPUT = 256 * 1024;
 
 /** 一次列目录最多回报多少项。 */
 const MAX_LIST_ENTRIES = 200;
@@ -63,6 +71,13 @@ const SKIP_DIRS = new Set(['node_modules', '.git', '.svn', '.hg', 'dist', 'out',
 const MAX_SEARCH_FILE_BYTES = 1024 * 1024;
 
 /**
+ * 读写文件这类动作的上限（毫秒）。
+ *
+ * 它们要么立刻回来，要么就是卡住了——卡住的那种一秒都不该多等。
+ */
+const FS_TIMEOUT_MS = 30000;
+
+/**
  * 把一段文字截到上限，截了就说清楚截了。
  *
  * **留头也留尾**：末尾往往正是要紧的地方（结论、报错都在那儿）。
@@ -78,6 +93,35 @@ function truncate(text, max) {
   const omitted = s.length - head - tail;
   const marker = `\n…（中间省略了 ${omitted} 字）…\n`;
   return `${s.slice(0, head)}${marker}${tail > 0 ? s.slice(s.length - tail) : ''}`;
+}
+
+/**
+ * 太长的输出：留一份预览，全文落盘。
+ *
+ * **为什么要落盘**：只截一段给模型，它就少了中间那部分——
+ * 而那部分往往正是要的（榜单的中间几行、报错的前因）。
+ * 落盘之后模型能自己回去读（用 fs.read 带 start/end），
+ * 想看哪一段看哪一段，不必重新跑一遍命令。
+ *
+ * 落盘失败不算失败：预览照样给。
+ *
+ * @param {string} text 完整正文
+ * @returns {Promise<{text: string, path: string}>}
+ */
+async function spillLongOutput(text) {
+  const body = String(text ?? '');
+  if (body.length <= MAX_RESULT_TEXT) return { text: body, path: '' };
+  try {
+    const path = await writeScratch('shell-output.txt', body);
+    return {
+      text:
+        `${truncate(body, MAX_RESULT_TEXT)}\n` +
+        `（完整输出在 ${path}，要中间哪一段就用 fs.read 带 start/end 读它）`,
+      path,
+    };
+  } catch {
+    return { text: truncate(body, MAX_RESULT_TEXT), path: '' };
+  }
 }
 
 /**
@@ -203,8 +247,12 @@ function runShell(command, cwd, timeoutMs, spawn, signal) {
       reject(new Error(`命令起不来：${err?.message || err}`));
       return;
     }
-    let stdout = '';
-    let stderr = '';
+    // **按字节攒，最后一起解**：Windows 上命令输出常是 GBK，
+    // 一块一块按 UTF-8 解会把字拆坏；攒齐再解才拿得到能读的文本。
+    const outParts = [];
+    const errParts = [];
+    let outBytes = 0;
+    let errBytes = 0;
     let settled = false;
     let timer = null;
     let onAbort = null;
@@ -219,13 +267,27 @@ function runShell(command, cwd, timeoutMs, spawn, signal) {
       fn();
     };
     child.stdout?.on('data', (chunk) => {
-      if (stdout.length < MAX_OUTPUT) stdout += String(chunk);
+      if (outBytes >= MAX_OUTPUT) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8');
+      outParts.push(buf);
+      outBytes += buf.length;
     });
     child.stderr?.on('data', (chunk) => {
-      if (stderr.length < MAX_OUTPUT) stderr += String(chunk);
+      if (errBytes >= MAX_OUTPUT) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8');
+      errParts.push(buf);
+      errBytes += buf.length;
     });
     child.on('error', (err) => finish(() => reject(new Error(`命令执行失败：${err?.message || err}`))));
-    child.on('close', (code) => finish(() => resolvePromise({ code: code ?? 0, stdout, stderr })));
+    child.on('close', (code) =>
+      finish(() =>
+        resolvePromise({
+          code: code ?? 0,
+          stdout: decodeCommandOutput(Buffer.concat(outParts)),
+          stderr: decodeCommandOutput(Buffer.concat(errParts)),
+        })
+      )
+    );
 
     timer =
       timeoutMs > 0
@@ -282,6 +344,16 @@ function whenText(ms) {
 }
 
 /**
+ * 工作区目录：没配就用用户主目录（总得有个起点）。
+ *
+ * 相对路径都相对它——工具与证据核验用的是同一个基准。
+ */
+export function resolveWorkspace(getWorkspace) {
+  const configured = String(getWorkspace?.() || '').trim();
+  return configured ? resolve(configured) : homedir();
+}
+
+/**
  * 造出内置工具集。
  *
  * 所有会碰到「外面」的东西都靠注入：
@@ -306,8 +378,7 @@ export function createBuiltinTools({
 } = {}) {
   /** 工作区目录：没配就用用户主目录（总得有个起点）。 */
   function workspaceDir() {
-    const configured = String(getWorkspace() || '').trim();
-    return configured ? resolve(configured) : homedir();
+    return resolveWorkspace(getWorkspace);
   }
 
   return [
@@ -325,6 +396,7 @@ export function createBuiltinTools({
         required: ['path'],
       },
       risk: TOOL_RISK.READ,
+      timeoutMs: FS_TIMEOUT_MS,
       async run(args) {
         const path = String(args?.path || '').trim();
         if (!path) throw new Error('要读哪个文件？给个 path');
@@ -385,6 +457,7 @@ export function createBuiltinTools({
         required: [],
       },
       risk: TOOL_RISK.READ,
+      timeoutMs: FS_TIMEOUT_MS,
       async run(args) {
         const path = String(args?.path || '').trim() || '.';
         const full = resolveToolPath(workspaceDir(), path);
@@ -421,6 +494,7 @@ export function createBuiltinTools({
         required: ['pattern'],
       },
       risk: TOOL_RISK.READ,
+      timeoutMs: FS_TIMEOUT_MS,
       async run(args) {
         const pattern = String(args?.pattern || '').trim();
         if (!pattern) throw new Error('要搜什么？给个 pattern');
@@ -476,6 +550,7 @@ export function createBuiltinTools({
         required: ['pattern'],
       },
       risk: TOOL_RISK.READ,
+      timeoutMs: FS_TIMEOUT_MS,
       async run(args) {
         const pattern = String(args?.pattern || '').trim();
         if (!pattern) throw new Error('要找什么？给个 pattern');
@@ -521,6 +596,7 @@ export function createBuiltinTools({
         required: ['path'],
       },
       risk: TOOL_RISK.WRITE,
+      timeoutMs: FS_TIMEOUT_MS,
       async run(args) {
         const path = String(args?.path || '').trim();
         if (!path) throw new Error('要删哪个文件？给个 path');
@@ -557,6 +633,7 @@ export function createBuiltinTools({
         required: ['from', 'to'],
       },
       risk: TOOL_RISK.WRITE,
+      timeoutMs: FS_TIMEOUT_MS,
       async run(args) {
         const from = String(args?.from || '').trim();
         const to = String(args?.to || '').trim();
@@ -613,16 +690,23 @@ export function createBuiltinTools({
     {
       name: 'fs.write',
       label: '写文件',
-      description: '写一个文本文件（同名文件会被覆盖，不存在就新建）。',
+      description:
+        '写一个文本文件（同名文件会被覆盖，不存在就新建）。' +
+        '内容很长一次写不下时：先写第一段，再用 append 追加剩下的。',
       parameters: {
         type: 'object',
         properties: {
           path: { type: 'string', description: '文件路径' },
           content: { type: 'string', description: '要写进去的内容' },
+          append: {
+            type: 'boolean',
+            description: 'true = 追加到文件末尾（长内容分几次写时用）',
+          },
         },
         required: ['path', 'content'],
       },
       risk: TOOL_RISK.WRITE,
+      timeoutMs: FS_TIMEOUT_MS,
       // **写工具要走用户审批**：用户看得见路径、自己点头。
       // 只读工具是自动放行的，所以要收紧就靠审批策略（见文件头）。
       async run(args) {
@@ -630,15 +714,19 @@ export function createBuiltinTools({
         if (!path) throw new Error('要写哪个文件？给个 path');
         const full = resolveToolPath(workspaceDir(), path);
         const content = String(args?.content ?? '');
+        const append = args?.append === true;
         try {
           await mkdir(dirname(full), { recursive: true });
-          await writeFile(full, content, 'utf8');
+          if (append) await appendFile(full, content, 'utf8');
+          else await writeFile(full, content, 'utf8');
         } catch (err) {
           throw new Error(`写不了 ${full}：${err?.message || err}`);
         }
         return {
-          text: `已写入 ${full}（${content.length} 字）`,
-          data: { path: full, bytes: content.length },
+          text: append
+            ? `已追加 ${content.length} 字到 ${full}`
+            : `已写入 ${full}（${content.length} 字）`,
+          data: { path: full, bytes: content.length, append },
         };
       },
     },
@@ -656,6 +744,8 @@ export function createBuiltinTools({
         required: ['command'],
       },
       risk: TOOL_RISK.EXEC,
+      // **它自己管超时**：超时会杀掉整棵进程树（见 runShell）。
+      timeoutMs: 0,
       async run(args, ctx) {
         const command = String(args?.command || '').trim();
         if (!command) throw new Error('要执行什么命令？给个 command');
@@ -670,14 +760,19 @@ export function createBuiltinTools({
         const parts = [`退出码 ${result.code}`];
         if (result.stdout.trim()) parts.push(`输出：\n${result.stdout.trim()}`);
         if (result.stderr.trim()) parts.push(`错误输出：\n${result.stderr.trim()}`);
+        const body = parts.join('\n');
+        // **长了就落盘**：只给模型看头尾，完整的那份留在文件里，
+        // 它想看中间哪一段，自己去读。
+        const spill = await spillLongOutput(body);
         return {
-          text: truncate(parts.join('\n'), MAX_RESULT_TEXT),
+          text: spill.text,
           data: {
             command,
             cwd,
             code: result.code,
-            stdout: result.stdout,
-            stderr: result.stderr,
+            stdout: result.stdout.slice(0, 2000),
+            stderr: result.stderr.slice(0, 2000),
+            outputPath: spill.path,
           },
         };
       },
@@ -723,8 +818,8 @@ export function createBuiltinTools({
       label: '外部助手',
       description:
         '把一件活儿交给外部助手（claude code）去做。' +
-        '它会自己在你的机器上动手，可能跑很久：工具**立刻返回**，' +
-        '过程与结果会陆续出现在记录里——不要凭空编一个结果出来。',
+        '它会自己在你的机器上动手，可能跑很久：工具**等到它跑完才返回**——' +
+        '它没做完之前不会有结果，别凭空编一个出来。',
       parameters: {
         type: 'object',
         properties: {
@@ -738,6 +833,8 @@ export function createBuiltinTools({
       // **执行级**：它在用户机器上起一个会自己动手的进程，
       // 与 `shell.exec` 同档——审批不能把它当成只读放过去。
       risk: TOOL_RISK.EXEC,
+      // **它自己管超时**：外部助手可能跑很久，超时要连进程树一起杀。
+      timeoutMs: 0,
       async run(args, ctx) {
         if (!harness || typeof harness.run !== 'function') {
           throw new Error('外部助手还没接上');
@@ -762,7 +859,7 @@ export function createBuiltinTools({
           // Miya 的审批档位 → CLI 的权限模式（headless 里没人能回答它的提问）。
           permissionMode: permissionModeForPolicy(getPolicy()),
           signal: ctx?.signal,
-          // 过程走**异步事件**：工具返回之后它还在跑，输出一条条进记录。
+          // 过程走**异步事件**：它还在跑的时候，输出一条条进记录。
           onEvent: (event) => {
             ctx?.onEvent?.({
               tool: 'harness.run',
@@ -774,10 +871,12 @@ export function createBuiltinTools({
             });
           },
         });
+        // **等它跑完**：外部助手没结束，这件事就没做完。
+        // 跑砸了（退出码非零、超时、起不来）就抛出去——
+        // 错误回到模型那里，它能换个做法再来一次。
+        const finished = await started.done;
         return {
-          text:
-            `已启动${started?.label || '外部助手'}，它会自己跑完。` +
-            '过程与结果会陆续出现在记录里，别凭空编结果。',
+          text: String(finished?.text || '').trim() || `${started?.label || '外部助手'}跑完了，没留下结论。`,
           data: { agent, cwd, timeoutMs, logPath: started?.logPath || '' },
         };
       },

@@ -51,6 +51,8 @@ export function createSkillRegistry({ logger = console } = {}) {
    * @param {object} raw
    * @param {string} raw.name 技能名（全局唯一）
    * @param {string} raw.description 一句话说明（进系统提示词）
+   * @param {string[]} [raw.keywords] 这个技能管什么的关键词（用来自动对上用户的话）
+   * @param {string[]} [raw.actions] 读完能用哪些动作（提示词里要给模型看）
    * @param {Function} raw.read (path?) => Promise<string> 读正文
    * @param {object} [options]
    * @param {string} [options.owner] 拥有者（插件 id）：插件被关掉时按它整批摘掉
@@ -77,6 +79,10 @@ export function createSkillRegistry({ logger = console } = {}) {
       name,
       description: description.slice(0, 500),
       owner: String(owner || ''),
+      keywords: normalizeKeywords(raw?.keywords),
+      actions: (Array.isArray(raw?.actions) ? raw.actions : [])
+        .map((a) => String(a || '').trim())
+        .filter(Boolean),
       read: raw.read,
     };
     entries.set(name, entry);
@@ -118,12 +124,100 @@ export function createSkillRegistry({ logger = console } = {}) {
         name: e.name,
         description: e.description,
         owner: e.owner,
+        keywords: e.keywords,
+        actions: e.actions,
+        read: e.read,
       }));
     },
     get size() {
       return entries.size;
     },
   };
+}
+
+/**
+ * 关键词归一化。
+ *
+ * **太短的不要**：两个字母的词（ok、ci）到处都有，
+ * 拿它去对上用户的话，等于什么话都算沾边。
+ * 拉丁字母至少三个字符（**全大写的缩写除外**：AI、GPU 这种是有区分度的），
+ * 中文至少两个字。
+ */
+function normalizeKeywords(list) {
+  const out = [];
+  for (const raw of Array.isArray(list) ? list : []) {
+    const text = String(raw || '').trim();
+    if (!text) continue;
+    const key = text.toLowerCase();
+    const latin = /[a-z0-9]/.test(key);
+    const acronym = latin && text === text.toUpperCase() && /[A-Z]/.test(text);
+    if (latin ? key.length < 3 && !(acronym && key.length === 2) : key.length < 2) continue;
+    if (!out.includes(key)) out.push(key);
+  }
+  return out;
+}
+
+/**
+ * 这个关键词出没出现在那段话里。
+ *
+ * **拉丁词按词算**：`ai` 会在「email」里、`ci` 会在「special」里——
+ * 那种命中是假的。中文没有词边界，只能按子串算。
+ */
+function keywordMatches(body, key) {
+  if (!/[a-z0-9]/.test(key)) return body.includes(key);
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`).test(body);
+}
+
+/**
+ * 哪些技能沾边。
+ *
+ * ## 为什么要有这一步
+ *
+ * 「有现成的插件工具就别自己造」这句话写进提示词是不够的：
+ * 模型手上没有那个插件的动作，就只能自己去抓一遍。
+ * 而**让它先读一遍说明书**是要花一步的——
+ * 那一步常常就没花在正事上。
+ *
+ * 所以：**宿主替它对上**。用户的这句话里出现了某个技能的关键词，
+ * 就直接把那份说明书读出来给它（顺便把那个插件的动作放进工具表）。
+ *
+ * 沾边的判断看**关键词**，不看说明书的散文：
+ * 关键词是插件作者为这件事准备的，散文里有「用户问」「时用它」这类
+ * 没有区分度的字眼。
+ *
+ * @param {object[]} skills 技能清单
+ * @param {string} text 用户这一句
+ * @returns {object[]} 沾边的技能
+ */
+export function matchSkills(skills, text) {
+  const body = String(text || '').toLowerCase();
+  if (!body.trim()) return [];
+  const out = [];
+  for (const skill of Array.isArray(skills) ? skills : []) {
+    if (!skill?.name) continue;
+    const keys = normalizeKeywords([skill.name, ...(Array.isArray(skill.keywords) ? skill.keywords : [])]);
+    if (keys.some((key) => keywordMatches(body, key))) out.push(skill);
+  }
+  return out;
+}
+
+/**
+ * 读一份说明书的正文（自动打开时用）。
+ *
+ * 与 `skill.read` 工具读的是同一份，末尾照样补一句「现在能调哪些动作」。
+ *
+ * @param {object} entry 技能条目
+ * @returns {Promise<string>} 正文（空 = 这份说明书是空的）
+ */
+export async function readSkillBody(entry) {
+  if (typeof entry?.read !== 'function') return '';
+  const body = await entry.read();
+  const text = String(body ?? '');
+  if (!text.trim()) return '';
+  const clipped =
+    text.length > MAX_SKILL_CHARS ? `${text.slice(0, MAX_SKILL_CHARS)}…（已截断）` : text;
+  return withActions(clipped, entry.name, () => entry.actions);
 }
 
 /**

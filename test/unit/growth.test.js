@@ -9,13 +9,12 @@ import {
   MAX_OFFLINE_MINUTES,
   QUIZ_CORRECT_EXP,
   QUIZ_WRONG_EXP,
-  THEME_LEVELS,
   achievementGoal,
-  buildActionUnlockPlan,
   defaultGrowthState,
   doCheckin,
   evaluateAchievements,
   expMultiplierOf,
+  freeIdleClipIds,
   grantQuiz,
   isThemeUnlocked,
   levelFromExp,
@@ -25,6 +24,7 @@ import {
   settleIdle,
   unlockedActionIds,
 } from '../../src/shared/growth.js';
+import { collectibleKey } from '../../src/shared/unlocks.js';
 
 test('等级门槛：L1→2 要 100 点，之后逐级递增', () => {
   assert.equal(levelThreshold(1), 100);
@@ -166,7 +166,7 @@ test('成就：全徽章收集的目标是目录总数减自己', () => {
   assert.equal(achievementGoal(all), ACHIEVEMENTS.length - 1);
 });
 
-test('动作解锁表：Lv.1 只放 3 个待机，其余按级排开', () => {
+test('待机片段：一律免解锁', () => {
   const clips = [
     { id: 'i1', category: '待机与呼吸', semantic: 'idle' },
     { id: 'i2', category: '待机与呼吸', semantic: 'idle' },
@@ -174,39 +174,33 @@ test('动作解锁表：Lv.1 只放 3 个待机，其余按级排开', () => {
     { id: 'i4', category: '待机与呼吸', semantic: 'idle' },
     { id: 'h1', category: '开心与喜悦', semantic: '' },
   ];
-  const plan = buildActionUnlockPlan(clips);
-  assert.deepEqual(plan.free, ['i1', 'i2', 'i3']);
-  assert.equal(plan.levels.i4, 2);
-  assert.equal(plan.levels.h1, 2);
+  assert.deepEqual(freeIdleClipIds(clips), ['i1', 'i2', 'i3']);
 });
 
-test('动作解锁表：前 30 个每级 3 个，再 24 个每级 2 个，之后每级 1 个', () => {
-  const clips = Array.from({ length: 60 }, (_, i) => ({
-    id: `c${i}`,
-    category: '舞蹈与律动',
-    semantic: '',
-  }));
-  const plan = buildActionUnlockPlan(clips);
-  assert.equal(plan.levels.c0, 2);
-  assert.equal(plan.levels.c2, 2);
-  assert.equal(plan.levels.c3, 3);
-  assert.equal(plan.levels.c29, 11);
-  assert.equal(plan.levels.c30, 12);
-  assert.equal(plan.levels.c32, 13);
-  assert.equal(plan.levels.c54, 24);
-  assert.equal(plan.levels.c59, 29);
+test('动作解锁：解锁了才在名单里', () => {
+  const clips = [
+    { id: 'idle-1', category: '待机与呼吸', semantic: 'idle' },
+    { id: 'idle-2', category: '待机与呼吸', semantic: 'idle' },
+    { id: 'idle-3', category: '待机与呼吸', semantic: 'idle' },
+    { id: 'sleepy', category: '困倦与放松', semantic: '' },
+  ];
+  const s = defaultGrowthState(0);
+  assert.deepEqual(unlockedActionIds(s, clips), ['idle-1', 'idle-2', 'idle-3']);
+  const up = { ...s, unlocked: { [collectibleKey('action', 'sleepy')]: 2 } };
+  assert.ok(unlockedActionIds(up, clips).includes('sleepy'));
 });
 
-test('动作解锁表：不是内置 Miya 的模型全部可用', () => {
+test('动作解锁：不是内置 Miya 的模型全部可用', () => {
   const ids = unlockedActionIds(defaultGrowthState(0), [{ id: 'x', category: 'c', semantic: '' }]);
   assert.deepEqual(ids, ['x']);
 });
 
-test('主题解锁：warm 默认，别的要够级别', () => {
+test('主题解锁：默认主题一直有，别的要解锁过', () => {
   const s = defaultGrowthState(0);
   assert.equal(isThemeUnlocked(s, 'warm'), true);
   assert.equal(isThemeUnlocked(s, 'cool'), false);
-  assert.equal(isThemeUnlocked({ ...s, level: THEME_LEVELS.cool }, 'cool'), true);
+  const up = { ...s, unlocked: { [collectibleKey('theme', 'cool')]: 3 } };
+  assert.equal(isThemeUnlocked(up, 'cool'), true);
 });
 
 test('答题元数据：格式对了才认，缺项一律不认', () => {

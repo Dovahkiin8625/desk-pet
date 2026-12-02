@@ -25,13 +25,20 @@
         <div class="head-line">
           <div id="title-row">
             <span id="name">{name}</span>
+            <span id="affection-chip" class="affection-chip" tabindex="0">
+              <span class="icon" data-icon="heart"></span>
+              <span class="affection-tip">
+                <b id="affection-tip-stage">陌生</b>
+                <span id="affection-tip-detail"></span>
+                <span id="affection-tip-count"></span>
+              </span>
+            </span>
             <span id="level"></span>
             <span class="sep">·</span>
             <span id="age"></span>
             <span class="sep">·</span>
             <span id="runtime"></span>
           </div>
-          <div id="quote"></div>
           <div class="head-actions">
             <button id="appearance-toggle" type="button" title="更换形象">
               <span class="icon" data-icon="image"></span>
@@ -39,6 +46,7 @@
             <button id="checkin" type="button">打卡</button>
           </div>
         </div>
+        <div id="quote"></div>
         <div id="unlocked-badges" class="icon-row"></div>
       </div>
     </div>
@@ -46,6 +54,7 @@
     <div class="tabs" role="tablist">
       <button type="button" class="tab" role="tab" data-tab="overview" aria-selected="true" aria-controls="panel-overview">总览</button>
       <button type="button" class="tab" role="tab" data-tab="house" aria-selected="false" aria-controls="panel-house">家</button>
+      <button type="button" class="tab" role="tab" data-tab="backpack" aria-selected="false" aria-controls="panel-backpack">背包</button>
       <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false" aria-controls="panel-badges">徽章</button>
       <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false" aria-controls="panel-collection">藏品</button>
     </div>
@@ -99,10 +108,6 @@
 
     <section id="panel-collection" class="panel" role="tabpanel" hidden>
       <div class="card">
-        <div class="card-title">奖励预告</div>
-        <div id="rewards"></div>
-      </div>
-      <div class="card">
         <div class="subtabs" id="collection-tabs" role="tablist">
           <button type="button" class="subtab" role="tab" data-collect="avatars" aria-selected="false">头像</button>
           <button type="button" class="subtab" role="tab" data-collect="frames" aria-selected="false">头像框</button>
@@ -125,6 +130,15 @@
           <span class="icon" data-icon="monitor"></span>
         </button>
       </div>
+    </section>
+
+    <section id="panel-backpack" class="panel" role="tabpanel" hidden>
+      <div class="backpack-head">
+        <span class="backpack-stage" id="backpack-stage">陌生</span>
+        <span class="backpack-count" id="backpack-count">0 / 0</span>
+      </div>
+      <div class="trinket-shelf" id="trinket-shelf"></div>
+      <div id="backpack-empty" class="muted" hidden>背包里还什么都没有</div>
     </section>
 
     </div>
@@ -183,6 +197,16 @@
         </div>
       </div>
       <button id="house-clip-close" type="button" title="关闭">×</button>
+    </div>
+
+    <div id="trinket-modal" hidden>
+      <div class="trinket-card">
+        <img id="trinket-image" alt="">
+        <div class="trinket-name" id="trinket-name"></div>
+        <div class="trinket-word" id="trinket-word"></div>
+        <div class="trinket-date muted" id="trinket-date"></div>
+        <button type="button" id="trinket-close" title="关闭">×</button>
+      </div>
     </div>
 
     <!-- 右下角提示 toast -->

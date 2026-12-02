@@ -81,12 +81,26 @@ test('后台任务的数字被夹回范围', () => {
   assert.equal(sanitizeAssistant({ agent: { timeoutMs: 99999999 } }).agent.timeoutMs, 30 * 60 * 1000);
 });
 
-/** 默认值是给人看的：档位是「问一声」，并发 1。 */
+/** 默认值是给人看的：档位是「问一声」，并发 2。 */
 test('后台任务的默认值', () => {
   const clean = sanitizeAssistant({});
   assert.equal(clean.agent.maxConcurrent, DEFAULT_AGENT.maxConcurrent);
   assert.equal(clean.agent.approval.policy, 'graded');
   assert.deepEqual(clean.agent.approval.allowAlways, []);
+});
+
+/** 跨轮的工作记忆：只留结论与已读过的说明书。 */
+test('工作记忆被规整成结论加技能名', () => {
+  const clean = sanitizeAssistant({
+    agent: { lastWork: { summary: '做完了', skills: ['docs', 'docs', '', 7], at: 12 } },
+  });
+  assert.equal(clean.agent.lastWork.summary, '做完了');
+  assert.deepEqual(clean.agent.lastWork.skills, ['docs']);
+  assert.equal(clean.agent.lastWork.at, 12);
+
+  const empty = sanitizeAssistant({});
+  assert.equal(empty.agent.lastWork.summary, '');
+  assert.deepEqual(empty.agent.lastWork.skills, []);
 });
 
 /** 关掉的工具名：去重、去空。 */
