@@ -93,6 +93,7 @@ function releaseItem(item) {
     /* ignore */
   }
   item.texture = null;
+  item.pending = null;
   if (item.url) {
     try {
       URL.revokeObjectURL(item.url);
@@ -205,6 +206,8 @@ export async function loadVideoModel(manifest, opts = {}) {
       const res = await fetch(`${dir}/${rel.split('/').map(encodeURIComponent).join('/')}`);
       if (!res.ok) throw new Error(`视频加载失败：${item.clip.file}（HTTP ${res.status}）`);
       const blob = await res.blob();
+      // 销毁与取文件是并发的：模型没了就别再把资源捡起来。
+      if (disposed) return null;
       const url = URL.createObjectURL(blob);
       const video = document.createElement('video');
       video.muted = !item.clip.sound;
@@ -214,6 +217,9 @@ export async function loadVideoModel(manifest, opts = {}) {
       video.playsInline = true;
       // 一次性动作不打断观感：播完切回待机（见 motion()）。
       video.src = url;
+      // 元素一建好就挂到记录上：销毁模型时能把它一并收走。
+      item.video = video;
+      item.url = url;
       // 等到「够播」再往下走（readyState ≥ 3 / HAVE_FUTURE_DATA）。
       //
       // 停在 readyState 2 就创建 PIXI 的 VideoResource 会有两个后果：
@@ -237,6 +243,7 @@ export async function loadVideoModel(manifest, opts = {}) {
         video.addEventListener('error', fail, { once: true });
         if (video.readyState >= 3 && video.videoWidth > 0) ok();
       });
+      if (disposed) return null;
       // VideoResource 默认 autoPlay：交给 PIXI 自己播的话，
       // 同一时刻会有多条视频在解码，而屏幕上只显示一个。
       // 关掉，播哪条由 motion() 决定。
@@ -246,10 +253,9 @@ export async function loadVideoModel(manifest, opts = {}) {
       } else {
         item.texture = PIXI.Texture.from(video);
       }
-      item.video = video;
-      item.url = url;
       // 尺寸没出来的纹理画出来是一片空白：换 clip 时会整块空掉。
       await whenSized(item);
+      if (disposed) return null;
       item.used = ++clock;
       resident.push(item);
       attachEnded(item);
