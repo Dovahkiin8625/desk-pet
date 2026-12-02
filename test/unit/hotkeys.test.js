@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { HOTKEY_SLOTS, HOTKEY_SLOT_KEYS, getHotkeySlot } from '../../src/shared/hotkeys.js';
+import {
+  HOTKEY_SLOTS,
+  HOTKEY_SLOT_KEYS,
+  getHotkeySlot,
+  SYSTEM_ACCELS,
+  inputFromAccelerator,
+} from '../../src/shared/hotkeys.js';
 import { sanitizeSettings, DEFAULT_SETTINGS } from '../../src/main/settings.js';
 
 test('槽位清单：两个快捷键，字段名固定', () => {
@@ -64,4 +70,32 @@ test('sanitizeSettings：两个快捷键互不影响', () => {
   const out = sanitizeSettings({ hotkey: 'Alt+K', panelHotkey: 'Alt+J' });
   assert.equal(out.hotkey, 'Alt+K');
   assert.equal(out.panelHotkey, 'Alt+J');
+});
+
+test('系统键清单：Alt+Space 在里面', () => {
+  assert.deepEqual([...SYSTEM_ACCELS], ['Alt+Space']);
+});
+
+test('inputFromAccelerator：翻回一次按键', () => {
+  const input = inputFromAccelerator('Alt+Space');
+  assert.equal(input.key, 'Space');
+  assert.equal(input.alt, true);
+  assert.equal(input.control, false);
+  assert.equal(input.shift, false);
+  assert.equal(input.meta, false);
+});
+
+test('inputFromAccelerator：几个修饰键一起', () => {
+  const input = inputFromAccelerator('Control+Shift+Alt+A');
+  assert.equal(input.key, 'A');
+  assert.equal(input.control, true);
+  assert.equal(input.shift, true);
+  assert.equal(input.alt, true);
+});
+
+test('inputFromAccelerator：认不出来的给 null', () => {
+  assert.equal(inputFromAccelerator(''), null);
+  assert.equal(inputFromAccelerator('Alt'), null);
+  assert.equal(inputFromAccelerator('Control'), null);
+  assert.equal(inputFromAccelerator(undefined), null);
 });

@@ -8,7 +8,7 @@ import {
   chooseDockSide,
 } from './edgeDock.js';
 import { clampToDisplays, displayForPoint } from './display.js';
-import { HOTKEY_SLOTS, getHotkeySlot } from '../shared/hotkeys.js';
+import { HOTKEY_SLOTS, getHotkeySlot, SYSTEM_ACCELS } from '../shared/hotkeys.js';
 import { personaText } from '../shared/personaName.js';
 import { visibleRectOnScreen, windowRectForVisible } from '../shared/petRect.js';
 
@@ -101,6 +101,13 @@ export function createSystemController({
   onHotkeyStatus,
   loginItem,
   shortcuts,
+  /**
+   * 这个系统键握在手里了吗（宿主握着，Windows 才收不到它）。
+   *
+   * 握不住（被别的程序占着）就不能把它绑给槽位：
+   * 那样按下去弹的是 Windows 的菜单，这个组合等于没绑。
+   */
+  systemAccelHeld = () => true,
   getAppPath,
   isPackaged = false,
   isE2E = false,
@@ -517,6 +524,10 @@ export function createSystemController({
 
   // —— 全局快捷键 ——
 
+  // 系统键（Alt+Space）上登记的动作：宿主握着这个组合不放，
+  // 按下时由宿主转过来执行。
+  const shieldActions = new Map();
+
   /**
    * 注册一个组合。
    *
@@ -538,6 +549,14 @@ export function createSystemController({
       // 这是接线漏了，不是用户能改的东西——所以只留痕，不报给用户。
       console.error('[miya] 快捷键没有对应的动作：', slotKey);
       return 'invalid';
+    }
+    // 系统键（Alt+Space）：宿主已经握着它不放了，Windows 那边不用再注册。
+    // 动作记在这儿，等宿主把这个组合转过来时执行。
+    if (SYSTEM_ACCELS.includes(accelerator)) {
+      // 握不住（被别的程序占着）就不能绑：按下去弹的是 Windows 的菜单。
+      if (!systemAccelHeld(accelerator)) return 'taken';
+      shieldActions.set(accelerator, action);
+      return 'ok';
     }
     try {
       if (shortcuts.register(accelerator, action)) return 'ok';
@@ -566,6 +585,22 @@ export function createSystemController({
   /** 加速键串里至少要有一个修饰键。 */
   function hasModifier(accelerator) {
     return /(^|\+)(Control|Ctrl|Alt|Shift|Super|Command|Meta)(\+|$)/i.test(accelerator);
+  }
+
+  /**
+   * 执行登记在系统键上的动作。
+   *
+   * 系统键（Alt+Space）由宿主握着：Windows 那边不注册，
+   * 按下时宿主把这个组合转过来，由这里执行登记在它上面的动作。
+   *
+   * @param {string} accelerator
+   * @returns {boolean} 有没有槽位登记了这个组合
+   */
+  function triggerSystemAccel(accelerator) {
+    const action = shieldActions.get(accelerator);
+    if (!action) return false;
+    action();
+    return true;
   }
 
   /**
@@ -640,7 +675,9 @@ export function createSystemController({
     // 注销等于把新组合也一起搭进去。
     if (current && current !== accelerator && !usedByOtherSlot(slot.key, current)) {
       try {
-        shortcuts.unregister(current);
+        // 系统键（Alt+Space）由宿主握着：注销它等于把盾撤了。
+        if (!SYSTEM_ACCELS.includes(current)) shortcuts.unregister(current);
+        shieldActions.delete(current);
       } catch (err) {
         // 注销失败不该把新组合也搭进去：新组合已经注册成功了，
         // 仍然要落盘——否则用户按新键有用、重启后失效。
@@ -665,7 +702,9 @@ export function createSystemController({
     const current = getSettings()[slot.key];
     if (current) {
       try {
-        shortcuts.unregister(current);
+        // 系统键由宿主握着，不在这里注销。
+        if (!SYSTEM_ACCELS.includes(current)) shortcuts.unregister(current);
+        shieldActions.delete(current);
       } catch (err) {
         // 注销失败也要往下走：设置必须改成「不设」，
         // 否则界面上写着已清除，重启后那个组合又回来了。
@@ -969,6 +1008,7 @@ export function createSystemController({
     cancelRecording,
     isRecording,
     handleInput,
+    triggerSystemAccel,
     dispose() {
       // 退出时注销快捷键：不注销的话这个组合会一直被占着，
       // 下次启动注册不上。

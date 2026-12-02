@@ -1,4 +1,4 @@
-import { app, screen, dialog, BrowserWindow, shell, globalShortcut, nativeTheme } from 'electron';
+import { app, screen, dialog, BrowserWindow, shell, globalShortcut, nativeTheme, Menu } from 'electron';
 import { join, dirname, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stat, copyFile, mkdir, readdir, unlink } from 'node:fs/promises';
@@ -55,6 +55,7 @@ import { buildTapVoicePayload } from '../shared/tapVoice.js';
 import { sanitizeMotions } from '../shared/motions.js';
 import { sanitizeReportedClips } from '../shared/video.js';
 import { GIFT_CLIP_ID, giftLine } from '../shared/gifts.js';
+import { SYSTEM_ACCELS, inputFromAccelerator } from '../shared/hotkeys.js';
 import {
   personaName as personaNameOf,
   personaText,
@@ -189,6 +190,45 @@ if (IS_E2E) {
     view: () => growth?.debug?.view?.() || null,
     apply: (patch) => growth?.debug?.apply?.(patch) || null,
   };
+  // 插件面板：测试要问它开着没有（快捷键的开关行为）。
+  globalThis.__e2ePanel = {
+    isOpen: () => Boolean(panel?.isOpen?.()),
+  };
+}
+
+// —— 系统键 ——
+//
+// Alt+Space 这类组合 Windows 抢在应用之前处理：按下时弹的是系统自己的菜单，
+// 应用自己拦不住——按键根本到不了应用手里。
+//
+// 唯一的办法是**把它握在手里**：注册成全局快捷键之后，
+// Windows 再也收不到这个组合，那个菜单也就永远不出现。
+//
+// 握在手里不等于白握：按下时宿主把这个组合转回来，
+// 正在录快捷键的设置页收下它，绑定了它的槽位执行它的动作。
+function dispatchSystemAccel(accel) {
+  // 正在录快捷键：这一下就是给它准备的。
+  if (system?.isRecording?.()) {
+    system.handleInput(inputFromAccelerator(accel));
+    return;
+  }
+  // 绑了这个组合的槽位（呼出 / 隐藏 Miya 之类）。
+  system?.triggerSystemAccel?.(accel);
+}
+
+/** 握不住的系统键（被别的程序占着了）。 */
+const failedSystemAccels = new Set();
+
+/** 把系统键握在手里：握着它们，Windows 那边就弹不出菜单。 */
+function holdSystemAccels() {
+  for (const accel of SYSTEM_ACCELS) {
+    const cb = () => dispatchSystemAccel(accel);
+    // E2E 不占系统级的键（同上），但把回调记下来，测试能按它。
+    const ok = IS_E2E ? (e2eShortcuts.set(accel, cb), true) : globalShortcut.register(accel, cb);
+    if (ok) continue;
+    failedSystemAccels.add(accel);
+    console.warn('[miya] 这个组合被别的程序占着了：', accel);
+  }
 }
 
 // 显示器列表缓存：拖拽时每一帧都要用它夹紧窗口（60Hz），
@@ -1486,10 +1526,21 @@ function toggleVisible() {
 /**
  * 唤醒输入框：把插件面板叫出来，焦点落在它的输入框上。
  *
+ * **再按一次就收回去**：面板开着的时候按同一个快捷键，
+ * 面板自己藏起来（快捷键是唯一的「按一下开、按一下关」的手感）。
+ *
  * Miya 被藏着时先把它请出来——面板是摆在 Miya 旁边的，
  * Miya 不在的话用户看到的是一块悬空的输入框。
  */
-function openInputBox() {
+function toggleInputBox() {
+  if (!panel) {
+    openPanel();
+    return;
+  }
+  if (panel.isOpen()) {
+    panel.hide();
+    return;
+  }
   if (win && !win.isDestroyed() && !win.isVisible()) {
     // 召唤 Miya = 想看见它：停靠中的 Miya 先取回来，
     // 否则用户召唤来的是一条 24px 的窄边。
@@ -1497,7 +1548,7 @@ function openInputBox() {
     win.showInactive();
     persist({ visible: true });
   }
-  openPanel();
+  panel.show();
 }
 
 function openSettings() {
@@ -1870,6 +1921,11 @@ app.whenReady().then(async () => {
   // Windows 任务栏按 AppUserModelId 分组：不给的话，
   // Miya 的窗口会和别的 Electron 应用混进同一个按钮里（还带 Electron 的图标）。
   app.setAppUserModelId('desk-pet.app');
+  // Electron 默认带一套应用菜单（文件/编辑/视图…）。Windows 上按 Alt 会把它叫出来，
+  // 那次按键就录不进快捷键了。托盘菜单与右键菜单是另外 build 的，不受影响。
+  Menu.setApplicationMenu(null);
+  // 把 Alt+Space 这类系统键握在手里：Windows 那边就再也弹不出那个菜单。
+  holdSystemAccels();
   // 用户导入的 Live2D 模型存在 userData 里（安装目录可能没有写权限），
   // 给它一个虚拟根：渲染层就能用和内置模型一样的 URL 形状去取它们。
   //
@@ -2152,8 +2208,9 @@ app.whenReady().then(async () => {
     hotkeyActions: {
       // 呼出 / 隐藏 Miya。
       hotkey: () => toggleVisible(),
-      // 唤醒输入框：把插件面板叫出来，焦点落在它的输入框上。
-      panelHotkey: () => openInputBox(),
+      // 唤醒输入框：把插件面板叫出来，焦点落在它的输入框上；
+      // 面板已经开着就收回去。
+      panelHotkey: () => toggleInputBox(),
     },
     onStateChanged: () => {
       refreshTrayMenu();
@@ -2213,6 +2270,8 @@ app.whenReady().then(async () => {
       },
       isRegistered: (acc) => (IS_E2E ? e2eShortcuts.has(acc) : globalShortcut.isRegistered(acc)),
     },
+    // 系统键握在手里了吗：握不住（被别的程序占着）就不能绑给槽位。
+    systemAccelHeld: (acc) => !failedSystemAccels.has(acc),
     getAppPath: () => app.getAppPath(),
     isPackaged: app.isPackaged,
     isE2E: IS_E2E,

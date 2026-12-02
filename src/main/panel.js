@@ -336,6 +336,16 @@ export function createPanelController({
     prefillInput();
   }
 
+  /**
+   * 面板是不是开着。
+   *
+   * 窗口刚建好还没拿到「我准备好了」时它还不可见：
+   * 那算**没开**（用户眼前没有东西）。
+   */
+  function isOpen() {
+    return Boolean(win && !win.isDestroyed() && win.isVisible());
+  }
+
   function createWindow() {
     if (win && !win.isDestroyed()) return;
     win = new BrowserWindow({
@@ -741,6 +751,8 @@ export function createPanelController({
   return {
     show,
     hide,
+    /** 面板开着没有（快捷键的开关行为靠它）。 */
+    isOpen,
     /**
      * 交给插件的那段文字。
      *

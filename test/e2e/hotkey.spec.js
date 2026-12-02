@@ -151,4 +151,45 @@ test.describe('输入框快捷键', () => {
       await app.close();
     }
   });
+
+  test('再按一次同一个快捷键 → 输入框收起来', async () => {
+    await seedSettings();
+    const app = await electron.launch({
+      args: [ROOT],
+      env: {
+        ...process.env,
+        DESK_PET_USER_DATA: USER_DATA,
+        DESK_PET_E2E: '1',
+      },
+    });
+    try {
+      const pet = await app.firstWindow();
+      await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
+
+      const press = async () => {
+        await app.evaluate(() => {
+          const cb = globalThis.__e2eShortcuts?.get('Control+Shift+F');
+          if (!cb) throw new Error('「唤醒输入框」的快捷键没有注册');
+          cb();
+        });
+      };
+
+      // 按一次：面板出来。
+      await press();
+      const panel = await app.waitForEvent('window');
+      await panel.waitForLoadState('domcontentloaded');
+      await panel.waitForFunction(() => window.__panel?.view === 'search', null, { timeout: 15000 });
+      await expect.poll(() => app.evaluate(() => globalThis.__e2ePanel.isOpen())).toBe(true);
+
+      // 再按一次：面板收回去。
+      await press();
+      await expect.poll(() => app.evaluate(() => globalThis.__e2ePanel.isOpen())).toBe(false);
+
+      // 再按一次：又出来。
+      await press();
+      await expect.poll(() => app.evaluate(() => globalThis.__e2ePanel.isOpen())).toBe(true);
+    } finally {
+      await app.close();
+    }
+  });
 });

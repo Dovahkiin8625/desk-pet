@@ -49,3 +49,41 @@ export function getHotkeySlot(key) {
   if (typeof key !== 'string') return null;
   return HOTKEY_SLOTS.find((s) => s.key === key) || null;
 }
+
+/**
+ * Windows 会自己抢走的组合。
+ *
+ * Alt+Space 是窗口的**系统菜单**（还原/移动/大小…）：Windows 抢在应用之前
+ * 处理它，那个菜单一起来，那次按键就没了——录不进快捷键，也挡不住。
+ *
+ * Miya 把这些组合握在自己手里（注册成全局快捷键）：Windows 就再也收不到它们，
+ * 菜单也就永远不出现。宿主负责注册与转交（见 main/index.js）。
+ */
+export const SYSTEM_ACCELS = Object.freeze(['Alt+Space']);
+
+/**
+ * 把加速键串翻回一次按键。
+ *
+ * 给「按键被系统抢走」的那条路用：这类组合收不到正常的按键事件，
+ * 只能由宿主把加速键串原样送回录制器。
+ *
+ * @param {string} accel 加速键串，如 'Alt+Space'
+ * @returns {{key: string, control: boolean, alt: boolean, shift: boolean, meta: boolean}|null}
+ */
+export function inputFromAccelerator(accel) {
+  if (typeof accel !== 'string' || accel === '') return null;
+  const parts = accel.split('+').map((part) => part.trim()).filter(Boolean);
+  if (!parts.length) return null;
+  const input = { key: '', control: false, alt: false, shift: false, meta: false };
+  for (const part of parts) {
+    switch (part.toLowerCase()) {
+      case 'control': case 'ctrl': input.control = true; break;
+      case 'alt': input.alt = true; break;
+      case 'shift': input.shift = true; break;
+      case 'super': case 'meta': case 'cmd': case 'command': input.meta = true; break;
+      default: input.key = part;
+    }
+  }
+  if (!input.key) return null;
+  return input;
+}

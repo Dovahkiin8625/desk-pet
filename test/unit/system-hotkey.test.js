@@ -251,3 +251,33 @@ test('注册的快捷键按下之后走的是**对应槽位**的动作', () => {
   registered.get('Control+Shift+G')();
   assert.deepEqual(actions, ['panelHotkey', 'hotkey']);
 });
+
+test('系统键（Alt+Space）：不注册给 Windows，动作挂在它上面', () => {
+  const { controller, settings, registered, actions } = makeController();
+  const ok = controller.setHotkey('hotkey', 'Alt+Space');
+  assert.equal(ok, true);
+  assert.equal(settings.hotkey, 'Alt+Space');
+  // 宿主握着这个组合：再注册一次会失败，所以这里不注册。
+  assert.equal(registered.has('Alt+Space'), false);
+  // 宿主把组合转回来时，动作照做。
+  assert.equal(controller.triggerSystemAccel('Alt+Space'), true);
+  assert.deepEqual(actions, ['hotkey']);
+});
+
+test('系统键：换一个槽位也想用它要说清楚被自己人占了', () => {
+  const { controller, settings, statuses } = makeController();
+  controller.setHotkey('hotkey', 'Alt+Space');
+  const ok = controller.setHotkey('panelHotkey', 'Alt+Space');
+  assert.equal(ok, false);
+  assert.match(statuses[statuses.length - 1].error, /呼出 \/ 隐藏 Miya/);
+  assert.equal(settings.panelHotkey, '');
+});
+
+test('系统键：换走之后动作也跟着走', () => {
+  const { controller, settings, actions } = makeController();
+  controller.setHotkey('hotkey', 'Alt+Space');
+  controller.setHotkey('hotkey', 'Control+Shift+D');
+  assert.equal(settings.hotkey, 'Control+Shift+D');
+  assert.equal(controller.triggerSystemAccel('Alt+Space'), false);
+  assert.deepEqual(actions, []);
+});
