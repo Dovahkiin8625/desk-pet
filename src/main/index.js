@@ -33,6 +33,7 @@ import { createPsHost } from './psHost.js';
 import { createSystemSearch } from './systemSearch.js';
 import { createAssistant } from './assistant/index.js';
 import { createGrowth, unlockedMotionList, themeList, canPlayMotion } from './growth.js';
+import { createTravel } from './travel.js';
 import { createGrowthWindowController } from './growthWindow.js';
 import { createDesktopWallpaper } from './wallpaper.js';
 import {
@@ -50,6 +51,9 @@ import { normalizeMode, resolveMode, MODE_SYSTEM, DEFAULT_THEME } from '../share
 import { listThemes as loadThemeList } from './themes.js';
 import { makeHotkeyCapture } from './hotkeyCapture.js';
 import { apiKeyStatus, saveApiKey, llmKeyStatus, saveLlmApiKey } from './credentials.js';
+import { loadLlmApiKey } from './credentials.js';
+import { grantAffection as grantAffectionTo } from '../shared/affection.js';
+import { DEFAULT_LLM, LLM_BASE_URLS } from '../shared/assistant.js';
 import { SUGGESTED_VOICES } from './assistant/tts/voices.js';
 import { buildTapVoicePayload } from '../shared/tapVoice.js';
 import { sanitizeMotions } from '../shared/motions.js';
@@ -83,6 +87,8 @@ const USER_AVATARS_URL_PREFIX = '/__avatars__';
  * 同样给它一个虚拟根：渲染层用 `app://bundle/__wallpapers__/<文件名>` 去取。
  */
 const USER_WALLPAPERS_URL_PREFIX = '/__wallpapers__';
+/** 旅游笔记里联网抓来的照片。 */
+const TRAVEL_PHOTOS_URL_PREFIX = '/__travel__';
 
 /**
  * app:// 的虚拟根：URL 前缀 → 真实目录。
@@ -97,6 +103,7 @@ function virtualRoots() {
     [CLIPBOARD_IMAGES_URL_PREFIX]: join(app.getPath('userData'), 'clipboard-images'),
     [USER_AVATARS_URL_PREFIX]: join(app.getPath('userData'), 'avatars'),
     [USER_WALLPAPERS_URL_PREFIX]: join(app.getPath('userData'), 'wallpapers'),
+    [TRAVEL_PHOTOS_URL_PREFIX]: join(app.getPath('userData'), 'travel-photos'),
   };
 }
 
@@ -128,6 +135,8 @@ let lastScheme = null;
 // 气泡窗口与桌面助理：第二、三部分（交互与动作系统 / 桌面助理功能）。
 let bubble = null;
 let growth = null;
+// 旅游系统：出发、路上讲两句、回来写笔记。
+let travel = null;
 // 「{人设名} 的小窝」窗口的控制器（窗口本身由它管着）。
 let growthWindow = null;
 // 调试控制台：宿主自己的模块（不是插件），右键菜单里进。
@@ -1738,6 +1747,8 @@ function growthPayload() {
     themes: themeList(themes, (id) => growth?.isThemeUnlocked(id) !== false).filter(
       (t) => t.unlocked,
     ),
+    // 旅游：目的地、正在进行的行程、点亮了的省与旅行笔记。
+    travel: travel?.view() || null,
   };
 }
 
@@ -2175,7 +2186,18 @@ app.whenReady().then(async () => {
       const picks = (await growth?.setBadgePicks?.(ids)) || [];
       return { ok: true, picks };
     },
+    // 成长页「背包」里玩家拖出来的顺序：给的是完整的键名单。
+    setGrowthBackpackOrder: async (keys) => {
+      const r = (await growth?.setBackpackOrder?.(keys)) || { ok: false, order: [] };
+      return r;
+    },
     setGrowthWallpaper: (id) => setGrowthWallpaper(id),
+    // 成长页「旅游」里点了出发。
+    startTravel: async (id) => {
+      const r = (await travel?.start?.(id)) || { ok: false, reason: 'unavailable' };
+      broadcastGrowth();
+      return r;
+    },
     // 把当前壁纸 / 家的场景设为系统桌面壁纸。
     setDesktopWallpaper: (imageUrlPath) =>
       desktopWallpaper?.set(imageUrlPath) ?? Promise.reject(new Error('桌面壁纸不可用')),
@@ -2320,6 +2342,27 @@ app.whenReady().then(async () => {
   });
   await growth.init();
   growth.start();
+
+  // 旅游系统：Miya 出门旅行，路上讲两句当地的事，回来留一篇笔记。
+  travel = createTravel({
+    userDataDir: app.getPath('userData'),
+    isEnabled: () => settings?.growthEnabled !== false,
+    getState: () => growth.state(),
+    updateState: (fn) => growth.update(fn),
+    addExp: (amount) => growth.addExp(amount),
+    grantAffection: async (points) => {
+      await growth.update((s) => grantAffectionTo(s, points, Date.now()).state);
+    },
+    say: (text, options) => assistant?.say?.(text, options),
+    getLlmConfig: async () => ({
+      apiKey: await loadLlmApiKey(app.getPath('userData'), ROOT),
+      model: assistant?.getState?.()?.llm?.model || DEFAULT_LLM.model,
+      baseUrls: LLM_BASE_URLS,
+    }),
+  });
+  travel.startTimer();
+  // 上次走了一半的行程：接着走完，别让它永远挂着。
+  void travel.tick();
 
   // 桌面壁纸：把小窝里的壁纸或家的场景设成系统桌面壁纸。
   desktopWallpaper = createDesktopWallpaper({

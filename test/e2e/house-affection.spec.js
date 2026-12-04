@@ -68,7 +68,7 @@ test('背包页：只摆已经翻出来的小玩意', async () => {
     await expect(growth.locator('#affection-chip')).toBeVisible();
     await growth.locator('#affection-chip').hover();
     await expect(growth.locator('#affection-tip-stage')).toHaveText('依赖');
-    await expect(growth.locator('#affection-tip-count')).toHaveText('小玩意 1 / 12');
+    await expect(growth.locator('#affection-tip-count')).toHaveText('小玩意 1 / 32');
 
     await growth.click('.tab[data-tab="backpack"]');
     await growth.waitForSelector('#trinket-shelf .trinket-slot');
@@ -78,14 +78,14 @@ test('背包页：只摆已经翻出来的小玩意', async () => {
     await expect(slots).toHaveCount(1);
     await expect(growth.locator('#trinket-shelf .trinket-slot .name')).toHaveText('贝壳');
     await expect(growth.locator('#backpack-stage')).toHaveText('依赖');
-    await expect(growth.locator('#backpack-count')).toHaveText('1 / 12');
+    await expect(growth.locator('#backpack-count')).toHaveText('1 / 72');
     await expect(growth.locator('#backpack-empty')).toBeHidden();
 
     // 点开它：卡片上是那句发现的话。
     await growth.locator('#trinket-shelf .trinket-slot').first().click();
-    await expect(growth.locator('#trinket-name')).toHaveText('贝壳');
-    await expect(growth.locator('#trinket-word')).toContainText('窗台');
-    await expect(growth.locator('#trinket-image')).toHaveAttribute('src', /house\/trinkets\/shell\.png/);
+    await expect(growth.locator('#item-name')).toHaveText('贝壳');
+    await expect(growth.locator('#item-word')).toContainText('窗台');
+    await expect(growth.locator('#item-image')).toHaveAttribute('src', /backpack\/trinkets\/shell\.png/);
   } finally {
     await app.close();
     await rm(dir, { recursive: true, force: true });

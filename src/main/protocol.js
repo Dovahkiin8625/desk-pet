@@ -1,6 +1,8 @@
 import { createRequire } from 'node:module';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
 import { extname } from 'node:path';
+import { Readable } from 'node:stream';
 import { resolveStaticFile, isDeniedResource } from './staticFiles.js';
 import { THEMES_STYLESHEET_PATH, buildThemesStylesheet } from './themes.js';
 
@@ -28,6 +30,7 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
   '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
@@ -112,13 +115,21 @@ export function registerAppProtocol(rootDir, virtualRoots = null, getThemeState 
       return new Response('Forbidden', { status: 403 });
     }
     try {
-      const data = await readFile(resolved.filePath);
       const type = MIME[extname(resolved.filePath).toLowerCase()] || 'application/octet-stream';
       if (type.startsWith('text/html')) {
-        const html = stampTheme(data.toString('utf8'), getThemeState?.());
+        const html = stampTheme((await readFile(resolved.filePath)).toString('utf8'), getThemeState?.());
         return new Response(html, { status: 200, headers: { 'content-type': type } });
       }
-      return new Response(data, { status: 200, headers: { 'content-type': type } });
+      const range = request.headers.get('range');
+      if (range) {
+        const partial = await serveRange(resolved.filePath, range, type);
+        if (partial) return partial;
+      }
+      const data = await readFile(resolved.filePath);
+      return new Response(data, {
+        status: 200,
+        headers: { 'content-type': type, 'accept-ranges': 'bytes', 'content-length': String(data.length) },
+      });
     } catch (err) {
       // 权限错误、EISDIR 等与「文件不存在」必须区分，否则无法排查。
       if (err?.code !== 'ENOENT') {
@@ -131,6 +142,49 @@ export function registerAppProtocol(rootDir, virtualRoots = null, getThemeState 
 
 export function appUrl(pathname) {
   return `${SCHEME}://${HOST}${pathname.startsWith('/') ? '' : '/'}${pathname}`;
+}
+
+/**
+ * 区间请求（206）。
+ *
+ * Chromium 的媒体元素只有拿到 206 + Accept-Ranges 才会把进度条变成可拖的，
+ * 否则整段媒体被当成「不可 seek」，拖动进度条毫无反应。
+ */
+async function serveRange(filePath, rangeHeader, type) {
+  const info = await stat(filePath);
+  if (!info.isFile()) return null;
+  const size = info.size;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+  if (!match) return null;
+  let start;
+  let end;
+  if (match[1] === '') {
+    const suffix = Number(match[2]);
+    if (!Number.isFinite(suffix) || suffix <= 0) return null;
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] === '' ? size - 1 : Number(match[2]);
+  }
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
+  if (start > end || start >= size) {
+    return new Response(null, {
+      status: 416,
+      headers: { 'content-range': `bytes */${size}` },
+    });
+  }
+  end = Math.min(end, size - 1);
+  const stream = createReadStream(filePath, { start, end });
+  return new Response(Readable.toWeb(stream), {
+    status: 206,
+    headers: {
+      'content-type': type,
+      'content-length': String(end - start + 1),
+      'content-range': `bytes ${start}-${end}/${size}`,
+      'accept-ranges': 'bytes',
+    },
+  });
 }
 
 /**

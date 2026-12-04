@@ -39,10 +39,10 @@ test('攒够进度会翻出一件小玩意', async () => {
 
   const view = g.view();
   assert.equal(view.affection.foundCount, 1);
-  assert.equal(view.affection.total, 12);
+  assert.equal(view.affection.total, 32);
   const found = view.affection.trinkets.filter((t) => t.found);
   assert.equal(found.length, 1);
-  assert.ok(found[0].image.startsWith('/assets/house/trinkets/'));
+  assert.ok(found[0].image.startsWith('/assets/backpack/trinkets/'));
 });
 
 test('打卡与答对题会加快好感度', async () => {

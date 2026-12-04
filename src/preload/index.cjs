@@ -113,6 +113,9 @@ contextBridge.exposeInMainWorld('pet', {
   growthSetWallpaper: (id) => ipcRenderer.invoke('pet:growthSetWallpaper', id),
   // 成长页「徽章」里点选的展示名单：给的是完整名单，顺序即点的先后。
   growthSetBadgePicks: (ids) => ipcRenderer.invoke('pet:growthSetBadgePicks', ids),
+  growthSetBackpackOrder: (keys) => ipcRenderer.invoke('pet:growthSetBackpackOrder', keys),
+  // 成长页「旅游」里点了出发：去那个地方待两个小时。
+  travelStart: (id) => ipcRenderer.invoke('pet:travelStart', id),
   // 把一张图片（app:// 路径名，如 /assets/...）设为系统桌面壁纸。
   setDesktopWallpaper: (imageUrlPath) =>
     ipcRenderer.invoke('pet:setDesktopWallpaper', imageUrlPath),

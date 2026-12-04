@@ -1,0 +1,153 @@
+/**
+ * 背包：Miya 的收藏。
+ *
+ * 几类东西共用一个背包：小玩意、唱片、照片、笔记。
+ * 小玩意靠好感度阶段「翻出来」，另外两类靠等级解锁
+ * （`backpackUnlocksAtLevel` 给出每一级开什么）。
+ *
+ * 配置在 assets/backpack/manifest.json：分类、唱片、照片、小玩意都在那儿。
+ * 旅行笔记是运行时产生的，不在这份清单里（见 src/shared/travel.js）。
+ * 纯数据与纯函数，不引 electron，可单测。
+ */
+
+import manifest from '../../assets/backpack/manifest.json' with { type: 'json' };
+import { TRINKETS } from './trinkets.js';
+
+/** 背包的分类页签。 */
+export const BACKPACK_CATEGORIES = Object.freeze(
+  (Array.isArray(manifest?.categories) ? manifest.categories : [])
+    .filter((c) => c && typeof c.id === 'string' && c.id)
+    .map((c) => ({ id: c.id, label: String(c.label || c.id) })),
+);
+
+/** 一件东西的键：分类 + id。 */
+export function backpackKey(category, id) {
+  return `${category}:${id}`;
+}
+
+/** 二十张唱片。 */
+export const RECORDS = Object.freeze(
+  (Array.isArray(manifest?.records) ? manifest.records : []).map((r) => ({
+    ...r,
+    video: manifest?.videos?.record?.video || '',
+    reverseVideo: manifest?.videos?.record?.reverse || '',
+    poster: manifest?.videos?.record?.poster || '',
+  })),
+);
+
+/** 二十张照片。 */
+export const PHOTOS = Object.freeze(
+  (Array.isArray(manifest?.photos) ? manifest.photos : []).map((p) => ({ ...p })),
+);
+
+/**
+ * 背包里的每一件东西。
+ *
+ * `image` 是缩略图（小玩意就是它自己），`cover` 是唱片的封面图，
+ * `media` 是音频，没有就是空串，`video` 是打开时当背景的片子。
+ */
+export const BACKPACK_ITEMS = Object.freeze([
+  ...RECORDS.map((r) => ({
+    ...r,
+    category: 'record',
+    mediaType: 'audio',
+    image: r.image || `/assets/backpack/records/${r.id}.webp`,
+    cover: r.cover || '',
+    media: r.media || `/assets/backpack/records/${r.id}.mp3`,
+  })),
+  ...PHOTOS.map((p) => ({
+    ...p,
+    category: 'photo',
+    mediaType: '',
+    image: p.image || `/assets/backpack/photos/${p.id}.jpg`,
+    cover: p.cover || '',
+    media: p.media || '',
+    video: '',
+    reverseVideo: '',
+    poster: '',
+  })),
+  ...TRINKETS.map((t) => ({
+    ...t,
+    category: 'trinket',
+    mediaType: '',
+    cover: '',
+    media: '',
+    video: '',
+    reverseVideo: '',
+    poster: '',
+  })),
+]);
+
+/** 某个键的东西。 */
+export function backpackItemByKey(key) {
+  return BACKPACK_ITEMS.find((it) => backpackKey(it.category, it.id) === key) || null;
+}
+
+/** 背包的存档：解锁表与排列顺序。 */
+export function defaultBackpack() {
+  return { unlocked: {}, order: [] };
+}
+
+/** 把读到的背包存档规整成合法状态：只认得出东西的键。 */
+export function sanitizeBackpack(raw) {
+  const base = defaultBackpack();
+  if (!raw || typeof raw !== 'object') return base;
+  const unlocked = {};
+  const src = raw.unlocked && typeof raw.unlocked === 'object' ? raw.unlocked : {};
+  for (const [key, lv] of Object.entries(src)) {
+    if (!backpackItemByKey(key)) continue;
+    unlocked[key] = Math.max(1, Math.floor(Number(lv)) || 1);
+  }
+  const order = (Array.isArray(raw.order) ? raw.order : []).filter(
+    (key) => typeof key === 'string' && backpackItemByKey(key),
+  );
+  return { unlocked, order: [...new Set(order)] };
+}
+
+/** 每一级新开什么：两张唱片、两张照片。 */
+export function backpackUnlocksAtLevel(level) {
+  const l = Math.max(0, Math.floor(Number(level)) || 0);
+  if (l < 2) return [];
+  const step = l - 2;
+  const keys = [];
+  for (const item of RECORDS.slice(step * 2, step * 2 + 2)) {
+    keys.push(backpackKey('record', item.id));
+  }
+  for (const item of PHOTOS.slice(step * 2, step * 2 + 2)) {
+    keys.push(backpackKey('photo', item.id));
+  }
+  return keys;
+}
+
+/**
+ * 把等级解锁的背包物件算出来。
+ *
+ * 已经开过的不会重复开：存档里记着每一件是第几级开的。
+ */
+export function grantBackpackUnlocks(state, level) {
+  const unlocked = { ...(state?.backpack?.unlocked || {}) };
+  const granted = [];
+  const maxLevel = Math.max(1, Math.floor(Number(level)) || 1);
+  for (let l = 2; l <= maxLevel; l += 1) {
+    for (const key of backpackUnlocksAtLevel(l)) {
+      if (unlocked[key]) continue;
+      unlocked[key] = l;
+      granted.push(key);
+    }
+  }
+  return { unlocked, granted };
+}
+
+/** 整理背包时的顺序：先按分类（唱片→照片→小玩意→笔记），同类按得到的时间。 */
+export function sortBackpackKeys(items, foundAt) {
+  const order = { record: 0, photo: 1, trinket: 2, note: 3 };
+  return [...items]
+    .sort((a, b) => {
+      const cat = (order[a.category] ?? 9) - (order[b.category] ?? 9);
+      if (cat) return cat;
+      const ta = Number(foundAt?.get(backpackKey(a.category, a.id))) || 0;
+      const tb = Number(foundAt?.get(backpackKey(b.category, b.id))) || 0;
+      return ta - tb;
+    })
+    .map((it) => backpackKey(it.category, it.id));
+}

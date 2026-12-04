@@ -230,13 +230,13 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('成长页：五个 tab，徽章墙与藏品页', async () => {
+  test('成长页：六个 tab，徽章墙与藏品页', async () => {
     const { app, pet } = await launch();
     try {
       const growth = await openGrowth(app, pet);
 
-      // 五个 tab 都在。
-      await expect(growth.locator('.tab')).toHaveCount(5);
+      // 六个 tab 都在。
+      await expect(growth.locator('.tab')).toHaveCount(6);
       // 头图那条徽章带：没挑过的时候是空的。
       await expect(growth.locator('#unlocked-badges img')).toHaveCount(0);
 
@@ -558,10 +558,11 @@ test.describe('成长系统', () => {
     try {
       const growth = await openGrowth(app, pet);
 
-      // tab 叫「总览」「家」「背包」「徽章」「藏品」。
+      // tab 叫「总览」「家」「旅游」「背包」「徽章」「藏品」。
       expect(await growth.locator('.tab').allInnerTexts()).toEqual([
         '总览',
         '家',
+        '旅游',
         '背包',
         '徽章',
         '藏品',

@@ -18,6 +18,8 @@ import {
   BADGE_TIERS,
 } from './growthConfig.js';
 import { collectibleKey, isUnlocked, unlockedKeys } from './unlocks.js';
+import { defaultBackpack, sanitizeBackpack } from './backpack.js';
+import { defaultTravelState, sanitizeTravelState } from './travel.js';
 import { DEFAULT_THEME } from './theme.js';
 
 /** 外观、主题、徽章与动作的配置都在 assets 下的清单里，这里转出去。 */
@@ -198,6 +200,10 @@ export function defaultGrowthState(now) {
     unlockLevels: {},
     /** 好感度：点数、攒进度、翻出来的小玩意。 */
     affection: defaultAffection(),
+    /** 背包：解锁表与玩家自己排的顺序。 */
+    backpack: defaultBackpack(),
+    /** 旅游：正在进行的行程、点亮的省与旅行笔记。 */
+    travel: defaultTravelState(now),
   };
 }
 
@@ -278,6 +284,8 @@ export function sanitizeGrowthState(raw, now) {
     sinceDate: typeof th.sinceDate === 'string' ? th.sinceDate : '',
     days: Math.max(0, Math.floor(Number(th.days)) || 0),
   };
+  out.backpack = sanitizeBackpack(src.backpack);
+  out.travel = sanitizeTravelState(src.travel, now);
   out.achievements =
     src.achievements && typeof src.achievements === 'object' ? { ...src.achievements } : {};
   out.badgePicks = normalizeBadgePicks(src.badgePicks, (id) =>

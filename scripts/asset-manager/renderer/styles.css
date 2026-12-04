@@ -129,7 +129,7 @@ svg {
 
 .body {
   display: grid;
-  grid-template-columns: 218px 1fr 340px;
+  grid-template-columns: 218px 1fr 420px;
   min-height: 0;
 }
 
@@ -204,6 +204,26 @@ svg {
   color: var(--warn);
 }
 
+.cat__kids {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 4px 18px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+
+.cat--child {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.cat--child .cat__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .sidebar__foot {
   border-top: 1px solid var(--line);
   padding-top: 10px;
@@ -241,10 +261,18 @@ svg {
 /* ------------------------------- 主区域 ------------------------------- */
 
 .content {
-  display: grid;
-  grid-template-rows: auto auto 1fr;
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   min-width: 0;
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .toolbar {
@@ -407,6 +435,7 @@ svg {
 /* -------------------------------- 网格 -------------------------------- */
 
 .grid {
+  flex: 1;
   overflow: auto;
   padding: 18px 20px 28px;
   display: flex;
@@ -556,12 +585,114 @@ svg {
 }
 
 .empty {
+  flex: 1;
   display: grid;
   place-items: center;
   align-content: center;
   gap: 12px;
   color: var(--faint);
   padding: 60px 0;
+}
+
+/* -------------------------------- 分组 -------------------------------- */
+
+.grid__group {
+  flex: 1 0 100%;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 1px;
+  padding: 6px 2px 2px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+
+.grid.is-list .grid__group {
+  flex: 1 0 100%;
+}
+
+.tag {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.tag--warn {
+  color: var(--warn);
+}
+
+/* ------------------------------ 卡片切换 ------------------------------ */
+
+.variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.variant {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.variant:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.variant.is-active {
+  color: #fff;
+  border-color: rgba(109, 140, 255, 0.45);
+  background: rgba(109, 140, 255, 0.16);
+}
+
+/* ------------------------------ 模型卡片 ------------------------------ */
+
+.models {
+  flex: 1;
+  overflow: auto;
+  padding: 18px 20px 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.models__empty {
+  width: 100%;
+  color: var(--faint);
+  padding: 60px 0;
+  text-align: center;
+}
+
+.mcard {
+  flex: 1 1 220px;
+  min-width: 220px;
+  max-width: 300px;
+}
+
+.mcard__actions {
+  display: flex;
+  gap: 6px;
+  padding: 0 10px 12px;
+}
+
+.mcard__actions .btn {
+  flex: 1;
+  justify-content: center;
+}
+
+.modelForm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
 }
 
 /* ------------------------------ 检查器 ------------------------------ */
@@ -841,6 +972,10 @@ svg {
   display: grid;
   grid-template-rows: auto 1fr auto;
   overflow: hidden;
+}
+
+.modal__panel--sm {
+  width: min(380px, 88vw);
 }
 
 .modal__head,

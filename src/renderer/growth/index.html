@@ -54,6 +54,7 @@
     <div class="tabs" role="tablist">
       <button type="button" class="tab" role="tab" data-tab="overview" aria-selected="true" aria-controls="panel-overview">总览</button>
       <button type="button" class="tab" role="tab" data-tab="house" aria-selected="false" aria-controls="panel-house">家</button>
+      <button type="button" class="tab" role="tab" data-tab="travel" aria-selected="false" aria-controls="panel-travel">旅游</button>
       <button type="button" class="tab" role="tab" data-tab="backpack" aria-selected="false" aria-controls="panel-backpack">背包</button>
       <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false" aria-controls="panel-badges">徽章</button>
       <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false" aria-controls="panel-collection">藏品</button>
@@ -124,6 +125,7 @@
       <div class="house-stage">
         <video id="house-video" muted playsinline></video>
         <video id="house-video-next" muted playsinline></video>
+        <div id="house-away" class="house-away" hidden></div>
         <div id="house-rooms" class="house-rooms"></div>
         <div id="house-empty" class="muted">还没有解锁的房间</div>
         <button type="button" id="house-set-wallpaper" class="house-set-wallpaper" title="设为桌面壁纸">
@@ -132,10 +134,29 @@
       </div>
     </section>
 
+    <section id="panel-travel" class="panel" role="tabpanel" hidden>
+      <div class="travel-layout">
+        <div class="travel-map-wrap">
+          <svg id="travel-map" viewBox="0 0 1000 820" preserveAspectRatio="xMidYMid meet"></svg>
+          <div id="travel-count" class="travel-count"></div>
+          <div id="travel-map-empty" class="muted" hidden>地图还没加载出来</div>
+        </div>
+        <div class="travel-side">
+          <div id="travel-trip" class="travel-trip"></div>
+          <div id="travel-province" class="travel-province"></div>
+          <div id="travel-destinations" class="travel-destinations"></div>
+        </div>
+      </div>
+    </section>
+
     <section id="panel-backpack" class="panel" role="tabpanel" hidden>
       <div class="backpack-head">
         <span class="backpack-stage" id="backpack-stage">陌生</span>
         <span class="backpack-count" id="backpack-count">0 / 0</span>
+        <div class="backpack-tabs" id="backpack-tabs" role="tablist"></div>
+        <button type="button" id="backpack-tidy" class="backpack-tidy" title="一键整理">
+          <span class="icon" data-icon="sort"></span>
+        </button>
       </div>
       <div class="trinket-shelf" id="trinket-shelf"></div>
       <div id="backpack-empty" class="muted" hidden>背包里还什么都没有</div>
@@ -199,13 +220,21 @@
       <button id="house-clip-close" type="button" title="关闭">×</button>
     </div>
 
-    <div id="trinket-modal" hidden>
-      <div class="trinket-card">
-        <img id="trinket-image" alt="">
-        <div class="trinket-name" id="trinket-name"></div>
-        <div class="trinket-word" id="trinket-word"></div>
-        <div class="trinket-date muted" id="trinket-date"></div>
-        <button type="button" id="trinket-close" title="关闭">×</button>
+    <div id="item-modal" hidden>
+      <div class="item-card" id="item-card">
+        <video id="item-video" muted playsinline preload="auto"></video>
+        <video id="item-video-rev" muted playsinline preload="auto"></video>
+        <div class="item-art">
+          <img id="item-image" alt="">
+        </div>
+        <div class="item-meta">
+          <div class="item-name" id="item-name"></div>
+          <div class="item-word" id="item-word"></div>
+          <img id="item-photo" alt="" hidden>
+          <div class="item-date muted" id="item-date"></div>
+        </div>
+        <audio id="item-audio" controls hidden></audio>
+        <button type="button" id="item-close" title="关闭">×</button>
       </div>
     </div>
 

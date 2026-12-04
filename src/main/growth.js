@@ -40,8 +40,15 @@ import {
   visitHouse as visitHouseAffection,
 } from '../shared/affection.js';
 import { TRINKETS } from '../shared/trinkets.js';
+import {
+  BACKPACK_CATEGORIES,
+  BACKPACK_ITEMS,
+  backpackKey,
+  grantBackpackUnlocks,
+} from '../shared/backpack.js';
 import { GIFT_CLIP_ID } from '../shared/gifts.js';
 import { pickQuote } from '../shared/growthQuotes.js';
+import { defaultTravelState, sanitizeTravelState, travelNoteItems } from '../shared/travel.js';
 import { WALLPAPERS } from '../shared/wallpaper.js';
 
 const FILE = 'growth.json';
@@ -116,6 +123,10 @@ export function createGrowth(opts = {}) {
     const { unlocked, unlockLevels, granted } = grantUnlocks(state, collectiblePool(), state.level);
     state = { ...state, unlocked, unlockLevels };
 
+    // 背包里按等级开出来的东西（唱片、照片）：开过的不会重复开。
+    const backpack = grantBackpackUnlocks(state, state.level);
+    state = { ...state, backpack: { ...state.backpack, unlocked: backpack.unlocked } };
+
     const evaluated = evaluateAchievements(state, now());
     state = evaluated.state;
 
@@ -169,6 +180,20 @@ export function createGrowth(opts = {}) {
     const r = grantExp(state, amount, now());
     await commit(r.state);
     return { gained: r.gained, levels: r.levels };
+  }
+
+  /**
+   * 改存档：给的是整个状态，回来的是整个状态。
+   *
+   * 别的系统（旅游）要往存档里写自己的字段时走这里，
+   * 免得各自去拼一份新的状态把别的字段弄丢。
+   */
+  async function update(fn) {
+    if (typeof fn !== 'function') return state;
+    const next = fn(state);
+    if (!next || next === state) return state;
+    await commit(next);
+    return state;
   }
 
   /** 每日打卡。抽一句语录记在今天名下。 */
@@ -278,7 +303,60 @@ export function createGrowth(opts = {}) {
       unlockedCount: Object.keys(s.unlocked || {}).length,
       house: houseView(),
       affection: affectionView(),
+      backpack: backpackView(),
     };
+  }
+
+  /**
+   * 背包：给界面看的。
+   *
+   * 每件东西都带着「解锁了没有」与「什么时候解锁的」。
+   * 小玩意靠好感度翻出来，其余三类靠等级开出来。
+   */
+  function backpackView() {
+    const foundMap = new Map((state.affection?.found || []).map((f) => [f.id, f]));
+    const unlocked = state.backpack?.unlocked || {};
+    const items = [...BACKPACK_ITEMS.map((it) => {
+      const key = backpackKey(it.category, it.id);
+      const foundAt = it.category === 'trinket' ? foundMap.get(it.id)?.at || 0 : 0;
+      const unlockedAt = it.category === 'trinket' ? foundAt : unlocked[key] || 0;
+      return {
+        key,
+        id: it.id,
+        category: it.category,
+        label: it.label,
+        word: it.word || '',
+        place: it.place || '',
+        image: it.image,
+        cover: it.cover || '',
+        video: it.video || '',
+        reverseVideo: it.reverseVideo || '',
+        poster: it.poster || '',
+        media: it.media || '',
+        mediaType: it.mediaType || '',
+        unlocked: Boolean(unlockedAt),
+        unlockedAt,
+      };
+    }), ...travelNoteItems(state.travel)];
+    return {
+      categories: BACKPACK_CATEGORIES.map((c) => ({ ...c })),
+      items,
+      order: [...(state.backpack?.order || [])],
+    };
+  }
+
+  /**
+   * 记下玩家自己排的背包顺序。
+   *
+   * 渲染层不是可信边界：认不出的键一律丢掉。
+   */
+  async function setBackpackOrder(keys) {
+    const known = new Set(BACKPACK_ITEMS.map((it) => backpackKey(it.category, it.id)));
+    const order = (Array.isArray(keys) ? keys : [])
+      .filter((key) => typeof key === 'string' && known.has(key));
+    state = { ...state, backpack: { ...state.backpack, order: [...new Set(order)] } };
+    await commit(state);
+    return { ok: true, order: state.backpack.order };
   }
 
   /**
@@ -367,6 +445,7 @@ export function createGrowth(opts = {}) {
       theme: { ...state.theme },
       collectibles: debugCollectibles(),
       affection: { ...state.affection },
+      backpack: { ...state.backpack, unlocked: { ...(state.backpack?.unlocked || {}) } },
       themes: Object.keys(state.unlocked || {})
         .filter((k) => k.startsWith('theme:'))
         .map((k) => {
@@ -412,6 +491,7 @@ export function createGrowth(opts = {}) {
       unlocked: { ...state.unlocked },
       unlockLevels: { ...state.unlockLevels },
       affection: { ...state.affection, found: [...(state.affection?.found || [])] },
+      travel: { ...(state.travel || {}) },
     };
 
     if (p.exp !== undefined) {
@@ -495,6 +575,16 @@ export function createGrowth(opts = {}) {
       }
     }
 
+    if (p.travel && typeof p.travel === 'object') {
+      next.travel = sanitizeTravelState(
+        {
+          ...(state.travel || {}),
+          ...p.travel,
+        },
+        now(),
+      );
+    }
+
     // 成就与藏品：给的是**完整名单**，不是增量。
     if (Array.isArray(p.achievements)) {
       next.achievements = {};
@@ -567,12 +657,14 @@ export function createGrowth(opts = {}) {
     view,
     settle,
     addExp,
+    update,
     checkin,
     recordQuiz,
     visitHouse,
     recordQuizAsked,
     unlockedActionIds,
     setBadgePicks,
+    setBackpackOrder,
     isThemeUnlocked,
     isUnlockedCollectible,
     // 调试控制台用：看状态、改状态、清空重来。

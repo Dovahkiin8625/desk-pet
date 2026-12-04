@@ -1,0 +1,697 @@
+{
+  "categories": [
+    {
+      "id": "all",
+      "label": "全部"
+    },
+    {
+      "id": "record",
+      "label": "唱片"
+    },
+    {
+      "id": "photo",
+      "label": "照片"
+    },
+    {
+      "id": "trinket",
+      "label": "小玩意"
+    },
+    {
+      "id": "note",
+      "label": "笔记"
+    }
+  ],
+  "videos": {
+    "record": {
+      "video": "/assets/backpack/videos/miya-listening.mp4",
+      "reverse": "/assets/backpack/videos/miya-listening-rev.mp4",
+      "poster": "/assets/backpack/videos/miya-listening.jpg"
+    }
+  },
+  "records": [
+    {
+      "id": "r01",
+      "label": "雨天的窗",
+      "word": "雨点敲窗的节奏，我记下来了。",
+      "image": "/assets/backpack/records/r01.webp",
+      "cover": "/assets/backpack/records/r01.jpg",
+      "media": "/assets/backpack/records/r01.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r02",
+      "label": "第四个下午",
+      "word": "这个下午什么也没干，但是很好。",
+      "image": "/assets/backpack/records/r02.webp",
+      "cover": "/assets/backpack/records/r02.jpg",
+      "media": "/assets/backpack/records/r02.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r03",
+      "label": "小满",
+      "word": "不满也不满的那一天。",
+      "image": "/assets/backpack/records/r03.webp",
+      "cover": "/assets/backpack/records/r03.jpg",
+      "media": "/assets/backpack/records/r03.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r04",
+      "label": "台灯下",
+      "word": "灯圈里只剩一小块地方是暖的。",
+      "image": "/assets/backpack/records/r04.webp",
+      "cover": "/assets/backpack/records/r04.jpg",
+      "media": "/assets/backpack/records/r04.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r05",
+      "label": "慢一点走",
+      "word": "试着把脚步放到原来的两倍长。",
+      "image": "/assets/backpack/records/r05.webp",
+      "cover": "/assets/backpack/records/r05.jpg",
+      "media": "/assets/backpack/records/r05.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r06",
+      "label": "铁皮屋顶",
+      "word": "雨落在铁皮上，整条街都在响。",
+      "image": "/assets/backpack/records/r06.webp",
+      "cover": "/assets/backpack/records/r06.jpg",
+      "media": "/assets/backpack/records/r06.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r07",
+      "label": "你来之前",
+      "word": "空房间的声音，一直等着谁。",
+      "image": "/assets/backpack/records/r07.webp",
+      "cover": "/assets/backpack/records/r07.jpg",
+      "media": "/assets/backpack/records/r07.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r08",
+      "label": "半杯水",
+      "word": "喝了一半就忘了，放到凉了。",
+      "image": "/assets/backpack/records/r08.webp",
+      "cover": "/assets/backpack/records/r08.jpg",
+      "media": "/assets/backpack/records/r08.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r09",
+      "label": "纸飞机航线",
+      "word": "从窗台到阳台，有一条看不见的线。",
+      "image": "/assets/backpack/records/r09.webp",
+      "cover": "/assets/backpack/records/r09.jpg",
+      "media": "/assets/backpack/records/r09.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r10",
+      "label": "暖气片",
+      "word": "烘着袜子的那种温度，咕噜咕噜。",
+      "image": "/assets/backpack/records/r10.webp",
+      "cover": "/assets/backpack/records/r10.jpg",
+      "media": "/assets/backpack/records/r10.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r11",
+      "label": "三点的厨房",
+      "word": "下午三点，厨房里有光。",
+      "image": "/assets/backpack/records/r11.webp",
+      "cover": "/assets/backpack/records/r11.jpg",
+      "media": "/assets/backpack/records/r11.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r12",
+      "label": "白噪音",
+      "word": "把杂音听成了安静。",
+      "image": "/assets/backpack/records/r12.webp",
+      "cover": "/assets/backpack/records/r12.jpg",
+      "media": "/assets/backpack/records/r12.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r13",
+      "label": "旧毛衣",
+      "word": "起球的地方我总是先看到。",
+      "image": "/assets/backpack/records/r13.webp",
+      "cover": "/assets/backpack/records/r13.jpg",
+      "media": "/assets/backpack/records/r13.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r14",
+      "label": "二十四小时",
+      "word": "一天有多长，取决于你有没有在听。",
+      "image": "/assets/backpack/records/r14.webp",
+      "cover": "/assets/backpack/records/r14.jpg",
+      "media": "/assets/backpack/records/r14.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r15",
+      "label": "玻璃弹珠",
+      "word": "蓝色的那颗，转起来像小小的星球。",
+      "image": "/assets/backpack/records/r15.webp",
+      "cover": "/assets/backpack/records/r15.jpg",
+      "media": "/assets/backpack/records/r15.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r16",
+      "label": "冬天的窗台",
+      "word": "玻璃上全是雾，我画了一个歪的太阳。",
+      "image": "/assets/backpack/records/r16.webp",
+      "cover": "/assets/backpack/records/r16.jpg",
+      "media": "/assets/backpack/records/r16.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r17",
+      "label": "说给风听",
+      "word": "说给风听的话，风会替我保守秘密。",
+      "image": "/assets/backpack/records/r17.webp",
+      "cover": "/assets/backpack/records/r17.jpg",
+      "media": "/assets/backpack/records/r17.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r18",
+      "label": "灯下黑",
+      "word": "关灯之后，房间才开始说话。",
+      "image": "/assets/backpack/records/r18.webp",
+      "cover": "/assets/backpack/records/r18.jpg",
+      "media": "/assets/backpack/records/r18.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r19",
+      "label": "回家路上",
+      "word": "路灯一盏一盏往后退。",
+      "image": "/assets/backpack/records/r19.webp",
+      "cover": "/assets/backpack/records/r19.jpg",
+      "media": "/assets/backpack/records/r19.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r20",
+      "label": "第一首歌",
+      "word": "每天醒来听的第一首，是同一首。",
+      "image": "/assets/backpack/records/r20.webp",
+      "cover": "/assets/backpack/records/r20.jpg",
+      "media": "/assets/backpack/records/r20.mp3",
+      "mediaType": "audio"
+    }
+  ],
+  "photos": [
+    {
+      "id": "p01",
+      "label": "窗边的光",
+      "word": "下午的光刚好落在肩膀上。",
+      "image": "/assets/backpack/photos/p01.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p02",
+      "label": "雨天",
+      "word": "头发湿了一点，我没管。",
+      "image": "/assets/backpack/photos/p02.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p03",
+      "label": "书桌",
+      "word": "写到一半的字有点丑。",
+      "image": "/assets/backpack/photos/p03.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p04",
+      "label": "厨房的傍晚",
+      "word": "锅里的汤咕嘟咕嘟。",
+      "image": "/assets/backpack/photos/p04.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p05",
+      "label": "阳台",
+      "word": "风把晾着的衣服吹成了帆。",
+      "image": "/assets/backpack/photos/p05.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p06",
+      "label": "卧室的清晨",
+      "word": "第一缕光先照到被子。",
+      "image": "/assets/backpack/photos/p06.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p07",
+      "label": "沙发",
+      "word": "缩成一团的姿势我最熟练。",
+      "image": "/assets/backpack/photos/p07.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p08",
+      "label": "花瓶",
+      "word": "今天插的是路边捡的枝条。",
+      "image": "/assets/backpack/photos/p08.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p09",
+      "label": "楼梯间",
+      "word": "声控灯亮了两次。",
+      "image": "/assets/backpack/photos/p09.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p10",
+      "label": "雪",
+      "word": "第一片落在手背上就化了。",
+      "image": "/assets/backpack/photos/p10.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p11",
+      "label": "路灯下",
+      "word": "影子被拉得很长，像另一个人。",
+      "image": "/assets/backpack/photos/p11.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p12",
+      "label": "毛衣与猫",
+      "word": "它先来的。",
+      "image": "/assets/backpack/photos/p12.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p13",
+      "label": "便利店门口",
+      "word": "关东煮的热气糊了眼镜。",
+      "image": "/assets/backpack/photos/p13.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p14",
+      "label": "车站",
+      "word": "下一班还有六分钟。",
+      "image": "/assets/backpack/photos/p14.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p15",
+      "label": "画画",
+      "word": "画的是窗外的树，画得不像。",
+      "image": "/assets/backpack/photos/p15.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p16",
+      "label": "镜子",
+      "word": "我看着镜子，镜子看着我。",
+      "image": "/assets/backpack/photos/p16.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p17",
+      "label": "花园",
+      "word": "浇完水会静一会儿。",
+      "image": "/assets/backpack/photos/p17.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p18",
+      "label": "雨伞",
+      "word": "伞往我这边偏了一点。",
+      "image": "/assets/backpack/photos/p18.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p19",
+      "label": "深夜的电脑",
+      "word": "屏幕的光把人脸照得发蓝。",
+      "image": "/assets/backpack/photos/p19.jpg",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "p20",
+      "label": "对着镜头",
+      "word": "拍了很多张，只有这张敢留。",
+      "image": "/assets/backpack/photos/p20.jpg",
+      "media": "",
+      "mediaType": ""
+    }
+  ],
+  "trinkets": [
+    {
+      "id": "shell",
+      "label": "贝壳",
+      "stage": 0,
+      "place": "窗台底下",
+      "word": "在窗台底下捡的，纹路像一张地图。",
+      "image": "/assets/backpack/trinkets/shell.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "button",
+      "label": "布纽扣",
+      "stage": 0,
+      "place": "沙发缝",
+      "word": "沙发缝里掉出来的，线头还连着。",
+      "image": "/assets/backpack/trinkets/button.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "hairpin",
+      "label": "小发卡",
+      "stage": 0,
+      "place": "梳妆台",
+      "word": "梳妆台抽屉里翻到的，珍珠有点发暗了。",
+      "image": "/assets/backpack/trinkets/hairpin.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "marble",
+      "label": "玻璃弹珠",
+      "stage": 1,
+      "place": "花盆下",
+      "word": "花盆底下滑出来的，蓝白相转，转起来很好看。",
+      "image": "/assets/backpack/trinkets/marble.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "bookmark",
+      "label": "旧书签",
+      "stage": 1,
+      "place": "书桌",
+      "word": "夹在书里的，干干净净，一个字都没有。",
+      "image": "/assets/backpack/trinkets/bookmark.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "feather",
+      "label": "白羽毛",
+      "stage": 1,
+      "place": "阳台",
+      "word": "阳台上飘下来的，比我想象的软。",
+      "image": "/assets/backpack/trinkets/feather.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "key",
+      "label": "铜钥匙",
+      "stage": 2,
+      "place": "门口",
+      "word": "门口地毯底下压着的，齿磨圆了，配什么锁都不知道了。",
+      "image": "/assets/backpack/trinkets/key.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "postcard",
+      "label": "旧明信片",
+      "stage": 2,
+      "place": "抽屉",
+      "word": "抽屉里翻出来的明信片，正面只写了「一切顺利」。",
+      "image": "/assets/backpack/trinkets/postcard.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "pocketwatch",
+      "label": "旧怀表",
+      "stage": 3,
+      "place": "床头",
+      "word": "床头柜上的，停在四点二十。",
+      "image": "/assets/backpack/trinkets/pocketwatch.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "driedflower",
+      "label": "干枯的花",
+      "stage": 3,
+      "place": "书架",
+      "word": "书架上压干的花，忘了是哪天摘的。",
+      "image": "/assets/backpack/trinkets/driedflower.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "redthread",
+      "label": "红绳",
+      "stage": 4,
+      "place": "缝纫篮",
+      "word": "缝纫篮里的红绳，打了个死结，谁系的呢。",
+      "image": "/assets/backpack/trinkets/redthread.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "musicbox",
+      "label": "八音盒",
+      "stage": 4,
+      "place": "柜子深处",
+      "word": "柜子最里面翻出来的八音盒，拧一下还能响。",
+      "image": "/assets/backpack/trinkets/musicbox.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "thimble",
+      "label": "铜顶针",
+      "stage": 0,
+      "place": "缝纫篮",
+      "word": "缝纫篮底下的铜顶针，尖上还磨得发亮。",
+      "image": "/assets/backpack/trinkets/thimble.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "candywrapper",
+      "label": "糖纸",
+      "stage": 0,
+      "place": "茶几",
+      "word": "茶几缝里的一颗糖纸，展开是只小船。",
+      "image": "/assets/backpack/trinkets/candywrapper.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "pencilstub",
+      "label": "铅笔头",
+      "stage": 0,
+      "place": "笔筒",
+      "word": "笔筒里那截写秃的铅笔，还留着半个字。",
+      "image": "/assets/backpack/trinkets/pencilstub.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "glassbottle",
+      "label": "空玻璃瓶",
+      "stage": 0,
+      "place": "窗台",
+      "word": "窗台上插着的空玻璃瓶，里面什么也没有。",
+      "image": "/assets/backpack/trinkets/glassbottle.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "stamp",
+      "label": "旧邮票",
+      "stage": 1,
+      "place": "抽屉",
+      "word": "抽屉里的旧邮票，齿孔有点歪。",
+      "image": "/assets/backpack/trinkets/stamp.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "hourglass",
+      "label": "沙漏",
+      "stage": 1,
+      "place": "书架",
+      "word": "书架上的沙漏，里面的沙只剩三分之一。",
+      "image": "/assets/backpack/trinkets/hourglass.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "magnet",
+      "label": "小磁铁",
+      "stage": 1,
+      "place": "冰箱",
+      "word": "冰箱上掉下来的磁铁，还吸着半张便签。",
+      "image": "/assets/backpack/trinkets/magnet.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "bandaid",
+      "label": "创可贴",
+      "stage": 1,
+      "place": "药箱",
+      "word": "药箱里的创可贴，铝纸都皱了。",
+      "image": "/assets/backpack/trinkets/bandaid.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "filmroll",
+      "label": "胶卷",
+      "stage": 2,
+      "place": "抽屉",
+      "word": "抽屉深处的胶卷，标签上写着一个日期。",
+      "image": "/assets/backpack/trinkets/filmroll.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "oldphoto",
+      "label": "旧照片",
+      "stage": 2,
+      "place": "相册",
+      "word": "相册里的一张旧照片，背景是这边的街。",
+      "image": "/assets/backpack/trinkets/oldphoto.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "harmonica",
+      "label": "口琴",
+      "stage": 2,
+      "place": "抽屉",
+      "word": "抽屉里的口琴，音孔里全是灰。",
+      "image": "/assets/backpack/trinkets/harmonica.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "compass",
+      "label": "指南针",
+      "stage": 2,
+      "place": "书架",
+      "word": "书架上的指南针，指针一直指着北。",
+      "image": "/assets/backpack/trinkets/compass.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "silverpin",
+      "label": "银发簪",
+      "stage": 3,
+      "place": "梳妆台",
+      "word": "梳妆台上的银发簪，簪头是一朵小梅花。",
+      "image": "/assets/backpack/trinkets/silverpin.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "glassbadge",
+      "label": "玻璃徽章",
+      "stage": 3,
+      "place": "针线盒",
+      "word": "针线盒里的玻璃徽章，边缘磕掉了一角。",
+      "image": "/assets/backpack/trinkets/glassbadge.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "umbrella",
+      "label": "折叠伞",
+      "stage": 3,
+      "place": "门口",
+      "word": "门口的折叠伞，收了很久没打开过。",
+      "image": "/assets/backpack/trinkets/umbrella.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "tinfrog",
+      "label": "铁皮青蛙",
+      "stage": 3,
+      "place": "柜子深处",
+      "word": "柜子最深处一只铁皮青蛙，拧一下会跳。",
+      "image": "/assets/backpack/trinkets/tinfrog.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "pearlnecklace",
+      "label": "珍珠项链",
+      "stage": 4,
+      "place": "梳妆台",
+      "word": "抽屉里的珍珠项链，串线松了一颗。",
+      "image": "/assets/backpack/trinkets/pearlnecklace.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "letter",
+      "label": "手写信",
+      "stage": 4,
+      "place": "枕头下",
+      "word": "枕头下压着一封手写信，字迹是我的。",
+      "image": "/assets/backpack/trinkets/letter.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "ferriswheel",
+      "label": "摩天轮吊坠",
+      "stage": 4,
+      "place": "钥匙环",
+      "word": "钥匙环上的摩天轮吊坠，漆掉了一半。",
+      "image": "/assets/backpack/trinkets/ferriswheel.png",
+      "media": "",
+      "mediaType": ""
+    },
+    {
+      "id": "planetmodel",
+      "label": "小行星模型",
+      "stage": 4,
+      "place": "窗台",
+      "word": "窗台上的小行星模型，是按真的轨道摆的。",
+      "image": "/assets/backpack/trinkets/planetmodel.png",
+      "media": "",
+      "mediaType": ""
+    }
+  ]
+}

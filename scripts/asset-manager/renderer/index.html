@@ -60,6 +60,10 @@
             <button class="btn btn--ghost" id="viewToggle" title="切换视图">
               <svg viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="5" height="5" rx="1"/><rect x="9.5" y="1.5" width="5" height="5" rx="1"/><rect x="1.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></svg>
             </button>
+            <button class="btn btn--primary" id="newModelBtn" hidden>
+              <svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>
+              新建形象
+            </button>
             <button class="btn btn--primary" id="uploadBtn">
               <svg viewBox="0 0 16 16"><path d="M8 12V4M4.5 7.5L8 4l3.5 3.5M2.5 13h11"/></svg>
               上传
@@ -77,11 +81,14 @@
           </div>
         </div>
 
-        <div class="grid" id="grid"></div>
-        <div class="empty" id="empty" hidden>
-          <div class="empty__icon">◇</div>
-          <p id="emptyText">这里还没有素材</p>
-          <button class="btn btn--ghost" id="emptyUpload">上传素材</button>
+        <div class="stage">
+          <div class="grid" id="grid"></div>
+          <div class="models" id="modelsView" hidden></div>
+          <div class="empty" id="empty" hidden>
+            <div class="empty__icon">◇</div>
+            <p id="emptyText">这里还没有素材</p>
+            <button class="btn btn--ghost" id="emptyUpload">上传素材</button>
+          </div>
         </div>
       </main>
 
@@ -91,6 +98,7 @@
           <p>选中一个素材查看详情</p>
         </div>
         <div class="inspector__body" id="inspectorBody" hidden>
+          <div class="variants" id="variants" hidden></div>
           <div class="preview" id="preview"></div>
           <div class="inspector__title">
             <input class="nameInput" id="nameInput" spellcheck="false" />
@@ -104,6 +112,20 @@
             <button class="btn btn--danger" id="removeBtn">删除</button>
           </div>
           <div class="config" id="assetConfig" hidden></div>
+        </div>
+        <div class="inspector__body" id="modelInspector" hidden>
+          <div class="preview" id="modelPreview"></div>
+          <div class="inspector__title">
+            <input class="nameInput" id="modelNameInput" spellcheck="false" />
+            <span class="badge" id="modelTypeBadge"></span>
+          </div>
+          <div class="facts" id="modelFacts"></div>
+          <div class="config" id="modelConfig"></div>
+          <div class="inspector__actions">
+            <button class="btn btn--primary" id="modelEnterBtn">进入</button>
+            <button class="btn btn--ghost" id="modelApplyManifest">应用清单</button>
+            <button class="btn btn--danger" id="modelDeleteBtn">删除</button>
+          </div>
         </div>
       </aside>
     </div>
@@ -131,6 +153,39 @@
       <div class="modal__foot">
         <span class="modal__hint" id="auditHint"></span>
         <div><button class="btn btn--ghost" id="auditDone">关闭</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="modelModal" hidden>
+    <div class="modal__panel modal__panel--sm">
+      <div class="modal__head">
+        <span>新建形象</span>
+        <button class="wbtn wbtn--close" id="modelModalClose"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" /></svg></button>
+      </div>
+      <div class="modelForm">
+        <div class="config__row">
+          <span class="config__label">标识</span>
+          <input class="input" id="newModelId" spellcheck="false" placeholder="miya_alt" />
+        </div>
+        <div class="config__row">
+          <span class="config__label">名称</span>
+          <input class="input" id="newModelName" spellcheck="false" placeholder="Miya 备用" />
+        </div>
+        <div class="config__row">
+          <span class="config__label">类型</span>
+          <select class="select" id="newModelType">
+            <option value="video">视频</option>
+            <option value="spine">Spine</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal__foot">
+        <span class="modal__hint" id="modelModalHint"></span>
+        <div>
+          <button class="btn btn--ghost" id="modelModalCancel">取消</button>
+          <button class="btn btn--primary" id="modelModalOk">创建</button>
+        </div>
       </div>
     </div>
   </div>

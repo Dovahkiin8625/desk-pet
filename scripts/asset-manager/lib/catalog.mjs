@@ -130,12 +130,14 @@ export const CATEGORIES = [
     desc: '房间场景片与预览图',
     rule: { media: { copy: true } },
     manifestNaming: true,
+    rooms: true,
   },
   {
     id: 'models',
     label: '形象',
     desc: '视频形象、动作片与预览动图',
     rule: { media: { copy: true } },
+    modelIndex: true,
   },
   {
     id: 'themes',

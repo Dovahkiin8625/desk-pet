@@ -898,6 +898,20 @@ body {
 }
 
 /* 房间按钮：浮在画面左下角，半透明的一排图标。 */
+.house-away {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  z-index: 3;
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: rgba(255, 250, 240, 0.92);
+  background: rgba(38, 27, 18, 0.55);
+  backdrop-filter: blur(6px);
+}
+
 .house-rooms {
   position: absolute;
   left: 10px;
@@ -1028,11 +1042,12 @@ body {
   font-size: 13px;
 }
 
-/* ---- 背包：小玩意 ---- */
+/* ---- 背包 ---- */
 .backpack-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
   margin-bottom: 12px;
 }
 
@@ -1044,6 +1059,45 @@ body {
 .backpack-count {
   font-size: 12px;
   color: var(--dp-text-soft);
+}
+
+.backpack-tabs {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+
+.backpack-tab {
+  padding: 3px 9px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--dp-text-soft);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+}
+
+.backpack-tab[aria-selected='true'] {
+  color: var(--dp-text);
+  background: var(--dp-surface-2);
+  border-color: var(--dp-border-soft);
+}
+
+.backpack-tidy {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+  color: var(--dp-text-soft);
+  background: none;
+  border: 1px solid var(--dp-border-soft);
+  border-radius: 8px;
+}
+
+.backpack-tidy:hover {
+  color: var(--dp-text);
+  border-color: var(--dp-border);
 }
 
 .trinket-shelf {
@@ -1093,7 +1147,16 @@ body {
   border-color: var(--dp-border);
 }
 
-#trinket-modal {
+.trinket-slot.dragging {
+  opacity: 0.4;
+}
+
+.trinket-slot.drop {
+  border-color: var(--dp-accent, var(--dp-border));
+  box-shadow: 0 0 0 2px var(--dp-accent-soft, transparent);
+}
+
+#item-modal {
   position: fixed;
   inset: 0;
   z-index: 100;
@@ -1102,11 +1165,11 @@ body {
   background: rgba(20, 14, 8, 0.45);
 }
 
-#trinket-modal[hidden] {
+#item-modal[hidden] {
   display: none;
 }
 
-.trinket-card {
+.item-card {
   position: relative;
   width: 260px;
   padding: 20px;
@@ -1117,31 +1180,136 @@ body {
   box-shadow: 0 20px 40px -20px var(--dp-shadow-strong);
 }
 
-.trinket-card img {
+.item-art img {
   width: 128px;
   height: 128px;
   object-fit: contain;
 }
 
-.trinket-name {
+.item-card.item-card--wide {
+  width: 460px;
+}
+
+.item-card.item-card--wide .item-art img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 440px;
+  object-fit: contain;
+}
+
+/* 唱片：听唱片那段片子当背景，封面、播放器、字都在前面 */
+.item-card.item-card--record {
+  width: 480px;
+  height: 420px;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  background: #0d0a07;
+  color-scheme: dark;
+}
+
+.item-card.item-card--record video {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 55% 50%;
+}
+
+/* 照片、小玩意没有背景片。 */
+.item-card:not(.item-card--record) video {
+  display: none;
+}
+
+.item-card.item-card--record::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(10, 7, 4, 0) 40%, rgba(10, 7, 4, 0.8) 100%);
+  pointer-events: none;
+}
+
+.item-card.item-card--record .item-art {
+  position: absolute;
+  z-index: 3;
+  left: 20px;
+  bottom: 78px;
+  width: 128px;
+  height: 128px;
+}
+
+.item-card.item-card--record .item-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+}
+
+.item-card.item-card--record .item-meta {
+  position: absolute;
+  z-index: 3;
+  left: 164px;
+  right: 20px;
+  bottom: 82px;
+}
+
+.item-card.item-card--record .item-name {
+  color: #fff;
+}
+
+.item-card.item-card--record .item-word {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.item-card.item-card--record .item-date {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.item-card.item-card--record audio {
+  position: absolute;
+  z-index: 3;
+  left: 20px;
+  bottom: 18px;
+  width: calc(100% - 40px);
+  margin-top: 0;
+}
+
+.item-card.item-card--record button {
+  z-index: 4;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.item-name {
   margin-top: 8px;
   font-size: 15px;
   font-weight: 600;
 }
 
-.trinket-word {
+.item-word {
   margin-top: 6px;
   font-size: 13px;
   color: var(--dp-text-soft);
   line-height: 1.6;
 }
 
-.trinket-date {
+.item-date {
   margin-top: 8px;
   font-size: 11px;
 }
 
-.trinket-card button {
+#item-photo {
+  display: block;
+  margin-top: 8px;
+  width: 100%;
+  border-radius: var(--dp-radius-sm);
+}
+
+.item-card button {
   position: absolute;
   top: 8px;
   right: 8px;
@@ -2067,3 +2235,206 @@ body {
 /* 成功绿色，失败红色 */
 .toast-success .toast-message { color: var(--dp-ok); }
 .toast-error .toast-message { color: var(--dp-danger); }
+/* —— 旅游 —— */
+.travel-layout {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.travel-map-wrap {
+  position: relative;
+  padding: 8px;
+  border-radius: var(--dp-radius-lg);
+  background: var(--dp-surface-2);
+  box-shadow: inset 0 0 0 1px var(--dp-border-soft);
+}
+
+#travel-map {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.travel-prov {
+  fill: light-dark(#d8dee6, #2f3540);
+  stroke: light-dark(#ffffff, #14181d);
+  stroke-width: 1;
+  cursor: pointer;
+  transition: fill 0.18s ease;
+}
+
+.travel-prov:hover {
+  fill: light-dark(#c4d2e0, #3d4757);
+}
+
+.travel-prov.visited {
+  fill: light-dark(#e6bd6d, #8a6a2c);
+}
+
+.travel-prov.selected {
+  stroke: var(--dp-accent-strong);
+  stroke-width: 2;
+}
+
+.travel-prov.current {
+  fill: var(--dp-accent);
+  stroke: var(--dp-accent-strong);
+  stroke-width: 2;
+}
+
+.travel-prov-label {
+  font-size: 30px;
+  fill: var(--dp-text-soft);
+  text-anchor: middle;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: light-dark(#ffffff, #14181d);
+  stroke-width: 7px;
+  stroke-linejoin: round;
+}
+
+.travel-count {
+  margin-top: 4px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--dp-text-soft);
+}
+
+.travel-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 220px;
+}
+
+.travel-hint {
+  padding: 14px;
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface-2);
+}
+
+.travel-trip-card {
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface-2);
+}
+
+.travel-trip-card img {
+  width: 96px;
+  height: 64px;
+  flex: none;
+  object-fit: cover;
+  border-radius: var(--dp-radius-sm);
+}
+
+.travel-trip-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.travel-trip-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.travel-trip-left {
+  font-size: 12px;
+  color: var(--dp-text-soft);
+}
+
+.travel-trip-bar {
+  margin-top: 6px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dp-accent) 18%, transparent);
+  overflow: hidden;
+}
+
+.travel-trip-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--dp-accent);
+}
+
+.travel-province-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dp-text-soft);
+}
+
+.travel-destinations {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  max-height: 330px;
+}
+
+.travel-card {
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface-2);
+}
+
+.travel-card img {
+  width: 92px;
+  height: 62px;
+  flex: none;
+  object-fit: cover;
+  border-radius: var(--dp-radius-sm);
+}
+
+.travel-card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.travel-card-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.travel-card-brief {
+  font-size: 12px;
+  color: var(--dp-text-soft);
+  line-height: 1.5;
+}
+
+.travel-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.travel-tag {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: light-dark(#6b4c12, #f0d9a0);
+  background: light-dark(#f6e3b8, #4a3a17);
+}
+
+.travel-go {
+  margin-left: auto;
+  padding: 3px 14px;
+  border: 1px solid var(--dp-accent-strong);
+  border-radius: 999px;
+  background: var(--dp-accent);
+  color: var(--dp-accent-ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.travel-go:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

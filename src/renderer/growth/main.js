@@ -7,6 +7,7 @@ import { cardImageUrl } from '../../shared/cardImage.js';
 import { preloadCardImage } from './cardImageCache.js';
 import { nextHouseClip } from '../../shared/house.js';
 import { BADGE_IMG, BADGE_GROUPS } from './badges.js';
+import { BACKPACK_CATEGORIES, sortBackpackKeys } from '../../shared/backpack.js';
 
 const el = (id) => document.getElementById(id);
 
@@ -96,6 +97,7 @@ const houseVideoEl = el('house-video');
 const houseVideoNextEl = el('house-video-next');
 const houseEmptyEl = el('house-empty');
 const houseRoomsEl = el('house-rooms');
+const houseAwayEl = el('house-away');
 const houseClipImageEl = el('house-clip-image');
 const houseClipModeImageEl = el('house-clip-mode-image');
 const houseClipModeVideoEl = el('house-clip-mode-video');
@@ -118,11 +120,24 @@ const backpackStageEl = el('backpack-stage');
 const backpackCountEl = el('backpack-count');
 const backpackEmptyEl = el('backpack-empty');
 const trinketShelfEl = el('trinket-shelf');
-const trinketModalEl = el('trinket-modal');
-const trinketImageEl = el('trinket-image');
-const trinketNameEl = el('trinket-name');
-const trinketWordEl = el('trinket-word');
-const trinketDateEl = el('trinket-date');
+const backpackTabsEl = el('backpack-tabs');
+const backpackTidyEl = el('backpack-tidy');
+const travelMapEl = el('travel-map');
+const travelMapEmptyEl = el('travel-map-empty');
+const travelTripEl = el('travel-trip');
+const travelProvinceEl = el('travel-province');
+const travelDestinationsEl = el('travel-destinations');
+const travelCountEl = el('travel-count');
+const itemModalEl = el('item-modal');
+const itemCardEl = el('item-card');
+const itemImageEl = el('item-image');
+const itemVideoEl = el('item-video');
+const itemVideoRevEl = el('item-video-rev');
+const itemAudioEl = el('item-audio');
+const itemNameEl = el('item-name');
+const itemWordEl = el('item-word');
+const itemDateEl = el('item-date');
+const itemPhotoEl = el('item-photo');
 
 initPersonaName();
 bindTheme(window.pet);
@@ -161,6 +176,7 @@ const panels = {
   badges: el('panel-badges'),
   collection: el('panel-collection'),
   house: el('panel-house'),
+  travel: el('panel-travel'),
   backpack: el('panel-backpack'),
 };
 
@@ -1217,7 +1233,7 @@ document.addEventListener('keydown', (e) => {
   else if (!avatarModalEl.hidden) closeAvatarLarge();
   else if (!previewModalEl.hidden) closePreview();
   else if (!houseClipModalEl.hidden) closeHouseClip();
-  else if (!trinketModalEl.hidden) closeTrinket();
+  else if (!itemModalEl.hidden) closeItem();
 });
 
 el('cal-prev')?.addEventListener('click', () => {
@@ -1303,36 +1319,8 @@ function renderAffection(view) {
   }
 
   if (backpackStageEl) backpackStageEl.textContent = aff.stageName || '';
-  if (backpackCountEl) {
-    backpackCountEl.textContent = `${aff.foundCount || 0} / ${aff.total || 0}`;
-  }
 
   const trinkets = (Array.isArray(aff.trinkets) ? aff.trinkets : []).filter((t) => t.found);
-  if (backpackEmptyEl) backpackEmptyEl.hidden = trinkets.length > 0;
-  if (trinketShelfEl) {
-    trinketShelfEl.replaceChildren();
-    for (const t of trinkets) {
-      const slot = document.createElement('button');
-      slot.type = 'button';
-      slot.className = 'trinket-slot';
-      slot.title = t.label;
-
-      const img = document.createElement('img');
-      img.src = t.image;
-      img.alt = '';
-      slot.appendChild(img);
-
-      const name = document.createElement('span');
-      name.className = 'name';
-      name.textContent = t.label;
-      slot.appendChild(name);
-
-      slot.addEventListener('click', () => openTrinket(t));
-      trinketShelfEl.appendChild(slot);
-    }
-  }
-
-  // 刚翻出来的那一件：报个信。
   const foundIds = new Set(trinkets.map((t) => t.id));
   if (knownTrinkets) {
     for (const t of trinkets) {
@@ -1344,24 +1332,479 @@ function renderAffection(view) {
   knownTrinkets = foundIds;
 }
 
-/** 打开一件小玩意。 */
-function openTrinket(t) {
-  if (!trinketModalEl) return;
-  trinketImageEl.src = t.image;
-  trinketNameEl.textContent = t.label;
-  trinketWordEl.textContent = t.word || '';
-  trinketDateEl.textContent = t.foundAt ? `${dateKey(t.foundAt)} 找到` : '';
-  trinketModalEl.hidden = false;
+/**
+ * 旅游：全国地图、目的地与行程。
+ *
+ * 地图的省份边界是一份构建期做好的 SVG 路径（assets/travel/map.json），
+ * 运行时只读它。去过的省点亮着，正在去的那一个描边。
+ */
+
+/** 地图数据：省份边界。 */
+let travelMap = null;
+/** 地图画过了没有。 */
+let travelMapDrawn = false;
+/** 省份的路径元素：省名 → 元素。 */
+const travelProvincePaths = new Map();
+/** 正在看哪个省。 */
+let travelProvince = '';
+/** 目的地清单。 */
+let travelDestinations = [];
+/** 正在进行的行程。 */
+let travelTrip = null;
+/** 点亮了的省：省名 → 去过的次数。 */
+let travelVisited = {};
+
+/** 拉地图：一次就够。 */
+async function loadTravelMap() {
+  if (travelMap) return travelMap;
+  try {
+    const res = await fetch('/assets/travel/map.json');
+    if (!res.ok) throw new Error(String(res.status));
+    travelMap = await res.json();
+  } catch {
+    travelMap = null;
+  }
+  return travelMap;
 }
 
-function closeTrinket() {
-  if (trinketModalEl) trinketModalEl.hidden = true;
+/** 画地图：路径只建一次，之后只改状态。 */
+function drawTravelMap() {
+  if (!travelMapEl || !travelMap) return;
+  if (!travelMapDrawn) {
+    const ns = 'http://www.w3.org/2000/svg';
+    for (const province of travelMap.provinces || []) {
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', (province.paths || []).join(' '));
+      path.setAttribute('class', 'travel-prov');
+      path.dataset.name = province.name;
+      path.addEventListener('click', () => {
+        travelProvince = province.name;
+        renderTravelSide();
+        drawTravelMap();
+      });
+      travelMapEl.appendChild(path);
+      travelProvincePaths.set(province.name, path);
+
+      // 省名写在省的重心上：没有名字就不知道哪个是哪块。
+      if (province.center) {
+        const text = document.createElementNS(ns, 'text');
+        text.setAttribute('x', String(province.center[0]));
+        text.setAttribute('y', String(province.center[1]));
+        text.setAttribute('class', 'travel-prov-label');
+        text.textContent = province.name;
+        travelMapEl.appendChild(text);
+      }
+    }
+    travelMapDrawn = true;
+  }
+  for (const [name, path] of travelProvincePaths) {
+    path.classList.toggle('visited', Boolean(travelVisited?.[name]));
+    path.classList.toggle('current', travelTrip?.province === name);
+    path.classList.toggle('selected', travelProvince === name);
+  }
+  if (travelMapEmptyEl) travelMapEmptyEl.hidden = Boolean(travelMap);
+  if (travelCountEl) {
+    const lit = Object.keys(travelVisited || {}).length;
+    travelCountEl.textContent = `点亮 ${lit} / ${travelProvincePaths.size || 34}`;
+  }
 }
 
-el('trinket-close')?.addEventListener('click', closeTrinket);
-trinketModalEl?.addEventListener('click', (e) => {
-  if (e.target === trinketModalEl) closeTrinket();
+/** 剩下多久：「1 小时 12 分钟」。 */
+function travelRemainingText(ms) {
+  const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  if (hours > 0) return `${hours} 小时 ${minutes} 分钟`;
+  return `${minutes} 分钟`;
+}
+
+/** 画旅游页：行程卡、省份、目的地。 */
+function renderTravelSide() {
+  // 行程卡。
+  if (travelTripEl) {
+    travelTripEl.replaceChildren();
+    if (travelTrip) {
+      const card = document.createElement('div');
+      card.className = 'travel-trip-card';
+
+      const img = document.createElement('img');
+      img.src = travelTrip.image || '';
+      img.alt = '';
+      card.appendChild(img);
+
+      const body = document.createElement('div');
+      body.className = 'travel-trip-body';
+
+      const title = document.createElement('div');
+      title.className = 'travel-trip-title';
+      title.textContent = `${travelTrip.province} · ${travelTrip.name}`;
+      body.appendChild(title);
+
+      const left = document.createElement('div');
+      left.className = 'travel-trip-left';
+      left.textContent = `还有 ${travelRemainingText(travelTrip.remaining)}`;
+      body.appendChild(left);
+
+      const bar = document.createElement('div');
+      bar.className = 'travel-trip-bar';
+      const fill = document.createElement('i');
+      fill.style.width = `${Math.round((travelTrip.ratio || 0) * 100)}%`;
+      bar.appendChild(fill);
+      body.appendChild(bar);
+
+      card.appendChild(body);
+      travelTripEl.appendChild(card);
+    } else {
+      const hint = document.createElement('div');
+      hint.className = 'muted travel-hint';
+      hint.textContent = '在地图上点一个省，再选一个地方出发。';
+      travelTripEl.appendChild(hint);
+    }
+  }
+
+  // 省份标题。
+  if (travelProvinceEl) {
+    travelProvinceEl.replaceChildren();
+    if (travelProvince) {
+      const count = travelVisited?.[travelProvince]?.count || 0;
+      const title = document.createElement('div');
+      title.className = 'travel-province-title';
+      title.textContent = count ? `${travelProvince} · 去过 ${count} 次` : travelProvince;
+      travelProvinceEl.appendChild(title);
+    }
+  }
+
+  // 目的地。
+  if (!travelDestinationsEl) return;
+  travelDestinationsEl.replaceChildren();
+  if (!travelProvince) return;
+  const list = travelDestinations.filter((d) => d.province === travelProvince);
+  const visited = travelVisited?.[travelProvince]?.destinations || [];
+  for (const dest of list) {
+    const card = document.createElement('div');
+    card.className = 'travel-card';
+
+    const img = document.createElement('img');
+    img.src = dest.image || '';
+    img.alt = '';
+    card.appendChild(img);
+
+    const body = document.createElement('div');
+    body.className = 'travel-card-body';
+
+    const title = document.createElement('div');
+    title.className = 'travel-card-title';
+    title.textContent = dest.name;
+    body.appendChild(title);
+
+    const brief = document.createElement('div');
+    brief.className = 'travel-card-brief';
+    brief.textContent = dest.brief || '';
+    body.appendChild(brief);
+
+    const foot = document.createElement('div');
+    foot.className = 'travel-card-foot';
+
+    if (visited.includes(dest.id)) {
+      const tag = document.createElement('span');
+      tag.className = 'travel-tag';
+      tag.textContent = '去过';
+      foot.appendChild(tag);
+    }
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'travel-go';
+    btn.textContent = travelTrip ? '在路上了' : '出发';
+    btn.disabled = Boolean(travelTrip);
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const res = await window.pet?.travelStart?.(dest.id);
+      if (res?.ok) showToast(`出发去${dest.name}`);
+      else if (res?.reason === 'busy') showToast('已经在路上了', false);
+      else showToast('出发失败', false);
+      btn.disabled = false;
+    });
+    foot.appendChild(btn);
+    body.appendChild(foot);
+
+    card.appendChild(body);
+    travelDestinationsEl.appendChild(card);
+  }
+}
+
+/** 画旅游页。 */
+function renderTravel(view) {
+  const tv = view?.travel;
+  if (!tv) return;
+  travelDestinations = Array.isArray(tv.destinations) ? tv.destinations : [];
+  travelTrip = tv.trip || null;
+  travelVisited = tv.visited || {};
+  void loadTravelMap().then(() => drawTravelMap());
+  renderTravelSide();
+}
+
+// 行程卡上的倒计时自己走：成长数据一分钟才推一次。
+setInterval(() => {
+  if (!travelTrip || !travelTripEl) return;
+  const left = travelTripEl.querySelector('.travel-trip-left');
+  if (!left) return;
+  left.textContent = `还有 ${travelRemainingText(travelTrip.endsAt - Date.now())}`;
+}, 30000);
+
+/**
+ * 背包：分类页签 + 可以拖着排的格子。
+ *
+ * 顺序存在存档里（`backpack.order`）：玩家拖出来的样子不会被重启冲掉。
+ */
+
+/** 背包里的东西：分类、名字、封面、音频或视频。 */
+let backpackItems = [];
+/** 玩家排的顺序：一串键。 */
+let backpackOrder = [];
+/** 现在看哪个分类。 */
+let backpackCategory = 'all';
+/** 正在拖的那一件。 */
+let draggingKey = '';
+/** 上一次画出来的背包：内容没变就不重建格子。 */
+let backpackSig = '';
+
+/** 画背包。 */
+function renderBackpack(view) {
+  const bp = view?.backpack;
+  if (!bp) return;
+  backpackItems = Array.isArray(bp.items) ? bp.items : [];
+  backpackOrder = Array.isArray(bp.order) ? [...bp.order] : [];
+  syncBackpackOrder();
+  if (backpackCountEl) {
+    const got = backpackItems.filter((it) => it.unlocked).length;
+    backpackCountEl.textContent = `${got} / ${backpackItems.length}`;
+  }
+  renderBackpackTabs();
+  const sig = backpackVisibleItems().map((it) => it.key).join(',');
+  if (sig === backpackSig) return;
+  renderBackpackShelf();
+}
+
+/** 还没排进顺序的东西（新解锁的）：补到末尾。 */
+function syncBackpackOrder() {
+  const known = new Set(backpackOrder);
+  for (const it of backpackItems) {
+    if (it.unlocked && !known.has(it.key)) {
+      backpackOrder.push(it.key);
+      known.add(it.key);
+    }
+  }
+}
+
+/** 分类页签。 */
+function renderBackpackTabs() {
+  if (!backpackTabsEl) return;
+  backpackTabsEl.replaceChildren();
+  for (const cat of BACKPACK_CATEGORIES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'backpack-tab';
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', String(cat.id === backpackCategory));
+    btn.textContent = cat.label;
+    btn.addEventListener('click', () => {
+      backpackCategory = cat.id;
+      renderBackpackTabs();
+      renderBackpackShelf();
+    });
+    backpackTabsEl.appendChild(btn);
+  }
+}
+
+/** 当前分类下已经解锁的东西，按玩家排的顺序。 */
+function backpackVisibleItems() {
+  const pos = new Map(backpackOrder.map((key, i) => [key, i]));
+  return backpackItems
+    .filter((it) => it.unlocked && (backpackCategory === 'all' || it.category === backpackCategory))
+    .sort((a, b) => {
+      const pa = pos.has(a.key) ? pos.get(a.key) : Infinity;
+      const pb = pos.has(b.key) ? pos.get(b.key) : Infinity;
+      if (pa !== pb) return pa - pb;
+      return backpackOrder.indexOf(a.key) - backpackOrder.indexOf(b.key);
+    });
+}
+
+/** 画背包的格子。 */
+function renderBackpackShelf() {
+  const list = backpackVisibleItems();
+  backpackSig = list.map((it) => it.key).join(',');
+  if (backpackEmptyEl) backpackEmptyEl.hidden = list.length > 0;
+  if (!trinketShelfEl) return;
+  trinketShelfEl.replaceChildren();
+  for (const it of list) {
+    const slot = document.createElement('button');
+    slot.type = 'button';
+    slot.className = 'trinket-slot';
+    slot.title = it.label;
+    slot.draggable = true;
+    slot.dataset.key = it.key;
+
+    const img = document.createElement('img');
+    img.src = it.image;
+    img.alt = '';
+    img.draggable = false;
+    slot.appendChild(img);
+
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = it.label;
+    slot.appendChild(name);
+
+    slot.addEventListener('click', () => openItem(it));
+    slot.addEventListener('dragstart', (e) => {
+      draggingKey = it.key;
+      slot.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', it.key);
+    });
+    slot.addEventListener('dragend', () => {
+      draggingKey = '';
+      slot.classList.remove('dragging');
+    });
+    slot.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      slot.classList.add('drop');
+    });
+    slot.addEventListener('dragleave', () => slot.classList.remove('drop'));
+    slot.addEventListener('drop', (e) => {
+      e.preventDefault();
+      slot.classList.remove('drop');
+      moveBackpackItem(draggingKey, it.key);
+    });
+
+    trinketShelfEl.appendChild(slot);
+  }
+}
+
+/** 把一件拖到另一件前面。 */
+function moveBackpackItem(fromKey, toKey) {
+  if (!fromKey || !toKey || fromKey === toKey) return;
+  const keys = backpackVisibleItems().map((it) => it.key);
+  const from = keys.indexOf(fromKey);
+  const to = keys.indexOf(toKey);
+  if (from < 0 || to < 0) return;
+  keys.splice(to, 0, keys.splice(from, 1)[0]);
+  applyBackpackOrder(keys);
+}
+
+/** 把新的顺序写回存档。 */
+async function applyBackpackOrder(visibleKeys) {
+  const visible = new Set(visibleKeys);
+  const slots = [];
+  backpackOrder.forEach((key, i) => {
+    if (visible.has(key)) slots.push(i);
+  });
+  visibleKeys.forEach((key, i) => {
+    if (slots[i] !== undefined) backpackOrder[slots[i]] = key;
+  });
+  renderBackpackShelf();
+  await window.pet?.growthSetBackpackOrder?.([...backpackOrder]);
+}
+
+/** 一键整理：按分类分组，同类按得到的时间。 */
+async function tidyBackpack() {
+  const unlocked = backpackItems.filter((it) => it.unlocked);
+  const foundAt = new Map(unlocked.map((it) => [it.key, it.unlockedAt || 0]));
+  backpackOrder = sortBackpackKeys(unlocked, foundAt);
+  renderBackpackShelf();
+  await window.pet?.growthSetBackpackOrder?.([...backpackOrder]);
+  showToast('整理好了');
+}
+
+/** 打开一件东西。 */
+function openItem(it) {
+  if (!itemModalEl) return;
+  const isRecord = it.category === 'record';
+  itemCardEl?.classList.toggle('item-card--wide', it.category === 'photo');
+  itemCardEl?.classList.toggle('item-card--record', isRecord);
+  itemImageEl.src = isRecord ? (it.cover || it.image) : it.image;
+  itemImageEl.hidden = false;
+  itemVideoEl?.pause();
+  itemVideoEl?.removeAttribute('src');
+  itemVideoRevEl?.pause();
+  itemVideoRevEl?.removeAttribute('src');
+  if (isRecord && it.video) {
+    itemVideoEl.src = it.video;
+    itemVideoEl.poster = it.poster || '';
+    if (it.reverseVideo) {
+      itemVideoRevEl.src = it.reverseVideo;
+      itemVideoRevEl.poster = it.poster || '';
+    }
+    showItemVideo(itemVideoEl);
+    void itemVideoEl.play().catch(() => {});
+  }
+  itemAudioEl.pause();
+  itemAudioEl.removeAttribute('src');
+  itemAudioEl.hidden = true;
+  if (it.mediaType === 'audio') {
+    itemAudioEl.src = it.media;
+    itemAudioEl.hidden = false;
+  }
+  itemNameEl.textContent = it.label;
+  itemWordEl.textContent = it.word || '';
+  // 旅行笔记还有一张联网抓来的当地照片。
+  if (itemPhotoEl) {
+    itemPhotoEl.src = it.photo || '';
+    itemPhotoEl.hidden = !it.photo;
+  }
+  itemDateEl.textContent = it.unlockedAt ? `${dateKey(it.unlockedAt)} 得到` : '';
+  itemModalEl.hidden = false;
+}
+
+function closeItem() {
+  if (!itemModalEl) return;
+  itemAudioEl.pause();
+  itemVideoEl?.pause();
+  itemVideoRevEl?.pause();
+  itemModalEl.hidden = true;
+}
+
+el('item-close')?.addEventListener('click', closeItem);
+itemModalEl?.addEventListener('click', (e) => {
+  if (e.target === itemModalEl) closeItem();
 });
+backpackTidyEl?.addEventListener('click', () => void tidyBackpack());
+
+/**
+ * 唱片的背景片：正放完接倒放，倒放完再接正放。
+ *
+ * 循环播放会在片尾跳回首帧，画面闪一下；倒放片的首帧就是正放片的尾帧，
+ * 接起来没有那个断点。
+ */
+function showItemVideo(active) {
+  if (itemVideoEl) itemVideoEl.style.zIndex = active === itemVideoEl ? '1' : '0';
+  if (itemVideoRevEl) itemVideoRevEl.style.zIndex = active === itemVideoRevEl ? '1' : '0';
+}
+
+function onItemVideoEnded(e) {
+  const v = e.currentTarget;
+  if (v === itemVideoEl) {
+    // 正放完了：接倒放片。
+    if (itemVideoRevEl?.getAttribute('src')) {
+      showItemVideo(itemVideoRevEl);
+      itemVideoRevEl.currentTime = 0;
+      void itemVideoRevEl.play().catch(() => {});
+      return;
+    }
+    itemVideoEl.currentTime = 0;
+    void itemVideoEl.play().catch(() => {});
+    return;
+  }
+  // 倒放完了：回到正放片。
+  itemVideoEl.currentTime = 0;
+  showItemVideo(itemVideoEl);
+  void itemVideoEl.play().catch(() => {});
+}
+
+itemVideoEl?.addEventListener('ended', onItemVideoEnded);
+itemVideoRevEl?.addEventListener('ended', onItemVideoEnded);
 
 /**
  * 画「家」页。
@@ -1371,6 +1814,16 @@ trinketModalEl?.addEventListener('click', (e) => {
  */
 function renderHouse(view) {
   const rooms = Array.isArray(view.house?.rooms) ? view.house.rooms : [];
+
+  // 在路上的时候，家就是空的：告诉人她去哪了。
+  const trip = view.travel?.trip || null;
+  if (houseAwayEl) {
+    houseAwayEl.hidden = !trip;
+    if (trip) {
+      houseAwayEl.textContent = `${trip.province} · ${trip.name}　还有 ${travelRemainingText(trip.remaining)}`;
+    }
+  }
+
   const sig = `${rooms.map((r) => `${r.id}:${r.current?.lookId || ''}`).join(',')}#${houseRoomId}`;
   if (sig === houseSig) return;
   houseSig = sig;
@@ -1595,7 +2048,9 @@ function render(view) {
   renderCollection(view);
   renderCalendar(view);
   renderHouse(view);
+  renderTravel(view);
   renderAffection(view);
+  renderBackpack(view);
 }
 
 async function load() {

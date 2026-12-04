@@ -13,7 +13,12 @@ import {
   OUT_DIR,
   applyItems,
   audit,
+  createModel,
+  deleteModel,
+  houseRooms,
+  listCards,
   listCategory,
+  modelCards,
   removeItems,
   renameItem,
   replaceItem,
@@ -21,6 +26,7 @@ import {
   manifestConfig,
   entryDraft,
   saveManifestConfig,
+  updateModel,
   upload,
   usage,
 } from './lib/library.mjs';
@@ -214,12 +220,18 @@ ipcMain.handle('am:catalog', wrap(async () => ({
   port,
 })));
 
-ipcMain.handle('am:list', wrap((categoryId) => listCategory(categoryId)));
+ipcMain.handle('am:list', wrap((categoryId, scope) => listCategory(categoryId, scope)));
+ipcMain.handle('am:cards', wrap((categoryId, scope) => listCards(categoryId, scope)));
 ipcMain.handle('am:usage', wrap(() => usage()));
 ipcMain.handle('am:audit', wrap(() => audit()));
 ipcMain.handle('am:apply', wrap((categoryId, rels) => applyItems(categoryId, rels)));
 ipcMain.handle('am:revert', wrap((categoryId, rels) => revertItems(categoryId, rels)));
-ipcMain.handle('am:upload', wrap((categoryId, files) => upload(categoryId, files)));
+ipcMain.handle('am:upload', wrap((categoryId, files, scope) => upload(categoryId, files, scope)));
+ipcMain.handle('am:houseRooms', wrap(() => houseRooms()));
+ipcMain.handle('am:modelCards', wrap(() => modelCards()));
+ipcMain.handle('am:createModel', wrap((payload) => createModel(payload)));
+ipcMain.handle('am:updateModel', wrap((id, patch) => updateModel(id, patch)));
+ipcMain.handle('am:deleteModel', wrap((id) => deleteModel(id)));
 ipcMain.handle('am:rename', wrap((categoryId, rel, name) => renameItem(categoryId, rel, name)));
 ipcMain.handle('am:replace', wrap((categoryId, rel, data) => replaceItem(categoryId, rel, data)));
 ipcMain.handle('am:remove', wrap((categoryId, rels, withOutput) => removeItems(categoryId, rels, withOutput)));

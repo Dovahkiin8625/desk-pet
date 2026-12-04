@@ -103,10 +103,10 @@ test('坏数据会被规整掉', () => {
   assert.equal(aff.found[0].id, 'shell');
 });
 
-test('十二件小玩意都有图与文案', () => {
-  assert.equal(TRINKETS.length, 12);
+test('三十二件小玩意都有图与文案', () => {
+  assert.equal(TRINKETS.length, 32);
   for (const t of TRINKETS) {
     assert.ok(t.id && t.label && t.word && t.place);
-    assert.match(t.image, /^\/assets\/house\/trinkets\/.+\.png$/);
+    assert.match(t.image, /^\/assets\/backpack\/trinkets\/.+\.png$/);
   }
 });

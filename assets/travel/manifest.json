@@ -1,0 +1,628 @@
+{
+  "destinations": [
+    {
+      "id": "beijing-gugong",
+      "province": "北京",
+      "code": "110000",
+      "name": "故宫",
+      "brief": "明清两代的皇宫，中轴线上的宫殿群与太和殿广场是它的核心，珍宝馆与钟表馆里藏着几百年攒下的器物。",
+      "intros": [
+        "太和殿的屋顶蹲着十只小兽，从外到内数着等级。",
+        "宫墙外的护城河绕了整整一圈，风从角楼那边吹过来。"
+      ],
+      "keywords": "故宫博物院 北京 紫禁城",
+      "image": "/assets/travel/art/beijing-gugong.webp"
+    },
+    {
+      "id": "beijing-greatwall",
+      "province": "北京",
+      "code": "110000",
+      "name": "八达岭长城",
+      "brief": "万里长城最东端的明长城段落，城墙沿山脊铺开，敌楼与烽火台连成一线，秋天山里的颜色最好看。",
+      "intros": [
+        "踩在砖缝上，脚底能听见风从山谷那边翻上来。",
+        "烽火台上的风特别大，站着说话得喊。"
+      ],
+      "keywords": "八达岭长城 明长城 北京",
+      "image": "/assets/travel/art/beijing-greatwall.webp"
+    },
+    {
+      "id": "tianjin-wudadao",
+      "province": "天津",
+      "code": "120000",
+      "name": "五大道",
+      "brief": "天津老城西侧的五条并行街道，上百栋不同年代的洋楼挨在一起，小花园、咖啡馆和旧洋房组成一片可以慢慢走的地方。",
+      "intros": [
+        "这些房子的窗户朝向各不相同，走过去像在翻一本相册。",
+        "拐进一条小巷，墙上的爬山虎比路牌还绿。"
+      ],
+      "keywords": "天津五大道 历史名居",
+      "image": "/assets/travel/art/tianjin-wudadao.webp"
+    },
+    {
+      "id": "shanghai-bund",
+      "province": "上海",
+      "code": "310000",
+      "name": "外滩",
+      "brief": "黄浦江东岸的一线老建筑，江对岸是陆家嘴的高楼，夜里外滩的灯和江风一起亮起来。",
+      "intros": [
+        "江风从楼缝里穿过来，把所有的说话声都吹薄了。",
+        "从这头望过去，对岸的楼像一排插在水里的灯。"
+      ],
+      "keywords": "上海外滩 万国建筑博览群 黄浦江",
+      "image": "/assets/travel/art/shanghai-bund.webp"
+    },
+    {
+      "id": "shanghai-zhujiajiao",
+      "province": "上海",
+      "code": "310000",
+      "name": "朱家角",
+      "brief": "上海西南的江南水乡古镇，放生桥和五孔桥跨在市河上，河道两侧是白墙黛瓦的老宅与摇橹船。",
+      "intros": [
+        "船从桥洞底下钻过去，水声一下子被桥放大了一圈。",
+        "桥上站满人，桥下才是安静的那一半。"
+      ],
+      "keywords": "朱家角古镇 上海 江南水乡",
+      "image": "/assets/travel/art/shanghai-zhujiajiao.webp"
+    },
+    {
+      "id": "chongqing-hongyadong",
+      "province": "重庆",
+      "code": "500000",
+      "name": "洪崖洞",
+      "brief": "嘉陵江与长江交汇处山崖上的吊脚楼群，靠江的一侧是层层叠叠的灯火与招牌，江上的船从楼脚经过。",
+      "intros": [
+        "十一层楼全挂在崖上，看着像随时要掉下来。",
+        "从江上往回看，每一扇窗里都有一盏灯。"
+      ],
+      "keywords": "洪崖洞 重庆 吊脚楼 嘉陵江",
+      "image": "/assets/travel/art/chongqing-hongyadong.webp"
+    },
+    {
+      "id": "hebei-chengde",
+      "province": "河北",
+      "code": "130000",
+      "name": "避暑山庄",
+      "brief": "清代皇帝在承德修建的行宫，山庄里有湖区、宫殿区与山峦区，园中借景塞外的山，是现存最大的古代园林。",
+      "intros": [
+        "宫殿贴着湖走，走完一圈水就换了三种颜色。",
+        "往北翻过一道岭，眼前的草一下子铺到天边。"
+      ],
+      "keywords": "避暑山庄 承德 皇家园林",
+      "image": "/assets/travel/art/hebei-chengde.webp"
+    },
+    {
+      "id": "hebei-zhengding",
+      "province": "河北",
+      "code": "130000",
+      "name": "正定古城",
+      "brief": "河北南部的古城，隆兴寺的摩尼殿、广惠寺的华塔与梁间木构并称「京外名刹之首」，城墙上能骑一圈车。",
+      "intros": [
+        "城里就这么点路，抬眼就能看见那座塔。",
+        "庙里的斗拱一层压一层，比画上的还密。"
+      ],
+      "keywords": "正定古城 隆兴寺 河北",
+      "image": "/assets/travel/art/hebei-zhengding.webp"
+    },
+    {
+      "id": "shanxi-pingyao",
+      "province": "山西",
+      "code": "140000",
+      "name": "平遥古城",
+      "brief": "明清两代保存下来的城墙与街巷，是中国现存最完整的古城格局之一，票号、镖局与县衙都还能进去看。",
+      "intros": [
+        "城墙上的砖缝里长着草，踩上去有点软。",
+        "街上还挂着幌子，风一吹就像有人刚走过去。"
+      ],
+      "keywords": "平遥古城 山西 城墙",
+      "image": "/assets/travel/art/shanxi-pingyao.webp"
+    },
+    {
+      "id": "neimenggu-hulunbuir",
+      "province": "内蒙古",
+      "code": "150000",
+      "name": "呼伦贝尔草原",
+      "brief": "大兴安岭西侧的大草原，额尔古纳与陈巴尔虎一带在夏季铺开成大片绿野，蒙古包散落在草坡上，公路一直伸到天边。",
+      "intros": [
+        "草一直长到公路那边，风一过就是一层一层的浪。",
+        "远处的云走得比车快。"
+      ],
+      "keywords": "呼伦贝尔草原 额尔古纳 内蒙古",
+      "image": "/assets/travel/art/neimenggu-hulunbuir.webp"
+    },
+    {
+      "id": "neimenggu-ejina",
+      "province": "内蒙古",
+      "code": "150000",
+      "name": "额济纳胡杨林",
+      "brief": "胡杨是额济纳河岸的标志树种，金黄的那一个月，整片林子的颜色像被点着了，再往深处是巴丹吉林的沙海。",
+      "intros": [
+        "树是金的，脚下的沙也是金的。",
+        "林子里没有一点杂色，只有黄和蓝。"
+      ],
+      "keywords": "额济纳胡杨林 巴丹吉林沙漠",
+      "image": "/assets/travel/art/neimenggu-ejina.webp"
+    },
+    {
+      "id": "liaoning-shenyang",
+      "province": "辽宁",
+      "code": "210000",
+      "name": "沈阳故宫",
+      "brief": "清朝入关前的皇宫，大政殿的八旗亭与中路所行的汉式宫殿混在一起，是满族宫廷建筑与汉地宫室结合的例子。",
+      "intros": [
+        "大政殿的屋顶都是绿的，跟北京那边不一样。",
+        "屋檐下那些立柱看着不像中原的做法。"
+      ],
+      "keywords": "沈阳故宫 清沈阳 辽宁",
+      "image": "/assets/travel/art/liaoning-shenyang.webp"
+    },
+    {
+      "id": "jilin-changbaishan",
+      "province": "吉林",
+      "code": "220000",
+      "name": "长白山",
+      "brief": "长白山主峰区域的天池被火山口湖围着，山上有火山湖、瀑布与苔原林，秋天山腰的红松最艳。",
+      "intros": [
+        "湖面静得像一块玻璃，一点波纹都没有。",
+        "空气冷得直接往肺里扎。"
+      ],
+      "keywords": "长白山 天池 吉林",
+      "image": "/assets/travel/art/jilin-changbaishan.webp"
+    },
+    {
+      "id": "heilongjiang-bingxue",
+      "province": "黑龙江",
+      "code": "230000",
+      "name": "冰雪大世界",
+      "brief": "哈尔滨冬季用冰建成的城堡与滑道，夜里彩灯透进冰墙，整座园子像一块发光的琥珀，零下的空气里全是冰晶的味道。",
+      "intros": [
+        "冰墙后面透出彩色的光，人走进去像走进一块糖。",
+        "呼出的气还没散就被灯染成了粉色。"
+      ],
+      "keywords": "哈尔滨冰雪大世界 黑龙江",
+      "image": "/assets/travel/art/heilongjiang-bingxue.webp"
+    },
+    {
+      "id": "jiangsu-suzhou",
+      "province": "江苏",
+      "code": "320000",
+      "name": "拙政园",
+      "brief": "苏州园林的代表作，疏朗的布局借水面与假山造景，回廊、漏窗与亭台把一步一景串成一条长线。",
+      "intros": [
+        "从廊子里过去，水面被框成一幅一幅的画。",
+        "转过那道墙，眼前忽然空出一片白墙和竹子。"
+      ],
+      "keywords": "拙政园 苏州园林 江苏",
+      "image": "/assets/travel/art/jiangsu-suzhou.webp"
+    },
+    {
+      "id": "jiangsu-qinhuai",
+      "province": "江苏",
+      "code": "320000",
+      "name": "秦淮河",
+      "brief": "南京城南的河，两岸是白墙黛瓦与旧时院落，夜里画舫挂灯顺河而行，是旧时文士游赏的河道。",
+      "intros": [
+        "船桨划开水面，岸上的灯就跟着晃。",
+        "桥洞里传出来的曲子，比岸上的更慢一点。"
+      ],
+      "keywords": "秦淮河 夫子庙 南京",
+      "image": "/assets/travel/art/jiangsu-qinhuai.webp"
+    },
+    {
+      "id": "zhejiang-xihu",
+      "province": "浙江",
+      "code": "330000",
+      "name": "西湖",
+      "brief": "杭州的湖，三面云山一面城，苏堤与白堤把湖面分出层次，雷峰塔与苏堤春晓是这一带最常被记住的样子。",
+      "intros": [
+        "断桥的水很静，柳条垂下来刚好碰到水面。",
+        "雾散的时候，湖比山先亮起来。"
+      ],
+      "keywords": "杭州西湖 苏堤 白堤 浙江",
+      "image": "/assets/travel/art/zhejiang-xihu.webp"
+    },
+    {
+      "id": "zhejiang-wuzhen",
+      "province": "浙江",
+      "code": "330000",
+      "name": "乌镇",
+      "brief": "江南水乡的典型，桥连着街，街挨着河，西栅的夜里每户都挂着灯，早市仍能听见粽子的味道。",
+      "intros": [
+        "晚上所有的灯都亮起来，水里也有一份。",
+        "石板路被夜里的雾打得发亮。"
+      ],
+      "keywords": "乌镇 江南水乡 浙江",
+      "image": "/assets/travel/art/zhejiang-wuzhen.webp"
+    },
+    {
+      "id": "anhui-huangshan",
+      "province": "安徽",
+      "code": "340000",
+      "name": "黄山",
+      "brief": "皖南的群山，奇松、怪石、云海与温泉是它的四绝，从山脚到光明顶一路都是松，云起来的时候整座山会沉进去。",
+      "intros": [
+        "云从谷里往上翻，山腰就整段不见了。",
+        "台阶都是石头砌的，走一会儿就热了。"
+      ],
+      "keywords": "黄山 光明顶 云海 安徽",
+      "image": "/assets/travel/art/anhui-huangshan.webp"
+    },
+    {
+      "id": "fujian-gulangyu",
+      "province": "福建",
+      "code": "350000",
+      "name": "鼓浪屿",
+      "brief": "厦门外海的小岛，老别墅与琴声是它的底色，环岛路上能看见日光岩与海，夜里港口的灯倒进水里。",
+      "intros": [
+        "巷子里全是琴声，不知道是从哪扇窗里出来的。",
+        "海边的风把头发全吹到一边去。"
+      ],
+      "keywords": "鼓浪屿 厦门 福建",
+      "image": "/assets/travel/art/fujian-gulangyu.webp"
+    },
+    {
+      "id": "fujian-tulou",
+      "province": "福建",
+      "code": "350000",
+      "name": "福建土楼",
+      "brief": "客家人的大屋，圆形与方形的夯土楼围成一个个村子，一族人住一栋，厚墙厚顶，冬暖夏凉。",
+      "intros": [
+        "墙厚得能挡住一整天的太阳。",
+        "从天井往下看，只有中间一小块天。"
+      ],
+      "keywords": "福建土楼 客家 永定 南靖",
+      "image": "/assets/travel/art/fujian-tulou.webp"
+    },
+    {
+      "id": "jiangxi-lushan",
+      "province": "江西",
+      "code": "360000",
+      "name": "庐山",
+      "brief": "江西北部的山，瀑布云雾与别墅群让山有了别样气质，三叠泉挂在万丈崖上，山下是长江绕过九江。",
+      "intros": [
+        "云从山谷里升上来，能把半座山盖住。",
+        "台阶下面全是水声，看不见底。"
+      ],
+      "keywords": "庐山 三叠泉 江西",
+      "image": "/assets/travel/art/jiangxi-lushan.webp"
+    },
+    {
+      "id": "shandong-taishan",
+      "province": "山东",
+      "code": "370000",
+      "name": "泰山",
+      "brief": "五岳之首，十八盘的石阶一路通到南天门，山顶的视野能看见整片齐鲁平原，碑刻在石阶两侧排了一路。",
+      "intros": [
+        "快到山顶的时候风就换了声音。",
+        "石头上刻的字太多了，看不过来。"
+      ],
+      "keywords": "泰山 南天门 十八盘 山东",
+      "image": "/assets/travel/art/shandong-taishan.webp"
+    },
+    {
+      "id": "shandong-qufu",
+      "province": "山东",
+      "code": "370000",
+      "name": "曲阜三孔",
+      "brief": "孔庙、孔府与孔林连在一起，庙里碑林与大成殿的石柱是看点，孔子墓在孔林深处的古树之间。",
+      "intros": [
+        "院子一重接一重，走进去安静得只剩脚步。",
+        "那些树比碑还老。"
+      ],
+      "keywords": "曲阜三孔 孔庙 孔府 孔林 山东",
+      "image": "/assets/travel/art/shandong-qufu.webp"
+    },
+    {
+      "id": "henan-longmen",
+      "province": "河南",
+      "code": "410000",
+      "name": "龙门石窟",
+      "brief": "洛阳南边的伊河两岸，石窟里造像一铺接一铺，卢舍那大佛在奉先寺，崖面上还有一千五百多个窟龛。",
+      "intros": [
+        "造像的脸被水磨得有点圆了，但还是能看出在笑。",
+        "河边的柳条一直垂到水面上。"
+      ],
+      "keywords": "龙门石窟 洛阳 奉先寺 河南",
+      "image": "/assets/travel/art/henan-longmen.webp"
+    },
+    {
+      "id": "hubei-enshi",
+      "province": "湖北",
+      "code": "420000",
+      "name": "恩施大峡谷",
+      "brief": "鄂西清江边的喀斯特峡谷云龙地缝与七星寨，崖壁里嵌着清亮的溪水，春季杜鹃把整面坡染红。",
+      "intros": [
+        "水在石缝里走，声音比外面响好多。",
+        "抬头看不到顶，只能看到一线天。"
+      ],
+      "keywords": "恩施大峡谷 恩施土家族苗族自治州",
+      "image": "/assets/travel/art/hubei-enshi.webp"
+    },
+    {
+      "id": "hunan-zhangjiajie",
+      "province": "湖南",
+      "code": "430000",
+      "name": "张家界",
+      "brief": "武陵源的石英砂岩峰林，一根根石柱从雾里冒出来，天门山索道与玻璃栈道是另一段心跳加速的路。",
+      "intros": [
+        "雾在峰林之间来回走，像有人在里面绕。",
+        "站在玻璃上往下看，腿是软的。"
+      ],
+      "keywords": "张家界 武陵源 天门山 湖南",
+      "image": "/assets/travel/art/hunan-zhangjiajie.webp"
+    },
+    {
+      "id": "hunan-fenghuang",
+      "province": "湖南",
+      "code": "430000",
+      "name": "凤凰古城",
+      "brief": "沱江边的古城，吊脚楼临水排开，跳岩跨在江上，夜里灯亮了以后整条江像一条发亮的河。",
+      "intros": [
+        "江边有人在洗衣服，水一圈一圈地散。",
+        "夜里从桥上看，每扇窗都是暖的。"
+      ],
+      "keywords": "凤凰古城 湘西 沱江 湖南",
+      "image": "/assets/travel/art/hunan-fenghuang.webp"
+    },
+    {
+      "id": "guangdong-zhujiang",
+      "province": "广东",
+      "code": "440000",
+      "name": "珠江夜游",
+      "brief": "广州的江面从西堤到珠江新城，晚班船开出去，两岸是骑楼老街与高塔，桥一座接一座地亮起来。",
+      "intros": [
+        "船开出去的时候，两边的灯开始往后跑。",
+        "桥洞上的灯是一整条弧线。"
+      ],
+      "keywords": "珠江夜游 广州塔 广东",
+      "image": "/assets/travel/art/guangdong-zhujiang.webp"
+    },
+    {
+      "id": "guangdong-chaozhou",
+      "province": "广东",
+      "code": "440000",
+      "name": "潮州古城",
+      "brief": "粤东的旧城，牌坊街连着骑楼与木雕祠，广济桥的二十只船舟在江上连成一道浮桥，木雕与潮绣精细得不像民间手艺。",
+      "intros": [
+        "木雕上的一根线，刻了不知道多少刀。",
+        "桥中间的船舟浮在水上，走过去会晃。"
+      ],
+      "keywords": "潮州古城 广济桥 牌坊街 广东",
+      "image": "/assets/travel/art/guangdong-chaozhou.webp"
+    },
+    {
+      "id": "guangxi-guilin",
+      "province": "广西",
+      "code": "450000",
+      "name": "桂林漓江",
+      "brief": "桂北的喀斯特江段，二十元人民币背面的山水就在这一带，竹筏顺着漓江漂过杨堤与兴坪，两岸是层层拔起的峰林。",
+      "intros": [
+        "水绿得发青，一眼看得到底下的石头。",
+        "山峰一座接一座地退，像有人在慢慢翻书。"
+      ],
+      "keywords": "桂林漓江 阳朔 兴坪 广西",
+      "image": "/assets/travel/art/guangxi-guilin.webp"
+    },
+    {
+      "id": "hainan-sanya",
+      "province": "海南",
+      "code": "460000",
+      "name": "三亚",
+      "brief": "海南南端的海湾，椰梦长廊的椰树影子一直排到天涯，海水从浅蓝到深绿只隔着几十米，冬天这里是候鸟的家。",
+      "intros": [
+        "沙子是白的，踩上去会响。",
+        "傍晚的云被染成橘色，一整排排在海面上。"
+      ],
+      "keywords": "三亚 椰梦长廊 天涯海角 海南",
+      "image": "/assets/travel/art/hainan-sanya.webp"
+    },
+    {
+      "id": "sichuan-chengdu",
+      "province": "四川",
+      "code": "510000",
+      "name": "成都宽窄巷子",
+      "brief": "成都老城的三条巷子，青砖灰瓦的院落里是茶馆、川菜与小店，人民公园的盖碗茶摆得满地。",
+      "intros": [
+        "茶盖一掀，热气就跟着跑出来。",
+        "这条巷子走过去，对面就是另一条。"
+      ],
+      "keywords": "宽窄巷子 成都 人民公园 盖碗茶 四川",
+      "image": "/assets/travel/art/sichuan-chengdu.webp"
+    },
+    {
+      "id": "sichuan-jiuzhaigou",
+      "province": "四川",
+      "code": "510000",
+      "name": "九寨沟",
+      "brief": "岷山里的喀斯特钙化海子，湖水因为矿物沉积呈现蓝绿与孔雀蓝，原始森林夹在两侧，秋天是最艳的时候。",
+      "intros": [
+        "水是不真实的蓝，像有人调过颜色。",
+        "落叶铺在水面上，颜色比水还抢眼。"
+      ],
+      "keywords": "九寨沟 诺日朗瀑布 五彩池 四川",
+      "image": "/assets/travel/art/sichuan-jiuzhaigou.webp"
+    },
+    {
+      "id": "guizhou-huangguoshu",
+      "province": "贵州",
+      "code": "520000",
+      "name": "黄果树瀑布",
+      "brief": "贵州安顺的大瀑布，丰水期从九十七米高的断崖上砸下来，水帘后面能走，午后阳光照进峡谷时水汽会挂出彩虹。",
+      "intros": [
+        "水声大到说话要贴着耳朵喊。",
+        "走到水帘后面，世界突然安静了。"
+      ],
+      "keywords": "黄果树瀑布 安顺 贵州",
+      "image": "/assets/travel/art/guizhou-huangguoshu.webp"
+    },
+    {
+      "id": "yunnan-dali",
+      "province": "云南",
+      "code": "530000",
+      "name": "大理",
+      "brief": "苍山洱海之间的坝子，白族的三坊一照壁与凤阳邑的石头巷子，环海骑行时苍山的雪一直挂在头顶。",
+      "intros": [
+        "苍山顶上那层雪，这个季节还没化。",
+        "海边有人洗马，水面一圈一圈。"
+      ],
+      "keywords": "大理 洱海 苍山 白族 云南",
+      "image": "/assets/travel/art/yunnan-dali.webp"
+    },
+    {
+      "id": "yunnan-lijiang",
+      "province": "云南",
+      "code": "530000",
+      "name": "丽江古城",
+      "brief": "丽江老城，纳西民居的檐角与水系贯穿全城，夜里四方街的火塘边挤着人，玉龙雪山在城北亮着雪线。",
+      "intros": [
+        "水从每条巷子底下流过去，声音一直在。",
+        "抬头就能看见雪山的顶，那是白的。"
+      ],
+      "keywords": "丽江古城 玉龙雪山 纳西 云南",
+      "image": "/assets/travel/art/yunnan-lijiang.webp"
+    },
+    {
+      "id": "xizang-potala",
+      "province": "西藏",
+      "code": "540000",
+      "name": "布达拉宫",
+      "brief": "拉萨河谷北山岗上的宫堡，白宫与红宫依山叠起，藏传佛教的典籍与壁画在宫内，广场上的信众顺时针绕行。",
+      "intros": [
+        "白墙被太阳照得发亮，红墙却是深红的。",
+        "绕圈的人一直走，方向都是同一个。"
+      ],
+      "keywords": "布达拉宫 拉萨 西藏",
+      "image": "/assets/travel/art/xizang-potala.webp"
+    },
+    {
+      "id": "shaanxi-bingmayi",
+      "province": "陕西",
+      "code": "610000",
+      "name": "兵马俑",
+      "brief": "秦俑坑在临潼，数千个陶俑按军阵排列，号坑、跪射俑与铜车马各自成阵，博物馆的展厅里灯光压得很低。",
+      "intros": [
+        "一排排脸都不一样，但是都看着前方。",
+        "土坑下面埋了两千年，土还是干的颜色。"
+      ],
+      "keywords": "秦始皇兵马俑博物馆 临潼 陕西",
+      "image": "/assets/travel/art/shaanxi-bingmayi.webp"
+    },
+    {
+      "id": "shaanxi-hukou",
+      "province": "陕西",
+      "code": "610000",
+      "name": "壶口瀑布",
+      "brief": "黄河在晋陕峡谷收窄处跌下的落差最大的瀑布，河水黄浊而浩大，两岸的岩石被水雾浸成深色，谷里的声音压过一切。",
+      "intros": [
+        "水是黄的，声音是闷的，像闷雷。",
+        "站在边上不敢大声说话。"
+      ],
+      "keywords": "壶口瀑布 陕西 山西 黄河",
+      "image": "/assets/travel/art/shaanxi-hukou.webp"
+    },
+    {
+      "id": "gansu-mogaoku",
+      "province": "甘肃",
+      "code": "620000",
+      "name": "莫高窟",
+      "brief": "戈壁边缘的千佛洞，石窟沿崖开凿，壁画与彩塑覆盖四十五个洞窟，参观按批次限流，讲解员的手电是唯一的光。",
+      "intros": [
+        "壁画上的颜色过了千年还是红的。",
+        "洞里不能出声，只听得见自己呼吸。"
+      ],
+      "keywords": "敦煌莫高窟 甘肃",
+      "image": "/assets/travel/art/gansu-mogaoku.webp"
+    },
+    {
+      "id": "qinghai-qinghaihai",
+      "province": "青海",
+      "code": "630000",
+      "name": "青海湖",
+      "brief": "青藏高原东部的咸水湖，环湖公路两百多公里，七八月湖边油菜花开成一片黄，蓝天压得很低，夜里能看见银河。",
+      "intros": [
+        "天低得像是伸手就能碰到。",
+        "湖边的油菜花黄得刺眼，风一吹就一层层的浪。"
+      ],
+      "keywords": "青海湖 环湖西路 青海",
+      "image": "/assets/travel/art/qinghai-qinghaihai.webp"
+    },
+    {
+      "id": "ningxia-shapotou",
+      "province": "宁夏",
+      "code": "640000",
+      "name": "沙坡头",
+      "brief": "黄河与腾格里沙漠在这里并排，滑沙从沙丘上滑下来，羊皮筏子漂在黄河上，沙漠尽头是黄河的绿洲。",
+      "intros": [
+        "滑到坡底扬起的沙子，糊了一脸。",
+        "沙的那边就是水，水的这边就是沙。"
+      ],
+      "keywords": "沙坡头 中卫 宁夏 腾格里沙漠",
+      "image": "/assets/travel/art/ningxia-shapotou.webp"
+    },
+    {
+      "id": "xinjiang-kanas",
+      "province": "新疆",
+      "code": "650000",
+      "name": "喀纳斯",
+      "brief": "阿尔泰山深处的湖谷，喀纳斯湖是蓝绿色的，秋天白桦林全黄，晨雾从河谷往上爬，湖面安静得像一块玻璃。",
+      "intros": [
+        "雾在水面上走，像有人在下面推。",
+        "湖水的蓝是那种不真实的蓝。"
+      ],
+      "keywords": "喀纳斯湖 白哈巴 新疆 阿勒泰",
+      "image": "/assets/travel/art/xinjiang-kanas.webp"
+    },
+    {
+      "id": "xinjiang-duku",
+      "province": "新疆",
+      "code": "650000",
+      "name": "独库公路",
+      "brief": "从独山子到库车的一路纵深，跨越天山，沿途是雪峰、峡谷、草原与戈壁，一年只有几个月开放，翻越达坂时能看见整条山脉。",
+      "intros": [
+        "翻过垭口那一下，整条山脉就在眼前了。",
+        "同一条路，谷底是草原，山口是雪。"
+      ],
+      "keywords": "独库公路 新疆 天山 达坂",
+      "image": "/assets/travel/art/xinjiang-duku.webp"
+    },
+    {
+      "id": "taiwan-alishan",
+      "province": "台湾",
+      "code": "710000",
+      "name": "阿里山",
+      "brief": "台湾中部的山地，森林铁路穿过桉木与樱花林，神木与云海是它的两张名片，秋冬雾气常常整夜不散。",
+      "intros": [
+        "火车钻进隧道，出来就全是雾。",
+        "云在山腰上停着，像有人在那里铺了一层棉。"
+      ],
+      "keywords": "阿里山 台湾 森林铁路 神木",
+      "image": "/assets/travel/art/taiwan-alishan.webp"
+    },
+    {
+      "id": "hongkong-victoria",
+      "province": "香港",
+      "code": "810000",
+      "name": "维多利亚港",
+      "brief": "香港两岛之间的水道，海风与红色出租车是日常，维港两岸的天际线在夜里同时亮起，天星小轮是坐过最多的船。",
+      "intros": [
+        "风里有海的味道，咸的。",
+        "两岸的灯一起亮，像有人在拉闸。"
+      ],
+      "keywords": "维多利亚港 天星小轮 香港",
+      "image": "/assets/travel/art/hongkong-victoria.webp"
+    },
+    {
+      "id": "macau-senado",
+      "province": "澳门",
+      "code": "820000",
+      "name": "大三巴",
+      "brief": "澳门的历史城区，葡式碎石路与彩色老楼挨着教堂残墙，斜坡上的风炉石板路一直通向恋爱巷。",
+      "intros": [
+        "石板路是波浪形的，走起来一步深一步浅。",
+        "残墙上的鸽子比人多。"
+      ],
+      "keywords": "大三巴牌坊 澳门历史城区",
+      "image": "/assets/travel/art/macau-senado.webp"
+    }
+  ]
+}

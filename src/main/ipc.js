@@ -53,6 +53,8 @@ export function registerIpc({
   setGrowthAppearance,
   setGrowthWallpaper,
   setGrowthBadgePicks,
+  setGrowthBackpackOrder,
+  startTravel,
   pickGrowthAvatar,
   deleteGrowthAvatar,
   pickGrowthWallpaper,
@@ -171,6 +173,11 @@ export function registerIpc({
   ipcMain.handle('pet:growthSetWallpaper', (_e, id) => setGrowthWallpaper?.(id));
   // 成长页「徽章」里点选的展示名单：给的是完整名单，顺序即点的先后。
   ipcMain.handle('pet:growthSetBadgePicks', (_e, ids) => setGrowthBadgePicks?.(ids));
+
+  // 成长页「背包」里玩家自己排的顺序。
+  ipcMain.handle('pet:growthSetBackpackOrder', (_e, keys) => setGrowthBackpackOrder?.(keys));
+  // 成长页「旅游」里点了出发：去那个地方待两个小时。
+  ipcMain.handle('pet:travelStart', (_e, id) => startTravel?.(id));
   // 把当前壁纸 / 家的场景设为系统桌面壁纸。传的是 app:// 路径名（如 /assets/...）。
   ipcMain.handle(
     'pet:setDesktopWallpaper',
