@@ -8,7 +8,7 @@
 import { BUILTIN_MIYA_CLIP_ID_LIST } from './growthClipIds.js';
 import { defaultAffection, sanitizeAffection } from './affection.js';
 import { pickQuote } from './growthQuotes.js';
-import { GIFT_CLIP_ID } from './gifts.js';
+import { isSystemAction } from './video.js';
 import {
   ACHIEVEMENTS,
   ACTION_UNLOCK,
@@ -207,8 +207,12 @@ export function defaultGrowthState(now) {
   };
 }
 
-/** 把读到的（可能损坏的）数据规整成合法状态。读坏了就当新档，不抛错。 */
-export function sanitizeGrowthState(raw, now) {
+/**
+ * 把读到的（可能损坏的）数据规整成合法状态。读坏了就当新档，不抛错。
+ *
+ * `extraBackpackKeys` 是运行时才有的背包键（服装来自模型）。
+ */
+export function sanitizeGrowthState(raw, now, extraBackpackKeys = []) {
   const base = defaultGrowthState(now);
   if (!raw || typeof raw !== 'object') return base;
   const src = raw;
@@ -284,7 +288,7 @@ export function sanitizeGrowthState(raw, now) {
     sinceDate: typeof th.sinceDate === 'string' ? th.sinceDate : '',
     days: Math.max(0, Math.floor(Number(th.days)) || 0),
   };
-  out.backpack = sanitizeBackpack(src.backpack);
+  out.backpack = sanitizeBackpack(src.backpack, extraBackpackKeys);
   out.travel = sanitizeTravelState(src.travel, now);
   out.achievements =
     src.achievements && typeof src.achievements === 'object' ? { ...src.achievements } : {};
@@ -555,11 +559,11 @@ export function evaluateAchievements(state, now) {
  * 免解锁的待机片段。
  *
  * 先用点名的那些，不够再拿别的待机补齐——一件都没有的话桌宠没法呼吸。
- * 送礼片段不在名单里：它不是解锁物。
+ * 系统内置动作不在名单里：它们不是解锁物。
  */
 export function freeIdleClipIds(clips) {
   const list = Array.isArray(clips)
-    ? clips.filter((c) => c && typeof c.id === 'string' && c.id !== GIFT_CLIP_ID)
+    ? clips.filter((c) => c && typeof c.id === 'string' && !isSystemAction(c))
     : [];
   const present = new Set(list.map((c) => c.id));
 
@@ -593,7 +597,7 @@ export function unlockedActionIds(state, clips, isBuiltin = null) {
   return list
     .filter(
       (c) =>
-        c.id === GIFT_CLIP_ID ||
+        isSystemAction(c) ||
         free.has(c.id) ||
         isUnlocked(s, collectibleKey('action', c.id)),
     )

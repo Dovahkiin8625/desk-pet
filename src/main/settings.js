@@ -18,6 +18,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   // 按窗口判会把它当成「显示器被拔掉了」，悄悄挪回右下角。
   visibleRect: null,
   modelId: 'haru',
+  // 身上穿的那套服装（服装模型的 outfit id）。空串 = 用第一套。
+  outfitId: '',
   scale: 1.0,
   opacity: 1.0,
   visible: true,
@@ -77,6 +79,10 @@ export function sanitizeSettings(raw) {
   }
   if (typeof raw.modelId === 'string' && raw.modelId.trim() !== '') {
     out.modelId = raw.modelId.trim();
+  }
+  // 空串合法：空串就是「穿第一套」。
+  if (typeof raw.outfitId === 'string' && raw.outfitId.length <= 64) {
+    out.outfitId = raw.outfitId.trim();
   }
   // 可见矩形：宽高都得是正数，缺一不可——半个矩形没法用来判位置。
   if (isPlainObject(raw.visibleRect)) {

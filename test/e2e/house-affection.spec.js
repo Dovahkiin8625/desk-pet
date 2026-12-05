@@ -73,12 +73,12 @@ test('背包页：只摆已经翻出来的小玩意', async () => {
     await growth.click('.tab[data-tab="backpack"]');
     await growth.waitForSelector('#trinket-shelf .trinket-slot');
 
-    // 背包里只摆已经翻出来的那些。
+    // 背包里只摆已经翻出来的那些（外加一级就有的那套衣服）。
     const slots = growth.locator('#trinket-shelf .trinket-slot');
-    await expect(slots).toHaveCount(1);
-    await expect(growth.locator('#trinket-shelf .trinket-slot .name')).toHaveText('贝壳');
+    await expect(slots).toHaveCount(2);
+    await expect(growth.locator('#trinket-shelf .trinket-slot .name').first()).toHaveText('贝壳');
     await expect(growth.locator('#backpack-stage')).toHaveText('依赖');
-    await expect(growth.locator('#backpack-count')).toHaveText('1 / 72');
+    await expect(growth.locator('#backpack-count')).toHaveText('2 / 73');
     await expect(growth.locator('#backpack-empty')).toBeHidden();
 
     // 点开它：卡片上是那句发现的话。

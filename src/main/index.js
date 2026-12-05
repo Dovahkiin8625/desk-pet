@@ -57,7 +57,8 @@ import { DEFAULT_LLM, LLM_BASE_URLS } from '../shared/assistant.js';
 import { SUGGESTED_VOICES } from './assistant/tts/voices.js';
 import { buildTapVoicePayload } from '../shared/tapVoice.js';
 import { sanitizeMotions } from '../shared/motions.js';
-import { sanitizeReportedClips } from '../shared/video.js';
+import { readOutfits, readOutfitClips, outfitAssetUrl } from './outfits.js';
+import { isSystemAction, sanitizeReportedClips, SYSTEM_ACTION_CATEGORY } from '../shared/video.js';
 import { GIFT_CLIP_ID, giftLine } from '../shared/gifts.js';
 import { SYSTEM_ACCELS, inputFromAccelerator } from '../shared/hotkeys.js';
 import {
@@ -311,7 +312,72 @@ async function readModelRegistry() {
 let modelRegistry = [];
 
 /**
+ * 当前形象的服装表（同步取图要用，所以缓存一份）。
+ *
+ * 换装之后要重读：服装表跟着形象走，换了形象就是另一张表。
+ */
+let currentOutfits = [];
+
+/**
+ * 身上那套服装的动作清单（id + 文件）。
+ *
+ * 缓存一份：成长页的旅游栏要同步取素材地址。
+ */
+let currentOutfitClips = [];
+
+/** 读模型级清单里的服装表，并缓存起来。 */
+async function refreshOutfits() {
+  const list = await readModelRegistry();
+  const entry = list.find((m) => m.id === settings?.modelId) || list[0];
+  currentOutfits = entry
+    ? await readOutfits(entry, { rootDir: ROOT, userDataDir: app.getPath('userData') })
+    : [];
+  await loadEquippedClips(entry);
+  return currentOutfits;
+}
+
+/** 读身上那套服装的动作清单。 */
+async function loadEquippedClips(entry) {
+  const outfit = equippedOutfit();
+  if (!entry || !outfit) {
+    currentOutfitClips = [];
+    return;
+  }
+  currentOutfitClips = await readOutfitClips(entry, outfit, {
+    rootDir: ROOT,
+    userDataDir: app.getPath('userData'),
+  });
+}
+
+/** 身上那套服装（没选就是第一套）。 */
+function equippedOutfit() {
+  const id = String(settings?.outfitId || '');
+  return currentOutfits.find((o) => o.id === id) || currentOutfits[0] || null;
+}
+
+/**
+ * 背包页的服装条目：当前形象的衣服。
+ *
+ * 同步取：成长页的背包要立刻列出来，不能等一次异步读盘。
+ */
+function backpackOutfits() {
+  const list = Array.isArray(modelRegistry) ? modelRegistry : [];
+  const entry = list.find((m) => m.id === settings?.modelId) || list[0];
+  if (!entry) return [];
+  const equipped = equippedOutfit()?.id || '';
+  return currentOutfits.map((o) => ({
+    id: o.id,
+    name: o.name,
+    image: outfitAssetUrl(entry, o, 'thumb') || outfitAssetUrl(entry, o, 'portrait'),
+    unlockLevel: o.unlockLevel,
+    equipped: o.id === equipped,
+  }));
+}
+
+/**
  * 当前形象自己的头像 URL（没换过外观时用的那张）。
+ *
+ * 有服装时跟着身上那套走：换装之后 Miya 的头像也是那套衣服的。
  *
  * 注册表条目里没有 avatar 字段时退回形象根目录下的 avatar.png：
  * 内置的 Miya 有这张图，导入的形象则可能没有——那就没有头像，
@@ -321,6 +387,8 @@ function currentModelAvatarUrl() {
   const list = Array.isArray(modelRegistry) ? modelRegistry : [];
   const entry = list.find((m) => m.id === settings?.modelId) || list[0];
   if (!entry) return '';
+  const outfit = equippedOutfit();
+  if (outfit?.avatar) return outfitAssetUrl(entry, outfit, 'avatar');
   const base = typeof entry.base === 'string' && entry.base ? entry.base : '/assets/models';
   const raw = typeof entry.avatar === 'string' ? entry.avatar.trim() : '';
   if (raw) {
@@ -591,6 +659,8 @@ function currentPortraitUrl() {
   const list = Array.isArray(modelRegistry) ? modelRegistry : [];
   const entry = list.find((m) => m.id === settings?.modelId) || list[0];
   if (!entry) return '';
+  const outfit = equippedOutfit();
+  if (outfit?.portrait) return outfitAssetUrl(entry, outfit, 'portrait');
   const base = typeof entry.base === 'string' && entry.base ? entry.base : '/assets/models';
   const raw = typeof entry.portrait === 'string' ? entry.portrait.trim() : '';
   if (!raw) return '';
@@ -883,9 +953,9 @@ let switchCounter = 0;
 const pendingSwitches = new Map();
 
 /** 把一次切换请求发给渲染层。渲染层不在时返回 false（请求留在待发队列里）。 */
-function deliverSwitch(requestId, modelId) {
+function deliverSwitch(requestId, modelId, outfitId) {
   if (!win || win.isDestroyed()) return false;
-  win.webContents.send('pet:modelSwitchRequest', { requestId, modelId });
+  win.webContents.send('pet:modelSwitchRequest', { requestId, modelId, outfitId });
   return true;
 }
 
@@ -893,7 +963,7 @@ function deliverSwitch(requestId, modelId) {
 function deliverPendingSwitches() {
   for (const [requestId, entry] of pendingSwitches) {
     if (entry.delivered) continue;
-    if (deliverSwitch(requestId, entry.modelId)) {
+    if (deliverSwitch(requestId, entry.modelId, entry.outfitId)) {
       entry.delivered = true;
       // 超时从**真的送到渲染层**那一刻开始算：
       // 之前那段时间请求还排在队列里，算进去就是误报「切换失败」。
@@ -907,7 +977,7 @@ function deliverPendingSwitches() {
  *
  * @returns {Promise<object|null>} 渲染层的回执；超时返回 null（按失败处理）。
  */
-function requestModelSwitch(modelId) {
+function requestModelSwitch(modelId, outfitId) {
   const requestId = ++switchCounter;
   return new Promise((resolve) => {
     let timer = null;
@@ -920,6 +990,7 @@ function requestModelSwitch(modelId) {
       resolve: finish,
       delivered: false,
       modelId,
+      outfitId,
       /**
        * 超时计时。
        *
@@ -933,7 +1004,7 @@ function requestModelSwitch(modelId) {
       },
     };
     pendingSwitches.set(requestId, entry);
-    if (rendererReady && deliverSwitch(requestId, modelId)) entry.delivered = true;
+    if (rendererReady && deliverSwitch(requestId, modelId, outfitId)) entry.delivered = true;
     // 渲染层没回执（页面崩了 / 模型加载卡死）：不能让磁盘上的 id
     // 指向一个没上屏的形象，超时后按失败处理。
     entry.startTimer();
@@ -978,10 +1049,14 @@ async function switchModelTo(modelId) {
   }
   if (ack.ok) {
     // 成功：落盘渲染层**真正上屏**的 id（渲染层可能回退到别的形象）。
-    persist({ modelId: ack.modelId || resolved });
+    // 换形象等于换人，衣服也就回到那套形象的第一套。
+    persist({ modelId: ack.modelId || resolved, outfitId: ack.outfitId || '' });
+    currentOutfits = await refreshOutfits();
     broadcastSettings(settings);
     // 形象换了：面板上那颗头像要跟着换。
     panel?.sendAvatar?.();
+    // 背包里的服装也跟着换：服装表是跟着形象走的。
+    broadcastGrowth();
     return { ok: true, modelId: settings.modelId };
   }
   // 被后来的请求顶掉：什么都不落盘，由那一次请求的结果决定。
@@ -1000,7 +1075,7 @@ async function switchModelTo(modelId) {
   console.warn('[miya] 形象切换失败：', ack.error || '未知原因');
   const onScreen = typeof ack.modelId === 'string' && ack.modelId !== '' ? ack.modelId : null;
   if (onScreen) {
-    persist({ modelId: onScreen });
+    persist({ modelId: onScreen, outfitId: ack.outfitId ?? settings.outfitId });
   } else {
     // 屏幕上什么都没有（连启动时的模型都没上屏）：把 id 回退到注册表首项，
     // 否则下次启动会再次加载同一个坏模型，Miya 永久空白。
@@ -1009,6 +1084,86 @@ async function switchModelTo(modelId) {
   }
   broadcastSettings(settings);
   return { ok: false, modelId: settings.modelId, error: ack.error || '模型加载失败' };
+}
+
+/**
+ * 当前形象有哪些服装（背包页「服装」页签列它们）。
+ *
+ * 每套服装带着解锁等级、缩略图与「正穿着没有」。
+ */
+async function listOutfits() {
+  const models = await readModelRegistry();
+  const entry = models.find((m) => m.id === settings?.modelId) || models[0];
+  if (!entry) return [];
+  const outfits = await readOutfits(entry, { rootDir: ROOT, userDataDir: app.getPath('userData') });
+  currentOutfits = outfits;
+  const level = Number(growth?.state()?.level) || 1;
+  const equipped = String(settings?.outfitId || '') || outfits[0]?.id || '';
+  return outfits.map((o) => ({
+    id: o.id,
+    name: o.name,
+    // 缩略图用背包里那张方图：全身像缩成小格子看不清穿的是哪套。
+    thumbnail: outfitAssetUrl(entry, o, 'thumb') || outfitAssetUrl(entry, o, 'portrait'),
+    portrait: outfitAssetUrl(entry, o, 'portrait'),
+    unlockLevel: o.unlockLevel,
+    unlocked: level >= o.unlockLevel,
+    equipped: o.id === equipped,
+  }));
+}
+
+/**
+ * 某套服装实际有的动作。
+ *
+ * 动作清单是模型级的一份模板，所有服装共用；这里按这套服装目录里
+ * 实际存在的文件过滤——渲染层拿到的就是真能播的那些。
+ */
+async function outfitClipsOf(outfitId) {
+  const models = await readModelRegistry();
+  const entry = models.find((m) => m.id === settings?.modelId) || models[0];
+  if (!entry) return [];
+  const outfits = await readOutfits(entry, { rootDir: ROOT, userDataDir: app.getPath('userData') });
+  const wanted = String(outfitId || '').trim();
+  const outfit = outfits.find((o) => o.id === wanted) || outfits[0];
+  if (!outfit) return [];
+  return readOutfitClips(entry, outfit, { rootDir: ROOT, userDataDir: app.getPath('userData') });
+}
+
+/**
+ * 换装：穿上之后桌面上的 Miya 立刻换成那套衣服。
+ *
+ * 与切换形象同一套回执协议：**确认上屏了**才落盘。
+ * 等级不够不接——渲染层不是可信边界。
+ */
+async function switchOutfitTo(outfitId) {
+  const id = typeof outfitId === 'string' ? outfitId.trim() : '';
+  if (!id) return { ok: false, error: '没有指定服装' };
+  const models = await readModelRegistry();
+  const entry = models.find((m) => m.id === settings?.modelId) || models[0];
+  if (!entry) return { ok: false, error: '没有形象' };
+  const outfits = await readOutfits(entry, { rootDir: ROOT, userDataDir: app.getPath('userData') });
+  currentOutfits = outfits;
+  const outfit = outfits.find((o) => o.id === id);
+  if (!outfit) return { ok: false, error: `未找到服装：${id}` };
+  const level = Number(growth?.state()?.level) || 1;
+  if (level < outfit.unlockLevel) {
+    return { ok: false, error: `${outfit.unlockLevel} 级解锁` };
+  }
+  const ack = await requestModelSwitch(entry.id, id);
+  if (!ack) return { ok: false, error: '渲染层未在超时时间内回应切换请求' };
+  if (ack.ok) {
+    persist({ outfitId: ack.outfitId || id });
+    await loadEquippedClips(entry);
+    broadcastSettings(settings);
+    // 换装之后总览里那张全身像也是新的：成长页跟着刷新。
+    broadcastGrowth();
+    panel?.sendAvatar?.();
+    return { ok: true, outfitId: settings.outfitId };
+  }
+  if (ack.superseded) {
+    return { ok: false, superseded: true, error: '该切换请求已被更新的请求取代' };
+  }
+  console.warn('[miya] 换装失败：', ack.error || '未知原因');
+  return { ok: false, error: ack.error || '换装失败' };
 }
 
 /**
@@ -1660,15 +1815,35 @@ function actionLabel(id) {
 /**
  * 动作 id → 预览图地址。
  *
- * 预览图是当前形象的片段截成的小 GIF（`scripts/assets/models/gen-action-previews.mjs` 生成的），
+ * 预览图是当前形象的片段截成的小 GIF（`scripts/assets/models/make-outfit.mjs` 生成的），
  * 放在模型目录里。别的形象没有预览图。
  */
 function actionPreviewUrl(id) {
   if (!isBuiltinMiyaClip(id)) return '';
   const list = Array.isArray(modelRegistry) ? modelRegistry : [];
   const entry = list.find((m) => m.id === settings?.modelId);
-  const dir = entry?.source === 'bundled' ? `/assets/models/${entry.id}/preview` : '/assets/models/miya/preview';
+  const base = entry?.source === 'bundled' ? `/assets/models/${entry.id}` : '/assets/models/miya';
+  // 预览图跟着身上那套服装走：每套服装都有自己的一套动作片。
+  const outfit = equippedOutfit();
+  const dir = outfit?.dir ? `${base}/${outfit.dir}/preview` : `${base}/preview`;
   return `${dir}/${id}.gif`;
+}
+
+/**
+ * 旅游页左边那一栏：身上这套服装的旅游片。
+ *
+ * 旅游片是系统内置动作：不进动作列表，只在旅游页露个面。
+ */
+function travelClipList() {
+  const outfit = equippedOutfit();
+  if (!outfit?.dir) return [];
+  const list = Array.isArray(modelRegistry) ? modelRegistry : [];
+  const entry = list.find((m) => m.id === settings?.modelId) || list[0];
+  if (!entry || entry.source !== 'bundled') return [];
+  const base = `/assets/models/${entry.id}/${outfit.dir}`;
+  return currentOutfitClips
+    .filter((c) => isSystemAction(c) && c.id.startsWith('travel-'))
+    .map((c) => ({ id: c.id, label: c.label, url: `${base}/${c.file}` }));
 }
 
 /** 把已解锁的动作集合推给宠物渲染层（播放层的门禁）。 */
@@ -1749,6 +1924,8 @@ function growthPayload() {
     ),
     // 旅游：目的地、正在进行的行程、点亮了的省与旅行笔记。
     travel: travel?.view() || null,
+    // 旅游页左边那一栏放的旅游片。
+    travelClips: travelClipList(),
   };
 }
 
@@ -1944,6 +2121,8 @@ app.whenReady().then(async () => {
   // 同样给它一个虚拟根——插件的页面就是这么被加载的。
   registerAppProtocol(ROOT, virtualRoots(), () => themeState());
   settings = await loadSettings(app.getPath('userData'));
+  // 形象注册表与服装表：头像、全身像都要跟着「当前形象 + 当前服装」走。
+  await refreshOutfits();
   await loadCustomAvatars();
   await loadCustomWallpapers();
   // 主题清单：themes 目录里的 css 文件（设置页来问的时候会现读一遍）。
@@ -1981,6 +2160,9 @@ app.whenReady().then(async () => {
     },
     listModels: readModelRegistry,
     switchModel: (modelId) => switchModelTo(modelId),
+    listOutfits: () => listOutfits(),
+    outfitClips: (outfitId) => outfitClipsOf(outfitId),
+    switchOutfit: (outfitId) => switchOutfitTo(outfitId),
     // 导入 / 删除用户自己的 Live2D 模型。两者都要弹原生对话框，
     // 所以主进程会校验发起方是不是设置窗口。
     importModel: (event) => importModel(event),
@@ -2036,8 +2218,8 @@ app.whenReady().then(async () => {
     // 渲染层上报当前形象有哪些动作（右键菜单「动作」子菜单按它建）。
     // 渲染层不是可信边界：上报的清单在这里再校验一遍。
     onMotionsReported: (list) => {
-      // 送礼片段不进菜单：它只由送礼流程触发。
-      petMotions = sanitizeMotions(list).filter((m) => m.group !== GIFT_CLIP_ID);
+      // 系统内置动作不进菜单：它们只由系统自己触发。
+      petMotions = sanitizeMotions(list).filter((m) => m.category !== SYSTEM_ACTION_CATEGORY);
       // 托盘菜单只在启动时构建一次：形象切换后它里面的「动作」会过期，
       // 必须重建，否则托盘菜单里播的还是上一个形象的动作。
       refreshTrayMenu();
@@ -2191,10 +2373,39 @@ app.whenReady().then(async () => {
       const r = (await growth?.setBackpackOrder?.(keys)) || { ok: false, order: [] };
       return r;
     },
+    // 成长页「背包」里的垃圾桶：丢进去、拿回来、彻底丢弃。
+    setGrowthTrashItem: async (key) => {
+      const r = (await growth?.throwToTrash?.(key)) || { ok: false, reason: 'unknown' };
+      broadcastGrowth();
+      return r;
+    },
+    setGrowthRestoreItem: async (key) => {
+      const r = (await growth?.restoreFromTrash?.(key)) || { ok: false, reason: 'not-trashed' };
+      broadcastGrowth();
+      return r;
+    },
+    setGrowthPurgeItem: async (key) => {
+      const r = (await growth?.purgeFromTrash?.(key)) || { ok: false, reason: 'unknown' };
+      broadcastGrowth();
+      return r;
+    },
     setGrowthWallpaper: (id) => setGrowthWallpaper(id),
-    // 成长页「旅游」里点了出发。
-    startTravel: async (id) => {
-      const r = (await travel?.start?.(id)) || { ok: false, reason: 'unavailable' };
+    // 成长页「旅游」里选定省份出发：随机解锁该省一个地点。
+    startTravelProvince: async (province) => {
+      const r =
+        (await travel?.startByProvince?.(province)) || { ok: false, reason: 'unavailable' };
+      broadcastGrowth();
+      return r;
+    },
+    // 成长页「旅游」里点了盲盒出行：随机省份，随机解锁一个地点。
+    startTravelBlindBox: async () => {
+      const r = (await travel?.startBlindBox?.()) || { ok: false, reason: 'unavailable' };
+      broadcastGrowth();
+      return r;
+    },
+    // 成长页「旅游」里中途结束这趟旅行：提前回家。
+    startTravelCancel: async () => {
+      const r = (await travel?.cancel?.()) || { ok: false, reason: 'unavailable' };
       broadcastGrowth();
       return r;
     },
@@ -2317,6 +2528,7 @@ app.whenReady().then(async () => {
     getClips: () => petClips,
     getThemeId: () => settings?.theme || '',
     listThemes: () => themes,
+    listOutfits: () => backpackOutfits(),
     onChange: () => broadcastGrowth(),
     onUnlock: () => {
       // 升级后菜单里要多出新动作：托盘菜单是启动时建的，得重建。
@@ -2430,8 +2642,8 @@ app.whenReady().then(async () => {
     // 助理那边再按「开着的」过滤。
     getPlugins: () => plugins?.listAll() || [],
     // 形象有哪些 clip（渲染层上报的）：提示词「你能做出的动作」按它列。
-    // 送礼片段不列：它只由送礼流程触发，模型不能自己点。
-    getClips: () => petClips.filter((c) => c.id !== GIFT_CLIP_ID),
+    // 系统内置动作不列：它们只由系统自己触发，模型不能自己点。
+    getClips: () => petClips.filter((c) => !isSystemAction(c)),
     // 成长系统的门禁：未解锁的动作既不进菜单，也不进提示词。
     isActionUnlocked,
     // 出题：宿主弹选择卡、收答案、本地判分。

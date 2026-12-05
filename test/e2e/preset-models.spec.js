@@ -214,14 +214,19 @@ test.describe('预制模型', () => {
     const dstAlt = join(userData, 'models', 'alt-miya');
     await mkdir(join(dstAlt, 'webm'), { recursive: true });
     const srcAvatar = JSON.parse(await readFile(join(srcMiya, 'avatar.json'), 'utf8'));
+    // 动作素材按服装目录摆着：clip 的 file 相对服装目录。
+    const outfitDir = srcAvatar.outfits?.[0]?.dir || '';
+    const srcOutfit = join(srcMiya, outfitDir);
     // 只保留第一个 clip，减少复制量，但要确保对应文件存在。
     const firstClip = srcAvatar.clips.find((c) => c.file);
     srcAvatar.id = 'alt-miya';
     srcAvatar.name = 'Alt Miya';
     srcAvatar.clips = firstClip ? [firstClip] : [];
+    // 导入的形象没有服装这一层：clip 相对形象目录。
+    delete srcAvatar.outfits;
     await writeFile(join(dstAlt, 'avatar.json'), JSON.stringify(srcAvatar, null, 2));
     if (firstClip) {
-      const srcFile = join(srcMiya, firstClip.file);
+      const srcFile = join(srcOutfit, firstClip.file);
       const dstFile = join(dstAlt, firstClip.file);
       await mkdir(join(dstFile, '..'), { recursive: true });
       await cp(srcFile, dstFile);

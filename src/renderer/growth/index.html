@@ -123,6 +123,7 @@
 
     <section id="panel-house" class="panel" role="tabpanel" hidden>
       <div class="house-stage">
+        <div class="house-scene" id="house-scene"></div>
         <video id="house-video" muted playsinline></video>
         <video id="house-video-next" muted playsinline></video>
         <div id="house-away" class="house-away" hidden></div>
@@ -135,16 +136,26 @@
     </section>
 
     <section id="panel-travel" class="panel" role="tabpanel" hidden>
-      <div class="travel-layout">
+      <div class="travel-page">
+        <aside class="travel-side">
+          <div class="travel-trip" id="travel-trip"></div>
+          <div class="travel-stage">
+            <div class="travel-stage-bg" id="travel-stage-bg"></div>
+            <div class="travel-clips" id="travel-clips"></div>
+          </div>
+        </aside>
+
         <div class="travel-map-wrap">
-          <svg id="travel-map" viewBox="0 0 1000 820" preserveAspectRatio="xMidYMid meet"></svg>
-          <div id="travel-count" class="travel-count"></div>
+          <svg id="travel-map" preserveAspectRatio="xMidYMid meet"></svg>
           <div id="travel-map-empty" class="muted" hidden>地图还没加载出来</div>
-        </div>
-        <div class="travel-side">
-          <div id="travel-trip" class="travel-trip"></div>
-          <div id="travel-province" class="travel-province"></div>
-          <div id="travel-destinations" class="travel-destinations"></div>
+          <div id="travel-hover" class="travel-hover" hidden></div>
+
+          <div class="travel-stats" id="travel-stats">
+            <span class="travel-stat"><b id="travel-stat-province">0</b><i>点亮省份</i></span>
+            <span class="travel-stat"><b id="travel-stat-trip">0</b><i>走过</i></span>
+            <span class="travel-stat"><b id="travel-stat-note">0</b><i>篇笔记</i></span>
+          </div>
+          <button type="button" id="travel-blindbox" class="travel-blindbox">🎲 盲盒出行</button>
         </div>
       </div>
     </section>
@@ -159,6 +170,7 @@
         </button>
       </div>
       <div class="trinket-shelf" id="trinket-shelf"></div>
+      <div class="trash-list" id="trash-list" hidden></div>
       <div id="backpack-empty" class="muted" hidden>背包里还什么都没有</div>
     </section>
 
@@ -220,6 +232,41 @@
       <button id="house-clip-close" type="button" title="关闭">×</button>
     </div>
 
+    <div id="note-modal" hidden>
+      <div class="note-book">
+        <button type="button" id="note-close" title="关闭">×</button>
+        <div class="note-scroll">
+          <div class="note-cover">
+            <img id="note-cover-image" alt="">
+          </div>
+          <div class="note-head">
+            <div class="note-title" id="note-title"></div>
+            <div class="note-meta" id="note-meta"></div>
+          </div>
+          <div class="note-section" id="note-photos" hidden>
+            <div class="note-section-title">这一趟拍到的</div>
+            <div class="note-photo-wall" id="note-photo-wall"></div>
+          </div>
+          <div class="note-section" id="note-quotes" hidden>
+            <div class="note-section-title">摘句</div>
+            <div class="note-quote-list" id="note-quote-list"></div>
+          </div>
+          <div class="note-section" id="note-body">
+            <div class="note-section-title">正文</div>
+            <div class="note-text" id="note-text"></div>
+          </div>
+          <div class="note-section" id="note-trinkets" hidden>
+            <div class="note-section-title">捡到的</div>
+            <div class="note-trinket-list" id="note-trinket-list"></div>
+          </div>
+          <div class="note-section" id="note-lines" hidden>
+            <div class="note-section-title">路上记下的</div>
+            <div class="note-line-list" id="note-line-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div id="item-modal" hidden>
       <div class="item-card" id="item-card">
         <video id="item-video" muted playsinline preload="auto"></video>
@@ -230,10 +277,10 @@
         <div class="item-meta">
           <div class="item-name" id="item-name"></div>
           <div class="item-word" id="item-word"></div>
-          <img id="item-photo" alt="" hidden>
           <div class="item-date muted" id="item-date"></div>
         </div>
         <audio id="item-audio" controls hidden></audio>
+        <button type="button" id="item-wear" class="item-wear" hidden>穿上</button>
         <button type="button" id="item-close" title="关闭">×</button>
       </div>
     </div>

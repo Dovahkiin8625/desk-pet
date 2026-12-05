@@ -3,18 +3,21 @@ import assert from 'node:assert/strict';
 import {
   BACKPACK_CATEGORIES,
   BACKPACK_ITEMS,
+  addToTrash,
   backpackKey,
   backpackUnlocksAtLevel,
   defaultBackpack,
   grantBackpackUnlocks,
+  isTrashed,
+  removeFromTrash,
   sanitizeBackpack,
   sortBackpackKeys,
 } from '../../src/shared/backpack.js';
 
-test('背包分五类', () => {
+test('背包分六类', () => {
   assert.deepEqual(
     BACKPACK_CATEGORIES.map((c) => c.label),
-    ['全部', '唱片', '照片', '小玩意', '笔记'],
+    ['全部', '唱片', '照片', '小玩意', '笔记', '服装'],
   );
 });
 
@@ -79,4 +82,30 @@ test('整理按分类分组，同类按得到的时间', () => {
     'trinket:t1',
     'trinket:t2',
   ]);
+});
+
+test('新存档的垃圾桶是空的', () => {
+  assert.deepEqual(defaultBackpack(), { unlocked: {}, order: [], trash: [] });
+});
+
+test('丢进垃圾桶与拿回来', () => {
+  const bp = defaultBackpack();
+  const trashed = addToTrash(bp, 'record:r01');
+  assert.equal(isTrashed(trashed, 'record:r01'), true);
+  assert.deepEqual(trashed.trash, ['record:r01']);
+  assert.equal(isTrashed(addToTrash(trashed, 'record:r01'), 'record:r01'), true);
+  assert.equal(addToTrash(trashed, 'record:r01').trash.length, 1);
+  const back = removeFromTrash(trashed, 'record:r01');
+  assert.deepEqual(back.trash, []);
+  assert.equal(isTrashed(back, 'record:r01'), false);
+});
+
+test('垃圾桶里的东西能存过重启', () => {
+  const s = sanitizeBackpack({
+    unlocked: { 'record:r01': 2 },
+    order: ['record:r01'],
+    trash: ['record:r01', 'note:trip-1', 'photo:p-1', '乱写', 42],
+  });
+  assert.deepEqual(s.trash, ['record:r01', 'note:trip-1', 'photo:p-1']);
+  assert.deepEqual(s.order, ['record:r01']);
 });

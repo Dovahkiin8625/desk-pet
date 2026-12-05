@@ -76,3 +76,5 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - 开发和修改插件时，不要动宿主代码，仅动自己插件的代码，如果涉及到需要宿主框架代码变动的，请问我并在我同意下才可以。
 - 开发和修改插件时，如果只改动了自己插件的代码，则不论单元测试还是e2e，仅跑自己插件的测试。
 - 素材一律**压过再入库**：原始产物放进 `.assets/`（只留本机，不进版本库），压好的放进 `assets/`（运行时读这一份）。以后新增素材都按这个来：图片压成 JPEG/WebP，音乐压成低码率 mp3，视频压成 720p H.264。
+- 做动作片段时**机位要保持不变**：人物在画面里的大小从头到尾不变，不许推近、拉远、变焦、换构图。约束文字写在 `scripts/assets/models/prompts.json` 的 `shot.prefix`/`shot.suffix`/`framing` 里；`make-outfit.mjs` 的 `lockCameraToFirstFrame()` 另外把首帧图接到 H3 子图的 `last_frame` 槽上，让模型首尾都对着同一张图。两层一起用即可。
+- **不要为机位做额外校验和重出**：模型偶尔还是会推一点镜头，这是可接受的，不要花时间量景别、换 seed 重做。`check-clips.mjs` 只查尺寸、背景绿、主体有没有被裁掉，不管镜头漂移。

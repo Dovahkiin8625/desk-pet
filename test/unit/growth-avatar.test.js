@@ -12,19 +12,20 @@ const ROOT = process.cwd();
 test('头像：内置 Miya 的注册表条目带着头像 png', async () => {
   const reg = JSON.parse(await readFile(join(ROOT, 'assets/models/index.json'), 'utf8'));
   const miya = reg.models.find((m) => m.id === 'miya');
-  assert.equal(miya.avatar, 'miya/avatar-head.png');
-  assert.ok(existsSync(join(ROOT, 'assets/models/miya/avatar-head.png')));
+  // 头像跟着第一套服装走。
+  assert.equal(miya.avatar, 'default/avatar-head.png');
+  assert.ok(existsSync(join(ROOT, 'assets/models/miya/default/avatar-head.png')));
 });
 
 test('头像：生成的头像是正方形 png', async () => {
-  const { width, height } = decodePng(await readFile(join(ROOT, 'assets/models/miya/avatar-head.png')));
+  const { width, height } = decodePng(await readFile(join(ROOT, 'assets/models/miya/default/avatar-head.png')));
   assert.equal(width, height);
   assert.ok(width >= 128);
 });
 
 test('头像：没有绿边残留，中心是脸', async () => {
   const { width, height, data } = decodePng(
-    await readFile(join(ROOT, 'assets/models/miya/avatar-head.png')),
+    await readFile(join(ROOT, 'assets/models/miya/default/avatar-head.png')),
   );
   // 任何一个像素都不该是「绿过头」的——绿幕没抠干净就会露绿毛刺。
   for (let i = 0; i < width * height; i++) {

@@ -98,6 +98,8 @@ const houseVideoNextEl = el('house-video-next');
 const houseEmptyEl = el('house-empty');
 const houseRoomsEl = el('house-rooms');
 const houseAwayEl = el('house-away');
+const houseSceneEl = el('house-scene');
+const houseStageEl = document.querySelector('.house-stage');
 const houseClipImageEl = el('house-clip-image');
 const houseClipModeImageEl = el('house-clip-mode-image');
 const houseClipModeVideoEl = el('house-clip-mode-video');
@@ -120,14 +122,32 @@ const backpackStageEl = el('backpack-stage');
 const backpackCountEl = el('backpack-count');
 const backpackEmptyEl = el('backpack-empty');
 const trinketShelfEl = el('trinket-shelf');
+const trashListEl = el('trash-list');
 const backpackTabsEl = el('backpack-tabs');
 const backpackTidyEl = el('backpack-tidy');
 const travelMapEl = el('travel-map');
+const travelMapWrapEl = document.querySelector('.travel-map-wrap');
+const travelStageBgEl = el('travel-stage-bg');
 const travelMapEmptyEl = el('travel-map-empty');
+const travelHoverEl = el('travel-hover');
 const travelTripEl = el('travel-trip');
-const travelProvinceEl = el('travel-province');
-const travelDestinationsEl = el('travel-destinations');
-const travelCountEl = el('travel-count');
+const travelStatProvinceEl = el('travel-stat-province');
+const travelStatTripEl = el('travel-stat-trip');
+const travelStatNoteEl = el('travel-stat-note');
+const noteModalEl = el('note-modal');
+const noteCoverImageEl = el('note-cover-image');
+const noteTitleEl = el('note-title');
+const noteMetaEl = el('note-meta');
+const notePhotosEl = el('note-photos');
+const notePhotoWallEl = el('note-photo-wall');
+const noteQuotesEl = el('note-quotes');
+const noteQuoteListEl = el('note-quote-list');
+const noteBodyEl = el('note-body');
+const noteTextEl = el('note-text');
+const noteLinesEl = el('note-lines');
+const noteLineListEl = el('note-line-list');
+const noteTrinketsEl = el('note-trinkets');
+const noteTrinketListEl = el('note-trinket-list');
 const itemModalEl = el('item-modal');
 const itemCardEl = el('item-card');
 const itemImageEl = el('item-image');
@@ -137,7 +157,7 @@ const itemAudioEl = el('item-audio');
 const itemNameEl = el('item-name');
 const itemWordEl = el('item-word');
 const itemDateEl = el('item-date');
-const itemPhotoEl = el('item-photo');
+const itemWearEl = el('item-wear');
 
 initPersonaName();
 bindTheme(window.pet);
@@ -192,6 +212,11 @@ const achievementById = new Map();
 let stripSig = '';
 let badgesSig = '';
 let collectionSig = '';
+let travelClipsSig = '';
+/** 现在放着第几片。 */
+let travelClipIndex = 0;
+/** 换片的定时器。 */
+let travelClipTimer = 0;
 
 /** 头图徽章带的名单：用户点的先后顺序。 */
 let pickedIds = [];
@@ -215,10 +240,16 @@ function switchTab(name) {
   }
   // 场景视频不看的时候得停：不然它一直占着解码。
   if (name === 'house') {
-    resumeHouse();
+    if (!houseAway) resumeHouse();
   } else {
     houseVideoEl.pause();
     houseVideoNextEl.pause();
+  }
+  // 旅游栏那几段片也是：不看就停。
+  if (name === 'travel') {
+    playTravelClips();
+  } else {
+    pauseTravelClips();
   }
 }
 
@@ -1295,6 +1326,8 @@ let houseFrontIsNext = false;
 let houseSwapSeq = 0;
 /** 窗口里正在预览的那一段（独立于家页自动播放的当前片）。 */
 let housePreviewClip = null;
+/** 她是不是在路上：在路上屋里就只剩那边的景。 */
+let houseAway = false;
 
 /** 已经见过的小玩意：用来判断哪一件是刚翻出来的。 */
 let knownTrinkets = null;
@@ -1336,7 +1369,7 @@ function renderAffection(view) {
  * 旅游：全国地图、目的地与行程。
  *
  * 地图的省份边界是一份构建期做好的 SVG 路径（assets/travel/map.json），
- * 运行时只读它。去过的省点亮着，正在去的那一个描边。
+ * 运行时只读它。点省份直接出发，悬停看去过哪儿了，盲盒替人挑地方。
  */
 
 /** 地图数据：省份边界。 */
@@ -1345,14 +1378,16 @@ let travelMap = null;
 let travelMapDrawn = false;
 /** 省份的路径元素：省名 → 元素。 */
 const travelProvincePaths = new Map();
-/** 正在看哪个省。 */
-let travelProvince = '';
 /** 目的地清单。 */
 let travelDestinations = [];
+/** 路上的底图。 */
+let travelRoads = [];
 /** 正在进行的行程。 */
 let travelTrip = null;
 /** 点亮了的省：省名 → 去过的次数。 */
 let travelVisited = {};
+/** 现在悬停着的省。 */
+let travelHovered = '';
 
 /** 拉地图：一次就够。 */
 async function loadTravelMap() {
@@ -1367,45 +1402,250 @@ async function loadTravelMap() {
   return travelMap;
 }
 
+/** 建一个 SVG 元素。 */
+function svgEl(tag, attrs = {}) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  return node;
+}
+
+/**
+ * 地图缩放多少倍，字和线就跟着放大多少倍。
+ *
+ * SVG 会把整张图缩放到容器里，所以字号得按缩放比例换算，
+ * 否则地图一小，省名就成了看不清的小字。
+ */
+function fitTravelMap() {
+  if (!travelMapEl || !travelMap) return;
+  const rect = travelMapEl.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const scale = Math.min(rect.width / travelMap.width, rect.height / travelMap.height);
+  if (!scale) return;
+  travelMapEl.style.setProperty('--travel-stroke', `${1.6 / scale}px`);
+  travelMapEl.style.setProperty('--travel-label', `${11.5 / scale}px`);
+  travelMapEl.style.setProperty('--travel-halo', `${3.4 / scale}px`);
+}
+
 /** 画地图：路径只建一次，之后只改状态。 */
 function drawTravelMap() {
   if (!travelMapEl || !travelMap) return;
   if (!travelMapDrawn) {
-    const ns = 'http://www.w3.org/2000/svg';
+    travelMapEl.setAttribute('viewBox', `0 0 ${travelMap.width} ${travelMap.height}`);
+
+    const land = svgEl('g', { class: 'travel-land' });
+    travelMapEl.appendChild(land);
+
     for (const province of travelMap.provinces || []) {
-      const path = document.createElementNS(ns, 'path');
-      path.setAttribute('d', (province.paths || []).join(' '));
-      path.setAttribute('class', 'travel-prov');
+      const path = svgEl('path', { d: (province.paths || []).join(' '), class: 'travel-prov' });
       path.dataset.name = province.name;
-      path.addEventListener('click', () => {
-        travelProvince = province.name;
-        renderTravelSide();
+      path.addEventListener('mouseenter', () => {
+        travelHovered = province.name;
         drawTravelMap();
       });
-      travelMapEl.appendChild(path);
+      path.addEventListener('mousemove', (e) => showTravelHover(province.name, e));
+      path.addEventListener('mouseleave', () => {
+        travelHovered = '';
+        hideTravelHover();
+        drawTravelMap();
+      });
+      path.addEventListener('click', () => void travelGo(province.name));
+      land.appendChild(path);
       travelProvincePaths.set(province.name, path);
-
-      // 省名写在省的重心上：没有名字就不知道哪个是哪块。
-      if (province.center) {
-        const text = document.createElementNS(ns, 'text');
-        text.setAttribute('x', String(province.center[0]));
-        text.setAttribute('y', String(province.center[1]));
-        text.setAttribute('class', 'travel-prov-label');
-        text.textContent = province.name;
-        travelMapEl.appendChild(text);
-      }
     }
+
+    // 省名写在省的重心上：没有名字就不知道哪个是哪块。
+    for (const province of travelMap.provinces || []) {
+      if (!province.center) continue;
+      const text = svgEl('text', {
+        x: province.center[0],
+        y: province.center[1],
+        class: 'travel-prov-label',
+      });
+      text.textContent = province.name;
+      land.appendChild(text);
+    }
+
+    // 南海诸岛：右下角的小插图。
+    const inset = travelMap.inset;
+    if (inset) {
+      const group = svgEl('g', { class: 'travel-inset' });
+      group.appendChild(
+        svgEl('rect', {
+          x: inset.x,
+          y: inset.y,
+          width: inset.w,
+          height: inset.h,
+          rx: 4,
+          class: 'travel-inset-frame',
+        }),
+      );
+      for (const d of inset.islands || []) {
+        group.appendChild(svgEl('path', { d, class: 'travel-inset-island' }));
+      }
+      for (const d of inset.lines || []) {
+        group.appendChild(svgEl('path', { d, class: 'travel-inset-line' }));
+      }
+      travelMapEl.appendChild(group);
+    }
+
     travelMapDrawn = true;
   }
+
   for (const [name, path] of travelProvincePaths) {
-    path.classList.toggle('visited', Boolean(travelVisited?.[name]));
+    const info = travelVisited?.[name];
+    const spots = (info?.destinations || []).length;
+    const total = travelDestinations.filter((d) => d.province === name).length;
+    path.classList.toggle('visited', Boolean(info));
+    path.classList.toggle('done', Boolean(total) && spots >= total);
     path.classList.toggle('current', travelTrip?.province === name);
-    path.classList.toggle('selected', travelProvince === name);
+    path.classList.toggle('hover', travelHovered === name);
   }
   if (travelMapEmptyEl) travelMapEmptyEl.hidden = Boolean(travelMap);
-  if (travelCountEl) {
-    const lit = Object.keys(travelVisited || {}).length;
-    travelCountEl.textContent = `点亮 ${lit} / ${travelProvincePaths.size || 34}`;
+  fitTravelMap();
+}
+
+window.addEventListener('resize', fitTravelMap);
+
+/** 悬停时浮在地图上的半透明卡片：去过几次、去过哪些景点。 */
+function showTravelHover(name, e) {
+  if (!travelHoverEl) return;
+  const info = travelVisited?.[name];
+  const count = info?.count || 0;
+  const spots = (info?.destinations || [])
+    .map((id) => travelDestinations.find((d) => d.id === id)?.name)
+    .filter(Boolean);
+  const total = travelDestinations.filter((d) => d.province === name).length;
+
+  travelHoverEl.replaceChildren();
+
+  const head = document.createElement('div');
+  head.className = 'travel-hover-name';
+  head.textContent = name;
+  travelHoverEl.appendChild(head);
+
+  const stat = document.createElement('div');
+  stat.className = 'travel-hover-stat';
+  stat.textContent = count
+    ? `去过 ${count} 次 · ${spots.length}/${total} 个景点`
+    : `还没去过 · ${total} 个景点`;
+  travelHoverEl.appendChild(stat);
+
+  if (spots.length) {
+    const list = document.createElement('div');
+    list.className = 'travel-hover-spots';
+    list.textContent = spots.join(' · ');
+    travelHoverEl.appendChild(list);
+  }
+
+  const hint = document.createElement('div');
+  hint.className = 'travel-hover-hint';
+  hint.textContent = travelTrip ? '已经在路上了' : '点这里出发';
+  travelHoverEl.appendChild(hint);
+
+  travelHoverEl.hidden = false;
+
+  const wrap = travelMapEl?.parentElement;
+  if (!wrap) return;
+  const rect = wrap.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const w = travelHoverEl.offsetWidth;
+  const h = travelHoverEl.offsetHeight;
+  const left = x + 16 + w > rect.width ? x - w - 16 : x + 16;
+  const top = y + 16 + h > rect.height ? y - h - 16 : y + 16;
+  travelHoverEl.style.left = `${Math.max(8, left)}px`;
+  travelHoverEl.style.top = `${Math.max(8, top)}px`;
+}
+
+/** 收起悬停卡片。 */
+function hideTravelHover() {
+  if (travelHoverEl) travelHoverEl.hidden = true;
+}
+
+/** 问一句要不要：确定返回 true，取消返回 false。 */
+function askConfirm(message, okText = '确定', cancelText = '再想想') {
+  return new Promise((resolve) => {
+    document.querySelector('.miya-confirm')?.remove();
+    const mask = document.createElement('div');
+    mask.className = 'miya-confirm';
+    mask.style.cssText = `
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.35);
+    `;
+    const box = document.createElement('div');
+    box.style.cssText = `
+      max-width: 300px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: var(--dp-surface-2);
+      border: 1px solid var(--dp-border);
+      color: var(--dp-text);
+      font-size: 14px;
+      line-height: 1.6;
+      box-shadow: var(--dp-shadow-strong);
+    `;
+    const text = document.createElement('div');
+    text.textContent = message;
+    const row = document.createElement('div');
+    row.style.cssText = 'display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px;';
+
+    const done = (value) => {
+      mask.remove();
+      resolve(value);
+    };
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.textContent = cancelText;
+    cancelBtn.style.cssText =
+      'padding: 6px 14px; border-radius: 999px; border: 1px solid var(--dp-border); background: transparent; color: var(--dp-text); cursor: pointer;';
+    cancelBtn.addEventListener('click', () => done(false));
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.textContent = okText;
+    okBtn.style.cssText =
+      'padding: 6px 14px; border-radius: 999px; border: none; background: var(--dp-accent, #7aa2f7); color: #fff; cursor: pointer;';
+    okBtn.addEventListener('click', () => done(true));
+
+    row.append(cancelBtn, okBtn);
+    box.append(text, row);
+    mask.appendChild(box);
+    mask.addEventListener('click', (e) => {
+      if (e.target === mask) done(false);
+    });
+    document.body.appendChild(mask);
+    okBtn.focus();
+  });
+}
+
+/** 出发去某个省：随机解锁那里的一个地点。 */
+async function travelGo(province) {
+  hideTravelHover();
+  const ok = await askConfirm(`去${province}旅行？大概两小时，路上会给你发消息。`, '出发');
+  if (!ok) return;
+  const res = await window.pet?.travelStartProvince?.(province);
+  if (res?.ok) {
+    showToast(`出发去${res.destination?.province || province}的${res.destination?.name || ''}`);
+  } else if (res?.reason === 'busy') {
+    showToast('已经在路上了', false);
+  } else {
+    showToast('出发失败', false);
+  }
+}
+
+/** 盲盒出行：随机一个省。 */
+async function travelBlindBox() {
+  const res = await window.pet?.travelStartBlindBox?.();
+  if (res?.ok) {
+    showToast(`盲盒出发：${res.destination?.province || ''}·${res.destination?.name || ''}`);
+  } else if (res?.reason === 'busy') {
+    showToast('已经在路上了', false);
+  } else {
+    showToast('盲盒没摇出来', false);
   }
 }
 
@@ -1418,119 +1658,86 @@ function travelRemainingText(ms) {
   return `${minutes} 分钟`;
 }
 
-/** 画旅游页：行程卡、省份、目的地。 */
-function renderTravelSide() {
-  // 行程卡。
-  if (travelTripEl) {
-    travelTripEl.replaceChildren();
-    if (travelTrip) {
-      const card = document.createElement('div');
-      card.className = 'travel-trip-card';
-
-      const img = document.createElement('img');
-      img.src = travelTrip.image || '';
-      img.alt = '';
-      card.appendChild(img);
-
-      const body = document.createElement('div');
-      body.className = 'travel-trip-body';
-
-      const title = document.createElement('div');
-      title.className = 'travel-trip-title';
-      title.textContent = `${travelTrip.province} · ${travelTrip.name}`;
-      body.appendChild(title);
-
-      const left = document.createElement('div');
-      left.className = 'travel-trip-left';
-      left.textContent = `还有 ${travelRemainingText(travelTrip.remaining)}`;
-      body.appendChild(left);
-
-      const bar = document.createElement('div');
-      bar.className = 'travel-trip-bar';
-      const fill = document.createElement('i');
-      fill.style.width = `${Math.round((travelTrip.ratio || 0) * 100)}%`;
-      bar.appendChild(fill);
-      body.appendChild(bar);
-
-      card.appendChild(body);
-      travelTripEl.appendChild(card);
-    } else {
-      const hint = document.createElement('div');
-      hint.className = 'muted travel-hint';
-      hint.textContent = '在地图上点一个省，再选一个地方出发。';
-      travelTripEl.appendChild(hint);
-    }
+/** 画行程：在路上时显示进度、拍到的照片、记下的名句。 */
+function renderTravelTrip() {
+  // 地图后面的底图：当前去的那处景点的插画。
+  const bg = travelTrip?.image ? `url("${travelTrip.image}")` : 'none';
+  if (travelMapWrapEl) travelMapWrapEl.style.setProperty('--travel-bg', bg);
+  // 人物脚下的底图：她正走在的那条路。
+  const road = travelTrip?.road || travelRoads[0]?.image || '';
+  if (travelStageBgEl) {
+    travelStageBgEl.style.setProperty('--travel-stage-bg', road ? `url("${road}")` : 'none');
   }
 
-  // 省份标题。
-  if (travelProvinceEl) {
-    travelProvinceEl.replaceChildren();
-    if (travelProvince) {
-      const count = travelVisited?.[travelProvince]?.count || 0;
-      const title = document.createElement('div');
-      title.className = 'travel-province-title';
-      title.textContent = count ? `${travelProvince} · 去过 ${count} 次` : travelProvince;
-      travelProvinceEl.appendChild(title);
-    }
+  if (!travelTripEl) return;
+  travelTripEl.replaceChildren();
+
+  if (!travelTrip) {
+    const idle = document.createElement('div');
+    idle.className = 'travel-idle';
+    const state = document.createElement('b');
+    state.textContent = '还没出发';
+    const hint = document.createElement('span');
+    hint.textContent = '点地图上的一个省就出发；不想挑就用盲盒。';
+    idle.append(state, hint);
+    travelTripEl.appendChild(idle);
+    return;
   }
 
-  // 目的地。
-  if (!travelDestinationsEl) return;
-  travelDestinationsEl.replaceChildren();
-  if (!travelProvince) return;
-  const list = travelDestinations.filter((d) => d.province === travelProvince);
-  const visited = travelVisited?.[travelProvince]?.destinations || [];
-  for (const dest of list) {
-    const card = document.createElement('div');
-    card.className = 'travel-card';
+  const card = document.createElement('div');
+  card.className = 'travel-trip-card';
 
-    const img = document.createElement('img');
-    img.src = dest.image || '';
-    img.alt = '';
-    card.appendChild(img);
+  const body = document.createElement('div');
+  body.className = 'travel-trip-body';
 
-    const body = document.createElement('div');
-    body.className = 'travel-card-body';
+  const title = document.createElement('div');
+  title.className = 'travel-trip-title';
+  title.textContent = `${travelTrip.province} · ${travelTrip.name}`;
+  body.appendChild(title);
 
-    const title = document.createElement('div');
-    title.className = 'travel-card-title';
-    title.textContent = dest.name;
-    body.appendChild(title);
+  const quotes = travelTrip.quotes || [];
+  const left = document.createElement('div');
+  left.className = 'travel-trip-left';
+  left.textContent = quotes.length
+    ? `还有 ${travelRemainingText(travelTrip.remaining)} · 「${quotes[quotes.length - 1].text}」`
+    : `还有 ${travelRemainingText(travelTrip.remaining)}`;
+  body.appendChild(left);
 
-    const brief = document.createElement('div');
-    brief.className = 'travel-card-brief';
-    brief.textContent = dest.brief || '';
-    body.appendChild(brief);
+  const bar = document.createElement('div');
+  bar.className = 'travel-trip-bar';
+  const fill = document.createElement('i');
+  fill.style.width = `${Math.round((travelTrip.ratio || 0) * 100)}%`;
+  bar.appendChild(fill);
+  body.appendChild(bar);
 
-    const foot = document.createElement('div');
-    foot.className = 'travel-card-foot';
-
-    if (visited.includes(dest.id)) {
-      const tag = document.createElement('span');
-      tag.className = 'travel-tag';
-      tag.textContent = '去过';
-      foot.appendChild(tag);
+  const stop = document.createElement('button');
+  stop.type = 'button';
+  stop.className = 'travel-trip-stop';
+  stop.textContent = '结束旅行';
+  stop.addEventListener('click', async () => {
+    const ok = await askConfirm('现在就回家？拍到的照片和说过的话会留成一篇笔记。', '回家');
+    if (!ok) return;
+    const res = await window.pet?.travelCancel?.();
+    if (res?.ok) showToast('回来了');
+    else showToast('结束失败', false);
+  });
+  const photos = travelTrip.photos || [];
+  if (photos.length) {
+    const wall = document.createElement('div');
+    wall.className = 'travel-trip-photos';
+    for (const p of photos.slice(-3)) {
+      const thumb = document.createElement('img');
+      thumb.src = p.url || '';
+      thumb.alt = '';
+      thumb.title = p.title || '';
+      wall.appendChild(thumb);
     }
-
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'travel-go';
-    btn.textContent = travelTrip ? '在路上了' : '出发';
-    btn.disabled = Boolean(travelTrip);
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      const res = await window.pet?.travelStart?.(dest.id);
-      if (res?.ok) showToast(`出发去${dest.name}`);
-      else if (res?.reason === 'busy') showToast('已经在路上了', false);
-      else showToast('出发失败', false);
-      btn.disabled = false;
-    });
-    foot.appendChild(btn);
-    body.appendChild(foot);
-
-    card.appendChild(body);
-    travelDestinationsEl.appendChild(card);
+    body.appendChild(wall);
   }
+
+  card.appendChild(body);
+  card.appendChild(stop);
+  travelTripEl.appendChild(card);
 }
 
 /** 画旅游页。 */
@@ -1538,11 +1745,98 @@ function renderTravel(view) {
   const tv = view?.travel;
   if (!tv) return;
   travelDestinations = Array.isArray(tv.destinations) ? tv.destinations : [];
+  travelRoads = Array.isArray(tv.roads) ? tv.roads : [];
   travelTrip = tv.trip || null;
   travelVisited = tv.visited || {};
+  if (travelStatProvinceEl) travelStatProvinceEl.textContent = String(tv.stats?.provinces ?? 0);
+  if (travelStatTripEl) travelStatTripEl.textContent = String(tv.stats?.trips ?? 0);
+  if (travelStatNoteEl) travelStatNoteEl.textContent = String(tv.stats?.notes ?? 0);
   void loadTravelMap().then(() => drawTravelMap());
-  renderTravelSide();
+  renderTravelTrip();
+  renderTravelClips(view);
 }
+
+/** 左边那一栏：身上这套服装出门时的片，一次只放一片。 */
+function renderTravelClips(view) {
+  const box = el('travel-clips');
+  if (!box) return;
+  const list = Array.isArray(view?.travelClips) ? view.travelClips : [];
+  // 内容没变就别重建：重建会把正在播的片从头再来一遍。
+  const sig = list.map((c) => c.url).join('|');
+  if (sig === travelClipsSig) return;
+  travelClipsSig = sig;
+  box.replaceChildren();
+  for (const clip of list) {
+    const item = document.createElement('figure');
+    item.className = 'travel-clip';
+    const video = document.createElement('video');
+    video.src = clip.url || '';
+    video.autoplay = true;
+    video.loop = true;
+    video.muted = true;
+    video.setAttribute('playsinline', '');
+    item.appendChild(video);
+    box.appendChild(item);
+  }
+  showTravelClip(randomTravelClipIndex());
+  startTravelClipTimer();
+}
+
+/** 随便挑一片：不跟刚放的那片重样。 */
+function randomTravelClipIndex() {
+  const items = travelClipItems();
+  if (items.length < 2) return 0;
+  const others = items.map((_, i) => i).filter((i) => i !== travelClipIndex);
+  return others[Math.floor(Math.random() * others.length)];
+}
+
+/** 换一片：只有这片在放。 */
+function showTravelClip(index) {
+  const items = travelClipItems();
+  if (!items.length) return;
+  travelClipIndex = Math.max(0, Math.min(index, items.length - 1));
+  items.forEach((item, i) => {
+    const on = i === travelClipIndex;
+    item.hidden = !on;
+    const video = item.querySelector('video');
+    if (!video) return;
+    if (on && currentTab === 'travel') void video.play().catch(() => {});
+    else video.pause();
+  });
+}
+
+/** 放完一片就换下一片，页面上一直在动。 */
+function startTravelClipTimer() {
+  clearInterval(travelClipTimer);
+  travelClipTimer = setInterval(() => {
+    if (currentTab !== 'travel') return;
+    if (travelClipItems().length < 2) return;
+    showTravelClip(randomTravelClipIndex());
+  }, 8000);
+}
+
+/** 旅游栏里那几段片。 */
+function travelClipItems() {
+  const box = el('travel-clips');
+  return box ? Array.from(box.querySelectorAll('.travel-clip')) : [];
+}
+
+function travelClipVideos() {
+  const box = el('travel-clips');
+  return box ? Array.from(box.querySelectorAll('video')) : [];
+}
+
+function playTravelClips() {
+  const items = travelClipItems();
+  const video = items[travelClipIndex]?.querySelector('video');
+  if (video) void video.play().catch(() => {});
+}
+
+function pauseTravelClips() {
+  for (const video of travelClipVideos()) video.pause();
+}
+
+el('travel-blindbox')?.addEventListener('click', () => void travelBlindBox());
 
 // 行程卡上的倒计时自己走：成长数据一分钟才推一次。
 setInterval(() => {
@@ -1564,6 +1858,8 @@ let backpackItems = [];
 let backpackOrder = [];
 /** 现在看哪个分类。 */
 let backpackCategory = 'all';
+/** 垃圾桶不是一种东西，是丢进去的那些东西。 */
+const TRASH_CATEGORY = 'trash';
 /** 正在拖的那一件。 */
 let draggingKey = '';
 /** 上一次画出来的背包：内容没变就不重建格子。 */
@@ -1577,13 +1873,20 @@ function renderBackpack(view) {
   backpackOrder = Array.isArray(bp.order) ? [...bp.order] : [];
   syncBackpackOrder();
   if (backpackCountEl) {
-    const got = backpackItems.filter((it) => it.unlocked).length;
+    const got = backpackItems.filter((it) => it.unlocked && !it.trashed).length;
     backpackCountEl.textContent = `${got} / ${backpackItems.length}`;
   }
   renderBackpackTabs();
-  const sig = backpackVisibleItems().map((it) => it.key).join(',');
+  const sig = backpackSignature();
   if (sig === backpackSig) return;
   renderBackpackShelf();
+}
+
+/** 背包列表的标记：格子画出来的东西变了才重画。 */
+function backpackSignature() {
+  return backpackItems
+    .map((it) => `${it.key}:${it.unlocked ? 1 : 0}:${it.trashed ? 1 : 0}:${it.equipped ? 1 : 0}`)
+    .join(',');
 }
 
 /** 还没排进顺序的东西（新解锁的）：补到末尾。 */
@@ -1597,11 +1900,16 @@ function syncBackpackOrder() {
   }
 }
 
-/** 分类页签。 */
+/** 分类页签：六种东西，外加一个垃圾桶。 */
 function renderBackpackTabs() {
   if (!backpackTabsEl) return;
   backpackTabsEl.replaceChildren();
-  for (const cat of BACKPACK_CATEGORIES) {
+  const trashCount = backpackItems.filter((it) => it.trashed).length;
+  const cats = [
+    ...BACKPACK_CATEGORIES,
+    { id: TRASH_CATEGORY, label: trashCount ? `垃圾桶 ${trashCount}` : '垃圾桶' },
+  ];
+  for (const cat of cats) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'backpack-tab';
@@ -1620,28 +1928,51 @@ function renderBackpackTabs() {
 /** 当前分类下已经解锁的东西，按玩家排的顺序。 */
 function backpackVisibleItems() {
   const pos = new Map(backpackOrder.map((key, i) => [key, i]));
-  return backpackItems
-    .filter((it) => it.unlocked && (backpackCategory === 'all' || it.category === backpackCategory))
-    .sort((a, b) => {
-      const pa = pos.has(a.key) ? pos.get(a.key) : Infinity;
-      const pb = pos.has(b.key) ? pos.get(b.key) : Infinity;
-      if (pa !== pb) return pa - pb;
-      return backpackOrder.indexOf(a.key) - backpackOrder.indexOf(b.key);
-    });
+  const list =
+    backpackCategory === TRASH_CATEGORY
+      ? backpackItems.filter((it) => it.trashed)
+      : backpackItems.filter(
+          (it) => it.unlocked && !it.trashed && (backpackCategory === 'all' || it.category === backpackCategory),
+        );
+  return list.sort((a, b) => {
+    const pa = pos.has(a.key) ? pos.get(a.key) : Infinity;
+    const pb = pos.has(b.key) ? pos.get(b.key) : Infinity;
+    if (pa !== pb) return pa - pb;
+    return backpackOrder.indexOf(a.key) - backpackOrder.indexOf(b.key);
+  });
 }
 
-/** 画背包的格子。 */
+/** 画背包：普通分类画格子，垃圾桶画一行一件的东西。 */
 function renderBackpackShelf() {
   const list = backpackVisibleItems();
-  backpackSig = list.map((it) => it.key).join(',');
-  if (backpackEmptyEl) backpackEmptyEl.hidden = list.length > 0;
+  backpackSig = backpackSignature();
+  const inTrash = backpackCategory === TRASH_CATEGORY;
+  if (backpackEmptyEl) {
+    backpackEmptyEl.hidden = list.length > 0;
+    backpackEmptyEl.textContent = inTrash ? '垃圾桶里没有东西' : '背包里还什么都没有';
+  }
+  if (trinketShelfEl) {
+    trinketShelfEl.hidden = inTrash;
+    trinketShelfEl.replaceChildren();
+  }
+  if (trashListEl) {
+    trashListEl.hidden = !inTrash;
+    trashListEl.replaceChildren();
+  }
+  if (inTrash) {
+    renderTrashList(list);
+    return;
+  }
   if (!trinketShelfEl) return;
-  trinketShelfEl.replaceChildren();
   for (const it of list) {
+    const cell = document.createElement('div');
+    cell.className = 'trinket-cell';
+
     const slot = document.createElement('button');
     slot.type = 'button';
     slot.className = 'trinket-slot';
     slot.title = it.label;
+    if (it.equipped) slot.classList.add('equipped');
     slot.draggable = true;
     slot.dataset.key = it.key;
 
@@ -1678,9 +2009,80 @@ function renderBackpackShelf() {
       slot.classList.remove('drop');
       moveBackpackItem(draggingKey, it.key);
     });
+    cell.appendChild(slot);
 
-    trinketShelfEl.appendChild(slot);
+    const trash = document.createElement('button');
+    trash.type = 'button';
+    trash.className = 'trinket-trash';
+    trash.title = '丢进垃圾桶';
+    trash.appendChild(iconSvg('trash'));
+    trash.addEventListener('click', () => void throwToTrash(it));
+    cell.appendChild(trash);
+
+    trinketShelfEl.appendChild(cell);
   }
+}
+
+/** 垃圾桶里的一行：拿回来，或者（不是内置的）彻底丢掉。 */
+function renderTrashList(list) {
+  if (!trashListEl) return;
+  for (const it of list) {
+    const row = document.createElement('div');
+    row.className = 'trash-row';
+
+    if (it.image) {
+      const thumb = document.createElement('img');
+      thumb.className = 'trash-thumb';
+      thumb.src = it.image;
+      thumb.alt = '';
+      thumb.addEventListener('click', () => openItem(it));
+      row.appendChild(thumb);
+    }
+
+    const name = document.createElement('span');
+    name.className = 'trash-name';
+    name.textContent = it.label;
+    name.addEventListener('click', () => openItem(it));
+    row.appendChild(name);
+
+    const restore = document.createElement('button');
+    restore.type = 'button';
+    restore.className = 'trash-btn';
+    restore.textContent = '拿回来';
+    restore.addEventListener('click', () => void restoreFromTrash(it));
+    row.appendChild(restore);
+
+    if (!it.builtin) {
+      const purge = document.createElement('button');
+      purge.type = 'button';
+      purge.className = 'trash-btn trash-btn--danger';
+      purge.textContent = '彻底丢弃';
+      purge.addEventListener('click', () => void purgeFromTrash(it));
+      row.appendChild(purge);
+    }
+
+    trashListEl.appendChild(row);
+  }
+}
+
+/** 把一件东西丢进垃圾桶。 */
+async function throwToTrash(it) {
+  const res = await window.pet?.growthTrashItem?.(it.key);
+  showToast(res?.ok ? '丢进垃圾桶了' : '丢不进去', Boolean(res?.ok));
+}
+
+/** 从垃圾桶里拿回来。 */
+async function restoreFromTrash(it) {
+  const res = await window.pet?.growthRestoreItem?.(it.key);
+  showToast(res?.ok ? '拿回来了' : '拿不回来', Boolean(res?.ok));
+}
+
+/** 彻底丢掉一件东西：连文件一起删。 */
+async function purgeFromTrash(it) {
+  const ok = await askConfirm(`彻底丢掉「${it.label}」？删掉就找不回来了。`, '丢掉');
+  if (!ok) return;
+  const res = await window.pet?.growthPurgeItem?.(it.key);
+  showToast(res?.ok ? '彻底丢掉了' : '丢不掉', Boolean(res?.ok));
 }
 
 /** 把一件拖到另一件前面。 */
@@ -1721,6 +2123,10 @@ async function tidyBackpack() {
 /** 打开一件东西。 */
 function openItem(it) {
   if (!itemModalEl) return;
+  if (it.category === 'note') {
+    openNote(it);
+    return;
+  }
   const isRecord = it.category === 'record';
   itemCardEl?.classList.toggle('item-card--wide', it.category === 'photo');
   itemCardEl?.classList.toggle('item-card--record', isRecord);
@@ -1749,12 +2155,14 @@ function openItem(it) {
   }
   itemNameEl.textContent = it.label;
   itemWordEl.textContent = it.word || '';
-  // 旅行笔记还有一张联网抓来的当地照片。
-  if (itemPhotoEl) {
-    itemPhotoEl.src = it.photo || '';
-    itemPhotoEl.hidden = !it.photo;
-  }
   itemDateEl.textContent = it.unlockedAt ? `${dateKey(it.unlockedAt)} 得到` : '';
+  const isOutfit = it.category === 'outfit';
+  if (itemWearEl) {
+    itemWearEl.hidden = !isOutfit;
+    itemWearEl.textContent = it.equipped ? '正穿着' : '穿上';
+    itemWearEl.disabled = Boolean(it.equipped);
+    itemWearEl.dataset.outfitId = isOutfit ? it.id : '';
+  }
   itemModalEl.hidden = false;
 }
 
@@ -1766,9 +2174,117 @@ function closeItem() {
   itemModalEl.hidden = true;
 }
 
+/**
+ * 旅行笔记：一本手账。
+ *
+ * 顶上是大图，下面是这一趟拍到的照片、摘下的名句、正文，
+ * 最后是路上随口记下的那几句。
+ */
+function openNote(it) {
+  if (!noteModalEl) return;
+  if (noteCoverImageEl) noteCoverImageEl.src = it.image || '';
+  if (noteTitleEl) noteTitleEl.textContent = it.label || '';
+  if (noteMetaEl) {
+    const parts = [it.place || '', it.unlockedAt ? dateKey(it.unlockedAt) : ''].filter(Boolean);
+    noteMetaEl.textContent = parts.join(' · ');
+  }
+
+  const photos = Array.isArray(it.photos) ? it.photos : [];
+  if (notePhotosEl) notePhotosEl.hidden = photos.length === 0;
+  if (notePhotoWallEl) {
+    notePhotoWallEl.replaceChildren();
+    for (const p of photos) {
+      const img = document.createElement('img');
+      img.src = p.url || '';
+      img.alt = '';
+      img.title = p.title || '';
+      notePhotoWallEl.appendChild(img);
+    }
+  }
+
+  const quotes = Array.isArray(it.quotes) ? it.quotes : [];
+  if (noteQuotesEl) noteQuotesEl.hidden = quotes.length === 0;
+  if (noteQuoteListEl) {
+    noteQuoteListEl.replaceChildren();
+    for (const q of quotes) {
+      const block = document.createElement('blockquote');
+      block.className = 'note-quote';
+      const text = document.createElement('p');
+      text.textContent = q.text || '';
+      block.appendChild(text);
+      if (q.source) {
+        const source = document.createElement('cite');
+        source.textContent = `—— ${q.source}`;
+        block.appendChild(source);
+      }
+      noteQuoteListEl.appendChild(block);
+    }
+  }
+
+  if (noteTextEl) noteTextEl.textContent = it.word || '';
+  if (noteBodyEl) noteBodyEl.hidden = !it.word;
+
+  const lines = Array.isArray(it.lines) ? it.lines : [];
+  if (noteLinesEl) noteLinesEl.hidden = lines.length === 0;
+  if (noteLineListEl) {
+    noteLineListEl.replaceChildren();
+    for (const line of lines) {
+      const p = document.createElement('p');
+      p.textContent = line;
+      noteLineListEl.appendChild(p);
+    }
+  }
+
+  const trinkets = Array.isArray(it.trinkets) ? it.trinkets : [];
+  if (noteTrinketsEl) noteTrinketsEl.hidden = trinkets.length === 0;
+  if (noteTrinketListEl) {
+    noteTrinketListEl.replaceChildren();
+    for (const t of trinkets) {
+      const row = document.createElement('div');
+      row.className = 'note-trinket';
+      const img = document.createElement('img');
+      img.src = t.image || '';
+      img.alt = '';
+      row.appendChild(img);
+      const text = document.createElement('div');
+      text.className = 'note-trinket-text';
+      const name = document.createElement('b');
+      name.textContent = t.label || '';
+      const where = document.createElement('i');
+      where.textContent = t.place ? `在${t.place}捡到的` : '';
+      text.append(name, where);
+      row.appendChild(text);
+      noteTrinketListEl.appendChild(row);
+    }
+  }
+
+  noteModalEl.hidden = false;
+}
+
+function closeNote() {
+  if (!noteModalEl) return;
+  noteModalEl.hidden = true;
+}
+
+el('note-close')?.addEventListener('click', closeNote);
+noteModalEl?.addEventListener('click', (e) => {
+  if (e.target === noteModalEl) closeNote();
+});
+
 el('item-close')?.addEventListener('click', closeItem);
 itemModalEl?.addEventListener('click', (e) => {
   if (e.target === itemModalEl) closeItem();
+});
+itemWearEl?.addEventListener('click', async () => {
+  const outfitId = itemWearEl.dataset.outfitId || '';
+  if (!outfitId) return;
+  const res = await window.pet?.switchOutfit?.(outfitId);
+  if (res?.ok) {
+    closeItem();
+    showToast('换好了');
+  } else {
+    showToast(res?.error || '换不了', false);
+  }
 });
 backpackTidyEl?.addEventListener('click', () => void tidyBackpack());
 
@@ -1815,13 +2331,33 @@ itemVideoRevEl?.addEventListener('ended', onItemVideoEnded);
 function renderHouse(view) {
   const rooms = Array.isArray(view.house?.rooms) ? view.house.rooms : [];
 
-  // 在路上的时候，家就是空的：告诉人她去哪了。
+  // 在路上的时候，家就是空的：屋里没人，只剩这间房的底图。
   const trip = view.travel?.trip || null;
   if (houseAwayEl) {
     houseAwayEl.hidden = !trip;
     if (trip) {
       houseAwayEl.textContent = `${trip.province} · ${trip.name}　还有 ${travelRemainingText(trip.remaining)}`;
     }
+  }
+  const away = !!trip;
+  if (away !== houseAway) {
+    houseAway = away;
+    if (away) {
+      houseVideoEl?.pause();
+      houseVideoNextEl?.pause();
+    } else if (currentTab === 'house') {
+      resumeHouse();
+    }
+  }
+  houseStageEl?.classList.toggle('away', away);
+
+  // 手选的房间还在就用它，否则回到第一间能进的房。
+  const room = rooms.find((r) => r.id === houseRoomId) || rooms[0];
+
+  const scene = away ? room?.baseImage || '' : '';
+  if (houseSceneEl) {
+    houseSceneEl.hidden = !scene;
+    houseSceneEl.style.backgroundImage = scene ? `url("${scene}")` : '';
   }
 
   const sig = `${rooms.map((r) => `${r.id}:${r.current?.lookId || ''}`).join(',')}#${houseRoomId}`;
@@ -1830,8 +2366,6 @@ function renderHouse(view) {
 
   houseEmptyEl.hidden = rooms.length > 0;
 
-  // 手选的房间还在就用它，否则回到第一间能进的房。
-  const room = rooms.find((r) => r.id === houseRoomId) || rooms[0];
   if (!room) {
     houseRoomsEl.replaceChildren();
     clearHouseVideo();
@@ -1901,7 +2435,7 @@ function showHouseClip(clip, fade) {
     front.src = clip.url;
     front.poster = clip.thumbUrl || clip.posterUrl || '';
     front.classList.add('on');
-    if (currentTab === 'house') void front.play().catch(() => {});
+    if (currentTab === 'house' && !houseAway) void front.play().catch(() => {});
     return;
   }
 
@@ -1914,7 +2448,7 @@ function showHouseClip(clip, fade) {
     started = true;
     back.classList.add('on');
     front.classList.remove('on');
-    if (currentTab === 'house') void back.play().catch(() => {});
+    if (currentTab === 'house' && !houseAway) void back.play().catch(() => {});
     houseFrontIsNext = !houseFrontIsNext;
     setTimeout(() => {
       if (seq !== houseSwapSeq) return;

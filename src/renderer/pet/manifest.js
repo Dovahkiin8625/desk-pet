@@ -199,12 +199,42 @@ async function fetchRegistry() {
 }
 
 /**
+ * 挑一套服装。
+ *
+ * 服装表在**模型级**清单里（`outfits`）：每套服装有自己的目录与清单文件。
+ * 认不出要的服装就拿第一套——与「找不到形象就拿注册表首个」同一套回退规则。
+ */
+function pickOutfit(manifestJson, outfitId) {
+  const list = Array.isArray(manifestJson?.outfits) ? manifestJson.outfits : [];
+  if (list.length === 0) return null;
+  const wanted = typeof outfitId === 'string' ? outfitId.trim() : '';
+  return list.find((o) => o && typeof o.id === 'string' && o.id === wanted) || list[0];
+}
+
+/**
+ * 问主进程：某套服装实际有哪几个动作。
+ *
+ * 动作是模型级的一份模板，主进程按这套服装目录里存在的文件过滤过。
+ * 拿不到就返回 null——调用方退回「模板里全部动作」。
+ */
+async function fetchOutfitClips(outfitId) {
+  try {
+    const list = await window.pet?.outfitClips?.(outfitId);
+    return Array.isArray(list) ? list : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 读取形象注册表与清单；清单缺失时回退到探测。
  *
  * registry 可以由调用方传入（主进程给的合并注册表），
  * 不传就自己取——见 fetchRegistry。
+ *
+ * opts.outfitId 是要穿的那套服装：模型级清单里有 `outfits` 时才认它。
  */
-export async function loadManifest(modelId, registry) {
+export async function loadManifest(modelId, registry, opts = {}) {
   // 注册表读不出来时不能直接崩掉整个 boot——降级成空列表并让调用方拿到
   // 一个明确的错误，而不是一个未捕获的 fetch 异常。
   const models = (Array.isArray(registry) ? registry : await fetchRegistry()).filter(
@@ -263,10 +293,23 @@ export async function loadManifest(modelId, registry) {
   // 注册表条目与 avatar.json 任一说是 video 就走这条路。
   if (entry.type === VIDEO_TYPE || isVideoManifest(manifestJson)) {
     if (!manifestJson) throw new Error(`视频形象缺少清单：${entryId}`);
+    // 有服装的模型：动作是**模型级的一份模板**，所有服装共用同一套；
+    // 服装目录里只放素材（avatar / webm / preview）。
+    const outfit = pickOutfit(manifestJson, opts.outfitId);
+    const modelDir = outfit ? manifestPath.replace(/[^/]+$/, '') : '';
     // 防御性规整：内置的 avatar.json 由导入流程写好规整版，
     // 这条路径对的是手写的形象（或用户手改的注册表）。
     const { clips } = normalizeClipList(manifestJson.clips);
-    const available = clips.filter((c) => c.file);
+    let available = clips.filter((c) => c.file);
+    if (outfit) {
+      // 主进程按这套服装目录里实际存在的文件过滤过：模板里的动作
+      // 一一对应所有服装，某套还没生成出来的那些不算有。
+      const existing = await fetchOutfitClips(outfit.id);
+      if (existing) {
+        const keep = new Set(existing.map((c) => c.id));
+        available = available.filter((c) => keep.has(c.id));
+      }
+    }
     if (available.length === 0) throw new Error(`视频形象没有任何可用的视频：${entryId}`);
     const derived = deriveVideoMotions(available);
     return {
@@ -288,6 +331,9 @@ export async function loadManifest(modelId, registry) {
       derived: false,
       base: urlBase,
       source: entry.source || 'bundled',
+      // 有服装时 clip 相对**服装目录**，没有服装时相对模型目录（= 形象 id）。
+      dir: outfit ? `${modelDir}${outfit.dir || ''}` : '',
+      outfit: outfit?.id || '',
     };
   }
 

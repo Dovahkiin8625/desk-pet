@@ -10,8 +10,13 @@
         "太和殿的屋顶蹲着十只小兽，从外到内数着等级。",
         "宫墙外的护城河绕了整整一圈，风从角楼那边吹过来。"
       ],
-      "keywords": "故宫博物院 北京 紫禁城",
-      "image": "/assets/travel/art/beijing-gugong.webp"
+      "image": "/assets/travel/art/beijing-gugong.webp",
+      "quotes": [
+        {
+          "text": "山一程，水一程，身向榆关那畔行，夜深千帐灯。",
+          "source": "清·纳兰性德《长相思·山一程》"
+        }
+      ]
     },
     {
       "id": "beijing-greatwall",
@@ -23,8 +28,13 @@
         "踩在砖缝上，脚底能听见风从山谷那边翻上来。",
         "烽火台上的风特别大，站着说话得喊。"
       ],
-      "keywords": "八达岭长城 明长城 北京",
-      "image": "/assets/travel/art/beijing-greatwall.webp"
+      "image": "/assets/travel/art/beijing-greatwall.webp",
+      "quotes": [
+        {
+          "text": "秦时明月汉时关，万里长征人未还。",
+          "source": "唐·王昌龄《出塞》"
+        }
+      ]
     },
     {
       "id": "tianjin-wudadao",
@@ -36,8 +46,13 @@
         "这些房子的窗户朝向各不相同，走过去像在翻一本相册。",
         "拐进一条小巷，墙上的爬山虎比路牌还绿。"
       ],
-      "keywords": "天津五大道 历史名居",
-      "image": "/assets/travel/art/tianjin-wudadao.webp"
+      "image": "/assets/travel/art/tianjin-wudadao.webp",
+      "quotes": [
+        {
+          "text": "九河下梢是天津卫。",
+          "source": "天津民谚"
+        }
+      ]
     },
     {
       "id": "shanghai-bund",
@@ -49,8 +64,13 @@
         "江风从楼缝里穿过来，把所有的说话声都吹薄了。",
         "从这头望过去，对岸的楼像一排插在水里的灯。"
       ],
-      "keywords": "上海外滩 万国建筑博览群 黄浦江",
-      "image": "/assets/travel/art/shanghai-bund.webp"
+      "image": "/assets/travel/art/shanghai-bund.webp",
+      "quotes": [
+        {
+          "text": "日出江花红胜火，春来江水绿如蓝。",
+          "source": "唐·白居易《忆江南》"
+        }
+      ]
     },
     {
       "id": "shanghai-zhujiajiao",
@@ -62,8 +82,13 @@
         "船从桥洞底下钻过去，水声一下子被桥放大了一圈。",
         "桥上站满人，桥下才是安静的那一半。"
       ],
-      "keywords": "朱家角古镇 上海 江南水乡",
-      "image": "/assets/travel/art/shanghai-zhujiajiao.webp"
+      "image": "/assets/travel/art/shanghai-zhujiajiao.webp",
+      "quotes": [
+        {
+          "text": "千里莺啼绿映红，水村山郭酒旗风。",
+          "source": "唐·杜牧《江南春》"
+        }
+      ]
     },
     {
       "id": "chongqing-hongyadong",
@@ -75,8 +100,13 @@
         "十一层楼全挂在崖上，看着像随时要掉下来。",
         "从江上往回看，每一扇窗里都有一盏灯。"
       ],
-      "keywords": "洪崖洞 重庆 吊脚楼 嘉陵江",
-      "image": "/assets/travel/art/chongqing-hongyadong.webp"
+      "image": "/assets/travel/art/chongqing-hongyadong.webp",
+      "quotes": [
+        {
+          "text": "朝辞白帝彩云间，千里江陵一日还。",
+          "source": "唐·李白《早发白帝城》"
+        }
+      ]
     },
     {
       "id": "hebei-chengde",
@@ -88,8 +118,13 @@
         "宫殿贴着湖走，走完一圈水就换了三种颜色。",
         "往北翻过一道岭，眼前的草一下子铺到天边。"
       ],
-      "keywords": "避暑山庄 承德 皇家园林",
-      "image": "/assets/travel/art/hebei-chengde.webp"
+      "image": "/assets/travel/art/hebei-chengde.webp",
+      "quotes": [
+        {
+          "text": "大漠孤烟直，长河落日圆。",
+          "source": "唐·王维《使至塞上》"
+        }
+      ]
     },
     {
       "id": "hebei-zhengding",
@@ -101,8 +136,13 @@
         "城里就这么点路，抬眼就能看见那座塔。",
         "庙里的斗拱一层压一层，比画上的还密。"
       ],
-      "keywords": "正定古城 隆兴寺 河北",
-      "image": "/assets/travel/art/hebei-zhengding.webp"
+      "image": "/assets/travel/art/hebei-zhengding.webp",
+      "quotes": [
+        {
+          "text": "燕赵多感慨悲歌之士。",
+          "source": "《史记·货殖列传》"
+        }
+      ]
     },
     {
       "id": "shanxi-pingyao",
@@ -114,8 +154,13 @@
         "城墙上的砖缝里长着草，踩上去有点软。",
         "街上还挂着幌子，风一吹就像有人刚走过去。"
       ],
-      "keywords": "平遥古城 山西 城墙",
-      "image": "/assets/travel/art/shanxi-pingyao.webp"
+      "image": "/assets/travel/art/shanxi-pingyao.webp",
+      "quotes": [
+        {
+          "text": "吃百姓之饭，穿百姓之衣，莫道百姓可欺，自己也是百姓。",
+          "source": "平遥县衙楹联"
+        }
+      ]
     },
     {
       "id": "neimenggu-hulunbuir",
@@ -127,8 +172,13 @@
         "草一直长到公路那边，风一过就是一层一层的浪。",
         "远处的云走得比车快。"
       ],
-      "keywords": "呼伦贝尔草原 额尔古纳 内蒙古",
-      "image": "/assets/travel/art/neimenggu-hulunbuir.webp"
+      "image": "/assets/travel/art/neimenggu-hulunbuir.webp",
+      "quotes": [
+        {
+          "text": "天苍苍，野茫茫，风吹草低见牛羊。",
+          "source": "北朝民歌《敕勒歌》"
+        }
+      ]
     },
     {
       "id": "neimenggu-ejina",
@@ -140,8 +190,13 @@
         "树是金的，脚下的沙也是金的。",
         "林子里没有一点杂色，只有黄和蓝。"
       ],
-      "keywords": "额济纳胡杨林 巴丹吉林沙漠",
-      "image": "/assets/travel/art/neimenggu-ejina.webp"
+      "image": "/assets/travel/art/neimenggu-ejina.webp",
+      "quotes": [
+        {
+          "text": "走马西来欲到天，辞家见月两回圆。",
+          "source": "唐·岑参《碛中作》"
+        }
+      ]
     },
     {
       "id": "liaoning-shenyang",
@@ -153,8 +208,13 @@
         "大政殿的屋顶都是绿的，跟北京那边不一样。",
         "屋檐下那些立柱看着不像中原的做法。"
       ],
-      "keywords": "沈阳故宫 清沈阳 辽宁",
-      "image": "/assets/travel/art/liaoning-shenyang.webp"
+      "image": "/assets/travel/art/liaoning-shenyang.webp",
+      "quotes": [
+        {
+          "text": "剑外忽传收蓟北，初闻涕泪满衣裳。",
+          "source": "唐·杜甫《闻官军收河南河北》"
+        }
+      ]
     },
     {
       "id": "jilin-changbaishan",
@@ -166,8 +226,13 @@
         "湖面静得像一块玻璃，一点波纹都没有。",
         "空气冷得直接往肺里扎。"
       ],
-      "keywords": "长白山 天池 吉林",
-      "image": "/assets/travel/art/jilin-changbaishan.webp"
+      "image": "/assets/travel/art/jilin-changbaishan.webp",
+      "quotes": [
+        {
+          "text": "忽闻海上有仙山，山在虚无缥缈间。",
+          "source": "唐·白居易《长恨歌》"
+        }
+      ]
     },
     {
       "id": "heilongjiang-bingxue",
@@ -179,8 +244,13 @@
         "冰墙后面透出彩色的光，人走进去像走进一块糖。",
         "呼出的气还没散就被灯染成了粉色。"
       ],
-      "keywords": "哈尔滨冰雪大世界 黑龙江",
-      "image": "/assets/travel/art/heilongjiang-bingxue.webp"
+      "image": "/assets/travel/art/heilongjiang-bingxue.webp",
+      "quotes": [
+        {
+          "text": "风一更，雪一更，聒碎乡心梦不成，故园无此声。",
+          "source": "清·纳兰性德《长相思·山一程》"
+        }
+      ]
     },
     {
       "id": "jiangsu-suzhou",
@@ -192,8 +262,13 @@
         "从廊子里过去，水面被框成一幅一幅的画。",
         "转过那道墙，眼前忽然空出一片白墙和竹子。"
       ],
-      "keywords": "拙政园 苏州园林 江苏",
-      "image": "/assets/travel/art/jiangsu-suzhou.webp"
+      "image": "/assets/travel/art/jiangsu-suzhou.webp",
+      "quotes": [
+        {
+          "text": "姑苏城外寒山寺，夜半钟声到客船。",
+          "source": "唐·张继《枫桥夜泊》"
+        }
+      ]
     },
     {
       "id": "jiangsu-qinhuai",
@@ -205,8 +280,17 @@
         "船桨划开水面，岸上的灯就跟着晃。",
         "桥洞里传出来的曲子，比岸上的更慢一点。"
       ],
-      "keywords": "秦淮河 夫子庙 南京",
-      "image": "/assets/travel/art/jiangsu-qinhuai.webp"
+      "image": "/assets/travel/art/jiangsu-qinhuai.webp",
+      "quotes": [
+        {
+          "text": "烟笼寒水月笼沙，夜泊秦淮近酒家。",
+          "source": "唐·杜牧《泊秦淮》"
+        },
+        {
+          "text": "春风十里扬州路，卷上珠帘总不如。",
+          "source": "唐·杜牧《寄扬州韩绰判官》"
+        }
+      ]
     },
     {
       "id": "zhejiang-xihu",
@@ -218,8 +302,17 @@
         "断桥的水很静，柳条垂下来刚好碰到水面。",
         "雾散的时候，湖比山先亮起来。"
       ],
-      "keywords": "杭州西湖 苏堤 白堤 浙江",
-      "image": "/assets/travel/art/zhejiang-xihu.webp"
+      "image": "/assets/travel/art/zhejiang-xihu.webp",
+      "quotes": [
+        {
+          "text": "欲把西湖比西子，淡妆浓抹总相宜。",
+          "source": "宋·苏轼《饮湖上初晴后雨》"
+        },
+        {
+          "text": "乱花渐欲迷人眼，浅草才能没马蹄。",
+          "source": "唐·白居易《钱塘湖春行》"
+        }
+      ]
     },
     {
       "id": "zhejiang-wuzhen",
@@ -231,8 +324,13 @@
         "晚上所有的灯都亮起来，水里也有一份。",
         "石板路被夜里的雾打得发亮。"
       ],
-      "keywords": "乌镇 江南水乡 浙江",
-      "image": "/assets/travel/art/zhejiang-wuzhen.webp"
+      "image": "/assets/travel/art/zhejiang-wuzhen.webp",
+      "quotes": [
+        {
+          "text": "杨柳青青江水平，闻郎江上唱歌声。",
+          "source": "唐·刘禹锡《竹枝词》"
+        }
+      ]
     },
     {
       "id": "anhui-huangshan",
@@ -244,8 +342,13 @@
         "云从谷里往上翻，山腰就整段不见了。",
         "台阶都是石头砌的，走一会儿就热了。"
       ],
-      "keywords": "黄山 光明顶 云海 安徽",
-      "image": "/assets/travel/art/anhui-huangshan.webp"
+      "image": "/assets/travel/art/anhui-huangshan.webp",
+      "quotes": [
+        {
+          "text": "五岳归来不看山，黄山归来不看岳。",
+          "source": "明·徐霞客《游黄山日记》"
+        }
+      ]
     },
     {
       "id": "fujian-gulangyu",
@@ -257,8 +360,13 @@
         "巷子里全是琴声，不知道是从哪扇窗里出来的。",
         "海边的风把头发全吹到一边去。"
       ],
-      "keywords": "鼓浪屿 厦门 福建",
-      "image": "/assets/travel/art/fujian-gulangyu.webp"
+      "image": "/assets/travel/art/fujian-gulangyu.webp",
+      "quotes": [
+        {
+          "text": "开辟荆榛逐荷夷，十年始克复先基。",
+          "source": "明·郑成功《复台湾》"
+        }
+      ]
     },
     {
       "id": "fujian-tulou",
@@ -270,8 +378,13 @@
         "墙厚得能挡住一整天的太阳。",
         "从天井往下看，只有中间一小块天。"
       ],
-      "keywords": "福建土楼 客家 永定 南靖",
-      "image": "/assets/travel/art/fujian-tulou.webp"
+      "image": "/assets/travel/art/fujian-tulou.webp",
+      "quotes": [
+        {
+          "text": "一年三百六十日，多是横戈马上行。",
+          "source": "明·戚继光《马上作》"
+        }
+      ]
     },
     {
       "id": "jiangxi-lushan",
@@ -283,8 +396,17 @@
         "云从山谷里升上来，能把半座山盖住。",
         "台阶下面全是水声，看不见底。"
       ],
-      "keywords": "庐山 三叠泉 江西",
-      "image": "/assets/travel/art/jiangxi-lushan.webp"
+      "image": "/assets/travel/art/jiangxi-lushan.webp",
+      "quotes": [
+        {
+          "text": "不识庐山真面目，只缘身在此山中。",
+          "source": "宋·苏轼《题西林壁》"
+        },
+        {
+          "text": "飞流直下三千尺，疑是银河落九天。",
+          "source": "唐·李白《望庐山瀑布》"
+        }
+      ]
     },
     {
       "id": "shandong-taishan",
@@ -296,8 +418,17 @@
         "快到山顶的时候风就换了声音。",
         "石头上刻的字太多了，看不过来。"
       ],
-      "keywords": "泰山 南天门 十八盘 山东",
-      "image": "/assets/travel/art/shandong-taishan.webp"
+      "image": "/assets/travel/art/shandong-taishan.webp",
+      "quotes": [
+        {
+          "text": "会当凌绝顶，一览众山小。",
+          "source": "唐·杜甫《望岳》"
+        },
+        {
+          "text": "天门一长啸，万里清风来。",
+          "source": "唐·李白《游泰山》"
+        }
+      ]
     },
     {
       "id": "shandong-qufu",
@@ -309,8 +440,13 @@
         "院子一重接一重，走进去安静得只剩脚步。",
         "那些树比碑还老。"
       ],
-      "keywords": "曲阜三孔 孔庙 孔府 孔林 山东",
-      "image": "/assets/travel/art/shandong-qufu.webp"
+      "image": "/assets/travel/art/shandong-qufu.webp",
+      "quotes": [
+        {
+          "text": "学而时习之，不亦说乎。",
+          "source": "《论语·学而》"
+        }
+      ]
     },
     {
       "id": "henan-longmen",
@@ -322,8 +458,13 @@
         "造像的脸被水磨得有点圆了，但还是能看出在笑。",
         "河边的柳条一直垂到水面上。"
       ],
-      "keywords": "龙门石窟 洛阳 奉先寺 河南",
-      "image": "/assets/travel/art/henan-longmen.webp"
+      "image": "/assets/travel/art/henan-longmen.webp",
+      "quotes": [
+        {
+          "text": "洛阳亲友如相问，一片冰心在玉壶。",
+          "source": "唐·王昌龄《芙蓉楼送辛渐》"
+        }
+      ]
     },
     {
       "id": "hubei-enshi",
@@ -335,8 +476,13 @@
         "水在石缝里走，声音比外面响好多。",
         "抬头看不到顶，只能看到一线天。"
       ],
-      "keywords": "恩施大峡谷 恩施土家族苗族自治州",
-      "image": "/assets/travel/art/hubei-enshi.webp"
+      "image": "/assets/travel/art/hubei-enshi.webp",
+      "quotes": [
+        {
+          "text": "若有人兮山之阿，被薜荔兮带女萝。",
+          "source": "《楚辞·九歌·山鬼》"
+        }
+      ]
     },
     {
       "id": "hunan-zhangjiajie",
@@ -348,8 +494,13 @@
         "雾在峰林之间来回走，像有人在里面绕。",
         "站在玻璃上往下看，腿是软的。"
       ],
-      "keywords": "张家界 武陵源 天门山 湖南",
-      "image": "/assets/travel/art/hunan-zhangjiajie.webp"
+      "image": "/assets/travel/art/hunan-zhangjiajie.webp",
+      "quotes": [
+        {
+          "text": "先天下之忧而忧，后天下之乐而乐。",
+          "source": "宋·范仲淹《岳阳楼记》"
+        }
+      ]
     },
     {
       "id": "hunan-fenghuang",
@@ -361,8 +512,13 @@
         "江边有人在洗衣服，水一圈一圈地散。",
         "夜里从桥上看，每扇窗都是暖的。"
       ],
-      "keywords": "凤凰古城 湘西 沱江 湖南",
-      "image": "/assets/travel/art/hunan-fenghuang.webp"
+      "image": "/assets/travel/art/hunan-fenghuang.webp",
+      "quotes": [
+        {
+          "text": "袅袅兮秋风，洞庭波兮木叶下。",
+          "source": "《楚辞·九歌·湘夫人》"
+        }
+      ]
     },
     {
       "id": "guangdong-zhujiang",
@@ -374,8 +530,13 @@
         "船开出去的时候，两边的灯开始往后跑。",
         "桥洞上的灯是一整条弧线。"
       ],
-      "keywords": "珠江夜游 广州塔 广东",
-      "image": "/assets/travel/art/guangdong-zhujiang.webp"
+      "image": "/assets/travel/art/guangdong-zhujiang.webp",
+      "quotes": [
+        {
+          "text": "海上生明月，天涯共此时。",
+          "source": "唐·张九龄《望月怀远》"
+        }
+      ]
     },
     {
       "id": "guangdong-chaozhou",
@@ -387,8 +548,13 @@
         "木雕上的一根线，刻了不知道多少刀。",
         "桥中间的船舟浮在水上，走过去会晃。"
       ],
-      "keywords": "潮州古城 广济桥 牌坊街 广东",
-      "image": "/assets/travel/art/guangdong-chaozhou.webp"
+      "image": "/assets/travel/art/guangdong-chaozhou.webp",
+      "quotes": [
+        {
+          "text": "云横秦岭家何在，雪拥蓝关马不前。",
+          "source": "唐·韩愈《左迁至蓝关示侄孙湘》"
+        }
+      ]
     },
     {
       "id": "guangxi-guilin",
@@ -400,8 +566,13 @@
         "水绿得发青，一眼看得到底下的石头。",
         "山峰一座接一座地退，像有人在慢慢翻书。"
       ],
-      "keywords": "桂林漓江 阳朔 兴坪 广西",
-      "image": "/assets/travel/art/guangxi-guilin.webp"
+      "image": "/assets/travel/art/guangxi-guilin.webp",
+      "quotes": [
+        {
+          "text": "江作青罗带，山如碧玉簪。",
+          "source": "唐·韩愈《送桂州严大夫同用南字》"
+        }
+      ]
     },
     {
       "id": "hainan-sanya",
@@ -413,8 +584,13 @@
         "沙子是白的，踩上去会响。",
         "傍晚的云被染成橘色，一整排排在海面上。"
       ],
-      "keywords": "三亚 椰梦长廊 天涯海角 海南",
-      "image": "/assets/travel/art/hainan-sanya.webp"
+      "image": "/assets/travel/art/hainan-sanya.webp",
+      "quotes": [
+        {
+          "text": "九死南荒吾不恨，兹游奇绝冠平生。",
+          "source": "宋·苏轼《六月二十日夜渡海》"
+        }
+      ]
     },
     {
       "id": "sichuan-chengdu",
@@ -426,8 +602,13 @@
         "茶盖一掀，热气就跟着跑出来。",
         "这条巷子走过去，对面就是另一条。"
       ],
-      "keywords": "宽窄巷子 成都 人民公园 盖碗茶 四川",
-      "image": "/assets/travel/art/sichuan-chengdu.webp"
+      "image": "/assets/travel/art/sichuan-chengdu.webp",
+      "quotes": [
+        {
+          "text": "晓看红湿处，花重锦官城。",
+          "source": "唐·杜甫《春夜喜雨》"
+        }
+      ]
     },
     {
       "id": "sichuan-jiuzhaigou",
@@ -439,8 +620,13 @@
         "水是不真实的蓝，像有人调过颜色。",
         "落叶铺在水面上，颜色比水还抢眼。"
       ],
-      "keywords": "九寨沟 诺日朗瀑布 五彩池 四川",
-      "image": "/assets/travel/art/sichuan-jiuzhaigou.webp"
+      "image": "/assets/travel/art/sichuan-jiuzhaigou.webp",
+      "quotes": [
+        {
+          "text": "蜀道之难，难于上青天。",
+          "source": "唐·李白《蜀道难》"
+        }
+      ]
     },
     {
       "id": "guizhou-huangguoshu",
@@ -452,8 +638,13 @@
         "水声大到说话要贴着耳朵喊。",
         "走到水帘后面，世界突然安静了。"
       ],
-      "keywords": "黄果树瀑布 安顺 贵州",
-      "image": "/assets/travel/art/guizhou-huangguoshu.webp"
+      "image": "/assets/travel/art/guizhou-huangguoshu.webp",
+      "quotes": [
+        {
+          "text": "圣人之道，吾性自足，向之求理于事物者误也。",
+          "source": "明·王阳明《龙场驿书》"
+        }
+      ]
     },
     {
       "id": "yunnan-dali",
@@ -465,8 +656,13 @@
         "苍山顶上那层雪，这个季节还没化。",
         "海边有人洗马，水面一圈一圈。"
       ],
-      "keywords": "大理 洱海 苍山 白族 云南",
-      "image": "/assets/travel/art/yunnan-dali.webp"
+      "image": "/assets/travel/art/yunnan-dali.webp",
+      "quotes": [
+        {
+          "text": "下关风，上关花，苍山雪，洱海月。",
+          "source": "大理四景民谚"
+        }
+      ]
     },
     {
       "id": "yunnan-lijiang",
@@ -478,8 +674,8 @@
         "水从每条巷子底下流过去，声音一直在。",
         "抬头就能看见雪山的顶，那是白的。"
       ],
-      "keywords": "丽江古城 玉龙雪山 纳西 云南",
-      "image": "/assets/travel/art/yunnan-lijiang.webp"
+      "image": "/assets/travel/art/yunnan-lijiang.webp",
+      "quotes": []
     },
     {
       "id": "xizang-potala",
@@ -491,8 +687,13 @@
         "白墙被太阳照得发亮，红墙却是深红的。",
         "绕圈的人一直走，方向都是同一个。"
       ],
-      "keywords": "布达拉宫 拉萨 西藏",
-      "image": "/assets/travel/art/xizang-potala.webp"
+      "image": "/assets/travel/art/xizang-potala.webp",
+      "quotes": [
+        {
+          "text": "住进布达拉宫，我是雪域最大的王。",
+          "source": "六世达赖·仓央嘉措《情歌》"
+        }
+      ]
     },
     {
       "id": "shaanxi-bingmayi",
@@ -504,8 +705,17 @@
         "一排排脸都不一样，但是都看着前方。",
         "土坑下面埋了两千年，土还是干的颜色。"
       ],
-      "keywords": "秦始皇兵马俑博物馆 临潼 陕西",
-      "image": "/assets/travel/art/shaanxi-bingmayi.webp"
+      "image": "/assets/travel/art/shaanxi-bingmayi.webp",
+      "quotes": [
+        {
+          "text": "覆压三百余里，隔离天日。",
+          "source": "唐·杜牧《阿房宫赋》"
+        },
+        {
+          "text": "秦王扫六合，虎视何雄哉。",
+          "source": "唐·李白《古风》"
+        }
+      ]
     },
     {
       "id": "shaanxi-hukou",
@@ -517,8 +727,13 @@
         "水是黄的，声音是闷的，像闷雷。",
         "站在边上不敢大声说话。"
       ],
-      "keywords": "壶口瀑布 陕西 山西 黄河",
-      "image": "/assets/travel/art/shaanxi-hukou.webp"
+      "image": "/assets/travel/art/shaanxi-hukou.webp",
+      "quotes": [
+        {
+          "text": "黄河西来决昆仑，咆哮万里触龙门。",
+          "source": "唐·李白《公无渡河》"
+        }
+      ]
     },
     {
       "id": "gansu-mogaoku",
@@ -530,8 +745,13 @@
         "壁画上的颜色过了千年还是红的。",
         "洞里不能出声，只听得见自己呼吸。"
       ],
-      "keywords": "敦煌莫高窟 甘肃",
-      "image": "/assets/travel/art/gansu-mogaoku.webp"
+      "image": "/assets/travel/art/gansu-mogaoku.webp",
+      "quotes": [
+        {
+          "text": "劝君更尽一杯酒，西出阳关无故人。",
+          "source": "唐·王维《送元二使安西》"
+        }
+      ]
     },
     {
       "id": "qinghai-qinghaihai",
@@ -543,8 +763,13 @@
         "天低得像是伸手就能碰到。",
         "湖边的油菜花黄得刺眼，风一吹就一层层的浪。"
       ],
-      "keywords": "青海湖 环湖西路 青海",
-      "image": "/assets/travel/art/qinghai-qinghaihai.webp"
+      "image": "/assets/travel/art/qinghai-qinghaihai.webp",
+      "quotes": [
+        {
+          "text": "青海长云暗雪山，孤城遥望玉门关。",
+          "source": "唐·王昌龄《从军行》"
+        }
+      ]
     },
     {
       "id": "ningxia-shapotou",
@@ -556,8 +781,13 @@
         "滑到坡底扬起的沙子，糊了一脸。",
         "沙的那边就是水，水的这边就是沙。"
       ],
-      "keywords": "沙坡头 中卫 宁夏 腾格里沙漠",
-      "image": "/assets/travel/art/ningxia-shapotou.webp"
+      "image": "/assets/travel/art/ningxia-shapotou.webp",
+      "quotes": [
+        {
+          "text": "塞下秋来风景异，衡阳雁去无留意。",
+          "source": "宋·范仲淹《渔家傲》"
+        }
+      ]
     },
     {
       "id": "xinjiang-kanas",
@@ -569,8 +799,13 @@
         "雾在水面上走，像有人在下面推。",
         "湖水的蓝是那种不真实的蓝。"
       ],
-      "keywords": "喀纳斯湖 白哈巴 新疆 阿勒泰",
-      "image": "/assets/travel/art/xinjiang-kanas.webp"
+      "image": "/assets/travel/art/xinjiang-kanas.webp",
+      "quotes": [
+        {
+          "text": "忽如一夜春风来，千树万树梨花开。",
+          "source": "唐·岑参《白雪歌送天山归路》"
+        }
+      ]
     },
     {
       "id": "xinjiang-duku",
@@ -582,8 +817,13 @@
         "翻过垭口那一下，整条山脉就在眼前了。",
         "同一条路，谷底是草原，山口是雪。"
       ],
-      "keywords": "独库公路 新疆 天山 达坂",
-      "image": "/assets/travel/art/xinjiang-duku.webp"
+      "image": "/assets/travel/art/xinjiang-duku.webp",
+      "quotes": [
+        {
+          "text": "轮台九月风夜吼，一川碎石大如斗。",
+          "source": "唐·岑参《走马川行奉送封大夫出师西征》"
+        }
+      ]
     },
     {
       "id": "taiwan-alishan",
@@ -595,8 +835,13 @@
         "火车钻进隧道，出来就全是雾。",
         "云在山腰上停着，像有人在那里铺了一层棉。"
       ],
-      "keywords": "阿里山 台湾 森林铁路 神木",
-      "image": "/assets/travel/art/taiwan-alishan.webp"
+      "image": "/assets/travel/art/taiwan-alishan.webp",
+      "quotes": [
+        {
+          "text": "百感中来不自由，角声孤起夕阳楼。",
+          "source": "清·丘逢甲《春愁》"
+        }
+      ]
     },
     {
       "id": "hongkong-victoria",
@@ -608,8 +853,13 @@
         "风里有海的味道，咸的。",
         "两岸的灯一起亮，像有人在拉闸。"
       ],
-      "keywords": "维多利亚港 天星小轮 香港",
-      "image": "/assets/travel/art/hongkong-victoria.webp"
+      "image": "/assets/travel/art/hongkong-victoria.webp",
+      "quotes": [
+        {
+          "text": "惶恐滩头说惶恐，零丁洋里叹零丁。",
+          "source": "南宋·文天祥《过零丁洋》"
+        }
+      ]
     },
     {
       "id": "macau-senado",
@@ -621,8 +871,34 @@
         "石板路是波浪形的，走起来一步深一步浅。",
         "残墙上的鸽子比人多。"
       ],
-      "keywords": "大三巴牌坊 澳门历史城区",
-      "image": "/assets/travel/art/macau-senado.webp"
+      "image": "/assets/travel/art/macau-senado.webp",
+      "quotes": []
+    }
+  ],
+  "roads": [
+    {
+      "id": "road-plateau",
+      "image": "/assets/travel/road/road-plateau.webp"
+    },
+    {
+      "id": "road-coast",
+      "image": "/assets/travel/road/road-coast.webp"
+    },
+    {
+      "id": "road-water-town",
+      "image": "/assets/travel/road/road-water-town.webp"
+    },
+    {
+      "id": "road-forest",
+      "image": "/assets/travel/road/road-forest.webp"
+    },
+    {
+      "id": "road-ancient-town",
+      "image": "/assets/travel/road/road-ancient-town.webp"
+    },
+    {
+      "id": "road-steppe",
+      "image": "/assets/travel/road/road-steppe.webp"
     }
   ]
 }

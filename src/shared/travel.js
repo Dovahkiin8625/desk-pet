@@ -16,11 +16,24 @@ export const TRIP_DURATION_MS = 2 * 60 * 60 * 1000;
 /** 路上讲几句：这些时刻（从出发算起）各说一句当地的事。 */
 export const INTRO_OFFSETS = Object.freeze([8, 42, 78, 112].map((m) => m * 60 * 1000));
 
+/** 路上拍照：这些时刻（从出发算起）各联网抓一张当地的照片，进背包。 */
+export const PHOTO_OFFSETS = Object.freeze([18, 62, 104].map((m) => m * 60 * 1000));
+
+/** 路上摘句：这些时刻（从出发算起）各记一句当地的名句。 */
+export const QUOTE_OFFSETS = Object.freeze([32, 92].map((m) => m * 60 * 1000));
+
+/** 路上捡小玩意：这些时刻（从出发算起）各捡到一件。 */
+export const TRINKET_OFFSETS = Object.freeze([46].map((m) => m * 60 * 1000));
+
 /** 一次旅行挣多少经验。 */
 export const TRIP_EXP = 120;
 
 /** 一次旅行攒多少好感度。 */
 export const TRIP_AFFECTION = 20;
+
+/** 中途结束：一趟只走了一半，经验和好感度都减半。 */
+export const TRIP_EXP_EARLY = 60;
+export const TRIP_AFFECTION_EARLY = 10;
 
 /** 目的地清单。 */
 export const TRAVEL_DESTINATIONS = Object.freeze(
@@ -33,7 +46,12 @@ export const TRAVEL_DESTINATIONS = Object.freeze(
       name: String(d.name || ''),
       brief: String(d.brief || ''),
       intros: (Array.isArray(d.intros) ? d.intros : []).map((s) => String(s || '')).filter(Boolean),
-      keywords: String(d.keywords || ''),
+      quotes: (Array.isArray(d.quotes) ? d.quotes : [])
+        .map((q) => ({
+          text: String(q?.text || ''),
+          source: String(q?.source || ''),
+        }))
+        .filter((q) => q.text),
       image: String(d.image || ''),
     })),
 );
@@ -43,9 +61,46 @@ export function destinationById(id) {
   return TRAVEL_DESTINATIONS.find((d) => d.id === id) || null;
 }
 
+/** 路面的底图：几段路，人物走在上面。 */
+export const TRAVEL_ROADS = Object.freeze(
+  (Array.isArray(manifest?.roads) ? manifest.roads : [])
+    .filter((r) => r && typeof r.id === 'string' && r.id)
+    .map((r) => ({ id: r.id, image: String(r.image || '') })),
+);
+
+/**
+ * 某个目的地配哪条路：按 id 取个稳定的散列，同一个地方每次都是同一条路。
+ */
+export function roadForDestination(destinationId) {
+  if (!TRAVEL_ROADS.length) return null;
+  const id = String(destinationId || '');
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i += 1) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return TRAVEL_ROADS[(h >>> 0) % TRAVEL_ROADS.length];
+}
+
 /** 某个省里的目的地。 */
 export function destinationsByProvince(province) {
   return TRAVEL_DESTINATIONS.filter((d) => d.province === province);
+}
+
+/**
+ * 搜照片用的词。
+ *
+ * 先只搜这个地方本身：清单里的词还带着附近的景点（张家界那几条就带着天门山），
+ * 一股脑丢进去搜出来的会是别处的照片。搜不到再退到清单里那些词。
+ */
+export function photoQueries(dest) {
+  const name = String(dest?.name || '').trim();
+  if (!name) return [];
+  const province = String(dest?.province || '').trim();
+  const list = [name, `${name} 风景`, `${name} 实景`];
+  if (province && !name.includes(province)) list.push(`${province}${name}`);
+  list.push(`${name} 古镇`);
+  return [...new Set(list)];
 }
 
 /** 清单里有目的地的省份（按清单里的顺序）。 */
@@ -57,16 +112,68 @@ export function provinceNames() {
   return out;
 }
 
+/** 某个省里所有目的地中，还没解锁的那些。 */
+export function unvisitedDestinations(province, visited) {
+  const list = destinationsByProvince(province);
+  const done = new Set((visited?.[province]?.destinations || []));
+  return list.filter((d) => !done.has(d.id));
+}
+
+/** 某个省里的景点是不是都解锁了。 */
+export function provinceUnlocked(province, visited) {
+  const list = destinationsByProvince(province);
+  if (!list.length) return false;
+  const done = new Set((visited?.[province]?.destinations || []));
+  return list.every((d) => done.has(d.id));
+}
+
+/**
+ * 在一个省里随机选一个地点：优先没去过的；
+ * 该省全部解锁后，就从全省的景点里随机（复刻游玩）。
+ */
+export function pickDestination(province, visited, rng = Math.random) {
+  const list = destinationsByProvince(province);
+  if (!list.length) return null;
+  const target = unvisitedDestinations(province, visited).length
+    ? unvisitedDestinations(province, visited)
+    : list;
+  return target[Math.floor(rng() * target.length)];
+}
+
+/**
+ * 出发去某个省：随机解锁那里的一个地点，并开始一趟行程。
+ */
+export function startTripByProvince(state, province, now, rng = Math.random) {
+  const s = state || defaultTravelState(now);
+  const dest = pickDestination(province, s.visited, rng);
+  if (!dest) return { state: s, ok: false, reason: 'none' };
+  const r = startTrip(s, dest.id, now);
+  return { ...r, province };
+}
+
+/**
+ * 盲盒出行：随机选一个省，再随机解锁那里的一个地点。
+ */
+export function startBlindBox(state, now, rng = Math.random) {
+  const s = state || defaultTravelState(now);
+  const names = provinceNames();
+  if (!names.length) return { state: s, ok: false, reason: 'none' };
+  const province = names[Math.floor(rng() * names.length)];
+  return startTripByProvince(s, province, now, rng);
+}
+
 /** 新的旅游数据。 */
 export function defaultTravelState(now) {
   const t = Number(now) || 0;
   return {
-    /** 正在进行的旅行：{ destinationId, startedAt, endsAt, introIndex }。 */
+    /** 正在进行的旅行：{ destinationId, startedAt, endsAt, introIndex, ... }。 */
     active: null,
     /** 走过的行程。 */
     trips: [],
     /** 点亮的省：省名 → { count, at, destinations }。 */
     visited: {},
+    /** 路上拍到的照片：进背包的「照片」分类。 */
+    photos: [],
     /** 旅行笔记。 */
     notes: [],
     /** 上次更新时间。 */
@@ -88,6 +195,32 @@ export function sanitizeTravelState(raw, now) {
       startedAt,
       endsAt: Number(active.endsAt) || startedAt + TRIP_DURATION_MS,
       introIndex: Math.max(0, Math.floor(Number(active.introIndex)) || 0),
+      photoCount: Math.max(0, Math.floor(Number(active.photoCount)) || 0),
+      quoteCount: Math.max(0, Math.floor(Number(active.quoteCount)) || 0),
+      photoIds: (Array.isArray(active.photoIds) ? active.photoIds : []).map((id) => String(id)),
+      lines: (Array.isArray(active.lines) ? active.lines : []).map((s) => String(s || '')).filter(Boolean),
+      quotes: (Array.isArray(active.quotes) ? active.quotes : [])
+        .map((q) => ({ text: String(q?.text || ''), source: String(q?.source || '') }))
+        .filter((q) => q.text),
+      plan: {
+        lines: (Array.isArray(active.plan?.lines) ? active.plan.lines : [])
+          .map((s) => String(s || ''))
+          .filter(Boolean),
+        quoteLeads: (Array.isArray(active.plan?.quoteLeads) ? active.plan.quoteLeads : [])
+          .map((s) => String(s || ''))
+          .filter(Boolean),
+      },
+      /** 路上捡到的小玩意。 */
+      trinkets: (Array.isArray(active.trinkets) ? active.trinkets : [])
+        .map((t) => ({
+          id: String(t?.id || ''),
+          label: String(t?.label || ''),
+          place: String(t?.place || ''),
+          word: String(t?.word || ''),
+          image: String(t?.image || ''),
+          at: Number(t?.at) || 0,
+        }))
+        .filter((t) => t.id),
     };
   }
 
@@ -124,11 +257,46 @@ export function sanitizeTravelState(raw, now) {
       title: String(n.title || ''),
       text: String(n.text || ''),
       image: String(n.image || ''),
-      photo: String(n.photo || ''),
+      photos: (Array.isArray(n.photos) ? n.photos : [])
+        .map((p) => ({
+          id: String(p?.id || ''),
+          url: String(p?.url || ''),
+          title: String(p?.title || ''),
+        }))
+        .filter((p) => p.url),
+      quotes: (Array.isArray(n.quotes) ? n.quotes : [])
+        .map((q) => ({ text: String(q?.text || ''), source: String(q?.source || '') }))
+        .filter((q) => q.text),
+      lines: (Array.isArray(n.lines) ? n.lines : []).map((s) => String(s || '')).filter(Boolean),
+      /** 这一趟捡到的小玩意。 */
+      trinkets: (Array.isArray(n.trinkets) ? n.trinkets : [])
+        .map((t) => ({
+          id: String(t?.id || ''),
+          label: String(t?.label || ''),
+          place: String(t?.place || ''),
+          word: String(t?.word || ''),
+          image: String(t?.image || ''),
+          at: Number(t?.at) || 0,
+        }))
+        .filter((t) => t.id),
       at: Number(n.at) || 0,
     }))
     .filter((n) => n.id)
     .slice(-100);
+
+  out.photos = (Array.isArray(raw.photos) ? raw.photos : [])
+    .filter((p) => p && typeof p === 'object')
+    .map((p) => ({
+      id: String(p.id || ''),
+      url: String(p.url || ''),
+      title: String(p.title || ''),
+      place: String(p.place || ''),
+      province: String(p.province || ''),
+      destinationId: String(p.destinationId || ''),
+      at: Number(p.at) || 0,
+    }))
+    .filter((p) => p.id && p.url)
+    .slice(-120);
 
   out.updatedAt = Number(raw.updatedAt) || base.updatedAt;
   return out;
@@ -149,6 +317,11 @@ export function startTrip(state, destinationId, now) {
         startedAt: t,
         endsAt: t + TRIP_DURATION_MS,
         introIndex: 0,
+        photoCount: 0,
+        quoteCount: 0,
+        photoIds: [],
+        lines: [],
+        quotes: [],
       },
     },
     ok: true,
@@ -189,7 +362,11 @@ export function pendingIntro(state, now) {
   if (offset === undefined) return null;
   if (t < s.active.startedAt + offset) return null;
   const dest = destinationById(s.active.destinationId);
-  if (!dest || !dest.intros.length) return null;
+  if (!dest) return null;
+  // 出发时备好的台词优先；没有就用清单里写好的那几句。
+  const planned = (s.active.plan?.lines || [])[s.active.introIndex];
+  if (planned) return { index: s.active.introIndex, line: planned };
+  if (!dest.intros.length) return null;
   return {
     index: s.active.introIndex,
     line: dest.intros[s.active.introIndex % dest.intros.length],
@@ -203,6 +380,115 @@ export function markIntroSpoken(state, index) {
   return {
     ...s,
     active: { ...s.active, introIndex: Math.max(s.active.introIndex, index + 1) },
+  };
+}
+
+/** 记下路上说过的一句：回头写笔记时用。 */
+export function recordLine(state, line) {
+  const s = state || defaultTravelState(0);
+  if (!s.active) return s;
+  const text = String(line || '').trim();
+  if (!text) return s;
+  return { ...s, active: { ...s.active, lines: [...(s.active.lines || []), text] } };
+}
+
+/** 该拍照了吗：到点了就联网抓一张。 */
+export function pendingPhoto(state, now) {
+  const s = state || defaultTravelState(now);
+  const a = s.active;
+  if (!a) return null;
+  const due = PHOTO_OFFSETS.filter((o) => now >= a.startedAt + o).length;
+  if ((a.photoCount || 0) >= due) return null;
+  return { index: a.photoCount || 0 };
+}
+
+/** 记下拍到的照片：进背包的「照片」分类。 */
+export function recordPhoto(state, photo) {
+  const s = state || defaultTravelState(0);
+  if (!s.active || !photo?.url) return s;
+  const entry = {
+    id: String(photo.id || `p-${s.active.startedAt}-${s.active.photoCount || 0}`),
+    url: String(photo.url),
+    title: String(photo.title || ''),
+    place: String(photo.place || ''),
+    province: String(photo.province || ''),
+    destinationId: String(s.active.destinationId),
+    at: Number(photo.at) || s.active.startedAt,
+  };
+  return {
+    ...s,
+    photos: [...(s.photos || []), entry],
+    active: {
+      ...s.active,
+      photoCount: (s.active.photoCount || 0) + 1,
+      photoIds: [...(s.active.photoIds || []), entry.id],
+    },
+  };
+}
+
+/** 该摘句了吗：到点就记一句当地的名句。 */
+export function pendingQuote(state, now) {
+  const s = state || defaultTravelState(now);
+  const a = s.active;
+  if (!a) return null;
+  const due = QUOTE_OFFSETS.filter((o) => now >= a.startedAt + o).length;
+  if ((a.quoteCount || 0) >= due) return null;
+  const dest = destinationById(a.destinationId);
+  if (!dest || !dest.quotes.length) return null;
+  const quote = dest.quotes[(a.quoteCount || 0) % dest.quotes.length];
+  const said = (a.quotes || []).some((q) => q.text === quote.text);
+  if (said) return null;
+  const lead = (a.plan?.quoteLeads || [])[a.quoteCount || 0] || '忽然想起一句：';
+  return { index: a.quoteCount || 0, quote, lead };
+}
+
+/** 记下一句当地的名句。 */
+export function recordQuote(state, quote) {
+  const s = state || defaultTravelState(0);
+  if (!s.active || !quote?.text) return s;
+  return {
+    ...s,
+    active: {
+      ...s.active,
+      quoteCount: (s.active.quoteCount || 0) + 1,
+      quotes: [
+        ...(s.active.quotes || []),
+        { text: String(quote.text), source: String(quote.source || '') },
+      ],
+    },
+  };
+}
+
+/** 该捡小玩意了吗：到点就捡一件带回来。 */
+export function pendingTrinket(state, now) {
+  const s = state || defaultTravelState(0);
+  const a = s.active;
+  if (!a) return null;
+  const due = TRINKET_OFFSETS.filter((o) => now >= a.startedAt + o).length;
+  if ((a.trinkets || []).length >= due) return null;
+  return { index: (a.trinkets || []).length };
+}
+
+/** 记下捡到的小玩意：进背包，也留在这趟行程里。 */
+export function recordTrinket(state, trinket) {
+  const s = state || defaultTravelState(0);
+  if (!s.active || !trinket?.id) return s;
+  return {
+    ...s,
+    active: {
+      ...s.active,
+      trinkets: [
+        ...(s.active.trinkets || []),
+        {
+          id: String(trinket.id),
+          label: String(trinket.label || ''),
+          place: String(trinket.place || ''),
+          word: String(trinket.word || ''),
+          image: String(trinket.image || ''),
+          at: Number(trinket.at) || s.active.startedAt,
+        },
+      ],
+    },
   };
 }
 
@@ -258,8 +544,14 @@ export function travelNoteItems(state) {
     word: n.text || '',
     place: n.province || '',
     image: n.image || '',
-    /** 联网抓来的当地照片（没有就是空串）。 */
-    photo: n.photo || '',
+    /** 这一趟拍到的照片墙。 */
+    photos: (n.photos || []).map((p) => ({ ...p })),
+    /** 这一趟摘下的名句。 */
+    quotes: (n.quotes || []).map((q) => ({ ...q })),
+    /** 这一趟捡到的小玩意。 */
+    trinkets: (n.trinkets || []).map((t) => ({ ...t })),
+    /** 路上说过的那几句。 */
+    lines: (n.lines || []).slice(),
     cover: '',
     media: '',
     mediaType: '',
@@ -268,5 +560,27 @@ export function travelNoteItems(state) {
     poster: '',
     unlocked: true,
     unlockedAt: n.at || 0,
+  }));
+}
+
+/** 背包里的照片：路上拍到的那些，分类是 photo。 */
+export function travelPhotoItems(state) {
+  const s = state || defaultTravelState(0);
+  return (s.photos || []).map((p) => ({
+    key: `photo:${p.id}`,
+    id: p.id,
+    category: 'photo',
+    label: p.place ? `${p.place}的照片` : '旅行照片',
+    word: p.title || '',
+    place: p.province || '',
+    image: p.url || '',
+    cover: '',
+    media: '',
+    mediaType: '',
+    video: '',
+    reverseVideo: '',
+    poster: '',
+    unlocked: true,
+    unlockedAt: p.at || 0,
   }));
 }

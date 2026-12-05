@@ -19,6 +19,12 @@ contextBridge.exposeInMainWorld('pet', {
   saveSettings: (patch) => ipcRenderer.invoke('pet:saveSettings', patch),
   listModels: () => ipcRenderer.invoke('pet:listModels'),
   switchModel: (id) => ipcRenderer.invoke('pet:switchModel', id),
+  // 当前形象有哪些服装（背包页「服装」页签列它们）。
+  listOutfits: () => ipcRenderer.invoke('pet:listOutfits'),
+  // 某套服装实际有的动作：动作是模型级的一份模板，主进程按服装目录里的文件过滤。
+  outfitClips: (outfitId) => ipcRenderer.invoke('pet:outfitClips', outfitId),
+  // 换装：穿上之后桌面上的 Miya 立刻换成那套衣服。
+  switchOutfit: (id) => ipcRenderer.invoke('pet:switchOutfit', id),
   // 导入用户自己的 Live2D 模型：主进程弹原生文件夹选择器，
   // 复制到用户数据目录、校验、注册，并切到新模型。
   importModel: () => ipcRenderer.invoke('pet:importModel'),
@@ -65,9 +71,9 @@ contextBridge.exposeInMainWorld('pet', {
   setClickThrough: (enabled) => ipcRenderer.invoke('pet:setClickThrough', { enabled }),
   onModelSwitchRequest: (cb) => {
     ipcRenderer.on('pet:modelSwitchRequest', (_e, payload) => {
-      // 载荷是 { requestId, modelId }：requestId 用来把渲染层的回执
+      // 载荷是 { requestId, modelId, outfitId }：requestId 用来把渲染层的回执
       // 匹配回主进程那一次具体的请求（并发切换时不能串台）。
-      cb(payload?.modelId, payload?.requestId);
+      cb(payload?.modelId, payload?.requestId, payload?.outfitId);
     });
   },
   // 渲染层就绪信号：主进程在这之前发出的推送频道会被丢弃
@@ -114,8 +120,17 @@ contextBridge.exposeInMainWorld('pet', {
   // 成长页「徽章」里点选的展示名单：给的是完整名单，顺序即点的先后。
   growthSetBadgePicks: (ids) => ipcRenderer.invoke('pet:growthSetBadgePicks', ids),
   growthSetBackpackOrder: (keys) => ipcRenderer.invoke('pet:growthSetBackpackOrder', keys),
-  // 成长页「旅游」里点了出发：去那个地方待两个小时。
-  travelStart: (id) => ipcRenderer.invoke('pet:travelStart', id),
+  // 成长页「背包」里的垃圾桶：丢进去、拿回来、彻底丢弃。
+  growthTrashItem: (key) => ipcRenderer.invoke('pet:growthTrashItem', key),
+  growthRestoreItem: (key) => ipcRenderer.invoke('pet:growthRestoreItem', key),
+  growthPurgeItem: (key) => ipcRenderer.invoke('pet:growthPurgeItem', key),
+  // 成长页「旅游」里选定省份出发：去那个省待两个小时，随机解锁一个地点。
+  travelStartProvince: (province) =>
+    ipcRenderer.invoke('pet:travelStartProvince', province),
+  // 成长页「旅游」里点了盲盒出行：随机选一个省份去。
+  travelStartBlindBox: () => ipcRenderer.invoke('pet:travelStartBlindBox'),
+  // 成长页「旅游」里中途结束这趟旅行：提前回家。
+  travelCancel: () => ipcRenderer.invoke('pet:travelCancel'),
   // 把一张图片（app:// 路径名，如 /assets/...）设为系统桌面壁纸。
   setDesktopWallpaper: (imageUrlPath) =>
     ipcRenderer.invoke('pet:setDesktopWallpaper', imageUrlPath),

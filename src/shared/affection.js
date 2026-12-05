@@ -40,13 +40,48 @@ export function sanitizeAffection(raw) {
   if (!raw || typeof raw !== 'object') return base;
   const found = (Array.isArray(raw.found) ? raw.found : [])
     .filter((f) => f && typeof f.id === 'string' && trinketById(f.id))
-    .map((f) => ({ id: f.id, at: Math.max(0, Math.floor(Number(f.at)) || 0) }));
+    .map((f) => ({
+      id: String(f.id),
+      at: Math.max(0, Math.floor(Number(f.at)) || 0),
+      /** 在哪儿找到的：家里翻的 or 旅游路上捡的。 */
+      place: String(f.place || ''),
+      /** 找到时的那句话（旅游捡的会另写一句）。 */
+      word: String(f.word || ''),
+    }));
   const seen = new Set();
   return {
     points: Math.max(0, Math.floor(Number(raw.points)) || 0),
     focus: Math.max(0, Math.floor(Number(raw.focus)) || 0),
     lastVisitAt: Math.max(0, Math.floor(Number(raw.lastVisitAt)) || 0),
     found: found.filter((f) => (seen.has(f.id) ? false : seen.add(f.id))),
+  };
+}
+
+/**
+ * 记下一件找到过的小玩意。
+ *
+ * 小玩意有两种来路：在家翻出来的（`place` 是家里那个地方），
+ * 或者是旅游路上捡的（`place` 是那个景点，`word` 另写一句）。
+ */
+export function addFoundTrinket(state, id, now, place = '', word = '') {
+  const aff = sanitizeAffection(state?.affection);
+  const trinketId = String(id || '');
+  if (!trinketById(trinketId)) return state;
+  if (aff.found.some((f) => f.id === trinketId)) return state;
+  return {
+    ...state,
+    affection: {
+      ...aff,
+      found: [
+        ...aff.found,
+        {
+          id: trinketId,
+          at: Math.max(0, Math.floor(Number(now)) || 0),
+          place: String(place || ''),
+          word: String(word || ''),
+        },
+      ],
+    },
   };
 }
 

@@ -30,7 +30,7 @@ minimax-api-key
 *.pem
 
 # Live2D 官方样例模型资源（每个约 9MB），由 `npm run setup` 下载，不入库。
-# 仅保留各模型的手写清单 pet.json。
+# 只保留各模型的手写清单 pet.json。
 #
 # 注意：不要写成 `assets/models/*` 或 `assets/models/*/`，
 # 那样会把**模型目录**整体排除——git 不会进入被排除的目录，
@@ -42,21 +42,12 @@ minimax-api-key
 assets/models/*/*
 !assets/models/*/pet.json
 !assets/models/*/avatar.json
-# 预制视频形象 miya 是自家素材，整体入库（WebM 已抠成透明）。
-!assets/models/miya/webm/
-# Miya 的动作预览图（由 scripts/assets/models/gen-action-previews.mjs 生成）也要入库：
-# 藏品页直接引用它们。
-!assets/models/miya/preview/
-# Miya 的小头像（由 scripts/assets/models/gen-avatar.mjs 从 avatar.png 生成）要入库：
-# 面板与成长页直接用它，克隆下来就能显示。
-!assets/models/miya/avatar-head.png
-# Miya 的动作解锁规则（等级表）也要入库：成长系统读它来解锁动作片段。
+# Miya 是自家素材：模型级清单、解锁规则与每套服装的素材都入库。
+!assets/models/miya/avatar.json
 !assets/models/miya/unlock.json
-# 新版形象 miya_new 同理：WebM、预览图、小头像与解锁规则都入库。
-!assets/models/miya_new/webm/
-!assets/models/miya_new/preview/
-!assets/models/miya_new/avatar-head.png
-!assets/models/miya_new/unlock.json
+!assets/models/miya/*/
+# 绿幕原片与改图源图不入库：原图留在 .assets/ 下。
+assets/models/miya/*/avatar.png
 .VSCodeCounter
 .tmp*
 # 本地临时目录：出图与合成的中间产物，不入库。

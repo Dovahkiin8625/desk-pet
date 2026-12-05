@@ -43,12 +43,21 @@ import { TRINKETS } from '../shared/trinkets.js';
 import {
   BACKPACK_CATEGORIES,
   BACKPACK_ITEMS,
+  addToTrash,
   backpackKey,
   grantBackpackUnlocks,
+  isTrashed,
+  removeFromTrash,
 } from '../shared/backpack.js';
-import { GIFT_CLIP_ID } from '../shared/gifts.js';
+import { deletePhotoFile } from './travelPhoto.js';
+import { isSystemAction } from '../shared/video.js';
 import { pickQuote } from '../shared/growthQuotes.js';
-import { defaultTravelState, sanitizeTravelState, travelNoteItems } from '../shared/travel.js';
+import {
+  defaultTravelState,
+  sanitizeTravelState,
+  travelNoteItems,
+  travelPhotoItems,
+} from '../shared/travel.js';
 import { WALLPAPERS } from '../shared/wallpaper.js';
 
 const FILE = 'growth.json';
@@ -65,6 +74,7 @@ export function createGrowth(opts = {}) {
   const isEnabled = typeof opts.isEnabled === 'function' ? opts.isEnabled : () => true;
   const getClips = typeof opts.getClips === 'function' ? opts.getClips : () => [];
   const listThemes = typeof opts.listThemes === 'function' ? opts.listThemes : () => [];
+  const listOutfits = typeof opts.listOutfits === 'function' ? opts.listOutfits : () => [];
   const getThemeId = typeof opts.getThemeId === 'function' ? opts.getThemeId : () => '';
   const onChange = typeof opts.onChange === 'function' ? opts.onChange : () => {};
   const onLevelUp = typeof opts.onLevelUp === 'function' ? opts.onLevelUp : () => {};
@@ -95,7 +105,7 @@ export function createGrowth(opts = {}) {
     for (const item of listThemes()) pool.push(collectible('theme', item.id, item.label));
     const free = new Set(freeIdleClipIds(MIYA_CLIPS));
     for (const clip of MIYA_CLIPS) {
-      if (free.has(clip.id) || clip.id === GIFT_CLIP_ID) continue;
+      if (free.has(clip.id) || isSystemAction(clip)) continue;
       pool.push(collectible('action', clip.id, clip.label));
     }
     for (const room of houseManifest.rooms || []) {
@@ -307,26 +317,39 @@ export function createGrowth(opts = {}) {
     };
   }
 
+  /** 背包：给界面看的。 */
+  function backpackView() {
+    return {
+      categories: BACKPACK_CATEGORIES.map((c) => ({ ...c })),
+      items: backpackItems(),
+      order: [...(state.backpack?.order || [])],
+    };
+  }
+
   /**
-   * 背包：给界面看的。
+   * 背包里的每一件东西。
    *
    * 每件东西都带着「解锁了没有」与「什么时候解锁的」。
-   * 小玩意靠好感度翻出来，其余三类靠等级开出来。
+   * 小玩意靠好感度翻出来，唱片与照片靠等级开出来，
+   * 服装来自当前形象的清单——等级不够的压根不列出来。
+   *
+   * `builtin` 是 Miya 自带的那些，`trashed` 是已经丢进垃圾桶的。
    */
-  function backpackView() {
+  function backpackItems() {
     const foundMap = new Map((state.affection?.found || []).map((f) => [f.id, f]));
     const unlocked = state.backpack?.unlocked || {};
-    const items = [...BACKPACK_ITEMS.map((it) => {
+    const builtin = BACKPACK_ITEMS.map((it) => {
       const key = backpackKey(it.category, it.id);
-      const foundAt = it.category === 'trinket' ? foundMap.get(it.id)?.at || 0 : 0;
+      const found = it.category === 'trinket' ? foundMap.get(it.id) : null;
+      const foundAt = found?.at || 0;
       const unlockedAt = it.category === 'trinket' ? foundAt : unlocked[key] || 0;
       return {
         key,
         id: it.id,
         category: it.category,
         label: it.label,
-        word: it.word || '',
-        place: it.place || '',
+        word: (found?.word || it.word) || '',
+        place: (found?.place || it.place) || '',
         image: it.image,
         cover: it.cover || '',
         video: it.video || '',
@@ -337,12 +360,45 @@ export function createGrowth(opts = {}) {
         unlocked: Boolean(unlockedAt),
         unlockedAt,
       };
-    }), ...travelNoteItems(state.travel)];
-    return {
-      categories: BACKPACK_CATEGORIES.map((c) => ({ ...c })),
-      items,
-      order: [...(state.backpack?.order || [])],
-    };
+    });
+    const runtime = [...travelNoteItems(state.travel), ...travelPhotoItems(state.travel)];
+    const runtimeKeys = new Set(runtime.map((it) => it.key));
+    const trash = new Set(state.backpack?.trash || []);
+    return [...builtin, ...runtime, ...outfitItems()].map((it) => ({
+      ...it,
+      builtin: !runtimeKeys.has(it.key),
+      trashed: trash.has(it.key),
+    }));
+  }
+
+  /** 服装：当前形象的每一套衣服就是背包里的一件东西。 */
+  function outfitItems() {
+    const level = Math.max(1, Math.floor(Number(state.level)) || 1);
+    return listOutfits()
+      .filter((o) => level >= (Math.floor(Number(o.unlockLevel)) || 1))
+      .map((o) => ({
+        key: backpackKey('outfit', o.id),
+        id: o.id,
+        category: 'outfit',
+        label: o.name || o.id,
+        word: '',
+        place: '',
+        image: o.image || '',
+        cover: '',
+        video: '',
+        reverseVideo: '',
+        poster: '',
+        media: '',
+        mediaType: '',
+        unlocked: true,
+        unlockedAt: 0,
+        equipped: Boolean(o.equipped),
+      }));
+  }
+
+  /** 服装的键：模型自己的，静态清单里没有。 */
+  function outfitKeys() {
+    return listOutfits().map((o) => backpackKey('outfit', o.id));
   }
 
   /**
@@ -351,12 +407,74 @@ export function createGrowth(opts = {}) {
    * 渲染层不是可信边界：认不出的键一律丢掉。
    */
   async function setBackpackOrder(keys) {
-    const known = new Set(BACKPACK_ITEMS.map((it) => backpackKey(it.category, it.id)));
+    const known = new Set([
+      ...BACKPACK_ITEMS.map((it) => backpackKey(it.category, it.id)),
+      ...outfitKeys(),
+    ]);
     const order = (Array.isArray(keys) ? keys : [])
       .filter((key) => typeof key === 'string' && known.has(key));
     state = { ...state, backpack: { ...state.backpack, order: [...new Set(order)] } };
     await commit(state);
     return { ok: true, order: state.backpack.order };
+  }
+
+  /**
+   * 丢进垃圾桶。
+   *
+   * 内置的东西照样留着，只是先从背包里收起来，还能拿回来。
+   */
+  async function throwToTrash(key) {
+    const item = backpackItems().find((it) => it.key === key);
+    if (!item) return { ok: false, reason: 'unknown' };
+    if (!item.unlocked) return { ok: false, reason: 'locked' };
+    if (item.trashed) return { ok: false, reason: 'trashed' };
+    state = { ...state, backpack: addToTrash(state.backpack, key) };
+    await commit(state);
+    return { ok: true };
+  }
+
+  /** 从垃圾桶里拿回来。 */
+  async function restoreFromTrash(key) {
+    if (!isTrashed(state.backpack, key)) return { ok: false, reason: 'not-trashed' };
+    state = { ...state, backpack: removeFromTrash(state.backpack, key) };
+    await commit(state);
+    return { ok: true };
+  }
+
+  /**
+   * 彻底丢弃：只给运行时产生的东西——旅行拍的照片与写的笔记。
+   *
+   * 内置的东西是 Miya 自带的，不许删。照片连文件一起删，
+   * 笔记里的照片墙也要把这一张撤下来。
+   */
+  async function purgeFromTrash(key) {
+    const item = backpackItems().find((it) => it.key === key);
+    if (!item || !item.trashed) return { ok: false, reason: 'unknown' };
+    if (item.builtin) return { ok: false, reason: 'builtin' };
+    const travel = state.travel || {};
+    if (item.category === 'photo') {
+      const photo = (travel.photos || []).find((p) => p.id === item.id);
+      state = {
+        ...state,
+        travel: {
+          ...travel,
+          photos: (travel.photos || []).filter((p) => p.id !== item.id),
+          notes: (travel.notes || []).map((n) => ({
+            ...n,
+            photos: (n.photos || []).filter((p) => p.id !== item.id),
+          })),
+        },
+      };
+      if (photo?.url) await deletePhotoFile(userDataDir, photo.url);
+    } else if (item.category === 'note') {
+      state = {
+        ...state,
+        travel: { ...travel, notes: (travel.notes || []).filter((n) => n.id !== item.id) },
+      };
+    }
+    state = { ...state, backpack: removeFromTrash(state.backpack, key) };
+    await commit(state);
+    return { ok: true };
   }
 
   /**
@@ -387,6 +505,7 @@ export function createGrowth(opts = {}) {
         ...t,
         found: foundMap.has(t.id),
         foundAt: foundMap.get(t.id)?.at || 0,
+        place: foundMap.get(t.id)?.place || t.place,
       })),
     };
   }
@@ -403,6 +522,7 @@ export function createGrowth(opts = {}) {
     return {
       rooms: rooms.map((room) => ({
         ...room,
+        baseImage: `/assets/house/${room.id}/_base.webp`,
         looks: room.looks.map((look) => ({
           ...look,
           clips: look.clips.map((clip) => ({
@@ -633,7 +753,7 @@ export function createGrowth(opts = {}) {
   /** 读盘并补算离线经验。 */
   async function init() {
     const raw = await readJson(userDataDir, FILE, null, FILE);
-    state = sanitizeGrowthState(raw, now());
+    state = sanitizeGrowthState(raw, now(), outfitKeys());
     await loadHouse();
     await settle({ offline: true });
     return state;
@@ -665,6 +785,9 @@ export function createGrowth(opts = {}) {
     unlockedActionIds,
     setBadgePicks,
     setBackpackOrder,
+    throwToTrash,
+    restoreFromTrash,
+    purgeFromTrash,
     isThemeUnlocked,
     isUnlockedCollectible,
     // 调试控制台用：看状态、改状态、清空重来。

@@ -8,6 +8,9 @@ export function registerIpc({
   saveSettings,
   listModels,
   switchModel,
+  listOutfits,
+  outfitClips,
+  switchOutfit,
   importModel,
   deleteModel,
   confirmDispatchOff,
@@ -54,7 +57,12 @@ export function registerIpc({
   setGrowthWallpaper,
   setGrowthBadgePicks,
   setGrowthBackpackOrder,
-  startTravel,
+  setGrowthTrashItem,
+  setGrowthRestoreItem,
+  setGrowthPurgeItem,
+  startTravelProvince,
+  startTravelBlindBox,
+  startTravelCancel,
   pickGrowthAvatar,
   deleteGrowthAvatar,
   pickGrowthWallpaper,
@@ -69,6 +77,11 @@ export function registerIpc({
   ipcMain.handle('pet:saveSettings', (_e, patch) => saveSettings(patch));
   ipcMain.handle('pet:listModels', () => listModels());
   ipcMain.handle('pet:switchModel', (_e, modelId) => switchModel(modelId));
+  // 当前形象有哪些服装、换上其中一套。
+  ipcMain.handle('pet:listOutfits', () => listOutfits());
+  // 某套服装实际有的动作：动作是模型级的一份模板，这里按服装目录里的文件过滤。
+  ipcMain.handle('pet:outfitClips', (_e, outfitId) => outfitClips(outfitId));
+  ipcMain.handle('pet:switchOutfit', (_e, outfitId) => switchOutfit(outfitId));
   // 导入 / 删除用户自己的 Live2D 模型。
   //
   // event 要透传给主进程：这两个动作会弹**原生**对话框，
@@ -176,8 +189,16 @@ export function registerIpc({
 
   // 成长页「背包」里玩家自己排的顺序。
   ipcMain.handle('pet:growthSetBackpackOrder', (_e, keys) => setGrowthBackpackOrder?.(keys));
-  // 成长页「旅游」里点了出发：去那个地方待两个小时。
-  ipcMain.handle('pet:travelStart', (_e, id) => startTravel?.(id));
+  // 成长页「背包」里的垃圾桶：丢进去、拿回来、彻底丢弃。
+  ipcMain.handle('pet:growthTrashItem', (_e, key) => setGrowthTrashItem?.(key));
+  ipcMain.handle('pet:growthRestoreItem', (_e, key) => setGrowthRestoreItem?.(key));
+  ipcMain.handle('pet:growthPurgeItem', (_e, key) => setGrowthPurgeItem?.(key));
+  // 成长页「旅游」里点了省份：随机解锁那个省的一个地方，待两个小时。
+  ipcMain.handle('pet:travelStartProvince', (_e, province) => startTravelProvince?.(province));
+  // 成长页「旅游」里点了盲盒：随机一个省，随机解锁那里的一个地方。
+  ipcMain.handle('pet:travelStartBlindBox', () => startTravelBlindBox?.());
+  // 成长页「旅游」里中途结束：提前回家，路上拍的照与说过的话仍留着。
+  ipcMain.handle('pet:travelCancel', () => startTravelCancel?.());
   // 把当前壁纸 / 家的场景设为系统桌面壁纸。传的是 app:// 路径名（如 /assets/...）。
   ipcMain.handle(
     'pet:setDesktopWallpaper',

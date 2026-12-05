@@ -13,7 +13,7 @@
 | `assets/levels/` | `assets/levels/` | `gen-level-icons.mjs` |
 | `assets/icons/` | `assets/icons/` | `gen-icon.mjs`（应用图标、托盘图标） |
 | `assets/house/` | `assets/house/` | `gen-house-video.mjs`、`gen-house-near.mjs`、`house-plan.json`、`check-house.mjs` |
-| `assets/models/` | `assets/models/` | 视频形象整条流水线：`run-batch.mjs` + `prompts.json`、`make-assets.mjs`、`write-manifest.mjs`、`check-clips.mjs`、`check-model.mjs`、`gen-gift-clip.mjs`、`gen-avatar.mjs`、`gen-portrait.mjs`、`gen-action-previews.mjs`、`setup-assets.mjs` |
+| `assets/models/` | `assets/models/` | 视频形象整条流水线：`gen-outfit-candidates.mjs`（批量出候选图）、`make-outfit.mjs`（候选图出一整套服装目录）、`make-previews.mjs`（补动作预览 GIF）+ `prompts.json`、`check-clips.mjs`、`check-model.mjs`、`gen-avatar.mjs`、`setup-assets.mjs` |
 | `assets/scenes/` | 场景演示片（临时产物在 `tmp/scene/`） | `gen-scene-video.mjs`、`gen-scene-video-first.mjs`、`gen-scene-demo.mjs`、`gen-scene-moments.mjs` |
 | `assets/review/` | 审图拼版（产物在 `test-results/`） | `appearance-sheet.mjs`、`badge-sheet.mjs` |
 | `assets/` | 素材瘦身 | `trim-assets.mjs` |

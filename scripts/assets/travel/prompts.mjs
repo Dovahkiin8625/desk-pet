@@ -99,3 +99,20 @@ export const TRAVEL_PROMPTS = {
   'macau-senado':
     'Ruins of St Paul facade in Macau, weathered stone front above a cobbled slope, pastel colonial shophouses, game CG background art, cinematic, painterly, no people, no text',
 };
+
+// 路上的底图：一张图一条路，人物走在上面。
+// 竖着构图：人物站在路当中，路从脚下往远处去。
+export const TRAVEL_ROAD_PROMPTS = {
+  'road-plateau':
+    'A long empty asphalt road running across a high plateau, yellow grass on both sides, distant blue mountain range under a wide sky, road markings leading straight toward the horizon, game CG background art, cinematic, painterly, no people, no text',
+  'road-coast':
+    'A coastal highway curving along the shoreline, ocean waves on one side, rocky cliffs and green slopes on the other, bright afternoon light, game CG background art, cinematic, painterly, no people, no text',
+  'road-water-town':
+    'A narrow stone paved lane in a Jiangnan water town, whitewashed houses with black tile roofs on both sides, a small arched stone bridge ahead over a canal, willows overhead, game CG background art, cinematic, painterly, no people, no text',
+  'road-forest':
+    'A dirt trail winding through a dense green forest, tall trees arching over the path, shafts of sunlight through the leaves, moss on the stones beside the trail, game CG background art, cinematic, painterly, no people, no text',
+  'road-ancient-town':
+    'An old stone alley in a Chinese ancient town, grey brick walls and wooden lattice windows, red lanterns strung overhead, worn flagstones underfoot, game CG background art, cinematic, painterly, no people, no text',
+  'road-steppe':
+    'A dirt track crossing open green steppe, low grass bending in the wind, a lone telephone pole in the distance, huge sky with drifting clouds, game CG background art, cinematic, painterly, no people, no text',
+};

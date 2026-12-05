@@ -1,0 +1,114 @@
+// 候选服装：配置进版本库，生成的图落在 .assets/models/miya/candidates/。
+//
+// 每条候选的提示词改一次就留一版，落在 .assets/models/miya/versions/candidates/<候选id>/。
+import { mkdir, readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { CANDIDATES, CANDIDATE_DIR, VERSIONS_DIR } from './paths.mjs';
+import { bilingual } from '../../scripts/assets/models/lib/lang.mjs';
+import { listRecords } from '../../scripts/assets/models/lib/records.mjs';
+import { readJson, versionId, writeJson } from './store.mjs';
+
+/** 某个候选的版本目录。 */
+const VERS_DIR = (id) => `${VERSIONS_DIR}/candidates/${id}`;
+
+/** 读候选配置。 */
+export async function readCandidates() {
+  const spec = await readJson(CANDIDATES, null);
+  if (!spec) throw new Error('读不到候选配置');
+  spec.candidates = Array.isArray(spec.candidates) ? spec.candidates : [];
+  spec.negatives = spec.negatives || {};
+  return spec;
+}
+
+/** 写候选配置。 */
+export async function writeCandidates(spec) {
+  await writeJson(CANDIDATES, spec);
+  return spec;
+}
+
+/** 候选 id 合法吗（要能当目录名）。 */
+export function validCandidateId(id) {
+  return typeof id === 'string' && /^[a-z0-9_]+$/.test(id);
+}
+
+/** 加一个候选。 */
+export function addCandidate(spec, candidate) {
+  spec.candidates.push({
+    id: candidate.id,
+    name: candidate.name || candidate.id,
+    style: candidate.style || '',
+    source: candidate.source || 'default',
+    clothes: bilingual(candidate.clothes),
+  });
+  return spec.candidates[spec.candidates.length - 1];
+}
+
+/** 改一个候选。 */
+export function updateCandidate(spec, id, patch) {
+  const row = spec.candidates.find((c) => c.id === id);
+  if (!row) return null;
+  for (const key of ['name', 'style', 'source']) {
+    if (typeof patch[key] === 'string') row[key] = patch[key];
+  }
+  if (patch.clothes !== undefined) row.clothes = bilingual(patch.clothes);
+  return row;
+}
+
+/** 删一个候选。 */
+export function removeCandidate(spec, id) {
+  spec.candidates = spec.candidates.filter((c) => c.id !== id);
+}
+
+/** 这个候选生成过的图与当时的提示词（新→旧）。 */
+export async function listCandidateRecords(candidateId) {
+  return listRecords(`${CANDIDATE_DIR}/${candidateId}`, '.png');
+}
+
+/** 存一版候选的提示词。 */
+export async function saveCandidateVersion(candidate, prompt) {
+  const dir = VERS_DIR(candidate.id);
+  await mkdir(dir, { recursive: true });
+  const id = versionId();
+  const file = join(dir, `${id}.json`);
+  await writeJson(file, {
+    at: new Date().toISOString(),
+    candidate: {
+      name: candidate.name,
+      style: candidate.style,
+      source: candidate.source,
+      clothes: candidate.clothes,
+    },
+    prompt: prompt || '',
+  });
+  return { id, file };
+}
+
+/** 列一个候选的提示词版本（新→旧）。 */
+export async function listCandidateVersions(id) {
+  const dir = VERS_DIR(id);
+  let names = [];
+  try {
+    names = await readdir(dir);
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const name of names.filter((n) => n.endsWith('.json')).sort().reverse()) {
+    const data = await readJson(join(dir, name), null);
+    if (!data) continue;
+    out.push({ id: name.replace(/\.json$/, ''), at: data.at || '', data });
+  }
+  return out;
+}
+
+/** 某一版候选提示词。 */
+export async function readCandidateVersion(id, versionId) {
+  if (!/^[\w-]+$/.test(versionId)) return null;
+  return readJson(join(VERS_DIR(id), `${versionId}.json`), null);
+}
+
+/** 删掉某一版候选提示词。 */
+export async function deleteCandidateVersion(id, versionId) {
+  if (!/^[\w-]+$/.test(versionId)) throw new Error('版本号不对');
+  await rm(join(VERS_DIR(id), `${versionId}.json`), { force: true });
+}

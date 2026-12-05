@@ -58,12 +58,14 @@ test('背包：分类页签、唱片能放、整理能存住', async () => {
 
     // 页签齐了。
     const tabs = growth.locator('#backpack-tabs .backpack-tab');
-    await expect(tabs).toHaveCount(5);
+    await expect(tabs).toHaveCount(7);
     await expect(tabs.nth(0)).toContainText('全部');
     await expect(tabs.nth(1)).toContainText('唱片');
     await expect(tabs.nth(2)).toContainText('照片');
     await expect(tabs.nth(3)).toContainText('小玩意');
     await expect(tabs.nth(4)).toContainText('笔记');
+    await expect(tabs.nth(5)).toContainText('服装');
+    await expect(tabs.nth(6)).toContainText('垃圾桶');
 
     // 唱片页里是那两张。
     await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
@@ -89,6 +91,43 @@ test('背包：分类页签、唱片能放、整理能存住', async () => {
     await slots.nth(0).dragTo(slots.nth(1));
     const after = await app.evaluate(() => globalThis.__e2eGrowth.view().backpack.order);
     expect(after.join(',')).not.toBe(before.join(','));
+  } finally {
+    await app.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('背包：垃圾桶能丢能拿，内置的丢不干净', async () => {
+  const dir = USER_DATA;
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dir, { recursive: true });
+
+  const { app, pet } = await launch(dir);
+  try {
+    await app.evaluate(() => globalThis.__e2eGrowth.apply({ level: 3 }));
+    const growth = await openGrowth(app, pet);
+
+    await growth.click('.tab[data-tab="backpack"]');
+    await growth.waitForSelector('#trinket-shelf .trinket-slot');
+    await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
+    const slots = growth.locator('#trinket-shelf .trinket-slot');
+    await expect(slots).toHaveCount(4);
+
+    // 丢一件进垃圾桶：背包里少一件。
+    await growth.locator('#trinket-shelf .trinket-cell .trinket-trash').first().click();
+    await expect(slots).toHaveCount(3);
+
+    // 垃圾桶里能看见它：内置的不给「彻底丢弃」。
+    await growth.locator('#backpack-tabs .backpack-tab').nth(6).click();
+    const rows = growth.locator('#trash-list .trash-row');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first().locator('.trash-btn--danger')).toHaveCount(0);
+
+    // 拿回来：垃圾桶空了，背包里又是一件。
+    await rows.first().locator('.trash-btn').first().click();
+    await expect(growth.locator('#trash-list .trash-row')).toHaveCount(0);
+    await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
+    await expect(slots).toHaveCount(4);
   } finally {
     await app.close();
     await rm(dir, { recursive: true, force: true });

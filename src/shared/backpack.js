@@ -83,25 +83,51 @@ export function backpackItemByKey(key) {
   return BACKPACK_ITEMS.find((it) => backpackKey(it.category, it.id) === key) || null;
 }
 
-/** 背包的存档：解锁表与排列顺序。 */
+/** 背包的存档：解锁表、排列顺序与垃圾桶。 */
 export function defaultBackpack() {
-  return { unlocked: {}, order: [] };
+  return { unlocked: {}, order: [], trash: [] };
 }
 
-/** 把读到的背包存档规整成合法状态：只认得出东西的键。 */
-export function sanitizeBackpack(raw) {
+/**
+ * 把读到的背包存档规整成合法状态：只认得出东西的键。
+ *
+ * `extraKeys` 是运行时才有的键（服装来自模型，静态清单里没有）。
+ */
+export function sanitizeBackpack(raw, extraKeys = []) {
   const base = defaultBackpack();
   if (!raw || typeof raw !== 'object') return base;
+  const extra = new Set(extraKeys);
+  const known = (key) => Boolean(backpackItemByKey(key)) || extra.has(key);
   const unlocked = {};
   const src = raw.unlocked && typeof raw.unlocked === 'object' ? raw.unlocked : {};
   for (const [key, lv] of Object.entries(src)) {
-    if (!backpackItemByKey(key)) continue;
+    if (!known(key)) continue;
     unlocked[key] = Math.max(1, Math.floor(Number(lv)) || 1);
   }
   const order = (Array.isArray(raw.order) ? raw.order : []).filter(
-    (key) => typeof key === 'string' && backpackItemByKey(key),
+    (key) => typeof key === 'string' && known(key),
   );
-  return { unlocked, order: [...new Set(order)] };
+  // 垃圾桶里可以是运行时才有的东西（旅行的照片与笔记），静态清单里没有这些键。
+  const trash = (Array.isArray(raw.trash) ? raw.trash : []).filter(
+    (key) => typeof key === 'string' && /^[a-z]+:[^\s]+$/.test(key),
+  );
+  return { unlocked, order: [...new Set(order)], trash: [...new Set(trash)] };
+}
+
+/** 这件东西在不在垃圾桶里。 */
+export function isTrashed(backpack, key) {
+  return (backpack?.trash || []).includes(key);
+}
+
+/** 丢进垃圾桶。 */
+export function addToTrash(backpack, key) {
+  if (!key || isTrashed(backpack, key)) return backpack;
+  return { ...backpack, trash: [...(backpack?.trash || []), key] };
+}
+
+/** 从垃圾桶里拿回来。 */
+export function removeFromTrash(backpack, key) {
+  return { ...backpack, trash: (backpack?.trash || []).filter((k) => k !== key) };
 }
 
 /** 每一级新开什么：两张唱片、两张照片。 */
@@ -138,9 +164,9 @@ export function grantBackpackUnlocks(state, level) {
   return { unlocked, granted };
 }
 
-/** 整理背包时的顺序：先按分类（唱片→照片→小玩意→笔记），同类按得到的时间。 */
+/** 整理背包时的顺序：先按分类（唱片→照片→小玩意→笔记→服装），同类按得到的时间。 */
 export function sortBackpackKeys(items, foundAt) {
-  const order = { record: 0, photo: 1, trinket: 2, note: 3 };
+  const order = { record: 0, photo: 1, trinket: 2, note: 3, outfit: 4 };
   return [...items]
     .sort((a, b) => {
       const cat = (order[a.category] ?? 9) - (order[b.category] ?? 9);

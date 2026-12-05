@@ -19,6 +19,10 @@
     {
       "id": "note",
       "label": "笔记"
+    },
+    {
+      "id": "outfit",
+      "label": "服装"
     }
   ],
   "videos": {

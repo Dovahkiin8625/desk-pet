@@ -18,6 +18,62 @@
       0
     ]
   },
+  "outfits": [
+    {
+      "id": "default",
+      "name": "米白毛衣",
+      "dir": "default",
+      "avatar": "default/avatar-head.png",
+      "portrait": "default/avatar-full.png",
+      "thumb": "default/outfit-thumb.png",
+      "unlockLevel": 1,
+      "style": "日常",
+      "clothes": {
+        "zh": "米白色针织露肩毛衣、白色短裤和白色袜子",
+        "en": "cream knit off-shoulder sweater, white shorts and white socks"
+      }
+    },
+    {
+      "id": "miya_new",
+      "name": "米白毛衣·新绘",
+      "dir": "miya_new",
+      "avatar": "miya_new/avatar-head.png",
+      "portrait": "miya_new/avatar-full.png",
+      "thumb": "miya_new/outfit-thumb.png",
+      "unlockLevel": 2,
+      "style": "日常",
+      "clothes": {
+        "zh": "米白色针织露肩毛衣、白色短裤和白色袜子",
+        "en": "cream knit off-shoulder sweater, white shorts and white socks"
+      }
+    },
+    {
+      "id": "bunny_hoodie",
+      "name": "兔耳连帽衫",
+      "dir": "bunny_hoodie",
+      "avatar": "bunny_hoodie/avatar-head.png",
+      "portrait": "bunny_hoodie/avatar-full.png",
+      "unlockLevel": 3,
+      "style": "可爱",
+      "clothes": {
+        "zh": "一件宽大的米白色连帽卫衣，帽子上有两只长而软垂的兔耳朵，胸口绣着一根小胡萝卜，带有蓬松的羊羔绒内衬帽，下摆露出一截浅粉色百褶短裙，白色过膝袜和柔软的粉色拖鞋",
+        "en": "an oversized cream hoodie with long floppy rabbit ears on the hood and a small embroidered carrot on the chest, a plush fleece-lined hood, a pale pink pleated mini skirt peeking out below, white thigh socks and soft pink slippers"
+      }
+    },
+    {
+      "id": "black_lace_bodysuit",
+      "name": "黑蕾丝连体衣",
+      "dir": "black_lace_bodysuit",
+      "avatar": "black_lace_bodysuit/avatar-head.png",
+      "portrait": "black_lace_bodysuit/avatar-full.png",
+      "unlockLevel": 4,
+      "style": "成熟性感",
+      "clothes": {
+        "zh": "一件黑色蕾丝连体衣，深开领口搭配扇贝形蕾丝花边，罩在细密网纱底衬之上，透明蕾丝袖，大腿上的黑色吊袜带，透明黑色过膝袜和黑色系带厚底高跟鞋",
+        "en": "a black lace bodysuit with a plunging neckline and scalloped lace edges over a fine mesh base, sheer lace sleeves, black garter straps on the thighs, sheer black thigh-high stockings and black lace-up platform heels"
+      }
+    }
+  ],
   "clips": [
     {
       "id": "idle-1",
@@ -671,9 +727,34 @@
     },
     {
       "id": "gift",
-      "file": "webm/14. 送礼与互动/01_双手奉上.webm",
+      "file": "webm/0.系统动作/01_双手奉上.webm",
       "label": "送礼",
-      "category": "送礼与互动"
+      "category": "0.系统动作"
+    },
+    {
+      "id": "travel-walk",
+      "file": "webm/0.系统动作/02_行走赶路.webm",
+      "label": "行走赶路",
+      "category": "0.系统动作"
+    },
+    {
+      "id": "travel-photo",
+      "file": "webm/0.系统动作/03_拍照.webm",
+      "label": "拍照",
+      "category": "0.系统动作"
+    },
+    {
+      "id": "travel-look",
+      "file": "webm/0.系统动作/04_左顾右盼.webm",
+      "label": "左顾右盼",
+      "category": "0.系统动作"
+    },
+    {
+      "id": "travel-point",
+      "file": "webm/0.系统动作/05_指引.webm",
+      "label": "指引",
+      "category": "0.系统动作"
     }
-  ]
+  ],
+  "categories": []
 }

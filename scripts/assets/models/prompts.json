@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "note": "miya_new 动作片提示词库。换新形象时改 character 与 framing，actions 一般不用动。",
+  "version": 3,
+  "note": "Miya 动作片与候选图的提示词库。通用提示词是带占位符的模板：candidate.template 的 {clothes} 是这件衣服，action.template 的 {action} {sound} {character} {duration} 是填空。首帧与末帧是同一张图，镜头全程不动。换服装时改 character，actions 一般不用动。",
   "video": {
     "width": 544,
     "height": 960,
@@ -15,24 +15,26 @@
     "blend": 0.06,
     "screenColor": "0x18E300"
   },
-  "shot": {
-    "prefix": [
-      "Single continuous shot.",
-      "The camera is completely locked off: fixed position, fixed angle, fixed focal length, no pan, no tilt, no zoom, no camera movement at all for the entire shot."
-    ],
-    "suffix": [
-      "The framing never changes and the solid green background never changes.",
-      "Natural motion, film grain, no cuts."
-    ]
+  "character": {
+    "zh": "她保持与图1相同的外貌与服装：铂金色长发、琥珀色眼睛、{clothes}、{gear}一只小小的白色猫咪玩偶塞在臂弯里，好让双手空着。",
+    "en": "She keeps the same appearance and clothes as in Picture 1: long platinum-blonde hair, amber eyes, {clothes}, {gear}the small white plush cat tucked into the crook of one arm so that her hands stay free."
   },
-  "framing": {
-    "default": "The framing stays exactly as in the first image: her whole body from head to feet stays fully visible in the frame at the same size, she never comes closer to the camera.",
-    "lean": "The framing stays as in the first image except that she leans a little closer, keeping her whole body in frame."
+  "travelGear": {
+    "zh": "她双肩背着一个小型帆布旅行背包，胸前用短挂带挂着一台小型相机。",
+    "en": "She wears a small canvas travel backpack over both shoulders and a compact camera on a short strap at her chest."
   },
-  "perClipFraming": {
-    "curious-peer": "lean"
+  "candidate": {
+    "template": {
+      "zh": "把她的衣服换成{clothes}。服装必须繁复高级：可见的面料质感、缝线、接缝、褶皱、包边、绘制精细的配件，不得朴素或扁平。渲染为精致的高品质日式动画游戏CG：干净的线稿、层次丰富的布料与材质、柔和的电影感光线打在服装上、浓郁的色彩分级、高细节。其余一切保持完全相同：同样的纯绿色背景、同样的人物、同一张脸、同样的铂金色长发、同样的琥珀色眼睛、同样那只塞在臂弯里的白色猫咪玩偶以保持双手空着、同样的站姿、同样全身构图且从头到脚完整可见并保持同样大小、同样的平光打光。",
+      "en": "Change her clothes into {clothes}. The outfit must be intricate and high-end: visible fabric texture, stitching, seams, folds, trims, well-drawn accessories, nothing plain or flat. Render it as polished high-end Japanese anime game CG: crisp linework, richly shaded fabric and materials, soft cinematic lighting on the clothes, rich color grading, high detail. Keep everything else exactly the same: the same solid green background, the same character, the same face, the same long platinum-blonde hair, the same amber eyes, the same small white plush cat tucked into the crook of one arm so that her hands stay free, the same standing pose, the same full-body framing with her whole body from head to feet visible at the same size, and the same flat lighting."
+    }
   },
-  "character": "She keeps the same appearance and clothes as in the first image: long platinum-blonde hair, amber eyes, cream knit off-shoulder sweater, white shorts and white socks, the small white plush cat tucked into the crook of one arm so that her hands stay free.",
+  "action": {
+    "template": {
+      "zh": "参考图与目标视频的对齐关系——图1（来自镜头1）对齐目标视频的0.00秒处；图2（来自镜头1）对齐目标视频的{duration}秒处。\n\nintegrated_multimodal_description: [镜头1] 实拍、电影感，固定机位的全身镜头，图1中的年轻女子站在纯色绿幕背景上，全身从头到脚完整出现在画面中。{character} 整段片子的机位保持静止：位置固定、角度固定、焦距固定，不平移、不俯仰、不变焦、不推拉、不重新构图。她在画面中的大小从第一帧到最后一帧完全不变：绝不变大、绝不变小、绝不靠近镜头、绝不远离镜头。纯色绿幕背景固定且静止不动：她头顶上方、肩膀两侧和脚下的绿色在每一帧中都相同，头顶与画面上边缘之间的空隙不发生变化。{action} 最后一帧与图2一致：构图、比例、绿色背景和第一帧完全相同。自然运动，胶片颗粒。\n\noverall_soundscape: 一段低沉安静的室内环境音贯穿整段片子。{sound}\n\nnon_diegetic_music: N/A",
+      "en": "How the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 1) aligns with the {duration}-second mark of the target video.\n\nintegrated_multimodal_description: [Shot 1] Live-action, cinematic, a locked-off full-body shot of the young woman shown in Picture 1, standing on a solid chroma-green backdrop, her whole body from head to feet fully visible in the frame. {character} The camera holds a static shot for the entire clip: fixed position, fixed angle, fixed focal length, no pan, no tilt, no zoom, no dolly, no reframing. She stays exactly the same size in the frame from the first frame to the last: she never grows, never shrinks, never comes closer to the camera and never moves away from it. The solid green backdrop stays fixed and motionless: the green above her head, beside her shoulders and below her feet is the same in every frame, and the gap between the top of her head and the top edge of the frame does not change. {action} The final frame matches Picture 2: the same framing, the same scale, the same green backdrop and the same composition as the first frame. Natural motion, film grain.\n\noverall_soundscape: A low, quiet room ambience runs underneath the whole clip. {sound}\n\nnon_diegetic_music: N/A"
+    }
+  },
   "giftEdit": {
     "template": "image_qwen_image_2_1_image_edit",
     "slots": {
@@ -43,110 +45,1086 @@
       "459.switch_1": "false",
       "459.steps": "25"
     },
-    "prompt": "Replace the plush cat toy in her arms with a small square gift box wrapped in cream paper with a red ribbon, held in both hands in front of her chest and extended slightly toward the viewer, as if she is offering it as a present. Keep everything else exactly the same: the same solid green background, the same character, the same face, the same long platinum-blonde hair, the same cream off-shoulder sweater, the same shorts and socks, the same pose, the same framing and the same flat lighting.",
-    "negative": "blurry, deformed hands, extra fingers, extra limbs, text, watermark, plush toy, cat toy, changed background, cropped, zoomed, different character, different clothes"
+    "prompt": {
+      "zh": "把她怀里的猫咪玩偶换成一个用米白色包装纸包好、系着红色丝带的小方形礼盒，双手捧在胸前并略微向观者递出，像是在送礼。其余一切保持完全相同：同样的纯绿色背景、同样的人物、同一张脸、同样铂金色长发、{clothes}、同样的姿势、同样的构图和同样的平光打光。",
+      "en": "Replace the plush cat toy in her arms with a small square gift box wrapped in cream paper with a red ribbon, held in both hands in front of her chest and extended slightly toward the viewer, as if she is offering it as a present. Keep everything else exactly the same: the same solid green background, the same character, the same face, the same long platinum-blonde hair, {clothes}, the same pose, the same framing and the same flat lighting."
+    },
+    "negative": {
+      "zh": "模糊、手部畸形、多余手指、多余肢体、文字、水印、毛绒玩具、猫咪玩具、背景改变、裁切、变焦、不同人物、不同服装",
+      "en": "blurry, deformed hands, extra fingers, extra limbs, text, watermark, plush toy, cat toy, changed background, cropped, zoomed, different character, different clothes"
+    },
+    "name": "gift"
+  },
+  "travelEdit": {
+    "name": "travel",
+    "template": "image_qwen_image_2_1_image_edit",
+    "slots": {
+      "470.image": "@still",
+      "475.image": "@still",
+      "459.prompt": "@prompt",
+      "459.negative_prompt": "@negative",
+      "459.switch_1": "false",
+      "459.steps": "25"
+    },
+    "prompt": {
+      "zh": "为她的出行着装：双肩背一个小型帆布旅行背包，高高背在背上，胸前用短挂带挂一台小型相机。其余一切保持完全相同：同样的纯绿色背景、同样的人物、同一张脸、同样铂金色长发、同样服装、同样臂弯里的猫咪玩偶、同样的姿势、同样的构图和同样的平光打光。",
+      "en": "Dress her for the trip: put a small canvas travel backpack over both shoulders so it sits high on her back, and hang a compact camera on a short strap at her chest. Keep everything else exactly the same: the same solid green background, the same character, the same face, the same long platinum-blonde hair, the same clothes, the same plush cat in her arm, the same pose, the same framing and the same flat lighting."
+    },
+    "negative": {
+      "zh": "模糊、手部畸形、多余手指、多余肢体、文字、水印、背景改变、裁切、变焦、不同人物、不同服装",
+      "en": "blurry, deformed hands, extra fingers, extra limbs, text, watermark, changed background, cropped, zoomed, different character, different clothes"
+    }
   },
   "actions": {
-    "idle-1": "She stands still and breathes slowly: her chest and shoulders rise and fall in a calm rhythm, she blinks naturally every few seconds, her long hair and the loose sleeves of her sweater drift in a faint breeze.",
-    "idle-2": "She stands relaxed and breathes gently, then tilts her head a little to one side and comes back to centre, her hair sliding softly over her shoulder.",
-    "idle-3": "She stands with a soft smile, breathing slowly, shifts her weight a little from one leg to the other and settles again, her hair and sweater sleeves stirring faintly.",
-    "idle-tilt": "She tilts her head to one side and holds the pose with a gentle smile, her long hair sliding over her shoulder.",
-    "idle-weight-shift": "She shifts her weight from one leg to the other, the hem of her shorts and the ends of her hair swinging with the movement, then she settles back into place.",
-    "idle-nod": "She gives a small nod, her chin dipping and lifting once, her hair bouncing lightly with it.",
-    "idle-think": "She lifts one hand to her chin and rests it there, her eyes looking up and to the side as she thinks it over, then she lowers her hand again.",
-    "idle-toe-tap": "She taps the toe of one foot on the ground in a small impatient rhythm, waiting.",
-    "idle-listen": "She turns her head to the side as if listening to something off screen, holds still for a moment, then looks back.",
-    "idle-facepalm": "She raises one hand to her forehead and presses her palm there, mildly exasperated, then lowers it.",
-    "idle-collar": "She reaches to the neckline of her sweater with both hands and adjusts it, then lets her hands fall.",
-    "sleepy": "She yawns behind her hand, blinks slowly and lets her head droop forward as she fights off sleep.",
-    "stretch": "She stretches: both arms rise high above her head, her back arches, she rolls her shoulders and lowers her arms.",
-    "eye-rub": "She rubs one eye with the heel of her hand, then the other, still half asleep.",
-    "sleepy-yawn": "She yawns wide with one hand over her mouth, then yawns again.",
-    "sleepy-rest": "She closes her eyes and rests, her shoulders dropping, breathing slowly and evenly.",
-    "sleepy-temple": "She rubs her temple with two fingers, eyes half closed, as if she has a headache.",
-    "sleepy-blank": "She stares blankly forward with an unfocused look, her eyes wide and still, barely moving.",
-    "laugh": "She throws her head back and laughs openly, her shoulders bouncing, eyes squeezed shut.",
-    "laugh-stifled": "She tries to hold back a laugh, pressing her lips together, her shoulders shaking, until a small giggle escapes.",
-    "laugh-tears": "She laughs so hard that tears well up in her eyes, wiping one eye away while she laughs.",
-    "happy-clap-hop": "She claps her hands together and hops lightly in place, smiling broadly.",
-    "happy-fist-pump": "She pumps a fist into the air and cheers, bouncing on her toes.",
-    "happy-stomp": "She stomps her feet in excitement, alternating, bouncing slightly, grinning.",
-    "happy-beam": "Her face lights up into a beaming smile, her eyes sparkling, with a small happy nod.",
-    "hair": "She lifts a lock of her long hair with one hand and lets it fall, then tucks it behind her ear.",
-    "heart-1": "She brings both hands together in front of her chest and forms a heart shape with her fingers, holding it out toward the viewer, smiling shyly.",
-    "heart-wink": "She makes a small heart with her fingers, winks one eye and smiles sweetly.",
-    "shy-cover-face": "She covers her face with both hands, peeking through her fingers while she giggles.",
-    "shy-glance": "She glances sideways at the viewer, then quickly looks away again, her cheeks slightly pink.",
-    "shy-fingers": "She twists her fingers together nervously in front of her chest, looking down.",
-    "shy-sideways": "She turns her head away with an embarrassed smile, her long hair swinging across her shoulder.",
-    "shy-turn-away": "She turns her whole body away from the viewer with her arms tucked in, then peeks back over her shoulder.",
-    "love-heartbeat": "She presses both hands to her chest and holds her breath, cheeks flushed, eyes wide and shining.",
-    "pout": "She puffs her cheeks out and crosses her arms, glaring playfully at the viewer.",
-    "hands-on-hips": "She puts both hands on her hips and pouts, chin lifted.",
-    "tsun": "She glares with a fake angry face, arms crossed, then her expression softens and she breaks into a smile.",
-    "angry-stomp": "She stomps her foot in anger and waves a fist, then blows a puff of air.",
-    "tsun-turn-away": "She turns her back to the viewer in a huff, arms crossed, refusing to look.",
-    "deadpan-eye-roll": "She rolls her eyes up toward the ceiling with an exaggerated unimpressed look.",
-    "deadpan-arms-crossed": "She crosses her arms and stares forward with a flat, unimpressed expression.",
-    "tsun-hair-toss": "She flips her long hair back with a flick of her head, turning her face away in a huff.",
-    "tsun-peek-back": "She keeps her face turned away, then slowly peeks back over her shoulder.",
-    "sad-sigh": "Her shoulders sink, she looks down and lets out a long sigh.",
-    "sad-holdback-tears": "Her eyes fill with tears, she blinks them back and presses her lips together, holding it together.",
-    "sad-wipe-tear": "She wipes a tear from under her eye with the back of her hand.",
-    "sad-droopy": "She slumps her shoulders and head, dragging her feet a little, looking listless.",
-    "sad-sob": "Her shoulders shake as she sobs, one hand wiping at her eyes.",
-    "sad-forced-smile": "She forces a smile onto her face while her eyes stay sad and her brows stay pinched.",
-    "look-around": "She slowly looks around from side to side, scanning the space, her hair turning with her.",
-    "surprise-startled": "She jumps with a start, her whole body jolting and her eyes going wide.",
-    "surprise-hands-mouth": "She claps both hands over her mouth in shock, her eyes wide.",
-    "curious-head-tilt": "She tilts her head to one side, squinting curiously, as if puzzled.",
-    "curious-scratch-head": "She scratches the back of her head with one hand, brow furrowed, still puzzled.",
-    "curious-shrug": "She shrugs with both palms turned up and lets her arms fall, giving a helpless look.",
-    "curious-peer": "She leans forward at the waist and squints, bringing her face a little closer to look at something closely.",
-    "curious-freeze": "She freezes completely, eyes wide and blank, not moving for a moment.",
-    "playful-face": "She crosses her eyes and sticks out her tongue, scrunching her face playfully.",
-    "playful-peace": "She raises one hand beside her face and flashes a V sign, grinning.",
-    "playful-ok": "She makes an OK ring with her fingers in front of her face and smiles.",
-    "smug-chin-up": "She lifts her chin and looks down at the viewer with a proud, haughty little smile.",
-    "smug-wink": "She gives a slow wink and a smug little smile.",
-    "cute-cheek-poke": "She pokes her own cheek with one finger and makes a cute silly face.",
-    "greet": "She lifts one hand and waves at the viewer, smiling warmly, her hair swaying with the motion.",
-    "thank": "She nods her head in thanks, her hands together in front of her, smiling politely.",
-    "greet-bye": "She waves goodbye with one hand, waving side to side, smiling.",
-    "greet-beckon": "She hooks a finger toward herself, beckoning the viewer closer, with a friendly smile.",
-    "thank-deep-bow": "She bows deeply from the waist, her hair falling forward, then straightens up.",
-    "thank-fist-palm": "She makes a respectful fist-and-palm salute and bows her head slightly.",
-    "thank-hand-chest": "She places her hand over her chest and gives a small respectful nod.",
-    "please": "She presses both palms together in front of her chest and holds them there, looking at the viewer pleadingly.",
-    "please-plead-sway": "With her palms together she sways her body from side to side, begging.",
-    "please-sway-spoiled": "She twists her body and sways her hips, tilting her head, acting spoiled and cute.",
-    "please-expectant-clap": "She claps her hands together softly and leans forward, eyes bright with anticipation.",
-    "please-puppy-eyes": "She looks up with wide watery eyes, chin slightly raised, pleading.",
-    "please-tiptoe": "She rises onto her toes and leans forward, peeking up hopefully.",
-    "dance-sway": "She sways her hips and shoulders side to side in a relaxed groove, arms loose, smiling.",
-    "dance-clap": "She claps her hands on the beat while stepping side to side.",
-    "dance-glitch": "She performs a glitchy gesture dance, snapping her hands and arms into sharp sudden poses on the beat.",
-    "dance-wave": "She waves both arms up and down in a rippling motion, one after the other, dancing in place.",
-    "dance-spin": "She spins around once on the spot, her long hair fanning out, then stops facing the viewer.",
-    "dance-latin": "She sways her hips in a latin rhythm, knees soft, arms moving loosely, hair swinging.",
-    "dance-bounce": "She bounces up and down lightly on her feet with the beat, arms bent and pumping.",
-    "dance-tap": "She taps her feet in a quick heel-toe rhythm, knees lifting, dancing in place.",
-    "dance-robot": "She does a stiff robot dance, moving her arms and legs in sharp mechanical angles with a straight face.",
-    "dance-disco": "She points up to the ceiling with one hand and down to the floor with the other, disco style, hips swinging.",
-    "dance-head-bob": "She bobs her head up and down and side to side to the beat, smiling.",
-    "dance-twist": "She twists her waist back and forth, hands held up loosely, moving to the beat.",
-    "dance-air-drums": "She plays an invisible drum kit, arms swinging down at the air drums and cymbals.",
-    "sing": "She hums a tune, swaying gently and rolling her head from side to side, eyes half closed.",
-    "sing-air-guitar": "She pretends to strum an imaginary guitar, one hand held as if on a neck and the other hand strumming the air, singing along. Her hands stay empty: there is no real guitar in them.",
-    "sing-aria": "She sings with her eyes closed and one hand over her heart, swaying slowly, deep into the song.",
-    "sing-whistle": "She whistles, holding one hand near her mouth and swaying a little.",
-    "sing-air-piano": "She plays an invisible piano in front of her, her fingers moving over the keys, singing.",
-    "daily-neck-roll": "She rolls her neck slowly from one side to the other, loosening up.",
-    "daily-arm-swing": "She swings one arm out in a wide circle, then the other.",
-    "daily-shoulder-pat": "She pats her opposite shoulder with one hand, a few times.",
-    "daily-check-time": "She raises her wrist and looks down at her watch, checking the time.",
-    "daily-rub-hands": "She rubs her hands together briskly, warming them.",
-    "daily-nose-rub": "She rubs the tip of her nose with one finger.",
-    "gift": "She holds the gift box with both hands in front of her chest, lifts it a little higher, tilts her head and smiles brightly at the viewer, then bows a little. The ribbon on the box stirs slightly, her long hair and the loose sleeves of her sweater drift in a faint breeze."
+    "idle-1": {
+      "action": {
+        "zh": "她静立原地缓慢呼吸：胸口与肩膀以平稳的节奏起伏，每隔几秒自然眨眼一次，长发与毛衣宽松的袖子在微风中轻轻飘动。",
+        "en": "She stands still and breathes slowly: her chest and shoulders rise and fall in a calm rhythm, she blinks naturally every few seconds, her long hair and the loose sleeves of her sweater drift in a faint breeze."
+      },
+      "sound": {
+        "zh": "她的呼吸缓慢而均匀，毛衣宽松的袖子微微拂动。",
+        "en": "Her breathing is slow and even, and the loose sleeves of her sweater stir faintly."
+      }
+    },
+    "idle-2": {
+      "action": {
+        "zh": "她放松地站着轻柔呼吸，随后头微微向一侧倾斜又回到正中，头发柔和地滑过肩头。",
+        "en": "She stands relaxed and breathes gently, then tilts her head a little to one side and comes back to centre, her hair sliding softly over her shoulder."
+      },
+      "sound": {
+        "zh": "她轻柔地呼吸，头发柔和地滑过肩头。",
+        "en": "She breathes gently, and her hair slides softly over her shoulder."
+      }
+    },
+    "idle-3": {
+      "action": {
+        "zh": "她带着柔和的微笑缓慢呼吸，重心在两条腿之间略微移动后重新安定，头发与毛衣袖子微微拂动。",
+        "en": "She stands with a soft smile, breathing slowly, shifts her weight a little from one leg to the other and settles again, her hair and sweater sleeves stirring faintly."
+      },
+      "sound": {
+        "zh": "她的呼吸保持缓慢，移动重心时发出轻微的布料窸窣声。",
+        "en": "Her breathing stays slow, with a faint rustle of fabric as she settles her weight."
+      }
+    },
+    "idle-tilt": {
+      "action": {
+        "zh": "她将头向一侧倾斜，保持这个姿势并露出温柔的笑容，长发滑过肩头。",
+        "en": "She tilts her head to one side and holds the pose with a gentle smile, her long hair sliding over her shoulder."
+      },
+      "sound": {
+        "zh": "她侧头时头发发出轻微的窸窣声，伴着安静的呼吸声。",
+        "en": "A soft rustle of hair as she tilts her head, and quiet breathing."
+      }
+    },
+    "idle-weight-shift": {
+      "action": {
+        "zh": "她将重心从一条腿移到另一条腿，短裤下摆与发梢随之摆动，随后重新安定下来。",
+        "en": "She shifts her weight from one leg to the other, the hem of her shorts and the ends of her hair swinging with the movement, then she settles back into place."
+      },
+      "sound": {
+        "zh": "她移动重心时，短裤下摆与发梢轻轻晃动。",
+        "en": "The hem of her shorts and the ends of her hair swish lightly as she shifts her weight."
+      }
+    },
+    "idle-nod": {
+      "action": {
+        "zh": "她轻轻点了一下头，下巴下沉又抬起，头发随之轻轻弹动。",
+        "en": "She gives a small nod, her chin dipping and lifting once, her hair bouncing lightly with it."
+      },
+      "sound": {
+        "zh": "头发轻轻弹动，点头时发出一声轻微的呼气。",
+        "en": "Her hair bounces lightly, and a small exhale as she nods."
+      }
+    },
+    "idle-think": {
+      "action": {
+        "zh": "她抬起一只手托在下巴上，视线向上并偏向一侧思索，随后又把手放下。",
+        "en": "She lifts one hand to her chin and rests it there, her eyes looking up and to the side as she thinks it over, then she lowers her hand again."
+      },
+      "sound": {
+        "zh": "安静的呼吸声，以及手指轻触下巴的细微声响。",
+        "en": "Quiet breathing, and the light brush of her fingers against her chin."
+      }
+    },
+    "idle-toe-tap": {
+      "action": {
+        "zh": "她用一只脚的脚尖在地面上敲出细小而不耐烦的节奏，等待着。",
+        "en": "She taps the toe of one foot on the ground in a small impatient rhythm, waiting."
+      },
+      "sound": {
+        "zh": "鞋尖在地板上敲出细小而急促的节奏声。",
+        "en": "The toe of her shoe taps a small, quick rhythm on the floor."
+      }
+    },
+    "idle-listen": {
+      "action": {
+        "zh": "她把头转向一侧，仿佛在听画面外的声音，静止片刻后又转回来。",
+        "en": "She turns her head to the side as if listening to something off screen, holds still for a moment, then looks back."
+      },
+      "sound": {
+        "zh": "房间很安静，只有她的呼吸声和转头时轻微的窸窣声。",
+        "en": "The room is quiet; only her breathing and a faint rustle as she turns her head."
+      }
+    },
+    "idle-facepalm": {
+      "action": {
+        "zh": "她抬起一只手按在额头上，露出有些无奈的表情，随后把手放下。",
+        "en": "She raises one hand to her forehead and presses her palm there, mildly exasperated, then lowers it."
+      },
+      "sound": {
+        "zh": "手掌轻拍额头的声音，随后是一声轻轻的叹气。",
+        "en": "A soft slap of her palm against her forehead, then a quiet sigh."
+      }
+    },
+    "idle-collar": {
+      "action": {
+        "zh": "她用双手伸向毛衣领口整理了一下，随后放下双手。",
+        "en": "She reaches to the neckline of her sweater with both hands and adjusts it, then lets her hands fall."
+      },
+      "sound": {
+        "zh": "指节擦过毛衣的针织领口，布料发出窸窣声。",
+        "en": "Knuckles brush the knit neckline of her sweater, and the fabric rustles."
+      }
+    },
+    "sleepy": {
+      "action": {
+        "zh": "她用手挡着嘴打哈欠，缓慢眨眼，头向前垂下，努力驱赶睡意。",
+        "en": "She yawns behind her hand, blinks slowly and lets her head droop forward as she fights off sleep."
+      },
+      "sound": {
+        "zh": "一声长长的哈欠，随后是缓慢沉重的呼吸声。",
+        "en": "A long yawn, followed by slow, heavy breathing."
+      }
+    },
+    "stretch": {
+      "action": {
+        "zh": "她伸懒腰：双臂高高举过头顶，背部后弓，转动肩膀后放下双臂。",
+        "en": "She stretches: both arms rise high above her head, her back arches, she rolls her shoulders and lowers her arms."
+      },
+      "sound": {
+        "zh": "她向上伸展时袖子滑动绷紧，并长长呼出一口气。",
+        "en": "Her sleeves slide and stretch as she reaches up, and she exhales a long breath."
+      }
+    },
+    "eye-rub": {
+      "action": {
+        "zh": "她用手掌根揉一只眼睛，再揉另一只，仍然睡意朦胧。",
+        "en": "She rubs one eye with the heel of her hand, then the other, still half asleep."
+      },
+      "sound": {
+        "zh": "皮肤轻微的摩擦声，以及困倦的呼吸声。",
+        "en": "A soft rub of skin, and a sleepy breath."
+      }
+    },
+    "sleepy-yawn": {
+      "action": {
+        "zh": "她用手捂住嘴大大地打了个哈欠，然后又打了一个。",
+        "en": "She yawns wide with one hand over her mouth, then yawns again."
+      },
+      "sound": {
+        "zh": "两声张开口的哈欠，每一声都伴着长长的呼气。",
+        "en": "Two wide, open-mouthed yawns, each with a long exhale."
+      }
+    },
+    "sleepy-rest": {
+      "action": {
+        "zh": "她闭上眼睛休息，肩膀落下，呼吸缓慢而均匀。",
+        "en": "She closes her eyes and rests, her shoulders dropping, breathing slowly and evenly."
+      },
+      "sound": {
+        "zh": "极慢而均匀的呼吸声，几乎没有其他声音。",
+        "en": "Very slow, even breathing, with almost no other sound."
+      }
+    },
+    "sleepy-temple": {
+      "action": {
+        "zh": "她用两根手指揉着太阳穴，眼睛半闭，仿佛有些头痛。",
+        "en": "She rubs her temple with two fingers, eyes half closed, as if she has a headache."
+      },
+      "sound": {
+        "zh": "两根手指轻轻摩擦太阳穴，伴着一声疲惫的轻呼。",
+        "en": "Two fingers rub lightly against her temple, and a faint weary breath."
+      }
+    },
+    "sleepy-blank": {
+      "action": {
+        "zh": "她目光空洞地望向前方，眼神失焦，双眼睁大却一动不动。",
+        "en": "She stares blankly forward with an unfocused look, her eyes wide and still, barely moving."
+      },
+      "sound": {
+        "zh": "安静而空旷的房间，只有她微弱的呼吸声。",
+        "en": "A quiet, empty room with only the faint sound of her breathing."
+      }
+    },
+    "laugh": {
+      "action": {
+        "zh": "她仰头放声大笑，肩膀起伏，眼睛笑到眯起。",
+        "en": "She throws her head back and laughs openly, her shoulders bouncing, eyes squeezed shut."
+      },
+      "sound": {
+        "zh": "她的笑声爽朗传出，明亮而气息不稳。",
+        "en": "Her laugh rings out openly, bright and breathless."
+      }
+    },
+    "laugh-stifled": {
+      "action": {
+        "zh": "她抿紧嘴唇努力忍住笑，肩膀抖动，最后还是漏出轻轻的笑声。",
+        "en": "She tries to hold back a laugh, pressing her lips together, her shoulders shaking, until a small giggle escapes."
+      },
+      "sound": {
+        "zh": "她抿着嘴唇憋住笑声，最后漏出一小声轻笑。",
+        "en": "She holds a laugh in with pressed lips; a small giggle escapes at the end."
+      }
+    },
+    "laugh-tears": {
+      "action": {
+        "zh": "她笑得太厉害，眼里涌出泪水，边笑边擦去一只眼睛的泪。",
+        "en": "She laughs so hard that tears well up in her eyes, wiping one eye away while she laughs."
+      },
+      "sound": {
+        "zh": "她的笑声夹杂着一口颤抖的气息，伴着手擦眼睛的声音。",
+        "en": "Her laughter mixes with a shaky breath as she wipes her eye."
+      }
+    },
+    "happy-clap-hop": {
+      "action": {
+        "zh": "她双手拍在一起，原地轻轻跳起，笑容灿烂。",
+        "en": "She claps her hands together and hops lightly in place, smiling broadly."
+      },
+      "sound": {
+        "zh": "清脆的掌声，随后是鞋子落在地板上的轻响。",
+        "en": "A bright clap, followed by the soft thud of her shoes on the floor."
+      }
+    },
+    "happy-fist-pump": {
+      "action": {
+        "zh": "她举起拳头向空中挥动并欢呼，脚尖上下弹动。",
+        "en": "She pumps a fist into the air and cheers, bouncing on her toes."
+      },
+      "sound": {
+        "zh": "一声欢呼的气音，以及她弹跳时鞋子的轻拍声。",
+        "en": "A cheerful shout of breath and the tap of her shoes as she bounces."
+      }
+    },
+    "happy-stomp": {
+      "action": {
+        "zh": "她兴奋地交替跺脚，身体微微弹动，咧嘴笑着。",
+        "en": "She stomps her feet in excitement, alternating, bouncing slightly, grinning."
+      },
+      "sound": {
+        "zh": "两下用力跺在地板上的鞋声，以及一声短促的兴奋呼喊。",
+        "en": "Two hard stamps of her shoes on the floor, and a short shout of excitement."
+      }
+    },
+    "happy-beam": {
+      "action": {
+        "zh": "她的脸庞绽放出灿烂笑容，眼神闪耀，并开心地轻点一下头。",
+        "en": "Her face lights up into a beaming smile, her eyes sparkling, with a small happy nod."
+      },
+      "sound": {
+        "zh": "一声满足的轻呼，以及点头时鞋子发出的细微吱响。",
+        "en": "A soft, contented breath, and a tiny squeak of her shoes as she nods."
+      }
+    },
+    "hair": {
+      "action": {
+        "zh": "她用一只手捻起一缕长发又放开，随后把它别到耳后。",
+        "en": "She lifts a lock of her long hair with one hand and lets it fall, then tucks it behind her ear."
+      },
+      "sound": {
+        "zh": "头发从指间滑过，发出轻柔的窸窣声。",
+        "en": "Her hair slides through her fingers with a soft whisper."
+      }
+    },
+    "heart-1": {
+      "action": {
+        "zh": "她在胸前双手合拢，用手指比出心形，举向观众，羞涩地微笑。",
+        "en": "She brings both hands together in front of her chest and forms a heart shape with her fingers, holding it out toward the viewer, smiling shyly."
+      },
+      "sound": {
+        "zh": "安静轻柔的呼吸声，以及抬手时袖子的轻微窸窣声。",
+        "en": "A quiet, soft breath, and the faint rustle of her sleeves as she raises her hands."
+      }
+    },
+    "heart-wink": {
+      "action": {
+        "zh": "她用手指比出一个小小的爱心，眨了眨眼，露出甜美的笑容。",
+        "en": "She makes a small heart with her fingers, winks one eye and smiles sweetly."
+      },
+      "sound": {
+        "zh": "一声轻柔的呼吸，以及布料轻微的窸窣声。",
+        "en": "A soft breath and a light rustle of fabric."
+      }
+    },
+    "shy-cover-face": {
+      "action": {
+        "zh": "她用双手遮住脸，从指缝间偷看，同时发出轻笑。",
+        "en": "She covers her face with both hands, peeking through her fingers while she giggles."
+      },
+      "sound": {
+        "zh": "她在掌心里轻轻笑着，声音略显闷住。",
+        "en": "She giggles behind her hands, the sound slightly muffled."
+      }
+    },
+    "shy-glance": {
+      "action": {
+        "zh": "她侧眼瞥向观众，随即又迅速移开视线，脸颊微微泛红。",
+        "en": "She glances sideways at the viewer, then quickly looks away again, her cheeks slightly pink."
+      },
+      "sound": {
+        "zh": "一口短促的气息，几乎像被憋住的笑。",
+        "en": "A small, quick breath, almost a caught laugh."
+      }
+    },
+    "shy-fingers": {
+      "action": {
+        "zh": "她在胸前紧张地绞着手指，低下头。",
+        "en": "She twists her fingers together nervously in front of her chest, looking down."
+      },
+      "sound": {
+        "zh": "手指绞动时发出轻微的窸窣声，伴着安静的呼吸。",
+        "en": "Her fingers twist together with a faint rustle, and quiet breathing."
+      }
+    },
+    "shy-sideways": {
+      "action": {
+        "zh": "她转过头去露出尴尬的笑容，长发扫过肩头。",
+        "en": "She turns her head away with an embarrassed smile, her long hair swinging across her shoulder."
+      },
+      "sound": {
+        "zh": "长发扫过肩头，发出轻柔的摆动声。",
+        "en": "Her hair swings across her shoulder with a soft swish."
+      }
+    },
+    "shy-turn-away": {
+      "action": {
+        "zh": "她双臂收拢，整个身体转向背对观众，随后从肩头回望。",
+        "en": "She turns her whole body away from the viewer with her arms tucked in, then peeks back over her shoulder."
+      },
+      "sound": {
+        "zh": "转身时布料摩擦的声音，伴着一声害羞的轻笑。",
+        "en": "Fabric shifts as she turns, and a shy, quiet laugh."
+      }
+    },
+    "love-heartbeat": {
+      "action": {
+        "zh": "她双手按在胸口屏住呼吸，脸颊泛红，双眼睁大而闪亮。",
+        "en": "She presses both hands to her chest and holds her breath, cheeks flushed, eyes wide and shining."
+      },
+      "sound": {
+        "zh": "她的呼吸略微加快，伴着双手轻拍胸口的闷响。",
+        "en": "Her breathing quickens slightly, and a soft thud of her hand against her chest."
+      }
+    },
+    "pout": {
+      "action": {
+        "zh": "她鼓起脸颊，双臂交叉，俏皮地瞪着观众。",
+        "en": "She puffs her cheeks out and crosses her arms, glaring playfully at the viewer."
+      },
+      "sound": {
+        "zh": "一声短促而俏皮的哼气声。",
+        "en": "A short, playful huff of breath."
+      }
+    },
+    "hands-on-hips": {
+      "action": {
+        "zh": "她双手叉腰并撅起嘴，抬起下巴。",
+        "en": "She puts both hands on her hips and pouts, chin lifted."
+      },
+      "sound": {
+        "zh": "一声哼气，以及双手用力按下时的轻微袖子窸窣声。",
+        "en": "A huff of breath, and a small rustle of her sleeves as her hands press in."
+      }
+    },
+    "tsun": {
+      "action": {
+        "zh": "她抱起双臂装出生气的表情瞪着人，随后神情缓和下来，露出笑容。",
+        "en": "She glares with a fake angry face, arms crossed, then her expression softens and she breaks into a smile."
+      },
+      "sound": {
+        "zh": "一声用力哼气，接着化开笑容时轻轻笑出声。",
+        "en": "A sharp huff of breath, then a soft laugh as her expression breaks into a smile."
+      }
+    },
+    "angry-stomp": {
+      "action": {
+        "zh": "她生气地跺脚，挥动拳头，随后吹出一口气。",
+        "en": "She stomps her foot in anger and waves a fist, then blows a puff of air."
+      },
+      "sound": {
+        "zh": "鞋子重重跺在地板上的声响，以及吹气声。",
+        "en": "A hard stamp of her shoe on the floor, and a puffing breath."
+      }
+    },
+    "tsun-turn-away": {
+      "action": {
+        "zh": "她哼了一声转过身去背对观众，双臂交叉，不肯回头看。",
+        "en": "She turns her back to the viewer in a huff, arms crossed, refusing to look."
+      },
+      "sound": {
+        "zh": "转身时布料窸窣作响，伴着一声短促的哼气。",
+        "en": "Fabric rustles as she turns away, and a short huff."
+      }
+    },
+    "deadpan-eye-roll": {
+      "action": {
+        "zh": "她夸张地把眼珠翻向天花板，露出不以为然的表情。",
+        "en": "She rolls her eyes up toward the ceiling with an exaggerated unimpressed look."
+      },
+      "sound": {
+        "zh": "只有安静的呼吸声和头发轻微的窸窣声。",
+        "en": "Nothing but quiet breathing and a faint rustle of hair."
+      }
+    },
+    "deadpan-arms-crossed": {
+      "action": {
+        "zh": "她双臂交叉，直视前方，表情平淡而不以为然。",
+        "en": "She crosses her arms and stares forward with a flat, unimpressed expression."
+      },
+      "sound": {
+        "zh": "安静的呼吸声，以及交叉双臂时袖子发出的轻微吱响。",
+        "en": "Quiet breathing, with the soft squeak of her sleeves as she folds her arms."
+      }
+    },
+    "tsun-hair-toss": {
+      "action": {
+        "zh": "她一甩头把长发甩到脑后，哼着气把脸转开。",
+        "en": "She flips her long hair back with a flick of her head, turning her face away in a huff."
+      },
+      "sound": {
+        "zh": "长发划过空气，发出轻柔的摆动声。",
+        "en": "Her hair whips through the air with a soft swish."
+      }
+    },
+    "tsun-peek-back": {
+      "action": {
+        "zh": "她始终把脸转向别处，随后慢慢从肩头回望。",
+        "en": "She keeps her face turned away, then slowly peeks back over her shoulder."
+      },
+      "sound": {
+        "zh": "转头时布料缓慢窸窣作响，伴着安静的呼吸声。",
+        "en": "A slow rustle of fabric as she turns her head, and quiet breathing."
+      }
+    },
+    "sad-sigh": {
+      "action": {
+        "zh": "她的肩膀垮下，垂下目光，长长地叹了口气。",
+        "en": "Her shoulders sink, she looks down and lets out a long sigh."
+      },
+      "sound": {
+        "zh": "一声悠长而缓慢的叹息，余音渐渐散入寂静。",
+        "en": "A long, slow sigh that trails off into silence."
+      }
+    },
+    "sad-holdback-tears": {
+      "action": {
+        "zh": "她眼里蓄满泪水，眨眼把泪逼回去，抿紧嘴唇强忍着。",
+        "en": "Her eyes fill with tears, she blinks them back and presses her lips together, holding it together."
+      },
+      "sound": {
+        "zh": "一口屏住的气息般颤抖的呼吸，伴着吞咽时轻微的湿润声响。",
+        "en": "A shaky breath held in, and the faint wet click of swallowing."
+      }
+    },
+    "sad-wipe-tear": {
+      "action": {
+        "zh": "她用手背擦去眼下的泪水。",
+        "en": "She wipes a tear from under her eye with the back of her hand."
+      },
+      "sound": {
+        "zh": "手轻擦脸颊的声音，伴着一口颤抖的气息。",
+        "en": "A soft brush of her hand against her cheek, and a shaky breath."
+      }
+    },
+    "sad-droopy": {
+      "action": {
+        "zh": "她耷拉下肩膀与头，双脚拖着地，神态萎靡。",
+        "en": "She slumps her shoulders and head, dragging her feet a little, looking listless."
+      },
+      "sound": {
+        "zh": "鞋子拖地的窸窣声，以及一声疲惫的叹息。",
+        "en": "A dragging shuffle of her shoes, and a tired sigh."
+      }
+    },
+    "sad-sob": {
+      "action": {
+        "zh": "她抽泣着肩膀颤动，一只手抹着眼睛。",
+        "en": "Her shoulders shake as she sobs, one hand wiping at her eyes."
+      },
+      "sound": {
+        "zh": "她的抽泣哽在喉间，呼吸始终不匀。",
+        "en": "Her sobs catch in her throat, and her breathing stays uneven."
+      }
+    },
+    "sad-forced-smile": {
+      "action": {
+        "zh": "她强撑出笑容，眼神依旧悲伤，眉头仍然紧皱。",
+        "en": "She forces a smile onto her face while her eyes stay sad and her brows stay pinched."
+      },
+      "sound": {
+        "zh": "强撑的笑容下是一口颤抖的呼吸。",
+        "en": "A shaky breath under a forced smile."
+      }
+    },
+    "look-around": {
+      "action": {
+        "zh": "她缓缓左右张望，扫视四周，头发随头一同转动。",
+        "en": "She slowly looks around from side to side, scanning the space, her hair turning with her."
+      },
+      "sound": {
+        "zh": "头发随头转动发出轻柔的摆动声，伴着安静的呼吸。",
+        "en": "Her hair turns with her head in a soft swish, and quiet breathing."
+      }
+    },
+    "surprise-startled": {
+      "action": {
+        "zh": "她猛地一惊跳起，全身一震，双眼睁大。",
+        "en": "She jumps with a start, her whole body jolting and her eyes going wide."
+      },
+      "sound": {
+        "zh": "一声短促的吸气，以及鞋子轻微的摩擦声。",
+        "en": "A sharp, quick intake of breath, and the soft scuff of her shoes."
+      }
+    },
+    "surprise-hands-mouth": {
+      "action": {
+        "zh": "她震惊地双手捂住嘴，双眼睁大。",
+        "en": "She claps both hands over her mouth in shock, her eyes wide."
+      },
+      "sound": {
+        "zh": "一声尖锐的吸气，以及双掌轻拍嘴部的声响。",
+        "en": "A sharp inhale, and the light smack of her palms against her mouth."
+      }
+    },
+    "curious-head-tilt": {
+      "action": {
+        "zh": "她将头向一侧倾斜，好奇地眯起眼睛，仿佛有些困惑。",
+        "en": "She tilts her head to one side, squinting curiously, as if puzzled."
+      },
+      "sound": {
+        "zh": "她侧头时头发发出轻微的窸窣声，伴着安静的呼吸声。",
+        "en": "A soft rustle of hair as she tilts her head, and quiet breathing."
+      }
+    },
+    "curious-scratch-head": {
+      "action": {
+        "zh": "她用一只手挠着后脑勺，眉头微皱，仍是一脸困惑。",
+        "en": "She scratches the back of her head with one hand, brow furrowed, still puzzled."
+      },
+      "sound": {
+        "zh": "指甲轻轻划过头发的声音，她吸了一口气。",
+        "en": "Fingernails scratch lightly through her hair, and she breathes in."
+      }
+    },
+    "curious-shrug": {
+      "action": {
+        "zh": "她双手掌心向上耸了耸肩，随后放下手臂，露出无可奈何的神情。",
+        "en": "She shrugs with both palms turned up and lets her arms fall, giving a helpless look."
+      },
+      "sound": {
+        "zh": "肩膀抬起又落下时，毛衣袖子发出窸窣声。",
+        "en": "The sleeves of her sweater rustle as her shoulders lift and drop."
+      }
+    },
+    "curious-peer": {
+      "action": {
+        "zh": "她把头歪向一侧，眯起眼睛，好奇地凑近打量着什么；只有头部在动，身体保持原位。",
+        "en": "She tilts her head to one side and squints her eyes, examining something closely with a curious expression; only her head moves, her body stays where it is."
+      },
+      "sound": {
+        "zh": "安静的呼吸声，夹杂着一丝头发的窸窣声。",
+        "en": "Quiet breathing, with a faint rustle of hair."
+      }
+    },
+    "curious-freeze": {
+      "action": {
+        "zh": "她完全僵住，双眼睁大且空洞，片刻一动不动。",
+        "en": "She freezes completely, eyes wide and blank, not moving for a moment."
+      },
+      "sound": {
+        "zh": "房间里一片寂静，只剩她轻轻的呼吸声。",
+        "en": "The room falls silent except for her quiet breathing."
+      }
+    },
+    "playful-face": {
+      "action": {
+        "zh": "她斗起鸡眼，伸出舌头，把脸挤成顽皮的模样。",
+        "en": "She crosses her eyes and sticks out her tongue, scrunching her face playfully."
+      },
+      "sound": {
+        "zh": "顽皮地哼了一声，舌头轻轻发出哒哒声。",
+        "en": "A playful huff, and her tongue clicks lightly."
+      }
+    },
+    "playful-peace": {
+      "action": {
+        "zh": "她抬起一只手放在脸旁，比出 V 字手势，咧嘴笑着。",
+        "en": "She raises one hand beside her face and flashes a V sign, grinning."
+      },
+      "sound": {
+        "zh": "手抬起时袖子轻微窸窣，还有一声欢快的呼吸。",
+        "en": "A light rustle of her sleeve as her hand rises, and a cheerful breath."
+      }
+    },
+    "playful-ok": {
+      "action": {
+        "zh": "她在肩部高度用手指比出 OK 的圆环并微笑，手臂始终垂在身侧。",
+        "en": "She holds up an OK ring with her fingers at shoulder height and smiles, her arm staying beside her body."
+      },
+      "sound": {
+        "zh": "织物轻微的窸窣声，以及轻快顽皮的一声呼吸。",
+        "en": "A soft rustle of fabric, and a light, playful breath."
+      }
+    },
+    "smug-chin-up": {
+      "action": {
+        "zh": "她抬起下巴，居高临下地看着观众，露出骄傲而倨傲的微笑。",
+        "en": "She lifts her chin and looks down at the viewer with a proud, haughty little smile."
+      },
+      "sound": {
+        "zh": "轻轻一声呼吸，抬起下巴时鞋子发出轻微的吱呀声。",
+        "en": "A quiet breath, and the faint squeak of her shoes as she lifts her chin."
+      }
+    },
+    "smug-wink": {
+      "action": {
+        "zh": "她缓缓眨了一下眼，露出得意的浅笑。",
+        "en": "She gives a slow wink and a smug little smile."
+      },
+      "sound": {
+        "zh": "一声轻轻的呼气。",
+        "en": "A single, quiet exhale."
+      }
+    },
+    "cute-cheek-poke": {
+      "action": {
+        "zh": "她用手指戳自己的脸颊，做出一个可爱的傻表情。",
+        "en": "She pokes her own cheek with one finger and makes a cute silly face."
+      },
+      "sound": {
+        "zh": "指尖轻敲脸颊的柔响，以及一声轻浅的呼吸。",
+        "en": "A soft tap of a fingertip against her cheek, and a light breath."
+      }
+    },
+    "greet": {
+      "action": {
+        "zh": "她抬起一只手向观众挥手，温暖地微笑，头发随动作轻轻摆动。",
+        "en": "She lifts one hand and waves at the viewer, smiling warmly, her hair swaying with the motion."
+      },
+      "sound": {
+        "zh": "一声柔和的、带着气息的无声问候，以及袖子轻微的窸窣声。",
+        "en": "A soft, breathy greeting without words, and a light rustle of her sleeve."
+      }
+    },
+    "thank": {
+      "action": {
+        "zh": "她双手并在身前，点头致谢，礼貌地微笑。",
+        "en": "She nods her head in thanks, her hands together in front of her, smiling politely."
+      },
+      "sound": {
+        "zh": "一声柔和礼貌的、带着气息的无声道谢声。",
+        "en": "A soft, polite murmur of thanks without words."
+      }
+    },
+    "greet-bye": {
+      "action": {
+        "zh": "她用一只手左右摆动道别，微笑着。",
+        "en": "She waves goodbye with one hand, waving side to side, smiling."
+      },
+      "sound": {
+        "zh": "一声温暖、带着气息的无声告别，以及袖子轻微的窸窣声。",
+        "en": "A warm, breathy goodbye without words, and a light rustle of her sleeve."
+      }
+    },
+    "greet-beckon": {
+      "action": {
+        "zh": "她用手指朝自己勾了勾，招呼观众靠近，脸上带着友善的微笑。",
+        "en": "She hooks a finger toward herself, beckoning the viewer closer, with a friendly smile."
+      },
+      "sound": {
+        "zh": "轻轻哼了一声俏皮的调子，手指勾动时织物轻微窸窣。",
+        "en": "A soft, playful hum, and a light rustle of fabric as her finger hooks."
+      }
+    },
+    "thank-deep-bow": {
+      "action": {
+        "zh": "她深深弯腰鞠躬，头发向前垂落，随后直起身来。",
+        "en": "She bows deeply from the waist, her hair falling forward, then straightens up."
+      },
+      "sound": {
+        "zh": "鞠躬时衣物发出的轻柔低语声，以及安静的呼吸声。",
+        "en": "The soft whisper of her clothing as she bows, and quiet breathing."
+      }
+    },
+    "thank-fist-palm": {
+      "action": {
+        "zh": "她行了一个恭敬的抱拳礼，微微低头。",
+        "en": "She makes a respectful fist-and-palm salute and bows her head slightly."
+      },
+      "sound": {
+        "zh": "行礼时袖子发出轻柔的窸窣声。",
+        "en": "A soft rustle of her sleeve as she salutes."
+      }
+    },
+    "thank-hand-chest": {
+      "action": {
+        "zh": "她把手放在胸前，微微欠身点头以示敬意。",
+        "en": "She places her hand over her chest and gives a small respectful nod."
+      },
+      "sound": {
+        "zh": "轻轻一声呼吸，以及手掌轻触胸口的轻响。",
+        "en": "A soft breath, and the light tap of her palm against her chest."
+      }
+    },
+    "please": {
+      "action": {
+        "zh": "她双手掌心相对合于胸前并保持不动，用恳求的目光看着观众。",
+        "en": "She presses both palms together in front of her chest and holds them there, looking at the viewer pleadingly."
+      },
+      "sound": {
+        "zh": "一声细小的恳求气息，以及安静的呼吸声。",
+        "en": "A small, pleading breath, and quiet breathing."
+      }
+    },
+    "please-plead-sway": {
+      "action": {
+        "zh": "她双手合十，身体左右摇摆，苦苦哀求。",
+        "en": "With her palms together she sways her body from side to side, begging."
+      },
+      "sound": {
+        "zh": "衣物随摇摆发出的轻响，以及一声细小的恳求气息。",
+        "en": "The soft sway of her clothing, and a small pleading breath."
+      }
+    },
+    "please-sway-spoiled": {
+      "action": {
+        "zh": "她扭动身体、摆着腰，歪着头，一副娇蛮又可爱的样子。",
+        "en": "She twists her body and sways her hips, tilting her head, acting spoiled and cute."
+      },
+      "sound": {
+        "zh": "俏皮的哼声与衣物摆动的轻响。",
+        "en": "A playful hum and the soft sway of her clothes."
+      }
+    },
+    "please-expectant-clap": {
+      "action": {
+        "zh": "她轻轻拍着手，身体前倾，双眼因期待而发亮。",
+        "en": "She claps her hands together softly and leans forward, eyes bright with anticipation."
+      },
+      "sound": {
+        "zh": "两声轻柔的拍手声，以及一声急切的呼吸。",
+        "en": "Two soft claps and a light, eager breath."
+      }
+    },
+    "please-puppy-eyes": {
+      "action": {
+        "zh": "她抬起下巴，用一双水汪汪的大眼睛向上望，眼神恳求。",
+        "en": "She looks up with wide watery eyes, chin slightly raised, pleading."
+      },
+      "sound": {
+        "zh": "一声细小的急切气息，以及安静的呼吸声。",
+        "en": "A small, eager breath, and quiet breathing."
+      }
+    },
+    "please-tiptoe": {
+      "action": {
+        "zh": "她踮起脚尖，身体前倾，满怀希望地向上张望。",
+        "en": "She rises onto her toes and leans forward, peeking up hopefully."
+      },
+      "sound": {
+        "zh": "踮起脚尖时鞋子发出轻微的吱呀声。",
+        "en": "A light creak of her shoes as she rises onto her toes."
+      }
+    },
+    "dance-sway": {
+      "action": {
+        "zh": "她放松地随节奏左右摆动腰胯和肩膀，双臂自然垂摆，微笑着。",
+        "en": "She sways her hips and shoulders side to side in a relaxed groove, arms loose, smiling."
+      },
+      "sound": {
+        "zh": "她跟着稳定的节拍舞动，每次摆动都有衣物窸窣声。",
+        "en": "She dances to a steady beat, and her clothes rustle with each sway."
+      }
+    },
+    "dance-clap": {
+      "action": {
+        "zh": "她踩着节拍左右踏步并拍手。",
+        "en": "She claps her hands on the beat while stepping side to side."
+      },
+      "sound": {
+        "zh": "合乎节拍的持续拍手声，夹杂着衣物窸窣声。",
+        "en": "Steady clapping on the beat, mixed with the rustle of her clothes."
+      }
+    },
+    "dance-glitch": {
+      "action": {
+        "zh": "她跳了一段故障感的手势舞，双手双臂踩着节拍甩向突然的锐利定格姿势。",
+        "en": "She performs a glitchy gesture dance, snapping her hands and arms into sharp sudden poses on the beat."
+      },
+      "sound": {
+        "zh": "手臂在节拍上利落突兀的甩动声，伴着轻微的电子嗡鸣。",
+        "en": "Sharp, abrupt snaps of her arms on the beat, with a faint electronic hum."
+      }
+    },
+    "dance-wave": {
+      "action": {
+        "zh": "她原地起舞，两条手臂先后上下挥动，如波浪般起伏。",
+        "en": "She waves both arms up and down in a rippling motion, one after the other, dancing in place."
+      },
+      "sound": {
+        "zh": "手臂挥动时袖子荡起的波浪声，与节拍同步。",
+        "en": "The ripple of her sleeves as her arms wave, in time with the beat."
+      }
+    },
+    "dance-spin": {
+      "action": {
+        "zh": "她原地转了一圈，长发随之散开，随后停下面向观众。",
+        "en": "She spins around once on the spot, her long hair fanning out, then stops facing the viewer."
+      },
+      "sound": {
+        "zh": "头发和衣料急促的旋转声，最后以鞋子轻轻的一声擦地收尾。",
+        "en": "A quick whirl of hair and fabric, ending in a soft scuff of her shoes."
+      }
+    },
+    "dance-latin": {
+      "action": {
+        "zh": "她以拉丁节奏摆动腰胯，膝盖放松，双臂随意摆动，头发摇摆。",
+        "en": "She sways her hips in a latin rhythm, knees soft, arms moving loosely, hair swinging."
+      },
+      "sound": {
+        "zh": "随节拍起伏的腰部律动声，以及头发的甩动声。",
+        "en": "Rhythmic hip movement in time with the beat, and the swish of her hair."
+      }
+    },
+    "dance-bounce": {
+      "action": {
+        "zh": "她踩着节拍用双脚轻轻上下弹跳，双臂弯曲上下摆动。",
+        "en": "She bounces up and down lightly on her feet with the beat, arms bent and pumping."
+      },
+      "sound": {
+        "zh": "鞋子轻快的弹跳声，与节拍同步。",
+        "en": "Light bouncing on her shoes, keeping time with the beat."
+      }
+    },
+    "dance-tap": {
+      "action": {
+        "zh": "她原地起舞，双脚快速交替敲击脚跟脚尖，膝盖随之抬起。",
+        "en": "She taps her feet in a quick heel-toe rhythm, knees lifting, dancing in place."
+      },
+      "sound": {
+        "zh": "鞋子快速的后跟与脚尖交替敲击声，与节拍同步。",
+        "en": "Quick heel-toe taps of her shoes, in time with the beat."
+      }
+    },
+    "dance-robot": {
+      "action": {
+        "zh": "她跳了一段僵硬的机械舞，双臂双腿以锐利的机械角度移动，面无表情。",
+        "en": "She does a stiff robot dance, moving her arms and legs in sharp mechanical angles with a straight face."
+      },
+      "sound": {
+        "zh": "关节发出利落的机械咔哒声，下方是稳定的节拍。",
+        "en": "Sharp, mechanical clunks of her joints, with a steady beat underneath."
+      }
+    },
+    "dance-disco": {
+      "action": {
+        "zh": "她一手向上指向天花板，一手向下指向地面，迪斯科式地摆动腰胯。",
+        "en": "She points up to the ceiling with one hand and down to the floor with the other, disco style, hips swinging."
+      },
+      "sound": {
+        "zh": "迪斯科节拍声，伴随着摆胯时鞋子的吱呀声。",
+        "en": "A disco beat with the squeak of her shoes as her hips swing."
+      }
+    },
+    "dance-head-bob": {
+      "action": {
+        "zh": "她踩着节拍上下左右点头，微笑着。",
+        "en": "She bobs her head up and down and side to side to the beat, smiling."
+      },
+      "sound": {
+        "zh": "每次点头时头发的甩动声，与节拍同步。",
+        "en": "Her hair flicks with each bob, keeping time with the beat."
+      }
+    },
+    "dance-twist": {
+      "action": {
+        "zh": "她左右扭动腰部，双手随意抬起，跟着节拍移动。",
+        "en": "She twists her waist back and forth, hands held up loosely, moving to the beat."
+      },
+      "sound": {
+        "zh": "扭腰时衣物的窸窣声，与节拍同步。",
+        "en": "The swish of her clothes as her waist twists, in time with the beat."
+      }
+    },
+    "dance-air-drums": {
+      "action": {
+        "zh": "她敲打着一套看不见的架子鼓，双臂朝空气中的鼓面与镲片挥落。",
+        "en": "She plays an invisible drum kit, arms swinging down at the air drums and cymbals."
+      },
+      "sound": {
+        "zh": "敲打空气架子鼓的清脆打击声，下方是稳定的节拍。",
+        "en": "She hits the air drums: sharp, percussive taps with a steady beat underneath."
+      }
+    },
+    "sing": {
+      "action": {
+        "zh": "她哼着一段旋律，轻轻摇摆，头部左右转动，双眼半闭。",
+        "en": "She hums a tune, swaying gently and rolling her head from side to side, eyes half closed."
+      },
+      "sound": {
+        "zh": "她无声地哼着旋律，声音柔和且略带气息。",
+        "en": "She hums a tune without words, her voice soft and a little breathy."
+      }
+    },
+    "sing-air-guitar": {
+      "action": {
+        "zh": "她假装弹拨一把不存在的吉他，一手按在琴颈的位置，另一手在空中拨弦，跟着哼唱。双手是空的：手里没有真正的吉他。",
+        "en": "She pretends to strum an imaginary guitar, one hand held as if on a neck and the other hand strumming the air, singing along. Her hands stay empty: there is no real guitar in them."
+      },
+      "sound": {
+        "zh": "她拨弄空气吉他的闷声拨弦，以及无词跟唱。",
+        "en": "She strums the air guitar with muted, percussive strokes, and sings along without words."
+      }
+    },
+    "sing-aria": {
+      "action": {
+        "zh": "她闭着眼唱，一手放在心口，缓缓摇曳，深深投入歌曲之中。",
+        "en": "She sings with her eyes closed and one hand over her heart, swaying slowly, deep into the song."
+      },
+      "sound": {
+        "zh": "她无词地唱着，声音低沉、浑厚而缓慢，拖出一个长音。",
+        "en": "She sings without words, her voice low, rich and slow, holding a long note."
+      }
+    },
+    "sing-whistle": {
+      "action": {
+        "zh": "她吹着口哨，一只手放在嘴旁，身体微微摇动。",
+        "en": "She whistles, holding one hand near her mouth and swaying a little."
+      },
+      "sound": {
+        "zh": "柔和清亮的口哨声，略有颤动。",
+        "en": "A soft, clear whistle, slightly wavering."
+      }
+    },
+    "sing-air-piano": {
+      "action": {
+        "zh": "她弹奏一架看不见的钢琴，手指在琴键上移动，同时唱着歌。",
+        "en": "She plays an invisible piano in front of her, her fingers moving over the keys, singing."
+      },
+      "sound": {
+        "zh": "空气钢琴奏出轻柔如铃的音符，以及无词跟唱。",
+        "en": "She plays the air piano with soft, bell-like notes, and sings along without words."
+      }
+    },
+    "daily-neck-roll": {
+      "action": {
+        "zh": "她慢慢左右转动脖子，放松筋骨。",
+        "en": "She rolls her neck slowly from one side to the other, loosening up."
+      },
+      "sound": {
+        "zh": "颈部轻微的咔咔声，以及一声缓慢的呼气。",
+        "en": "Soft creaks of her neck and a slow exhale."
+      }
+    },
+    "daily-arm-swing": {
+      "action": {
+        "zh": "她先抡起一只手臂画个大圈，再换另一只。",
+        "en": "She swings one arm out in a wide circle, then the other."
+      },
+      "sound": {
+        "zh": "袖子划过空气的呼呼声。",
+        "en": "The whoosh of her sleeve swinging through the air."
+      }
+    },
+    "daily-shoulder-pat": {
+      "action": {
+        "zh": "她用一只手轻拍对侧的肩膀，拍了几次。",
+        "en": "She pats her opposite shoulder with one hand, a few times."
+      },
+      "sound": {
+        "zh": "手掌轻拍肩膀的声音，以及毛衣的窸窣声。",
+        "en": "Light pats of her hand on her shoulder, and the rustle of her sweater."
+      }
+    },
+    "daily-check-time": {
+      "action": {
+        "zh": "她抬起手腕，低头看手表，查看时间。",
+        "en": "She raises her wrist and looks down at her watch, checking the time."
+      },
+      "sound": {
+        "zh": "腕表轻微的咔嗒声，以及安静的呼吸声。",
+        "en": "A faint click of her wristwatch, and quiet breathing."
+      }
+    },
+    "daily-rub-hands": {
+      "action": {
+        "zh": "她快速搓着双手，让手暖起来。",
+        "en": "She rubs her hands together briskly, warming them."
+      },
+      "sound": {
+        "zh": "双掌快速摩擦的声音。",
+        "en": "The brisk rub of her palms together."
+      }
+    },
+    "daily-nose-rub": {
+      "action": {
+        "zh": "她用手指揉了揉鼻尖。",
+        "en": "She rubs the tip of her nose with one finger."
+      },
+      "sound": {
+        "zh": "鼻尖上轻柔的摩擦声，以及一声安静的呼吸。",
+        "en": "A soft rub at the tip of her nose, and a quiet breath."
+      }
+    },
+    "gift": {
+      "action": {
+        "zh": "她双手把礼盒捧在胸前，稍稍举高，歪着头朝观众露出灿烂笑容，随后略微鞠躬。盒子上的缎带微微颤动，她的长发与毛衣宽松的袖子在微风中轻轻飘动。",
+        "en": "She holds the gift box with both hands in front of her chest, lifts it a little higher, tilts her head and smiles brightly at the viewer, then bows a little. The ribbon on the box stirs slightly, her long hair and the loose sleeves of her sweater drift in a faint breeze."
+      },
+      "sound": {
+        "zh": "礼盒缎带轻微的窸窣声，以及安静的呼吸声。",
+        "en": "The faint rustle of the ribbon on the gift box, and quiet breathing."
+      }
+    },
+    "travel-walk": {
+      "action": {
+        "zh": "她原地快步向前走，双脚交替迈出几步稳稳的步伐，像在赶路，双臂轻轻摆动，衣摆和头发随每一步轻轻起伏，最后慢了下来。",
+        "en": "She walks briskly forward in place, taking several steady steps from one foot to the other as if hurrying along a road, her arms swinging lightly, the hem of her clothes and her hair bobbing gently with each step, and she slows down at the end."
+      },
+      "sound": {
+        "zh": "地面上稳定而急促的脚步声，夹杂着衣物和头发的起伏声。",
+        "en": "Steady, quick footsteps on the ground, with her clothes and hair bobbing."
+      }
+    },
+    "travel-photo": {
+      "action": {
+        "zh": "她在胸前抬起一只手，像举着一台小相机，身体略向一侧倾斜，静止片刻仿佛在拍照，随后放下手，满意地点了点头。",
+        "en": "She raises one hand in front of her chest as if holding a small camera, leans a little to the side, holds still for a moment as if taking a picture, and then lowers her hand with a satisfied little nod."
+      },
+      "sound": {
+        "zh": "相机快门轻响，以及一声安静的呼吸。",
+        "en": "The soft click of a camera shutter, and a quiet breath."
+      }
+    },
+    "travel-look": {
+      "action": {
+        "zh": "她站在原地四下张望，像是在打量一个新地方：头部缓缓从一侧转向另一侧又转回来，稍稍抬起下巴，衣服的松垮布料和头发随动作轻柔摆动，最后自顾自地笑起来。",
+        "en": "She stands in place and looks around as if taking in a new place: her head turns slowly from one side to the other and then back again, she lifts her chin a little, the loose fabric of her clothes and her hair sway softly with the movement, and she ends up smiling to herself."
+      },
+      "sound": {
+        "zh": "头发与衣物随动作摆动的声响，以及安静的呼吸声。",
+        "en": "Her hair and clothes sway with the movement, and quiet breathing."
+      }
+    },
+    "travel-point": {
+      "action": {
+        "zh": "她微微转动上身，用手指向远处，像是在展示那边有趣的东西，目光跟着手指看去，随后回头瞥了观众一眼。",
+        "en": "She turns her upper body a little and points into the distance with one hand as if showing something interesting over there, her eyes following her finger, and she glances back at the viewer."
+      },
+      "sound": {
+        "zh": "轻轻一声呼吸，以及转身时衣物的窸窣声。",
+        "en": "A soft breath, and the rustle of her clothes as she turns."
+      }
+    }
   }
 }

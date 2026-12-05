@@ -750,8 +750,8 @@ function setUserScale(next) {
 function mountModel(modelId, opts = {}) {
   const token = opts.initial ? 0 : ++switchSeq;
   const run = switchChain.then(
-    () => doMountModel(modelId, token),
-    () => doMountModel(modelId, token),
+    () => doMountModel(modelId, token, opts.outfitId),
+    () => doMountModel(modelId, token, opts.outfitId),
   );
   // 链条本身不能被拒绝打断：某一次切换失败不能卡死后面的切换。
   switchChain = run.then(
@@ -781,18 +781,20 @@ function isActionUnlocked(id) {
  * 一帧空舞台，而且一旦新模型加载失败，旧模型也已经被销毁了——
  * 用户的 Miya 就彻底没了。
  */
-async function doMountModel(modelId, token) {
+async function doMountModel(modelId, token, outfitId) {
   // 还没开始就已经被更新的请求顶掉了：什么都不用做。
   if (token !== switchSeq) return null;
 
   // 注册表每次挂载都重读（loadManifest 内部做的事）：用户可能刚导入了一个新模型。
-  const manifest = await loadManifest(modelId);
+  const manifest = await loadManifest(modelId, undefined, { outfitId });
 
   // 切换到**当前已挂载的同一个形象**时直接返回。
   // pixi 对已缓存的 URL 会返回同一个 Texture 实例，新旧模型因此共享同一批
   // 纹理对象；紧接着调用 disposeTextures 会把新模型自己的纹理销毁掉——
   // Miya 变成「没有绑定纹理的空壳」，而 switchModel 仍然报告成功。
-  if (currentModel && manifest.id === currentManifest?.id) {
+  //
+  // 服装不同就不是同一个形象：clip 是另一批文件，必须重新挂载。
+  if (currentModel && manifest.id === currentManifest?.id && manifest.outfit === currentManifest?.outfit) {
     return currentModel;
   }
 
@@ -961,9 +963,9 @@ function removeFailurePlaceholder() {
 function registerChannels() {
   // 主进程请求切换形象（pet:modelSwitchRequest）。
   // 这是既有的唯一切换入口，不另开 IPC 通道。
-  window.pet.onModelSwitchRequest(async (modelId, requestId) => {
+  window.pet.onModelSwitchRequest(async (modelId, requestId, outfitId) => {
     try {
-      const mounted = await mountModel(modelId);
+      const mounted = await mountModel(modelId, { outfitId });
       if (mounted === null) {
         // 被**更新的**请求顶掉了：这一次没有上屏，交给那一次请求回报结果。
         window.pet?.reportModelSwitchResult?.({
@@ -971,6 +973,7 @@ function registerChannels() {
           ok: false,
           superseded: true,
           modelId: currentManifest?.id || null,
+          outfitId: currentManifest?.outfit || '',
         });
         return;
       }
@@ -983,6 +986,7 @@ function registerChannels() {
         requestId,
         ok: true,
         modelId: currentManifest?.id || modelId,
+        outfitId: currentManifest?.outfit || '',
       });
     } catch (err) {
       const message = String(err?.message || err);
@@ -997,6 +1001,7 @@ function registerChannels() {
         requestId,
         ok: false,
         modelId: currentManifest?.id || null,
+        outfitId: currentManifest?.outfit || '',
         error: message,
       });
     }
@@ -1198,7 +1203,7 @@ async function boot() {
   try {
     // 不在这里写死任何形象 id：loadManifest 对未知/缺失的 id 会回退到注册表首个形象。
     // initial: true —— 首次挂载不顶掉用户请求，但会被用户请求顶掉。
-    await mountModel(settings?.modelId, { initial: true });
+    await mountModel(settings?.modelId, { initial: true, outfitId: settings?.outfitId });
   } catch (err) {
     // 模型加载失败必须让主进程知道（spec §4.5 第 4 步的「提示」）。
     // 渲染层的 console.* 不进终端：只写 window.__pet.error 的话，

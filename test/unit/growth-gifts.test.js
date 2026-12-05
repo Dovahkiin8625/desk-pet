@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { GIFT_CLIP_ID, giftLine } from '../../src/shared/gifts.js';
+import { SYSTEM_ACTION_CATEGORY } from '../../src/shared/video.js';
 import { createGrowth } from '../../src/main/growth.js';
 import { unlockedActionIds } from '../../src/shared/growth.js';
 
@@ -62,7 +63,7 @@ test('送礼片段不是解锁物：它一直能播', () => {
     { id: 'idle-1', label: '待机', category: '待机与呼吸', semantic: 'idle' },
     { id: 'idle-2', label: '待机', category: '待机与呼吸', semantic: 'idle' },
     { id: 'idle-3', label: '待机', category: '待机与呼吸', semantic: 'idle' },
-    { id: GIFT_CLIP_ID, label: '送礼' },
+    { id: GIFT_CLIP_ID, label: '送礼', category: SYSTEM_ACTION_CATEGORY },
   ];
   const ids = unlockedActionIds({ level: 1, unlocked: {} }, clips);
   assert.ok(ids.includes(GIFT_CLIP_ID));

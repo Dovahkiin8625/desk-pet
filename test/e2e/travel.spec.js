@@ -1,4 +1,4 @@
-// 旅游页：地图、目的地与出发。
+// 旅游页：地图、悬停卡片、点省出发。
 import { test, expect, _electron as electron } from '@playwright/test';
 import { rm, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -42,7 +42,7 @@ async function openGrowth(app, pet) {
   return growth;
 }
 
-test('旅游页：地图、目的地与出发', async () => {
+test('旅游页：全页地图、悬停卡片与点省出发', async () => {
   const dir = USER_DATA;
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
@@ -54,24 +54,104 @@ test('旅游页：地图、目的地与出发', async () => {
     await growth.click('.tab[data-tab="travel"]');
     await growth.waitForSelector('#travel-map .travel-prov', { timeout: 15000 });
 
-    // 三十四个省级单位都在地图上。
+    // 三十四个省级单位都在地图上，初始全灰（未去过）。
     const provinces = await growth.$$eval('#travel-map .travel-prov', (els) => els.length);
     expect(provinces).toBeGreaterThanOrEqual(34);
+    const allGray = await growth.$$eval(
+      '#travel-map .travel-prov:not(.visited):not(.done)',
+      (els) => els.length,
+    );
+    expect(allGray).toBe(provinces);
 
-    // 点一个省：右边列出那个省的目的地。
+    // 南海诸岛插图画出来了。
+    await growth.waitForSelector('#travel-map .travel-inset-island', { timeout: 5000 });
+
+    // 左边那一栏：身上这套服装出门时的片（系统内置动作，不在动作菜单里）。
+    const travelClips = await growth.$$eval('#travel-clips video', (els) =>
+      els.map((el) => el.getAttribute('src') || ''),
+    );
+    expect(travelClips.length).toBeGreaterThan(0);
+    expect(travelClips.length).toBeLessThanOrEqual(4);
+    expect(travelClips[0]).toContain('0.系统动作');
+
+    // 一次只露一片，剩下的自己随机换。
+    const visible = await growth.$$eval(
+      '#travel-clips .travel-clip',
+      (els) => els.filter((e) => !e.hidden).length,
+    );
+    expect(visible).toBe(1);
+
+    // 出行信息上方不放图。
+    expect(await growth.$$eval('#travel-trip img', (els) => els.length)).toBe(0);
+
+    // 还没出发时，人物上方写的是「还没出发」。
+    await expect(growth.locator('#travel-trip')).toContainText('还没出发');
+
+    // 统计摆在地图左上角，不是一张卡片。
+    const statsBox = await growth.$('#travel-stats');
+    expect(statsBox).not.toBeNull();
+    const statsInMap = await growth.$eval('#travel-stats', (e) => e.closest('.travel-map-wrap') !== null);
+    expect(statsInMap).toBe(true);
+    const statsClass = await growth.$eval('#travel-stats', (e) => e.className);
+    expect(statsClass).not.toContain('card');
+
+    // 种一份存档：海南只有一个景点且已去过（全绿）；湖南去过张家界，凤凰古城未去（黄色）。
+    await app.evaluate(() =>
+      globalThis.__e2eGrowth.apply({
+        travel: {
+          visited: {
+            海南: { count: 1, at: Date.now(), destinations: ['hainan-sanya'] },
+            湖南: { count: 1, at: Date.now(), destinations: ['hunan-zhangjiajie'] },
+          },
+        },
+      }),
+    );
+    await growth.waitForFunction(() => {
+      const hai = document.querySelector('#travel-map .travel-prov[data-name="海南"]');
+      const hu = document.querySelector('#travel-map .travel-prov[data-name="湖南"]');
+      return !!hai?.classList.contains('done') && !!hu?.classList.contains('visited');
+    }, {}, { timeout: 15000 });
+
+    // 悬停湖南：浮出半透明卡片，写着去过几次、去过哪些景点。
+    await growth.hover('#travel-map .travel-prov[data-name="湖南"]');
+    await growth.waitForSelector('#travel-hover:not([hidden])', { timeout: 5000 });
+    const hoverText = await growth.textContent('#travel-hover');
+    expect(hoverText).toContain('湖南');
+    expect(hoverText).toContain('去过 1 次');
+    expect(hoverText).toContain('张家界');
+    expect(hoverText).not.toContain('凤凰古城');
+
+    // 点错了：会先问一句，选「再想想」就哪儿也不去。
+    await growth.click('#travel-map .travel-prov[data-name="广东"]');
+    await growth.waitForSelector('.miya-confirm', { timeout: 5000 });
+    await growth.click('.miya-confirm button:has-text("再想想")');
+    await growth.waitForSelector('.miya-confirm', { state: 'detached', timeout: 5000 });
+    expect(await growth.$('.travel-trip-card')).toBeNull();
+
+    // 点湖南：先问一句，确认后才出发；行程卡出现，湖南被高亮（current）。
     await growth.click('#travel-map .travel-prov[data-name="湖南"]');
-    await growth.waitForSelector('.travel-card-title');
-    const names = await growth.$$eval('.travel-card-title', (els) => els.map((e) => e.textContent));
-    expect(names).toContain('张家界');
-
-    // 出发：行程卡出现，地图上那个省被描边。
-    await growth.click('.travel-go');
+    await growth.waitForSelector('.miya-confirm', { timeout: 5000 });
+    await growth.click('.miya-confirm button:has-text("出发")');
     await growth.waitForSelector('.travel-trip-card', { timeout: 15000 });
-    await expect(growth.locator('.travel-trip-title')).toContainText('张家界');
     const current = await growth.$$eval('#travel-map .travel-prov.current', (els) =>
       els.map((e) => e.dataset.name),
     );
     expect(current).toContain('湖南');
+
+    // 人物上方换成当前这趟的目的地，人物后面也换上这趟的底图。
+    await expect(growth.locator('#travel-trip')).toContainText('湖南');
+    const stageBg = await growth.$eval('#travel-stage-bg', (e) => e.style.getPropertyValue('--travel-stage-bg'));
+    expect(stageBg).not.toBe('');
+
+    // 盲盒出行：在路上就提示已经在路上，行程卡照样在。
+    await growth.click('#travel-blindbox');
+    await growth.waitForSelector('.travel-trip-card', { timeout: 15000 });
+
+    // 中途结束：行程卡上有「结束旅行」，确认后行程卡消失。
+    await growth.click('.travel-trip-stop');
+    await growth.waitForSelector('.miya-confirm', { timeout: 5000 });
+    await growth.click('.miya-confirm button:has-text("回家")');
+    await growth.waitForSelector('.travel-trip-card', { state: 'detached', timeout: 15000 });
   } finally {
     await app.close();
   }
@@ -86,7 +166,7 @@ test('背包的「笔记」页里有旅行笔记', async () => {
   try {
     const growth = await openGrowth(app, pet);
 
-    // 种一篇笔记进去。
+    // 种一篇笔记进去：带照片墙、摘句和路上记下的几句。
     await app.evaluate(() =>
       globalThis.__e2eGrowth.apply({
         travel: {
@@ -100,6 +180,9 @@ test('背包的「笔记」页里有旅行笔记', async () => {
               text: '云在峰林之间来回走。',
               image: '/assets/travel/art/hunan-zhangjiajie.webp',
               photo: '',
+              photos: [{ id: 'p1', url: '/assets/travel/art/hunan-zhangjiajie.webp', title: '峰林' }],
+              quotes: [{ text: '先天下之忧而忧，后天下之乐而乐。', source: '宋·范仲淹《岳阳楼记》' }],
+              lines: ['雾在峰林之间散了又聚。'],
               at: Date.now(),
             },
           ],
@@ -113,10 +196,13 @@ test('背包的「笔记」页里有旅行笔记', async () => {
     const labels = await growth.$$eval('.trinket-slot .name', (els) => els.map((e) => e.textContent));
     expect(labels).toContain('雾里的峰林');
 
-    // 点开看正文。
+    // 点开是手账页：正文、照片墙、摘句、路上记下的。
     await growth.click('.trinket-slot');
-    await growth.waitForSelector('#item-modal:not([hidden])');
-    await expect(growth.locator('#item-word')).toContainText('云在峰林之间');
+    await growth.waitForSelector('#note-modal:not([hidden])');
+    await expect(growth.locator('#note-text')).toContainText('云在峰林之间');
+    await expect(growth.locator('#note-photo-wall img')).toHaveCount(1);
+    await expect(growth.locator('#note-quote-list')).toContainText('先天下之忧而忧');
+    await expect(growth.locator('#note-line-list')).toContainText('雾在峰林之间散了又聚');
   } finally {
     await app.close();
   }

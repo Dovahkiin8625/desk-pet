@@ -69,7 +69,7 @@ const result = await pet.evaluate(async (id) => {
     videos: vids.length,
     videoSizes: vids.slice(0, 3).map((v) => `${v.videoWidth}x${v.videoHeight}`),
   };
-}, arg('model', 'miya_new'));
+}, arg('model', 'miya/default'));
 
 console.log(JSON.stringify(result, null, 2));
 

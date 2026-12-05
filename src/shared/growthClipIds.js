@@ -107,4 +107,8 @@ export const BUILTIN_MIYA_CLIP_ID_LIST = Object.freeze([
   'daily-rub-hands',
   'daily-nose-rub',
   'gift',
+  'travel-walk',
+  'travel-photo',
+  'travel-look',
+  'travel-point',
 ]);

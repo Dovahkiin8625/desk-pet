@@ -866,6 +866,25 @@ body {
   background: radial-gradient(120% 95% at 50% 45%, transparent 52%, rgba(0, 0, 0, 0.32));
 }
 
+/* 她在路上时，屋里放的是这间房的底图。 */
+.house-scene {
+  position: absolute;
+  inset: 0;
+  background-color: var(--dp-surface-2);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.house-scene[hidden] {
+  display: none;
+}
+
+.house-stage.away #house-video,
+.house-stage.away #house-video-next {
+  visibility: hidden;
+}
+
 /* 两段画面叠着，切换时淡入淡出。 */
 #house-video,
 #house-video-next {
@@ -1106,6 +1125,10 @@ body {
   gap: 10px;
 }
 
+.trinket-shelf[hidden] {
+  display: none;
+}
+
 #backpack-empty {
   padding: 40px 16px;
   text-align: center;
@@ -1115,17 +1138,105 @@ body {
   display: none;
 }
 
+.trinket-cell {
+  position: relative;
+}
+
 .trinket-slot {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  width: 100%;
   padding: 8px 4px;
   cursor: pointer;
   background: var(--dp-surface-2);
   border: 1px solid var(--dp-border-soft);
   border-radius: 12px;
+}
+
+/* 丢进垃圾桶：悬停时才露出来 */
+.trinket-trash {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  color: var(--dp-text-soft);
+  background: var(--dp-surface-2);
+  border: 1px solid var(--dp-border-soft);
+  border-radius: 6px;
+  opacity: 0;
+}
+
+.trinket-cell:hover .trinket-trash,
+.trinket-trash:focus-visible {
+  opacity: 1;
+}
+
+.trinket-trash:hover {
+  color: var(--dp-danger, var(--dp-text));
+  border-color: var(--dp-border);
+}
+
+/* ---- 垃圾桶 ---- */
+.trash-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trash-list[hidden] {
+  display: none;
+}
+
+.trash-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--dp-surface-2);
+  border: 1px solid var(--dp-border-soft);
+  border-radius: 12px;
+}
+
+.trash-thumb {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  cursor: pointer;
+}
+
+.trash-name {
+  flex: 1;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.trash-btn {
+  flex: none;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--dp-text);
+  background: var(--dp-surface);
+  border: 1px solid var(--dp-border-soft);
+  border-radius: 999px;
+}
+
+.trash-btn:hover {
+  border-color: var(--dp-border);
+}
+
+.trash-btn--danger {
+  color: var(--dp-danger, var(--dp-text));
 }
 
 .trinket-slot img {
@@ -1145,6 +1256,12 @@ body {
 
 .trinket-slot:hover {
   border-color: var(--dp-border);
+}
+
+/* 穿着中的那件 */
+.trinket-slot.equipped {
+  border-color: var(--dp-accent, var(--dp-border));
+  box-shadow: 0 0 0 2px var(--dp-accent-soft, transparent);
 }
 
 .trinket-slot.dragging {
@@ -1302,13 +1419,6 @@ body {
   font-size: 11px;
 }
 
-#item-photo {
-  display: block;
-  margin-top: 8px;
-  width: 100%;
-  border-radius: var(--dp-radius-sm);
-}
-
 .item-card button {
   position: absolute;
   top: 8px;
@@ -1321,6 +1431,24 @@ body {
   color: var(--dp-text-soft);
   background: none;
   border: none;
+}
+
+.item-card .item-wear {
+  position: static;
+  width: auto;
+  height: auto;
+  margin-top: 12px;
+  padding: 6px 18px;
+  font-size: 13px;
+  color: var(--dp-text);
+  background: var(--dp-surface-2);
+  border: 1px solid var(--dp-border);
+  border-radius: 999px;
+}
+
+.item-card .item-wear:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
 /* ---- 形象：头像 / 头像框 ---- */
@@ -2236,109 +2364,316 @@ body {
 .toast-success .toast-message { color: var(--dp-ok); }
 .toast-error .toast-message { color: var(--dp-danger); }
 /* —— 旅游 —— */
-.travel-layout {
-  display: grid;
-  grid-template-columns: 1.15fr 1fr;
+.travel-page {
+  position: relative;
+  display: flex;
   gap: 12px;
-  align-items: start;
+  width: 100%;
+  height: 100%;
+  background: var(--dp-bg);
+  overflow: hidden;
 }
 
+/* 左边一栏：出门的人 */
+.travel-side {
+  flex: none;
+  width: 232px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 2px 6px;
+  overflow: hidden;
+}
+
+/* 还没出发：人物上方的一句话 */
+.travel-idle {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  text-align: center;
+}
+
+.travel-idle b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dp-text);
+}
+
+.travel-idle span {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--dp-text-soft);
+}
+
+/* 人物站的地方：底图 + 人 */
+.travel-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--dp-radius-lg);
+  border: 1px solid var(--dp-border-soft);
+  overflow: hidden;
+  background: linear-gradient(180deg, #cfe6f5 0%, #e9f2f7 44%, #dde6cf 64%, #c9d6b4 100%);
+}
+
+/* 底图：当前去的那处景点的插画 */
+.travel-stage-bg {
+  position: absolute;
+  inset: 0;
+  background-image: var(--travel-stage-bg, none);
+  background-size: cover;
+  background-position: center;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.travel-clips {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.travel-clip {
+  position: relative;
+  margin: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.travel-clip[hidden] {
+  display: none;
+}
+
+.travel-clip video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* 足迹：压在地图左上角，不用卡片 */
+.travel-stats {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  z-index: 3;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.travel-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--dp-text-soft);
+  text-shadow: 0 1px 4px var(--dp-surface);
+}
+
+.travel-stat b {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--dp-text);
+  text-shadow: 0 1px 4px var(--dp-surface);
+}
+
+.travel-stat i {
+  font-style: normal;
+}
+
+.travel-blindbox {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  z-index: 3;
+  flex: none;
+  padding: 6px 14px;
+  border: 1px solid var(--dp-accent-strong);
+  border-radius: 999px;
+  background: var(--dp-accent);
+  color: var(--dp-accent-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--dp-accent) 28%, transparent);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.travel-blindbox:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+/* 地图：填满右边，等比缩放，不拉伸 */
 .travel-map-wrap {
   position: relative;
-  padding: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   border-radius: var(--dp-radius-lg);
-  background: var(--dp-surface-2);
-  box-shadow: inset 0 0 0 1px var(--dp-border-soft);
+  border: 1px solid var(--dp-border-soft);
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--dp-accent) 9%, transparent), transparent 62%),
+    linear-gradient(180deg, color-mix(in srgb, var(--dp-surface-2) 50%, transparent), transparent 70%);
+  overflow: hidden;
+}
+
+/* 地图后面的底图：当前去的那处景点的插画 */
+.travel-map-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--travel-bg, none);
+  background-size: cover;
+  background-position: center;
+  opacity: 0.6;
+  pointer-events: none;
 }
 
 #travel-map {
-  display: block;
+  position: absolute;
+  inset: 0 0 124px 0;
   width: 100%;
-  height: auto;
+  height: calc(100% - 124px);
+  display: block;
 }
 
+/* 省份：灰底白边，点亮是暖黄，全解锁是绿的，正在去的是主色 */
 .travel-prov {
-  fill: light-dark(#d8dee6, #2f3540);
-  stroke: light-dark(#ffffff, #14181d);
-  stroke-width: 1;
+  fill: light-dark(#dde3ea, #2a3038);
+  stroke: light-dark(#ffffff, #12161c);
+  stroke-width: var(--travel-stroke, 1.2);
+  stroke-linejoin: round;
   cursor: pointer;
-  transition: fill 0.18s ease;
-}
-
-.travel-prov:hover {
-  fill: light-dark(#c4d2e0, #3d4757);
+  transition: fill 0.18s ease, stroke 0.18s ease, filter 0.18s ease;
 }
 
 .travel-prov.visited {
-  fill: light-dark(#e6bd6d, #8a6a2c);
+  fill: light-dark(#f0cf8e, #8a6a2c);
 }
 
-.travel-prov.selected {
-  stroke: var(--dp-accent-strong);
-  stroke-width: 2;
+.travel-prov.done {
+  fill: light-dark(#a9cfa0, #47703f);
 }
 
 .travel-prov.current {
   fill: var(--dp-accent);
   stroke: var(--dp-accent-strong);
-  stroke-width: 2;
+  stroke-width: calc(var(--travel-stroke, 1.2) * 1.8);
 }
 
+.travel-prov.hover {
+  stroke: var(--dp-accent-strong);
+  stroke-width: calc(var(--travel-stroke, 1.2) * 1.8);
+  filter: brightness(1.06) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.28));
+}
+
+/* 省份名：白描边垫底，压在路径上也看得清 */
 .travel-prov-label {
-  font-size: 30px;
-  fill: var(--dp-text-soft);
+  font-size: var(--travel-label, 13px);
+  fill: light-dark(#48525f, #c6cfda);
   text-anchor: middle;
+  dominant-baseline: middle;
   pointer-events: none;
   paint-order: stroke;
-  stroke: light-dark(#ffffff, #14181d);
-  stroke-width: 7px;
+  stroke: light-dark(#ffffff, #0b0e14);
+  stroke-width: var(--travel-halo, 4px);
   stroke-linejoin: round;
 }
 
-.travel-count {
-  margin-top: 4px;
-  text-align: center;
-  font-size: 12px;
+/* 南海诸岛：右下角的小插图 */
+.travel-inset-frame {
+  fill: color-mix(in srgb, var(--dp-text) 5%, transparent);
+  stroke: light-dark(#b9c2cd, #454e5a);
+  stroke-width: 1.2;
+}
+
+.travel-inset-island {
+  fill: light-dark(#c6ced8, #39414c);
+  stroke: light-dark(#ffffff, #12161c);
+  stroke-width: 0.5;
+}
+
+.travel-inset-line {
+  fill: none;
+  stroke: light-dark(#7b8695, #aab4c0);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+/* 悬停时浮在地图上的半透明卡片 */
+.travel-hover {
+  position: absolute;
+  z-index: 30;
+  max-width: 240px;
+  padding: 10px 12px;
+  border-radius: var(--dp-radius);
+  background: color-mix(in srgb, var(--dp-surface) 62%, transparent);
+  backdrop-filter: blur(10px) saturate(1.1);
+  border: 1px solid color-mix(in srgb, var(--dp-border-soft) 80%, transparent);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+
+.travel-hover[hidden] {
+  display: none;
+}
+
+.travel-hover-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--dp-text);
+}
+
+.travel-hover-stat {
+  margin-top: 2px;
+  font-size: 11px;
   color: var(--dp-text-soft);
 }
 
-.travel-side {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 220px;
+.travel-hover-spots {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dp-text);
 }
 
-.travel-hint {
-  padding: 14px;
-  border-radius: var(--dp-radius);
-  background: var(--dp-surface-2);
+.travel-hover-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dp-accent-strong);
+}
+
+/* 行程：人物上方那一块 */
+.travel-trip {
+  flex: none;
+  min-width: 0;
 }
 
 .travel-trip-card {
   display: flex;
-  gap: 10px;
-  padding: 8px;
-  border-radius: var(--dp-radius);
-  background: var(--dp-surface-2);
-}
-
-.travel-trip-card img {
-  width: 96px;
-  height: 64px;
-  flex: none;
-  object-fit: cover;
-  border-radius: var(--dp-radius-sm);
+  flex-direction: column;
+  gap: 6px;
 }
 
 .travel-trip-body {
-  flex: 1;
   min-width: 0;
 }
 
 .travel-trip-title {
   font-size: 14px;
   font-weight: 600;
+  color: var(--dp-text);
 }
 
 .travel-trip-left {
@@ -2361,80 +2696,221 @@ body {
   background: var(--dp-accent);
 }
 
-.travel-province-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--dp-text-soft);
-}
-
-.travel-destinations {
+.travel-trip-photos {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow-y: auto;
-  max-height: 330px;
-}
-
-.travel-card {
-  display: flex;
-  gap: 10px;
-  padding: 8px;
-  border-radius: var(--dp-radius);
-  background: var(--dp-surface-2);
-}
-
-.travel-card img {
-  width: 92px;
-  height: 62px;
-  flex: none;
-  object-fit: cover;
-  border-radius: var(--dp-radius-sm);
-}
-
-.travel-card-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.travel-card-title {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.travel-card-brief {
-  font-size: 12px;
-  color: var(--dp-text-soft);
-  line-height: 1.5;
-}
-
-.travel-card-foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-top: 6px;
 }
 
-.travel-tag {
-  font-size: 11px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  color: light-dark(#6b4c12, #f0d9a0);
-  background: light-dark(#f6e3b8, #4a3a17);
+.travel-trip-photos img {
+  width: 44px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--dp-border-soft);
 }
 
-.travel-go {
-  margin-left: auto;
-  padding: 3px 14px;
-  border: 1px solid var(--dp-accent-strong);
+.travel-trip-quote {
+  margin-top: 4px;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--dp-text-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.travel-trip-stop {
+  flex: none;
+  align-self: stretch;
+  padding: 5px 12px;
   border-radius: 999px;
-  background: var(--dp-accent);
-  color: var(--dp-accent-ink);
-  font: inherit;
+  border: 1px solid var(--dp-border-soft);
+  background: transparent;
+  color: var(--dp-text-soft);
   font-size: 12px;
   cursor: pointer;
 }
 
-.travel-go:disabled {
-  opacity: 0.5;
-  cursor: default;
+.travel-trip-stop:hover {
+  color: var(--dp-text);
+  border-color: var(--dp-border);
 }
+
+/* —— 旅行笔记：手账 —— */
+#note-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--dp-scrim);
+}
+
+#note-modal[hidden] {
+  display: none;
+}
+
+.note-book {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--dp-radius-lg);
+  background: var(--dp-surface);
+  border: 1px solid var(--dp-border-soft);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+
+#note-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.42);
+  color: #fff;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.note-scroll {
+  overflow-y: auto;
+}
+
+.note-cover {
+  height: 190px;
+}
+
+.note-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.note-head {
+  padding: 16px 24px 12px;
+}
+
+.note-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--dp-text);
+}
+
+.note-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--dp-text-soft);
+}
+
+.note-section {
+  padding: 14px 24px 0;
+}
+
+.note-section-title {
+  padding-bottom: 6px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--dp-border-soft);
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--dp-text-faint);
+}
+
+.note-photo-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.note-photo-wall img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--dp-radius-sm);
+}
+
+.note-quote {
+  margin: 0 0 14px;
+  padding-left: 12px;
+  border-left: 2px solid color-mix(in srgb, var(--dp-accent) 45%, transparent);
+}
+
+.note-quote p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--dp-text);
+  font-family: "Songti SC", "SimSun", serif;
+}
+
+.note-quote cite {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  font-style: normal;
+  color: var(--dp-text-faint);
+}
+
+.note-text {
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--dp-text);
+  white-space: pre-wrap;
+}
+
+.note-line-list p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--dp-text-soft);
+}
+
+.note-trinket-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.note-trinket {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 6px;
+  border-radius: var(--dp-radius);
+  background: color-mix(in srgb, var(--dp-surface-2) 70%, transparent);
+  border: 1px solid var(--dp-border-soft);
+}
+
+.note-trinket img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.note-trinket-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.4;
+}
+
+.note-trinket-text b {
+  font-size: 13px;
+}
+
+.note-trinket-text i {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--dp-text-soft);
+}
+

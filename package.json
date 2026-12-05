@@ -11,7 +11,7 @@
   "scripts": {
     "start": "electron .",
     "setup": "node scripts/assets/models/setup-assets.mjs && node scripts/assets/icons/gen-icon.mjs",
-    "assets": "electron scripts/asset-manager/main.mjs",
+    "assets": "electron assets-tools/main.mjs",
     "plugin:new": "node scripts/project/new-plugin.mjs",
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "node --test \"test/unit/**/*.test.js\"",
@@ -30,6 +30,9 @@
       "assets/**/*",
       "plugins/**/*",
       "package.json"
+    ],
+    "exclude": [
+      "assets/models/**/mp4/**"
     ],
     "asar": true,
     "win": {

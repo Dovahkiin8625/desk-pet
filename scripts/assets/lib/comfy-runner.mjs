@@ -8,8 +8,8 @@
 //   COMFY_TEMPLATES_DIR  模板目录（里面是 *.json）
 //
 // 生成是离线的一次性动作：脚本跑完，产物进仓库，运行时只读图片。
-import { spawnSync } from 'node:child_process';
-import { copyFile, mkdir, readFile, rm } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,24 +43,39 @@ export function templatesDir() {
 
 /** 跑一条 comfy-cli 命令，返回它的 JSON 信封。 */
 function cli(args, host, port) {
-  const res = spawnSync(comfyCli(), [...args, '--host', host, '--port', String(port)], {
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn(comfyCli(), [...args, '--host', host, '--port', String(port)], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (d) => {
+      out += String(d);
+    });
+    child.stderr.on('data', (d) => {
+      err += String(d);
+    });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      const text = out.trim();
+      if (!text) {
+        reject(new Error(`comfy-cli 没有输出：${err || code}`));
+        return;
+      }
+      let envelope;
+      try {
+        envelope = JSON.parse(text);
+      } catch {
+        reject(new Error(`comfy-cli 的输出不是 JSON：${text.slice(0, 300)}`));
+        return;
+      }
+      if (envelope?.ok === false) {
+        reject(new Error(envelope?.error?.message || 'comfy-cli 报错'));
+        return;
+      }
+      resolvePromise(envelope);
+    });
   });
-  const text = String(res.stdout || '').trim();
-  if (!text) {
-    throw new Error(`comfy-cli 没有输出：${res.stderr || res.status}`);
-  }
-  let envelope;
-  try {
-    envelope = JSON.parse(text);
-  } catch {
-    throw new Error(`comfy-cli 的输出不是 JSON：${text.slice(0, 300)}`);
-  }
-  if (envelope?.ok === false) {
-    throw new Error(envelope?.error?.message || 'comfy-cli 报错');
-  }
-  return envelope;
 }
 
 /**
@@ -77,7 +92,7 @@ export async function uploadImage(file, host, port, asName = '') {
     src = join(workDir, asName);
     await copyFile(file, src);
   }
-  const env = cli(['upload', src, '--overwrite'], host, port);
+  const env = await cli(['upload', src, '--overwrite'], host, port);
   const first = env?.data?.uploads?.[0];
   if (!first?.cloud_name) throw new Error('上传失败');
   return first.cloud_name;
@@ -100,6 +115,8 @@ export async function fetchImage(url) {
  *
  * `slots` 是槽位地址 → 值（如 `18.value` 是提示词、`470.image` 是输入图名）。
  * 模板每跑一次都要一份干净的副本：跑过之后槽位就被改过了。
+ *
+ * `opts.mutate` 拿到解析后的工作流对象，改完再写回去：模板里有接不上的线时用。
  */
 export async function runTemplateEnvelope(name, slots, opts = {}) {
   const host = opts.host || '127.0.0.1';
@@ -107,14 +124,22 @@ export async function runTemplateEnvelope(name, slots, opts = {}) {
   const workDir = join(ROOT, 'tmp', 'comfy');
   await mkdir(workDir, { recursive: true });
   const file = join(workDir, `${name}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`);
-  await copyFile(join(templatesDir(), `${name}.json`), file);
+  const template = join(templatesDir(), `${name}.json`);
+
+  if (opts.mutate) {
+    const wf = JSON.parse(await readFile(template, 'utf8'));
+    opts.mutate(wf);
+    await writeFile(file, JSON.stringify(wf));
+  } else {
+    await copyFile(template, file);
+  }
 
   if (slots && Object.keys(slots).length) {
     const args = ['workflow', 'set-slot', file];
     for (const [key, value] of Object.entries(slots)) {
       args.push(`${key}=${value}`);
     }
-    cli(args, host, port);
+    await cli(args, host, port);
   }
 
   return cli(

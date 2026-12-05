@@ -4,6 +4,7 @@ import {
   INTRO_OFFSETS,
   TRIP_DURATION_MS,
   TRAVEL_DESTINATIONS,
+  TRAVEL_ROADS,
   defaultTravelState,
   destinationById,
   destinationsByProvince,
@@ -11,10 +12,16 @@ import {
   markIntroSpoken,
   pendingIntro,
   provinceNames,
+  pickDestination,
+  provinceUnlocked,
+  roadForDestination,
   sanitizeTravelState,
+  startBlindBox,
   startTrip,
+  startTripByProvince,
   travelNoteItems,
   tripStatus,
+  unvisitedDestinations,
 } from '../../src/shared/travel.js';
 
 test('目的地覆盖三十四个省级单位', () => {
@@ -140,4 +147,93 @@ test('行程状态给出还剩多久', () => {
   assert.equal(status.active, true);
   assert.equal(status.remaining, TRIP_DURATION_MS - 60 * 60 * 1000);
   assert.ok(status.ratio > 0.4 && status.ratio < 0.6);
+});
+
+test('未去过：全没解锁；去一部分：未全解锁；全去过：解锁完了', () => {
+  const state = defaultTravelState(0);
+  assert.equal(provinceUnlocked('湖南', state.visited), false);
+  assert.deepEqual(unvisitedDestinations('湖南', state.visited).map((d) => d.id), [
+    'hunan-zhangjiajie',
+    'hunan-fenghuang',
+  ]);
+
+  const r1 = startTrip(state, 'hunan-zhangjiajie', 0);
+  const first = finishTrip(r1.state, 1, null).state;
+  assert.equal(provinceUnlocked('湖南', first.visited), false);
+  assert.deepEqual(unvisitedDestinations('湖南', first.visited).map((d) => d.id), [
+    'hunan-fenghuang',
+  ]);
+
+  const r2 = startTrip(first, 'hunan-fenghuang', 2);
+  const second = finishTrip(r2.state, 3, null).state;
+  assert.equal(provinceUnlocked('湖南', second.visited), true);
+  assert.deepEqual(unvisitedDestinations('湖南', second.visited), []);
+});
+
+test('startTripByProvince 优先随机解锁省里还没去过的地点', () => {
+  const orig = Math.random;
+  Math.random = () => 0; // 总是选第一个候选
+  try {
+    const state = defaultTravelState(0);
+    const r1 = startTripByProvince(state, '湖南', 0);
+    assert.equal(r1.ok, true);
+    assert.equal(r1.destination.id, 'hunan-zhangjiajie');
+
+    const done = finishTrip(r1.state, 1, null).state;
+    const r2 = startTripByProvince(done, '湖南', 2);
+    assert.equal(r2.ok, true);
+    assert.equal(r2.destination.id, 'hunan-fenghuang');
+
+    const allDone = finishTrip(r2.state, 3, null).state;
+    const r3 = startTripByProvince(allDone, '湖南', 4);
+    assert.equal(r3.ok, true);
+    // 全都去过了就从全省里随机：第一个还是张家界（复刻游玩，次数不累加，只出发）
+    assert.equal(r3.destination.id, 'hunan-zhangjiajie');
+    assert.equal(allDone.visited['湖南'].count, 2);
+    assert.equal(r3.state.visited['湖南'].count, 2);
+  } finally {
+    Math.random = orig;
+  }
+});
+
+test('startTripByProvince 没景点的省不接', () => {
+  const r = startTripByProvince(defaultTravelState(0), '火星', 0);
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'none');
+});
+
+test('startBlindBox 随机选省再随机解锁地点', () => {
+  const orig = Math.random;
+  Math.random = () => 0; // 第一个省：北京；北京的第一个地点：故宫
+  try {
+    const r = startBlindBox(defaultTravelState(0), 0);
+    assert.equal(r.ok, true);
+    assert.equal(r.province, '北京');
+    assert.equal(r.destination.id, 'beijing-gugong');
+  } finally {
+    Math.random = orig;
+  }
+});
+
+test('pickDestination 能传入自定义随机', () => {
+  const state = defaultTravelState(0);
+  assert.equal(pickDestination('湖南', state.visited, () => 0).id, 'hunan-zhangjiajie');
+  assert.equal(pickDestination('湖南', state.visited, () => 0.9).id, 'hunan-fenghuang');
+});
+
+test('路面底图：同一个地方每次都是同一条路', () => {
+  assert.ok(TRAVEL_ROADS.length >= 3, '路得有几条');
+  for (const road of TRAVEL_ROADS) {
+    assert.ok(road.image.startsWith('/assets/travel/road/'), `${road.id} 的图不对`);
+  }
+  const a = roadForDestination('hunan-zhangjiajie');
+  const b = roadForDestination('hunan-zhangjiajie');
+  assert.deepEqual(a, b);
+  assert.ok(TRAVEL_ROADS.includes(a), '配的路得在清单里');
+});
+
+test('路面底图：不同地方能配到不同的路', () => {
+  const ids = TRAVEL_DESTINATIONS.map((d) => d.id);
+  const used = new Set(ids.map((id) => roadForDestination(id)?.id));
+  assert.ok(used.size >= 2, '别所有地方都一条路');
 });

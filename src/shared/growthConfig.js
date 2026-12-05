@@ -2,7 +2,7 @@
  * 成长系统的配置：外观（头像 / 头像框）、主题、徽章、动作清单。
  *
  * 清单都在 assets 下各自的目录里：assets/avatars|frames|themes|badges/manifest.json，
- * 动作清单在 assets/models/miya/avatar.json。改内容不用动代码。
+ * 动作清单在 assets/models/miya/avatar.json（模型级那一份，所有服装共用）。改内容不用动代码。
  * 这个模块把 JSON 规整成冻结的表，主进程与渲染层共用同一份。
  *
  * 解锁不再按等级写死：藏品由 `shared/unlocks.js` 随机发放，

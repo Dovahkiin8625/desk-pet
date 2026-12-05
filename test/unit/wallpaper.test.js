@@ -7,8 +7,8 @@ import { WALLPAPERS, wallpaperById, resolveWallpaper } from '../../src/shared/wa
 
 const ROOT = join(import.meta.dirname, '..', '..');
 
-test('壁纸：清单里一百张，原图与缩略图都在 assets 下', () => {
-  assert.equal(WALLPAPERS.length, 100);
+test('壁纸：清单里九十张，原图与缩略图都在 assets 下', () => {
+  assert.equal(WALLPAPERS.length, 90);
   for (const w of WALLPAPERS) {
     assert.ok(w.id && w.label, 'id 与名字都要有');
     assert.match(w.image, /^\/assets\/wallpapers\/.+\.jpg$/);

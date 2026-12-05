@@ -134,7 +134,8 @@ assets/frames/manifest.json     头像框清单与解锁节奏
 assets/wallpapers/manifest.json 总览页的壁纸清单（原图 + 缩略图）
 assets/themes/manifest.json     主题清单与解锁节奏
 assets/badges/manifest.json     徽章档位、分组与成就目录
-assets/models/miya/unlock.json  动作片段的解锁规则
+assets/models/miya/avatar.json     模型级清单（服装表 + 动作模板，所有服装共用）
+assets/models/miya/unlock.json     动作片段的解锁规则
 src/shared/growthConfig.js   读那些清单，规整成冻结的表
 src/shared/growth.js       经验曲线、解锁表、成就判定、打卡与答题（纯函数，无 electron）
 src/shared/wallpaper.js     壁纸清单与按 id 取一张（纯函数，无 electron）
@@ -151,6 +152,10 @@ src/renderer/growth/badges.js 徽章图片路径与分组顺序（取自清单�
 
 挂机长经验、每日打卡、搭话里出题答题；升级解锁藏品（头像、头像框、壁纸、
 主题、动作片段与家的场景）；
+背包装备分五类（唱片、照片、小玩意、笔记、服装）：前四类是升级随机开出的藏品，
+「服装」这一类换的是当前形象身上那套动作——按等级解锁，穿上后重挂模型。
+背包页另有一只垃圾桶：丢进去的东西从背包里收起来，还能拿回来；
+只有旅行拍的照片与写的笔记能彻底丢掉（连文件一起删），内置的东西删不得。
 成就即徽章。成长页是独立窗口（640×640），
 从面板输入框左侧的头像或 Miya 的右键菜单进入。
 设置页里可以关掉成长系统——关掉只是冻结，不惩罚。

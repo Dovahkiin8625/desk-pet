@@ -1,4 +1,4 @@
-// 从 assets/models/miya/avatar.png 生成面板与成长页用的头像。
+// 从 assets/models/miya/default/avatar.png 生成面板与成长页用的头像。
 //
 // 源图是 1088×1920 的全身渲染图（绿幕底）。头像要的是**头**：
 // 裁一块正方形、抠掉绿幕、缩到 256×256 的透明底 png。
@@ -170,7 +170,7 @@ export function keyOutWhite({ width, height, data }) {
 
 export async function main() {
   const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-  const MODEL_DIR = join(ROOT, 'assets', 'models', 'miya');
+  const MODEL_DIR = join(ROOT, 'assets', 'models', 'miya', 'default');
   const source = decodePng(await readFile(join(MODEL_DIR, 'avatar.png')));
 
   const size = Math.round(source.width * HEAD_SIZE);
@@ -181,7 +181,7 @@ export async function main() {
 
   await writeFile(join(MODEL_DIR, 'avatar-head.png'), png);
   console.log(
-    `已生成 assets/models/miya/avatar-head.png (${OUT_SIZE}x${OUT_SIZE}, ${png.length} 字节)`,
+    `已生成 assets/models/miya/default/avatar-head.png (${OUT_SIZE}x${OUT_SIZE}, ${png.length} 字节)`,
   );
 }
 

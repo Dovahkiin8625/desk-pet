@@ -109,12 +109,6 @@
       "thumb": "/assets/wallpapers/thumbs/pop-dot-still.jpg"
     },
     {
-      "id": "dunhuang-ribbons",
-      "label": "敦煌",
-      "image": "/assets/wallpapers/dunhuang-ribbons.jpg",
-      "thumb": "/assets/wallpapers/thumbs/dunhuang-ribbons.jpg"
-    },
-    {
       "id": "charcoal-pier",
       "label": "炭笔栈桥",
       "image": "/assets/wallpapers/charcoal-pier.jpg",
@@ -125,12 +119,6 @@
       "label": "晨妆",
       "image": "/assets/wallpapers/rococo-morning.jpg",
       "thumb": "/assets/wallpapers/thumbs/rococo-morning.jpg"
-    },
-    {
-      "id": "porcelain-vine",
-      "label": "青藤",
-      "image": "/assets/wallpapers/porcelain-vine.jpg",
-      "thumb": "/assets/wallpapers/thumbs/porcelain-vine.jpg"
     },
     {
       "id": "op-art-moire",
@@ -145,12 +133,6 @@
       "thumb": "/assets/wallpapers/thumbs/persian-garden.jpg"
     },
     {
-      "id": "collage-shape",
-      "label": "剪贴",
-      "image": "/assets/wallpapers/collage-shape.jpg",
-      "thumb": "/assets/wallpapers/thumbs/collage-shape.jpg"
-    },
-    {
       "id": "romantic-storm",
       "label": "怒涛",
       "image": "/assets/wallpapers/romantic-storm.jpg",
@@ -161,18 +143,6 @@
       "label": "斜红旗",
       "image": "/assets/wallpapers/constructivist-red.jpg",
       "thumb": "/assets/wallpapers/thumbs/constructivist-red.jpg"
-    },
-    {
-      "id": "deco-gold",
-      "label": "金阶",
-      "image": "/assets/wallpapers/deco-gold.jpg",
-      "thumb": "/assets/wallpapers/thumbs/deco-gold.jpg"
-    },
-    {
-      "id": "byzantine-mosaic",
-      "label": "金孔雀",
-      "image": "/assets/wallpapers/byzantine-mosaic.jpg",
-      "thumb": "/assets/wallpapers/thumbs/byzantine-mosaic.jpg"
     },
     {
       "id": "watercolor-rain",
@@ -209,12 +179,6 @@
       "label": "蛋彩花",
       "image": "/assets/wallpapers/egg-tempera-flower.jpg",
       "thumb": "/assets/wallpapers/thumbs/egg-tempera-flower.jpg"
-    },
-    {
-      "id": "cubist-still",
-      "label": "碎器",
-      "image": "/assets/wallpapers/cubist-still.jpg",
-      "thumb": "/assets/wallpapers/thumbs/cubist-still.jpg"
     },
     {
       "id": "bridge-woodcut",
@@ -259,28 +223,10 @@
       "thumb": "/assets/wallpapers/thumbs/rinpa-gold.jpg"
     },
     {
-      "id": "cyanotype-fern",
-      "label": "蓝晒蕨",
-      "image": "/assets/wallpapers/cyanotype-fern.jpg",
-      "thumb": "/assets/wallpapers/thumbs/cyanotype-fern.jpg"
-    },
-    {
-      "id": "gauguin-tahiti",
-      "label": "塔希提",
-      "image": "/assets/wallpapers/gauguin-tahiti.jpg",
-      "thumb": "/assets/wallpapers/thumbs/gauguin-tahiti.jpg"
-    },
-    {
       "id": "lyric-abstract",
       "label": "旋章",
       "image": "/assets/wallpapers/lyric-abstract.jpg",
       "thumb": "/assets/wallpapers/thumbs/lyric-abstract.jpg"
-    },
-    {
-      "id": "memphis-pattern",
-      "label": "孟菲斯",
-      "image": "/assets/wallpapers/memphis-pattern.jpg",
-      "thumb": "/assets/wallpapers/thumbs/memphis-pattern.jpg"
     },
     {
       "id": "gongbi-bird",
@@ -293,12 +239,6 @@
       "label": "粉彩",
       "image": "/assets/wallpapers/pastel-still.jpg",
       "thumb": "/assets/wallpapers/thumbs/pastel-still.jpg"
-    },
-    {
-      "id": "fauvist-garden",
-      "label": "狂园",
-      "image": "/assets/wallpapers/fauvist-garden.jpg",
-      "thumb": "/assets/wallpapers/thumbs/fauvist-garden.jpg"
     },
     {
       "id": "anime-snow-train",

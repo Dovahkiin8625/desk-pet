@@ -52,7 +52,7 @@ const VIDEO_SEMANTIC_KEYS = new Set([
  * 用于提示词/菜单的分组顺序与显示；category 字段可为任意非空字符串，
  * 但推荐与文件夹分类一致。
  */
-const VIDEO_FOLDER_CATEGORIES = Object.freeze([
+export const VIDEO_FOLDER_CATEGORIES = Object.freeze([
   '待机与呼吸',
   '困倦与放松',
   '开心与喜悦',
@@ -69,6 +69,19 @@ const VIDEO_FOLDER_CATEGORIES = Object.freeze([
 ]);
 
 const KNOWN_CATEGORY_ORDER = new Map(VIDEO_FOLDER_CATEGORIES.map((c, i) => [c, i]));
+
+/**
+ * 系统内置动作的分类（也是素材目录里的文件夹名）。
+ *
+ * 放在这个目录下的片段由系统自己触发（送礼、旅行），
+ * 不进动作列表、不进成长系统、不进右键菜单。
+ */
+export const SYSTEM_ACTION_CATEGORY = '0.系统动作';
+
+/** 这个片段是不是系统内置动作。 */
+export function isSystemAction(clip) {
+  return Boolean(clip) && clip.category === SYSTEM_ACTION_CATEGORY;
+}
 
 /** 分类的显示名（提示词与菜单共用）。文件夹分类即其显示名。 */
 const CLIP_CATEGORY_LABELS = Object.freeze(
