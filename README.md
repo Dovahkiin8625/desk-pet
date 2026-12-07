@@ -36,11 +36,8 @@ Windows 桌面上的 Live2D / 视频角色。默认形象是视频形象 Miya（
 
 ```bash
 npm install     # 安装依赖（含 Electron 自动下载）
-npm run setup   # 生成托盘图标等本地资源
 npm start       # 启动 Miya
 ```
-
-`npm run setup` 会生成本地运行所需的托盘图标等资源，可离线重复运行。
 
 > **内置形象：** 当前仅内置视频形象 Miya（`assets/models/miya/`，随仓库分发）作为测试默认模型。
 > 如需使用 Live2D 形象，可在设置窗口中通过「导入模型…」添加自己的模型。

@@ -1648,8 +1648,8 @@ function onModelError(info) {
         message: personaText(isModelLoad ? 'Miya 模型加载失败' : 'Miya 渲染层发生异常'),
         detail: isModelLoad
           ? `${message}\n\n` +
-            '若还没有下载官方样例资源，请先在项目目录执行 npm run setup；' +
-            '若模型文件不完整，删除 assets/models/ 下的对应目录后重跑 npm run setup。'
+            '若模型文件不完整，删掉 assets/models/ 下对应的目录，' +
+            '再用素材工具工程重新出一次素材并发布回来。'
           : `${message}\n\n` +
             '这是渲染层的问题，与模型文件无关；磁盘上选择的形象不会被改动。' +
             '若持续出现，请重启应用。',
