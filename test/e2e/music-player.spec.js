@@ -178,12 +178,50 @@ test.describe('音乐播放器插件', () => {
       await panel.waitForLoadState('domcontentloaded');
 
       const frame = await openMusicPlugin(panel);
-      await expect(frame.locator('#playlists li')).toHaveCount(1, { timeout: 20000 });
+      await expect(frame.locator('#playlists li')).toHaveCount(2, { timeout: 20000 });
       await expect(frame.locator('#playlists li').first().locator('.name')).toHaveText('默认列表');
       await expect(frame.locator('#main-name')).toHaveText('默认列表');
       await expect(frame.locator('#main-count')).toHaveText('0 首');
     } finally {
       await app.close();
+    }
+  });
+
+  test('「Miya的唱片」是固定歌单：成长模式关着时它不出现', async () => {
+    const { app, pet } = await launch();
+    try {
+      await pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(app, '/renderer/panel/index.html');
+      expect(panel, '面板窗口没有出现').toBeTruthy();
+      await panel.waitForLoadState('domcontentloaded');
+
+      const frame = await openMusicPlugin(panel);
+      await expect(frame.locator('#playlists li')).toHaveCount(2, { timeout: 20000 });
+      const miya = frame.locator('#playlists li:has-text("Miya的唱片")');
+      await expect(miya).toHaveCount(1);
+      // 固定歌单没有删除按钮。
+      await expect(miya.locator('.rm')).toHaveCount(0);
+    } finally {
+      await app.close();
+    }
+
+    // 成长模式关着：它就不在了。
+    await writeFile(
+      join(USER_DATA, 'settings.json'),
+      JSON.stringify({ growthEnabled: false }, null, 2)
+    );
+    const second = await launch();
+    try {
+      await second.pet.evaluate(() => window.pet.openPanel());
+      const panel = await findWindow(second.app, '/renderer/panel/index.html');
+      expect(panel, '面板窗口没有出现').toBeTruthy();
+      await panel.waitForLoadState('domcontentloaded');
+
+      const frame = await openMusicPlugin(panel);
+      await expect(frame.locator('#playlists li')).toHaveCount(1, { timeout: 20000 });
+      await expect(frame.locator('#playlists li:has-text("Miya的唱片")')).toHaveCount(0);
+    } finally {
+      await second.app.close();
     }
   });
 
@@ -196,7 +234,7 @@ test.describe('音乐播放器插件', () => {
       await panel.waitForLoadState('domcontentloaded');
 
       const frame = await openMusicPlugin(panel);
-      await expect(frame.locator('#playlists li')).toHaveCount(1, { timeout: 20000 });
+      await expect(frame.locator('#playlists li')).toHaveCount(2, { timeout: 20000 });
 
       // 默认：只有歌单列表，歌曲那一块不在这儿。
       await expect(frame.locator('#main')).toBeHidden();
@@ -228,7 +266,7 @@ test.describe('音乐播放器插件', () => {
       await panel.waitForLoadState('domcontentloaded');
 
       const frame = await openMusicPlugin(panel);
-      await expect(frame.locator('#playlists li')).toHaveCount(1, { timeout: 20000 });
+      await expect(frame.locator('#playlists li')).toHaveCount(2, { timeout: 20000 });
 
       await openPlaylist(frame, '默认列表');
       await frame.locator('#pl-folder').click();
@@ -251,7 +289,7 @@ test.describe('音乐播放器插件', () => {
       await panel.waitForLoadState('domcontentloaded');
 
       const frame = await openMusicPlugin(panel);
-      await expect(frame.locator('#playlists li')).toHaveCount(1, { timeout: 20000 });
+      await expect(frame.locator('#playlists li')).toHaveCount(2, { timeout: 20000 });
 
       await openPlaylist(frame, '默认列表');
       await frame.locator('#pl-song').click();
@@ -448,7 +486,7 @@ test.describe('音乐播放器插件', () => {
       await frame.locator('#pl-new').click();
       await frame.locator('#pl-name').fill('通勤');
       await frame.locator('#pl-name-ok').click();
-      await expect(frame.locator('#playlists li')).toHaveCount(2, { timeout: 10000 });
+      await expect(frame.locator('#playlists li')).toHaveCount(3, { timeout: 10000 });
       await expect(frame.locator('#main-name')).toHaveText('通勤');
       await expect(frame.locator('#main-count')).toHaveText('0 首');
       await expect(frame.locator('#list li')).toHaveCount(0);
@@ -465,7 +503,7 @@ test.describe('音乐播放器插件', () => {
 
       // 歌单落盘了。
       const saved = JSON.parse(await readFile(join(USER_DATA, 'music-playlists.json'), 'utf8'));
-      expect(saved.playlists.length, '歌单没存到盘上').toBe(2);
+      expect(saved.playlists.length, '歌单没存到盘上').toBe(3);
       const commute = saved.playlists.find((p) => p.name === '通勤');
       expect(commute, '通勤没存到盘上').toBeTruthy();
       expect(commute.tracks.length).toBe(1);
@@ -477,7 +515,7 @@ test.describe('音乐播放器插件', () => {
       await row.hover();
       await row.locator('.rm').click();
       await row.locator('.rm').click();
-      await expect(frame.locator('#playlists li')).toHaveCount(1, { timeout: 10000 });
+      await expect(frame.locator('#playlists li')).toHaveCount(2, { timeout: 10000 });
       await expect(frame.locator('#main-name')).toHaveText('默认列表');
     } finally {
       await app.close();

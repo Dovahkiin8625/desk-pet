@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="warm" data-scheme="dark">
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' http://127.0.0.1:*; img-src 'self' http://127.0.0.1:* data:; media-src 'self' http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; script-src 'self'" />
     <title>Miya 模型管理</title>
+    <link rel="stylesheet" href="/src/renderer/ui/theme.css" />
     <link rel="stylesheet" href="styles.css" />
   </head>
-  <body>
+  <body class="dp-page">
     <div class="app">
       <nav class="side">
         <div class="brand">Miya 模型管理</div>
@@ -14,34 +15,44 @@
         <button class="tab" data-view="clips">动作管理</button>
         <button class="tab" data-view="outfits">服装管理</button>
         <div class="side-note" id="side-note"></div>
+        <div class="side-theme">
+          <select id="theme-pick" title="配色"></select>
+          <div class="dp-segmented" id="scheme-toggle">
+            <button data-scheme="light">浅色</button>
+            <button data-scheme="dark">深色</button>
+          </div>
+        </div>
+        <div class="side-resize" id="side-resize" title="拖一下改宽度，双击还原"></div>
       </nav>
 
       <main class="main">
         <section class="view" id="view-candidates">
           <div class="bar">
-            <button id="cand-add">新增候选</button>
-            <button id="cand-template">修改提示词模板</button>
+            <button class="dp-button" id="cand-add">新增候选</button>
+            <button class="dp-button" id="cand-template">修改提示词模板</button>
             <span class="spacer"></span>
-            <span class="hint">生成语言</span>
-            <span id="cand-gen-lang"></span>
-            <button id="cand-gen-all">批量生成全部</button>
+            <button class="dp-button" id="cand-gen-redo">一键重做</button>
+            <button class="dp-button" id="cand-gen-fill">一键补全</button>
+            <button class="dp-button" id="cand-gen-picked">生成选中</button>
           </div>
           <div class="split">
             <div class="list" id="cand-list"></div>
+            <div class="detail-resize" id="candidates-resize" title="拖一下改宽度，双击还原"></div>
             <div class="detail" id="cand-detail"></div>
           </div>
         </section>
 
         <section class="view is-hidden" id="view-clips">
           <div class="bar">
-            <button id="clip-add">新增动作</button>
-            <button id="cat-add">新增类目</button>
-            <button id="clip-template">修改提示词模板</button>
+            <button class="dp-button" id="clip-add">新增动作</button>
+            <button class="dp-button" id="cat-add">新增类目</button>
+            <button class="dp-button" id="clip-template">修改提示词模板</button>
             <span class="spacer"></span>
             <span class="hint">动作是模板：改一处，所有服装一起跟着变</span>
           </div>
           <div class="split">
             <div class="list" id="clip-list"></div>
+            <div class="detail-resize" id="clips-resize" title="拖一下改宽度，双击还原"></div>
             <div class="detail" id="clip-detail"></div>
           </div>
         </section>
@@ -50,14 +61,26 @@
           <div class="bar">
             <span class="hint">服装</span>
             <select id="outfit-pick"></select>
-            <button id="outfit-add">新增服装</button>
-            <button id="outfit-edit">编辑服装基本信息</button>
-            <button id="outfit-view">视图参数</button>
+            <div class="multi" id="outfit-cats">
+              <button class="dp-button" id="outfit-cats-toggle" aria-expanded="false">类目：全部</button>
+              <div class="multi-menu" id="outfit-cats-menu" hidden></div>
+            </div>
+            <select id="outfit-status">
+              <option value="">全部状态</option>
+              <option value="none">未生成</option>
+              <option value="pending">未应用</option>
+              <option value="applied">已应用</option>
+            </select>
+            <button class="dp-button" id="outfit-add">新增服装</button>
+            <button class="dp-button" id="outfit-edit">编辑服装基本信息</button>
+            <button class="dp-button" id="outfit-view">视图参数</button>
             <span class="spacer"></span>
             <span class="hint" id="outfit-scope"></span>
           </div>
+          <div class="outfit-tools" id="outfit-tools"></div>
           <div class="split">
             <div class="list" id="outfit-list"></div>
+            <div class="detail-resize" id="outfits-resize" title="拖一下改宽度，双击还原"></div>
             <div class="detail" id="outfit-detail"></div>
           </div>
         </section>
@@ -65,10 +88,41 @@
     </div>
 
     <footer class="status" id="status">
-      <div class="status-title">任务</div>
-      <div class="status-log" id="status-log"></div>
+      <div class="status-resize" id="status-resize" title="拖一下改高度，双击还原"></div>
+      <div class="status-bar">
+        <button class="status-tab is-active" data-panel="tasks">
+          任务<span class="tab-badge is-hidden" id="tasks-badge"></span>
+        </button>
+        <button class="status-tab" data-panel="logs">日志</button>
+        <span class="status-summary" id="status-summary"></span>
+        <span class="spacer"></span>
+        <div class="status-actions" id="tasks-actions">
+          <button class="dp-button small" id="jobs-cancel-all" title="取消所有还在排队或正在跑的任务">全部取消</button>
+          <button class="dp-button small" id="jobs-clear" title="清掉已完成、已失败与已取消的任务">清理</button>
+        </div>
+        <div class="status-actions is-hidden" id="logs-actions">
+          <button class="dp-button small" id="logs-clear" title="清掉日志">清空</button>
+        </div>
+        <button class="icon-btn status-toggle" id="status-toggle" title="收起 / 展开面板"></button>
+      </div>
+      <div class="status-body">
+        <div class="status-panel" id="panel-tasks">
+          <div class="job-cols job-cols-head">
+            <span>任务</span>
+            <span>状态</span>
+            <span>开始时间</span>
+            <span class="ta-r">运行时长</span>
+            <span class="ta-r">预计时长</span>
+            <span></span>
+          </div>
+          <div class="job-list" id="job-list"></div>
+        </div>
+        <div class="status-panel is-hidden" id="panel-logs">
+          <div class="status-log" id="status-log"></div>
+        </div>
+      </div>
     </footer>
 
-    <script src="app.js"></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>

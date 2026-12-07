@@ -71,6 +71,9 @@ export default function createMusicPlayerPlugin(ctx) {
       case 'playlist-add-files':
         r = await player.addFilesToPlaylist(payload.id || player.snapshot().activePlaylistId);
         break;
+      case 'playlist-add-track':
+        r = await player.addTrackToPlaylist(payload);
+        break;
       case 'playlist-remove-song':
         r = await player.removeSongFromPlaylist(payload.id, payload.file);
         break;
@@ -141,7 +144,7 @@ export default function createMusicPlayerPlugin(ctx) {
           hint: p.id === s.activePlaylistId ? '在放' : '',
           icon: 'music',
           actionId: 'playlist-select',
-          removeId: p.id === s.defaultPlaylistId ? '' : 'playlist-delete',
+          removeId: p.fixed ? '' : 'playlist-delete',
         }))
       ),
       ctx2.ui.inputBlock('playlist-create', '新歌单的名字', '新建歌单'),

@@ -11,7 +11,6 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchBinary, runTemplateEnvelope, uploadImage } from '../lib/comfy-runner.mjs';
-import { pick } from './lib/lang.mjs';
 import { candidatePrompt } from './lib/pipeline.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -47,9 +46,9 @@ for (const candidate of list) {
 
   // 成熟线走 miya_new，清纯线走 default：底图决定人物的年龄感。
   const source = join(ROOT, 'assets', 'models', 'miya', candidate.source, 'avatar.png');
-  const negative = pick(spec.negatives[candidate.source], 'en');
-
-  const prompt = candidatePrompt(prompts, candidate, 'en');
+  const lang = candidate.lang || 'en';
+  const prompt = candidatePrompt(prompts, candidate, lang);
+  const seed = candidate.seed ?? 1000 + spec.candidates.indexOf(candidate) * 1009;
 
   try {
     const still = await uploadImage(source, HOST, PORT, `miya_cand_${candidate.id}.png`);
@@ -59,10 +58,9 @@ for (const candidate of list) {
         '470.image': still,
         '475.image': still,
         '459.prompt': prompt,
-        '459.negative_prompt': negative,
         '459.switch_1': 'false',
         '459.steps': String(STEPS),
-        '459.seed': String(1000 + spec.candidates.indexOf(candidate) * 1009),
+        '459.seed': String(seed),
       },
       { host: HOST, port: PORT, timeout: 3600 },
     );

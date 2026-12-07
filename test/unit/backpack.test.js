@@ -54,6 +54,28 @@ test('解锁不会重复发', () => {
   assert.equal(Object.keys(second.unlocked).length, 8);
 });
 
+test('每一级解锁的时刻都记着（唱片与照片的得到日期靠它）', () => {
+  const first = grantBackpackUnlocks({ backpack: defaultBackpack() }, 3, 1000);
+  assert.equal(first.unlockLevels[2], 1000);
+  assert.equal(first.unlockLevels[3], 1000);
+  // 已经有记录的时刻不覆盖：重开应用再补算，日期还是那一天。
+  const second = grantBackpackUnlocks(
+    { backpack: { unlocked: first.unlocked, unlockLevels: first.unlockLevels } },
+    3,
+    9999
+  );
+  assert.equal(second.unlockLevels[2], 1000);
+  assert.equal(second.unlockLevels[3], 1000);
+});
+
+test('存档里的解锁时刻要认，坏值丢掉', () => {
+  const s = sanitizeBackpack({
+    unlocked: { 'record:r01': 2 },
+    unlockLevels: { 2: 1700000000000, 3: 0, x: 5, 4: 'soon' },
+  });
+  assert.deepEqual(s.unlockLevels, { 2: 1700000000000 });
+});
+
 test('存档里不认识的键一律丢掉', () => {
   const s = sanitizeBackpack({
     unlocked: { 'record:r01': 2, 'record:nope': 2, '': 3 },
@@ -85,7 +107,7 @@ test('整理按分类分组，同类按得到的时间', () => {
 });
 
 test('新存档的垃圾桶是空的', () => {
-  assert.deepEqual(defaultBackpack(), { unlocked: {}, order: [], trash: [] });
+  assert.deepEqual(defaultBackpack(), { unlocked: {}, unlockLevels: {}, order: [], trash: [] });
 });
 
 test('丢进垃圾桶与拿回来', () => {

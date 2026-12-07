@@ -68,6 +68,7 @@ async function tripToZhangjiajie(extra = {}) {
     ...extra,
   });
   await travel.start('hunan-zhangjiajie');
+  await travel.photosReady();
   return {
     store,
     said,
@@ -79,9 +80,13 @@ async function tripToZhangjiajie(extra = {}) {
   };
 }
 
-test('路上到点抓一张照片，进背包的照片分类', async () => {
+test('照片在出发时就搜好，到点了才算找到', async () => {
   const ctx = await tripToZhangjiajie();
-  ctx.setClock(19 * 60 * 1000);
+  const plan = ctx.store.state.travel.active.photoPlan;
+  assert.ok(plan.length >= 1);
+  assert.ok(ctx.store.state.travel.photos.length === 0, '还没到点就不该有照片');
+
+  ctx.setClock(plan[0].at);
   await ctx.travel.tick();
   const photos = ctx.store.state.travel.photos;
   assert.equal(photos.length, 1);
@@ -95,9 +100,10 @@ test('路上到点抓一张照片，进背包的照片分类', async () => {
   await rm(ctx.dir, { recursive: true, force: true });
 });
 
-test('没到点不抓照片', async () => {
+test('没到点不翻出照片', async () => {
   const ctx = await tripToZhangjiajie();
-  ctx.setClock(10 * 60 * 1000);
+  const plan = ctx.store.state.travel.active.photoPlan;
+  ctx.setClock(plan[0].at - 1);
   await ctx.travel.tick();
   assert.equal(ctx.store.state.travel.photos.length, 0);
   await rm(ctx.dir, { recursive: true, force: true });

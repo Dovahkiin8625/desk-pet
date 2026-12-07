@@ -134,8 +134,15 @@ export function createGrowth(opts = {}) {
     state = { ...state, unlocked, unlockLevels };
 
     // 背包里按等级开出来的东西（唱片、照片）：开过的不会重复开。
-    const backpack = grantBackpackUnlocks(state, state.level);
-    state = { ...state, backpack: { ...state.backpack, unlocked: backpack.unlocked } };
+    const backpack = grantBackpackUnlocks(state, state.level, now());
+    state = {
+      ...state,
+      backpack: {
+        ...state.backpack,
+        unlocked: backpack.unlocked,
+        unlockLevels: backpack.unlockLevels,
+      },
+    };
 
     const evaluated = evaluateAchievements(state, now());
     state = evaluated.state;
@@ -338,11 +345,14 @@ export function createGrowth(opts = {}) {
   function backpackItems() {
     const foundMap = new Map((state.affection?.found || []).map((f) => [f.id, f]));
     const unlocked = state.backpack?.unlocked || {};
+    // 每一级是什么时候到的：唱片与照片按等级解锁，得到日期靠它。
+    const unlockLevels = state.backpack?.unlockLevels || {};
     const builtin = BACKPACK_ITEMS.map((it) => {
       const key = backpackKey(it.category, it.id);
       const found = it.category === 'trinket' ? foundMap.get(it.id) : null;
       const foundAt = found?.at || 0;
-      const unlockedAt = it.category === 'trinket' ? foundAt : unlocked[key] || 0;
+      const unlockedAt =
+        it.category === 'trinket' ? foundAt : unlockLevels[unlocked[key]] || 0;
       return {
         key,
         id: it.id,
@@ -785,6 +795,7 @@ export function createGrowth(opts = {}) {
     unlockedActionIds,
     setBadgePicks,
     setBackpackOrder,
+    backpackItem: (key) => backpackItems().find((it) => it.key === key) || null,
     throwToTrash,
     restoreFromTrash,
     purgeFromTrash,

@@ -10,12 +10,12 @@ import { fetchBinary, runTemplateEnvelope, uploadImage } from '../../scripts/ass
 import {
   buildPrompt,
   candidatePrompt,
-  characterLine,
   editedStill,
   giftPrompt,
   lockCameraToFirstFrame,
 } from '../../scripts/assets/models/lib/pipeline.mjs';
 import { pick } from '../../scripts/assets/models/lib/lang.mjs';
+import { idSeed } from '../../scripts/assets/models/lib/seed.mjs';
 import { GIFT_CLIP_ID } from '../../src/shared/gifts.js';
 import { CANDIDATE_DIR, CLIP_RAW_DIR, MIYA_DIR, ROOT } from './paths.mjs';
 import { writeRecord } from '../../scripts/assets/models/lib/records.mjs';
@@ -31,27 +31,26 @@ const STEPS = Number(process.env.STEPS || 25);
  *
  * 底图是候选自己指定的那套服装的绿幕全身像（candidate.source 是一个服装 id）：
  * 底图决定人物的年龄感，成熟线与清纯线用的不是同一张。
+ * 语言与种子都是这条候选自己的配置。
  */
-export async function generateCandidate(spec, candidate, negatives, lang = 'en') {
+export async function generateCandidate(spec, candidate, lang = 'en', seed = null, opts = {}) {
   const source = join(MIYA_DIR, candidate.source, 'avatar.png');
-  const negative =
-    pick(negatives[candidate.source], lang) ||
-    'blurry, deformed hands, extra fingers, cropped, text, watermark, different character';
   const prompt = candidatePrompt(spec, candidate, lang);
-  const seed = 1000 + seedOf(candidate.id);
-  const still = await uploadImage(source, HOST, PORT, `miya_cand_${candidate.id}.png`);
+  const useSeed = seed ?? idSeed(candidate.id);
+  const still = await uploadImage(source, HOST, PORT, `miya_cand_${candidate.id}.png`, {
+    signal: opts.signal,
+  });
   const env = await runTemplateEnvelope(
     'image_qwen_image_2_1_image_edit',
     {
       '470.image': still,
       '475.image': still,
       '459.prompt': prompt,
-      '459.negative_prompt': negative,
       '459.switch_1': 'false',
       '459.steps': String(STEPS),
-      '459.seed': String(seed),
+      '459.seed': String(useSeed),
     },
-    { host: HOST, port: PORT, timeout: 3600 },
+    { host: HOST, port: PORT, timeout: 3600, signal: opts.signal, onPromptId: opts.onPromptId, onProgress: opts.onProgress },
   );
   const outputs = env?.data?.outputs || [];
   if (!outputs.length) throw new Error('改图没有产物');
@@ -66,29 +65,20 @@ export async function generateCandidate(spec, candidate, negatives, lang = 'en')
     candidateId: candidate.id,
     source: candidate.source,
     prompt,
-    negative,
-    seed,
+    seed: useSeed,
     params: { template: 'image_qwen_image_2_1_image_edit', steps: STEPS },
     createdAt: new Date().toISOString(),
   });
   return dest;
 }
 
-/** 候选 id → 稳定的 seed：同一个款式每次出图都是同一个 seed。 */
-function seedOf(id) {
-  let h = 0;
-  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 100000;
-  return h;
-}
-
 /**
- * 这套服装下这个动作的完整提示词。
+ * 这个动作的完整提示词。
  *
- * 角色那一行跟着这套服装走（穿什么就是什么），其余是全局的。
+ * 服装不进提示词：首帧图已经带着了。
  */
-export function clipPrompt(spec, outfit, clip, action, lang = 'en') {
-  const character = characterLine(pick(outfit.clothes, lang), clip.id.startsWith('travel-'), spec, lang);
-  return { character, prompt: buildPrompt(spec, action, character, lang) };
+export function clipPrompt(spec, action, lang = 'en') {
+  return { prompt: buildPrompt(spec, action, lang) };
 }
 
 /**
@@ -102,44 +92,48 @@ export async function generateClipRaw(
   outfit,
   clip,
   action,
-  clipIndex = 0,
-  seedOffset = 0,
   edited = '',
   lang = 'en',
+  seed = null,
+  opts = {},
 ) {
   const still = await uploadImage(
     join(MIYA_DIR, outfit.dir || outfit.id, 'avatar.png'),
     HOST,
     PORT,
     `miya_${outfit.id}.png`,
+    { signal: opts.signal },
   );
   const clothes = pick(outfit.clothes, lang);
-  const character = characterLine(clothes, clip.id.startsWith('travel-'), spec, lang);
-  const giftEdit = {
-    ...spec.giftEdit,
-    prompt: giftPrompt(spec, clothes, lang),
-    negative: pick(spec.giftEdit.negative, lang),
-  };
+  const giftEdit = { ...spec.giftEdit, prompt: giftPrompt(spec, clothes, lang) };
   const travelEdit = { ...spec.travelEdit, prompt: pick(spec.travelEdit.prompt, lang) };
   const firstFrame =
     clip.id === GIFT_CLIP_ID
-      ? await editedStill(giftEdit, still, HOST, PORT, join(ROOT, 'tmp', 'gen'))
+      ? await editedStill(giftEdit, still, HOST, PORT, join(ROOT, 'tmp', 'gen'), opts)
       : clip.id.startsWith('travel-') && clothes
-        ? await editedStill(travelEdit, still, HOST, PORT, join(ROOT, 'tmp', 'gen'))
+        ? await editedStill(travelEdit, still, HOST, PORT, join(ROOT, 'tmp', 'gen'), opts)
         : still;
 
-  const prompt = edited || buildPrompt(spec, action, character, lang);
-  const seed = 100000 + clipIndex * 7919 + seedOffset;
+  const prompt = edited || buildPrompt(spec, action, lang);
+  const useSeed = seed ?? idSeed(clip.id);
   const env = await runTemplateEnvelope(
     'video_minimax_h3_i2v',
     {
       '114.image': firstFrame,
       '105.prompt': prompt,
-      '105.noise_seed': String(seed),
+      '105.noise_seed': String(useSeed),
       '115.aspect_ratio': spec.video.aspectRatio,
       '115.megapixels': spec.video.megapixels,
     },
-    { host: HOST, port: PORT, timeout: 3600, mutate: lockCameraToFirstFrame },
+    {
+      host: HOST,
+      port: PORT,
+      timeout: 3600,
+      mutate: lockCameraToFirstFrame,
+      signal: opts.signal,
+      onPromptId: opts.onPromptId,
+      onProgress: opts.onProgress,
+    },
   );
   const outputs = env?.data?.outputs || [];
   if (!outputs.length) throw new Error('没有产物');
@@ -154,9 +148,10 @@ export async function generateClipRaw(
     outfitId: outfit.id,
     clipId: clip.id,
     prompt,
+    promptVersion: action.version || 1,
     action: action.action,
     sound: action.sound,
-    seed,
+    seed: useSeed,
     params: {
       template: 'video_minimax_h3_i2v',
       aspectRatio: spec.video.aspectRatio,

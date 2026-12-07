@@ -109,35 +109,55 @@ export function rankPhotos(candidates, name) {
 }
 
 /**
- * 找一张跟这个地方有关、也能下载下来的照片。
+ * 找几张跟这个地方有关、也能下载下来的照片。
  *
  * `queries` 是一个或几个搜索词，按顺序搜；`name` 是这个地方的名字，
  * 用来筛掉不相干的图。
+ *
+ * `opts.count` 是要几张；`opts.exclude` 是已经拍过的图（地址列表），
+ * 这些一张都不再给；`opts.rng` 用来在剩下的图里随机挑，不然每次都是
+ * 排序最靠前的那几张。
  */
-export async function findPhoto(fetchImpl, queries, name) {
+export async function findPhotos(fetchImpl, queries, name, opts = {}) {
+  const want = Math.max(1, Math.floor(Number(opts.count)) || 1);
+  const used = new Set((Array.isArray(opts.exclude) ? opts.exclude : []).map(String));
+  const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
   const list = (Array.isArray(queries) ? queries : [queries])
     .map((q) => String(q || '').trim())
     .filter(Boolean);
+  const found = [];
   for (const q of list) {
+    if (found.length >= want) break;
     let candidates = [];
     try {
       candidates = await searchPhotoUrls(fetchImpl, q);
     } catch {
       continue;
     }
-    for (const c of rankPhotos(candidates, name).slice(0, 6)) {
+    const ranked = rankPhotos(candidates, name).filter(
+      (c) => !used.has(c.url) && !used.has(c.thumb),
+    );
+    if (!ranked.length) continue;
+    const start = Math.floor(rng() * ranked.length) % ranked.length;
+    for (let i = 0; i < ranked.length && found.length < want; i += 1) {
+      const c = ranked[(start + i) % ranked.length];
       for (const url of [c.url, c.thumb]) {
         if (!url) continue;
         try {
           const got = await downloadImage(fetchImpl, url);
-          if (got) return { ...got, url, title: c.title };
+          if (got) {
+            found.push({ ...got, url, source: c.url, thumb: c.thumb, title: c.title });
+            used.add(c.url);
+            used.add(c.thumb);
+            break;
+          }
         } catch {
           // 这张取不到就换下一张。
         }
       }
     }
   }
-  return null;
+  return found;
 }
 
 /** 下载一张图：不是图、太小的都当没拿到。 */

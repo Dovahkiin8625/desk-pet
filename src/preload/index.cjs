@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld('pet', {
   listOutfits: () => ipcRenderer.invoke('pet:listOutfits'),
   // 某套服装实际有的动作：动作是模型级的一份模板，主进程按服装目录里的文件过滤。
   outfitClips: (outfitId) => ipcRenderer.invoke('pet:outfitClips', outfitId),
+  // 这套服装的素材在哪儿：服装包（mod）有自己的 URL 前缀。
+  outfitInfo: (outfitId) => ipcRenderer.invoke('pet:outfitInfo', outfitId),
   // 换装：穿上之后桌面上的 Miya 立刻换成那套衣服。
   switchOutfit: (id) => ipcRenderer.invoke('pet:switchOutfit', id),
   // 导入用户自己的 Live2D 模型：主进程弹原生文件夹选择器，
@@ -124,6 +126,8 @@ contextBridge.exposeInMainWorld('pet', {
   growthTrashItem: (key) => ipcRenderer.invoke('pet:growthTrashItem', key),
   growthRestoreItem: (key) => ipcRenderer.invoke('pet:growthRestoreItem', key),
   growthPurgeItem: (key) => ipcRenderer.invoke('pet:growthPurgeItem', key),
+  // 背包里的唱片加进音乐播放器的歌单。
+  growthAddRecordToPlaylist: (key) => ipcRenderer.invoke('pet:growthAddRecordToPlaylist', key),
   // 成长页「旅游」里选定省份出发：去那个省待两个小时，随机解锁一个地点。
   travelStartProvince: (province) =>
     ipcRenderer.invoke('pet:travelStartProvince', province),
@@ -131,6 +135,10 @@ contextBridge.exposeInMainWorld('pet', {
   travelStartBlindBox: () => ipcRenderer.invoke('pet:travelStartBlindBox'),
   // 成长页「旅游」里中途结束这趟旅行：提前回家。
   travelCancel: () => ipcRenderer.invoke('pet:travelCancel'),
+  // 设置页「系统 → 位置」里设置家：自动定位，或者手动写个地名。
+  travelSetHome: (payload) => ipcRenderer.invoke('pet:travelSetHome', payload),
+  // 设置页「系统 → 位置」里读当前记着的家。
+  travelGetHome: () => ipcRenderer.invoke('pet:travelGetHome'),
   // 把一张图片（app:// 路径名，如 /assets/...）设为系统桌面壁纸。
   setDesktopWallpaper: (imageUrlPath) =>
     ipcRenderer.invoke('pet:setDesktopWallpaper', imageUrlPath),

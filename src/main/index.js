@@ -36,6 +36,7 @@ import { createGrowth, unlockedMotionList, themeList, canPlayMotion } from './gr
 import { createTravel } from './travel.js';
 import { createGrowthWindowController } from './growthWindow.js';
 import { createDesktopWallpaper } from './wallpaper.js';
+import { resolveStaticFile } from './staticFiles.js';
 import {
   QUIZ_CARD_TTL_MS,
   QUIZ_THROTTLE_MS,
@@ -90,6 +91,27 @@ const USER_AVATARS_URL_PREFIX = '/__avatars__';
 const USER_WALLPAPERS_URL_PREFIX = '/__wallpapers__';
 /** 旅游笔记里联网抓来的照片。 */
 const TRAVEL_PHOTOS_URL_PREFIX = '/__travel__';
+/** 服装包（mod）：装在程序目录下的额外服装。 */
+const MOD_OUTFITS_URL_PREFIX = '/__outfits__';
+
+/**
+ * 服装包目录：装在程序目录下。
+ *
+ * 打包后是 `<安装目录>/resources/outfits/`，开发态是工程里的 `outfits/`。
+ * 服装包按 `<形象 id>/<服装 id>/` 分目录放进去就能被认出来。
+ */
+function modOutfitsDir() {
+  return app.isPackaged ? join(process.resourcesPath, 'outfits') : join(ROOT, 'outfits');
+}
+
+/** 读服装要用的上下文。 */
+function outfitCtx() {
+  return {
+    rootDir: ROOT,
+    userDataDir: app.getPath('userData'),
+    modRoot: modOutfitsDir(),
+  };
+}
 
 /**
  * app:// 的虚拟根：URL 前缀 → 真实目录。
@@ -105,6 +127,7 @@ function virtualRoots() {
     [USER_AVATARS_URL_PREFIX]: join(app.getPath('userData'), 'avatars'),
     [USER_WALLPAPERS_URL_PREFIX]: join(app.getPath('userData'), 'wallpapers'),
     [TRAVEL_PHOTOS_URL_PREFIX]: join(app.getPath('userData'), 'travel-photos'),
+    [MOD_OUTFITS_URL_PREFIX]: modOutfitsDir(),
   };
 }
 
@@ -330,7 +353,7 @@ async function refreshOutfits() {
   const list = await readModelRegistry();
   const entry = list.find((m) => m.id === settings?.modelId) || list[0];
   currentOutfits = entry
-    ? await readOutfits(entry, { rootDir: ROOT, userDataDir: app.getPath('userData') })
+    ? await readOutfits(entry, outfitCtx())
     : [];
   await loadEquippedClips(entry);
   return currentOutfits;
@@ -1095,7 +1118,7 @@ async function listOutfits() {
   const models = await readModelRegistry();
   const entry = models.find((m) => m.id === settings?.modelId) || models[0];
   if (!entry) return [];
-  const outfits = await readOutfits(entry, { rootDir: ROOT, userDataDir: app.getPath('userData') });
+  const outfits = await readOutfits(entry, outfitCtx());
   currentOutfits = outfits;
   const level = Number(growth?.state()?.level) || 1;
   const equipped = String(settings?.outfitId || '') || outfits[0]?.id || '';
@@ -1121,11 +1144,36 @@ async function outfitClipsOf(outfitId) {
   const models = await readModelRegistry();
   const entry = models.find((m) => m.id === settings?.modelId) || models[0];
   if (!entry) return [];
-  const outfits = await readOutfits(entry, { rootDir: ROOT, userDataDir: app.getPath('userData') });
+  const outfits = await readOutfits(entry, outfitCtx());
   const wanted = String(outfitId || '').trim();
-  const outfit = outfits.find((o) => o.id === wanted) || outfits[0];
+  // 认不出要的服装就没有它的动作——不拿别的服装的动作顶替，
+  // 否则渲染层会去取一个并不存在的目录里的文件。
+  const outfit = outfits.find((o) => o.id === wanted);
   if (!outfit) return [];
-  return readOutfitClips(entry, outfit, { rootDir: ROOT, userDataDir: app.getPath('userData') });
+  return readOutfitClips(entry, outfit, outfitCtx());
+}
+
+/**
+ * 某套服装的素材在哪儿：渲染层拼视频 URL 用。
+ *
+ * 服装包（mod）不在程序自己的资源目录里，它有自己的 URL 前缀——
+ * 渲染层据此去虚拟根里取。
+ */
+async function outfitInfoOf(outfitId) {
+  const models = await readModelRegistry();
+  const entry = models.find((m) => m.id === settings?.modelId) || models[0];
+  if (!entry) return null;
+  const outfits = await readOutfits(entry, outfitCtx());
+  const wanted = String(outfitId || '').trim();
+  const outfit = outfits.find((o) => o.id === wanted);
+  if (!outfit) return null;
+  const isMod = outfit.source === 'mod';
+  return {
+    id: outfit.id,
+    source: outfit.source,
+    dir: isMod ? `${entry.id}/${outfit.id}` : `${entry.id}/${outfit.dir || ''}`,
+    clipBase: isMod ? MOD_OUTFITS_URL_PREFIX : entry.base || '/assets/models',
+  };
 }
 
 /**
@@ -1140,7 +1188,7 @@ async function switchOutfitTo(outfitId) {
   const models = await readModelRegistry();
   const entry = models.find((m) => m.id === settings?.modelId) || models[0];
   if (!entry) return { ok: false, error: '没有形象' };
-  const outfits = await readOutfits(entry, { rootDir: ROOT, userDataDir: app.getPath('userData') });
+  const outfits = await readOutfits(entry, outfitCtx());
   currentOutfits = outfits;
   const outfit = outfits.find((o) => o.id === id);
   if (!outfit) return { ok: false, error: `未找到服装：${id}` };
@@ -2112,6 +2160,14 @@ app.whenReady().then(async () => {
   // Electron 默认带一套应用菜单（文件/编辑/视图…）。Windows 上按 Alt 会把它叫出来，
   // 那次按键就录不进快捷键了。托盘菜单与右键菜单是另外 build 的，不受影响。
   Menu.setApplicationMenu(null);
+  // F12 打开开发者工具：默认不给，设置里勾上才有。
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('before-input-event', (event, input) => {
+      if (input?.key !== 'F12') return;
+      event.preventDefault();
+      if (settings?.devtoolsEnabled) contents.toggleDevTools();
+    });
+  });
   // 把 Alt+Space 这类系统键握在手里：Windows 那边就再也弹不出那个菜单。
   holdSystemAccels();
   // 用户导入的 Live2D 模型存在 userData 里（安装目录可能没有写权限），
@@ -2162,6 +2218,7 @@ app.whenReady().then(async () => {
     switchModel: (modelId) => switchModelTo(modelId),
     listOutfits: () => listOutfits(),
     outfitClips: (outfitId) => outfitClipsOf(outfitId),
+    outfitInfo: (outfitId) => outfitInfoOf(outfitId),
     switchOutfit: (outfitId) => switchOutfitTo(outfitId),
     // 导入 / 删除用户自己的 Live2D 模型。两者都要弹原生对话框，
     // 所以主进程会校验发起方是不是设置窗口。
@@ -2390,6 +2447,21 @@ app.whenReady().then(async () => {
       return r;
     },
     setGrowthWallpaper: (id) => setGrowthWallpaper(id),
+    // 背包里的唱片加进音乐播放器的歌单。
+    addRecordToPlaylist: async (key) => {
+      const item = growth?.backpackItem?.(key);
+      if (!item || item.category !== 'record' || !item.media) {
+        return { ok: false, message: '这不是唱片' };
+      }
+      const resolved = resolveStaticFile(ROOT, item.media);
+      if (!resolved) return { ok: false, message: '这张唱片找不到' };
+      const r = await plugins?.act?.('music-player', 'playlist-add-track', {
+        file: resolved.filePath,
+        title: item.label,
+      });
+      if (!r) return { ok: false, message: '音乐播放器没开着' };
+      return { ok: Boolean(r.ok), message: String(r.message || '') };
+    },
     // 成长页「旅游」里选定省份出发：随机解锁该省一个地点。
     startTravelProvince: async (province) => {
       const r =
@@ -2409,6 +2481,14 @@ app.whenReady().then(async () => {
       broadcastGrowth();
       return r;
     },
+    // 设置页「系统 → 位置」里设置家：自动定位，或者手动写个地名。
+    setTravelHome: async (payload) => {
+      const r = (await travel?.setHome?.(payload || {})) || { mode: 'auto', name: '' };
+      broadcastGrowth();
+      return r;
+    },
+    // 设置页「系统 → 位置」里读当前记着的家。
+    getTravelHome: async () => travel?.home?.() || { mode: 'auto', name: '' },
     // 把当前壁纸 / 家的场景设为系统桌面壁纸。
     setDesktopWallpaper: (imageUrlPath) =>
       desktopWallpaper?.set(imageUrlPath) ?? Promise.reject(new Error('桌面壁纸不可用')),
@@ -2575,6 +2655,8 @@ app.whenReady().then(async () => {
   travel.startTimer();
   // 上次走了一半的行程：接着走完，别让它永远挂着。
   void travel.tick();
+  // 家在哪儿：后台查一次，查到了这趟旅行的时长就按离家远近算。
+  void travel.refreshHome?.();
 
   // 桌面壁纸：把小窝里的壁纸或家的场景设成系统桌面壁纸。
   desktopWallpaper = createDesktopWallpaper({
@@ -2677,6 +2759,8 @@ app.whenReady().then(async () => {
     // 插件要「吃」面板输入框里的字时，从这儿取（面板还没建好也没关系：
     // 取值是等到插件真的去问的时候才发生的）。
     getInputText: () => panel?.getInputText?.() || '',
+    // 成长模式开着没有：音乐播放器的「Miya的唱片」歌单靠它决定露不露脸。
+    growthEnabled: () => settings?.growthEnabled !== false,
   });
   await plugins.load();
 

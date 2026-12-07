@@ -7,39 +7,47 @@
 
 import { chatCompletionWithProbe } from './assistant/llm/openai.js';
 import { LLM_BASE_URLS } from '../shared/assistant.js';
-import { findPhoto, savePhotoFile } from './travelPhoto.js';
+import { findPhotos, savePhotoFile } from './travelPhoto.js';
 import * as travelFacts from './travelFacts.js';
 import { addFoundTrinket } from '../shared/affection.js';
 import { TRINKETS } from '../shared/trinkets.js';
 import {
+  completeProvinceCount,
   defaultTravelState,
   destinationById,
   roadForDestination,
   TRAVEL_ROADS,
+  distanceKm,
   finishTrip,
   markIntroSpoken,
   pendingIntro,
   pendingPhoto,
   pendingQuote,
+  pickDestination,
   photoQueries,
+  photoSchedule,
   pendingTrinket,
   provinceNames,
   recordLine,
   recordPhoto,
   recordQuote,
   recordTrinket,
-  startBlindBox as blindBoxTrip,
+  revealAllPhotos,
   startTrip,
-  startTripByProvince as tripByProvince,
   TRAVEL_DESTINATIONS,
+  tripDurationMs,
   tripStatus,
   INTRO_OFFSETS,
+  PHOTO_COUNT,
   QUOTE_OFFSETS,
   TRIP_AFFECTION,
   TRIP_AFFECTION_EARLY,
+  TRIP_DURATION_MS,
   TRIP_EXP,
   TRIP_EXP_EARLY,
+  tripWorthNote,
 } from '../shared/travel.js';
+import * as travelGeo from './travelGeo.js';
 
 /** 心跳：一分钟一次。 */
 const TICK_MS = 60 * 1000;
@@ -54,9 +62,14 @@ const PLAN_TIMEOUT_MS = 30 * 1000;
 const NOTE_LENGTH = 260;
 
 /** 备台词的提示词：一趟只花一次调用。 */
-function planPrompt(dest) {
+function planPrompt(dest, duration = TRIP_DURATION_MS) {
+  const minutes = Math.round((Number(duration) || TRIP_DURATION_MS) / 60000);
+  const span =
+    minutes >= 60
+      ? `${Math.floor(minutes / 60)} 小时${minutes % 60 ? ` ${minutes % 60} 分钟` : ''}`
+      : `${minutes} 分钟`;
   return [
-    `你正在去${dest.province}的${dest.name}的路上，车程大约两小时，主人还在家里。`,
+    `你正在去${dest.province}的${dest.name}的路上，这趟大概${span}，主人还在家里。`,
     `关于这个地方：${dest.brief}`,
     '',
     `请写 ${INTRO_OFFSETS.length} 句路上随手发给主人的话，每句 20~45 字：像聊天，不要像景点介绍，可以写你看到的、想到的、想问主人的。`,
@@ -161,6 +174,10 @@ export function createTravel(opts = {}) {
   let timer = null;
   /** 正在收尾的那一趟：别重复收。 */
   let finishing = false;
+  /** 这一趟的照片搜好了没有。 */
+  let photosReady = Promise.resolve();
+  /** 自动定位失败过：这一阵子不再试了。 */
+  let homeLookupFailed = false;
 
   /** 当前存档里的旅游状态。 */
   function travelState() {
@@ -177,11 +194,68 @@ export function createTravel(opts = {}) {
   }
 
   /**
+   * 把家查出来：自动按 IP 查，手动按地名查。
+   *
+   * 这一步在后台做，不挡出发——出发时只用手头已经有的坐标。
+   */
+  async function refreshHome() {
+    const s = travelState();
+    const home = s.home || { mode: 'auto', name: '', latitude: null, longitude: null };
+    if (Number.isFinite(home.latitude) && Number.isFinite(home.longitude)) return home;
+    if (home.mode !== 'manual' && homeLookupFailed) return null;
+    let hit = null;
+    try {
+      hit =
+        home.mode === 'manual'
+          ? await travelGeo.geocodePlace(home.name, fetchImpl)
+          : await travelGeo.autoLocate(fetchImpl);
+    } catch {
+      hit = null;
+    }
+    if (home.mode !== 'manual' && !hit) homeLookupFailed = true;
+    if (!hit) return null;
+    const next = {
+      ...home,
+      name: hit.name || home.name,
+      latitude: hit.latitude,
+      longitude: hit.longitude,
+    };
+    await patchTravel((cur) => ({ ...cur, home: next }));
+    return next;
+  }
+
+  /** 目的地的经纬度：查过一次就记住。 */
+  async function resolveGeo(dest) {
+    const cached = travelState().geo?.[dest.id];
+    if (cached) return cached;
+    const hit =
+      (await travelGeo.geocodePlace(dest.name, fetchImpl)) ||
+      (await travelGeo.geocodePlace(`${dest.province}${dest.name}`, fetchImpl));
+    if (!hit) return null;
+    const entry = { latitude: hit.latitude, longitude: hit.longitude };
+    await patchTravel((cur) => ({ ...cur, geo: { ...(cur.geo || {}), [dest.id]: entry } }));
+    return entry;
+  }
+
+  /** 这趟待多久：看离家多远。查不到就按基准的两小时。 */
+  async function resolveDuration(dest) {
+    const home = travelState().home;
+    if (!home || !Number.isFinite(home.latitude) || !Number.isFinite(home.longitude)) {
+      return TRIP_DURATION_MS;
+    }
+    const geo = await resolveGeo(dest);
+    if (!geo) return TRIP_DURATION_MS;
+    const km = distanceKm(home, geo);
+    if (!Number.isFinite(km)) return TRIP_DURATION_MS;
+    return tripDurationMs(km);
+  }
+
+  /**
    * 出发前备好一路的台词：模型写四句，外加引出名句的开头。
    *
    * 模型不在线就用清单里的句子拼，保证路上总有话说。
    */
-  async function planTrip(destinationId, dest) {
+  async function planTrip(destinationId, dest, duration = TRIP_DURATION_MS) {
     let plan = null;
     try {
       const cfg = await getLlmConfig();
@@ -195,7 +269,7 @@ export function createTravel(opts = {}) {
                 role: 'system',
                 content: '你是一个二次元少女助手，说话简短、具体、有画面感，像在跟主人发消息。',
               },
-              { role: 'user', content: planPrompt(dest) },
+              { role: 'user', content: planPrompt(dest, duration) },
             ],
             temperature: 0.9,
             maxTokens: 600,
@@ -217,42 +291,97 @@ export function createTravel(opts = {}) {
   }
 
   /** 出发。 */
-  async function start(destinationId) {
+  async function start(destinationId, province = '') {
     if (!isEnabled()) return { ok: false, reason: 'disabled' };
+    const dest = destinationById(destinationId);
+    if (!dest) return { ok: false, reason: 'unknown' };
     const t = now();
-    const r = startTrip(travelState(), destinationId, t);
+    const duration = await resolveDuration(dest);
+    const r = startTrip(travelState(), dest.id, t, duration);
     if (!r.ok) return { ok: false, reason: r.reason };
     await patchTravel((s) => r.state);
-    const dest = r.destination;
     say(`出发啦，去${dest.province}的${dest.name}。`, { emotion: 'happy' });
-    void planTrip(dest.id, dest).catch(() => {});
-    return { ok: true, reason: '', destination: dest };
+    void planTrip(dest.id, dest, duration).catch(() => {});
+    photosReady = prefetchPhotos(dest, t, duration).catch(() => {});
+    return { ok: true, reason: '', destination: dest, province };
   }
 
   /** 出发去某个省：随机解锁那里的一个地点。 */
   async function startByProvince(province) {
     if (!isEnabled()) return { ok: false, reason: 'disabled' };
-    const t = now();
-    const r = tripByProvince(travelState(), province, t, rng);
-    if (!r.ok) return { ok: false, reason: r.reason };
-    await patchTravel((s) => r.state);
-    const dest = r.destination;
-    say(`出发啦，去${dest.province}的${dest.name}。`, { emotion: 'happy' });
-    void planTrip(dest.id, dest).catch(() => {});
-    return { ok: true, reason: '', destination: dest, province };
+    const dest = pickDestination(province, travelState().visited, rng);
+    if (!dest) return { ok: false, reason: 'none' };
+    return start(dest.id, province);
   }
 
   /** 盲盒出行：随机选一个省，随机解锁那里的一个地点。 */
   async function startBlindBox() {
     if (!isEnabled()) return { ok: false, reason: 'disabled' };
-    const t = now();
-    const r = blindBoxTrip(travelState(), t, rng);
-    if (!r.ok) return { ok: false, reason: r.reason };
-    await patchTravel((s) => r.state);
-    const dest = r.destination;
-    say(`盲盒出发啦，去${dest.province}的${dest.name}。`, { emotion: 'happy' });
-    void planTrip(dest.id, dest).catch(() => {});
-    return { ok: true, reason: '', destination: dest, province: r.province };
+    const names = provinceNames();
+    if (!names.length) return { ok: false, reason: 'none' };
+    const province = names[Math.floor(rng() * names.length) % names.length];
+    return startByProvince(province);
+  }
+
+  /** 家：现在记着的地方，以及它是怎么来的。 */
+  function homeView() {
+    const home = travelState().home || { mode: 'auto', name: '', latitude: null, longitude: null };
+    return { ...home };
+  }
+
+  /**
+   * 改家：自动定位，或者手动写个地名。
+   *
+   * 手动写的地名查得到就立刻记下经纬度；查不到就只留名字。
+   */
+  async function setHome({ mode = 'auto', name = '' } = {}) {
+    const next = {
+      mode: mode === 'manual' ? 'manual' : 'auto',
+      name: String(name || '').trim(),
+      latitude: null,
+      longitude: null,
+    };
+    if (next.mode === 'auto') homeLookupFailed = false;
+    await patchTravel((cur) => ({ ...cur, home: next }));
+    const found = await refreshHome();
+    return { ...(found || next) };
+  }
+
+  /**
+   * 出发时就把这一路的照片搜好、下载好。
+   *
+   * 搜到的每一张都定好「什么时候找到」：路上到了那个点，这张就算翻出来了。
+   */
+  async function prefetchPhotos(dest, startedAt, duration = TRIP_DURATION_MS) {
+    if (!userDataDir) return;
+    try {
+      const s = travelState();
+      const photos = await findPhotos(fetchImpl, photoQueries(dest), dest.name, {
+        count: PHOTO_COUNT,
+        exclude: usedPhotoUrls(s, dest.id),
+        rng,
+      });
+      if (!photos.length) return;
+      const offsets = photoSchedule(photos.length, rng, duration);
+      const plan = [];
+      for (let i = 0; i < photos.length; i += 1) {
+        const p = photos[i];
+        const url = await savePhotoFile(
+          userDataDir,
+          `${dest.id}-${startedAt}-${i}`,
+          p.buf,
+          p.contentType,
+        );
+        plan.push({ url, source: p.source, title: p.title, at: startedAt + offsets[i] });
+      }
+      await patchTravel((cur) =>
+        cur.active && cur.active.destinationId === dest.id
+          ? { ...cur, active: { ...cur.active, photoPlan: plan } }
+          : cur,
+      );
+    } catch {
+      // 搜不到照片就算了：这一趟没有照片墙。
+    }
   }
 
   /** 路上讲一句当地的事：讲过的这一句也记下来，回头写笔记用。 */
@@ -274,31 +403,35 @@ export function createTravel(opts = {}) {
     say(`${pending.lead}${pending.quote.text}`, { emotion: 'neutral' });
   }
 
-  /** 路上拍一张当地的照片：抓下来存进用户目录，进背包的照片分类。 */
+  /** 这个地方已经拍过的照片地址：这些图不再重复拍。 */
+  function usedPhotoUrls(state, destinationId) {
+    const out = new Set();
+    for (const p of state?.photos || []) {
+      if (p.destinationId && p.destinationId !== destinationId) continue;
+      if (p.url) out.add(p.url);
+      if (p.source) out.add(p.source);
+    }
+    return [...out];
+  }
+
+  /** 路上翻出一张照片：到点了就把计划里的那张算作找到了。 */
   async function collectPhoto() {
-    if (!userDataDir) return;
     const s = travelState();
     const pending = pendingPhoto(s, now());
     if (!pending) return;
     const dest = destinationById(s.active.destinationId);
     if (!dest) return;
-    try {
-      const found = await findPhoto(fetchImpl, photoQueries(dest), dest.name);
-      if (!found) return;
-      const url = await savePhotoFile(userDataDir, `${dest.id}-${now()}`, found.buf, found.contentType);
-      await patchTravel((cur) =>
-        recordPhoto(cur, {
-          id: `tp-${dest.id}-${now()}`,
-          url,
-          title: found.title,
-          place: dest.name,
-          province: dest.province,
-          at: now(),
-        }),
-      );
-    } catch {
-      // 抓不到就算了：照片墙少一张，笔记照样写。
-    }
+    await patchTravel((cur) =>
+      recordPhoto(cur, {
+        id: `tp-${dest.id}-${pending.at}`,
+        url: pending.url,
+        source: pending.source,
+        title: pending.title,
+        place: dest.name,
+        province: dest.province,
+        at: pending.at,
+      }),
+    );
   }
 
   /**
@@ -357,88 +490,72 @@ export function createTravel(opts = {}) {
     }
     const lines = [...(s.active.lines || [])];
     const quotes = (s.active.quotes || []).map((q) => ({ ...q }));
-    const photos = (s.photos || []).filter((p) => (s.active.photoIds || []).includes(p.id));
     const trinkets = (s.active.trinkets || []).map((t) => ({ ...t }));
+    const worth = tripWorthNote(s, now());
 
-    const facts = await travelFacts.fetchFacts(fetchImpl, dest);
-    // 路上没拍到照片（比如中途没开机）：临走前补一张。
-    if (!photos.length && userDataDir) {
-      try {
-        const found = await findPhoto(fetchImpl, photoQueries(dest), dest.name);
-        if (found) {
-          const url = await savePhotoFile(
-            userDataDir,
-            `${dest.id}-${now()}`,
-            found.buf,
-            found.contentType,
-          );
-          await patchTravel((cur) =>
-            recordPhoto(cur, {
-              id: `tp-${dest.id}-${now()}`,
-              url,
-              title: found.title,
-              place: dest.name,
-              province: dest.province,
-              at: now(),
-            }),
-          );
-        }
-      } catch {
-        // 没有照片就没有照片墙。
-      }
-    }
+    let facts = null;
+    if (worth) facts = await travelFacts.fetchFacts(fetchImpl, dest);
+    // 还没到点的那些照片，到家前也翻出来了。
+    await patchTravel((cur) => revealAllPhotos(cur));
     const cur = travelState();
     const photos2 = (cur.photos || []).filter((p) => (cur.active?.photoIds || []).includes(p.id));
 
     let note = null;
-    try {
-      const cfg = await getLlmConfig();
-      if (cfg?.apiKey && cfg?.model) {
-        const res = await chatCompletionWithProbe(
-          {
-            apiKey: cfg.apiKey,
-            model: cfg.model,
-            messages: [
-              { role: 'system', content: '你是一个二次元少女助手，说话简短、具体、有画面感。' },
-              { role: 'user', content: notePrompt(dest, facts, lines) },
-            ],
-            temperature: 0.8,
-            maxTokens: 700,
-          },
-          { fetchImpl, baseUrls: cfg.baseUrls || LLM_BASE_URLS, timeoutMs: LLM_TIMEOUT_MS },
-        );
-        note = parseNote(res?.text, dest);
+    if (worth) {
+      try {
+        const cfg = await getLlmConfig();
+        if (cfg?.apiKey && cfg?.model) {
+          const res = await chatCompletionWithProbe(
+            {
+              apiKey: cfg.apiKey,
+              model: cfg.model,
+              messages: [
+                { role: 'system', content: '你是一个二次元少女助手，说话简短、具体、有画面感。' },
+                { role: 'user', content: notePrompt(dest, facts, lines) },
+              ],
+              temperature: 0.8,
+              maxTokens: 700,
+            },
+            { fetchImpl, baseUrls: cfg.baseUrls || LLM_BASE_URLS, timeoutMs: LLM_TIMEOUT_MS },
+          );
+          note = parseNote(res?.text, dest);
+        }
+      } catch {
+        note = null;
       }
-    } catch {
-      note = null;
+      if (!note) note = { title: `${dest.name}的旅行笔记`, text: dest.brief };
     }
-    if (!note) note = { title: `${dest.name}的旅行笔记`, text: dest.brief };
 
-    const entry = {
-      id: `n-${dest.id}-${now()}`,
-      destinationId: dest.id,
-      province: dest.province,
-      name: dest.name,
-      title: note.title,
-      text: note.text,
-      image: dest.image,
-      photos: photos2.map((p) => ({ id: p.id, url: p.url, title: p.title })),
-      quotes,
-      lines,
-      trinkets,
-      at: now(),
-    };
+    const entry = note
+      ? {
+          id: `n-${dest.id}-${now()}`,
+          destinationId: dest.id,
+          province: dest.province,
+          name: dest.name,
+          title: note.title,
+          text: note.text,
+          image: dest.image,
+          photos: photos2.map((p) => ({ id: p.id, url: p.url, title: p.title })),
+          quotes,
+          lines,
+          trinkets,
+          at: now(),
+        }
+      : null;
     await patchTravel((cur) => finishTrip(cur, now(), entry).state);
     await addExp(TRIP_EXP);
     await grantAffection(TRIP_AFFECTION);
-    say(`从${dest.name}回来了，带回来一篇笔记。`, { emotion: 'happy' });
+    say(
+      entry ? `从${dest.name}回来了，带回来一篇笔记。` : `从${dest.name}回来了。`,
+      { emotion: 'happy' },
+    );
     finishing = false;
   }
 
   /**
    * 中途结束：提前回家。
    *
-   * 笔记照留（写的是路上真正说过的话），经验与好感度只给一半。
+   * 待够半小时才有笔记（写的是路上真正说过的话），经验与好感度只给一半。
    */
   async function cancel() {
     if (finishing) return { ok: false, reason: 'busy' };
@@ -455,24 +572,30 @@ export function createTravel(opts = {}) {
       .filter((p) => (s.active.photoIds || []).includes(p.id))
       .map((p) => ({ id: p.id, url: p.url, title: p.title }));
     const trinkets = (s.active.trinkets || []).map((t) => ({ ...t }));
-    const entry = {
-      id: `n-${dest.id}-${now()}`,
-      destinationId: dest.id,
-      province: dest.province,
-      name: dest.name,
-      title: `${dest.name}的旅行笔记`,
-      text: lines.length ? lines.join(' ') : dest.brief,
-      image: dest.image,
-      photos,
-      quotes,
-      lines,
-      trinkets,
-      at: now(),
-    };
-    await patchTravel((cur) => finishTrip(cur, now(), entry).state);
+    const entry = tripWorthNote(s, now())
+      ? {
+          id: `n-${dest.id}-${now()}`,
+          destinationId: dest.id,
+          province: dest.province,
+          name: dest.name,
+          title: `${dest.name}的旅行笔记`,
+          text: lines.length ? lines.join(' ') : dest.brief,
+          image: dest.image,
+          photos,
+          quotes,
+          lines,
+          trinkets,
+          at: now(),
+        }
+      : null;
+    // 提前回家：这趟不算去过，地图上不点亮这个省。
+    await patchTravel((cur) => finishTrip(cur, now(), entry, { lightMap: false }).state);
     await addExp(TRIP_EXP_EARLY);
     await grantAffection(TRIP_AFFECTION_EARLY);
-    say('我先回来啦～路上拍到的东西都记在笔记里了。', { emotion: 'happy' });
+    say(
+      entry ? '我先回来啦～路上拍到的东西都记在笔记里了。' : '我先回来啦～这趟没待够，没写笔记。',
+      { emotion: 'happy' },
+    );
     return { ok: true, reason: '', destination: dest };
   }
 
@@ -526,7 +649,8 @@ export function createTravel(opts = {}) {
         : null,
       visited: { ...(s.visited || {}) },
       stats: {
-        provinces: Object.keys(s.visited || {}).length,
+        /** 点亮省份：只算景点收齐了的省。 */
+        provinces: completeProvinceCount(s),
         trips: (s.trips || []).length,
         notes: (s.notes || []).length,
         photos: (s.photos || []).length,
@@ -554,6 +678,10 @@ export function createTravel(opts = {}) {
     start,
     startByProvince,
     startBlindBox,
+    home: homeView,
+    setHome,
+    refreshHome,
+    photosReady: () => photosReady,
     tick,
     finish,
     cancel,

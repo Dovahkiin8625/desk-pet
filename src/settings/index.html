@@ -126,19 +126,6 @@
             </div>
             <p class="hint">整个应用一起换：面板、插件窗口和气泡。</p>
           </div>
-
-          <div class="group">
-            <h2 class="group-title">成长</h2>
-            <div class="switch-grid">
-              <div class="toggle solo">
-                <input type="checkbox" id="growthEnabled">
-                <label for="growthEnabled"><span class="t-label">启用成长系统</span></label>
-              </div>
-            </div>
-            <p class="hint">开着的时候，{name} 会因为被陪伴而长大：挂机攒经验、每天打卡、
-              被考问答对。等级到了会解锁新的动作和主题。关掉只是暂停，
-              已经有的等级、徽章和动作都留着。</p>
-          </div>
         </section>
 
         <section class="panel" id="panel-voice" role="tabpanel" aria-labelledby="tab-voice" hidden>
@@ -600,12 +587,44 @@
           </div>
 
           <div class="group">
+            <h2 class="group-title">位置</h2>
+            <div class="field stack">
+              <label for="travelHomeValue">家在哪</label>
+              <div class="control inline">
+                <input type="text" id="travelHomeValue" placeholder="例如：济南">
+                <button type="button" id="travelHomeSave" class="btn">手动设置</button>
+                <button type="button" id="travelHomeAuto" class="btn">自动定位</button>
+              </div>
+              <p class="hint" id="travelHomeHint">出门远近决定这一趟待多久：近的短，远的久。</p>
+            </div>
+          </div>
+
+          <div class="group">
+            <h2 class="group-title">成长</h2>
+            <div class="toggle solo">
+              <input type="checkbox" id="growthEnabled">
+              <label for="growthEnabled">
+                <span class="t-label">启用成长系统</span>
+                <span class="t-hint">开着的时候，{name} 会因为被陪伴而长大；关掉只是暂停，等级和徽章都留着</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="group">
             <h2 class="group-title">调试</h2>
             <div class="toggle solo">
               <input type="checkbox" id="debugMode">
               <label for="debugMode">
                 <span class="t-label">启用调试模式</span>
                 <span class="t-hint">开启后显示内置调试控制台（仅本地调试，不提供给 agent）</span>
+              </label>
+            </div>
+
+            <div class="toggle solo">
+              <input type="checkbox" id="devtoolsEnabled">
+              <label for="devtoolsEnabled">
+                <span class="t-label">F12 开发者工具</span>
+                <span class="t-hint">勾上以后，按 F12 就能打开开发者控制台</span>
               </label>
             </div>
           </div>

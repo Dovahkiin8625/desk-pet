@@ -1,6 +1,4 @@
 node_modules/
-# 素材瘦身前的原始素材备份：只留本机，不进版本库。
-.assets/
 dist/
 release/
 out/
@@ -11,13 +9,21 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+.VSCodeCounter
 test-results/
 playwright-report/
 .playwright-mcp/
 
-# e2e 用例的临时目录：摆好的假模型与假 userData，跑完就删。
-# 每条用例用自己的一份（.tmp-e2e-<用例名>/），所以这里用通配。
-.tmp-e2e-*/
+# 本地临时目录与过程产物。
+# e2e 用例的临时目录（.tmp-e2e-<用例名>/，摆好的假模型与假 userData）也在内。
+.tmp*
+/tmp/
+todo.md
+.video-avatar
+.backup
+.repro
+# 素材瘦身前的原始素材备份：只留本机，不进版本库。
+.assets/
 
 # Superpowers 的 SDD 工作区（台账、任务简报、审查包）——是过程产物，不入库。
 .superpowers/
@@ -29,31 +35,15 @@ minimax-api-key
 *.key
 *.pem
 
-# Live2D 官方样例模型资源（每个约 9MB），由 `npm run setup` 下载，不入库。
-# 只保留各模型的手写清单 pet.json。
-#
-# 注意：不要写成 `assets/models/*` 或 `assets/models/*/`，
-# 那样会把**模型目录**整体排除——git 不会进入被排除的目录，
-# 反向规则也就无法重新包含 pet.json。
-# 这里排除的是「模型目录里的东西」（往下两层）：模型文件、纹理目录、
-# 动作目录都在里面，而 pet.json 正好摆在模型目录的第一层，
-# 所以一条反向规则就能把各模型的清单重新包含进来——
-# 以后再加预制模型，不必回来改这个文件。
-assets/models/*/*
-!assets/models/*/pet.json
-!assets/models/*/avatar.json
-# Miya 是自家素材：模型级清单、解锁规则与每套服装的素材都入库。
-!assets/models/miya/avatar.json
+# Miya 是自家素材：模型级清单与解锁规则入库；
+# 服装只跟踪下面列出的那几套，其余的只留本机。
+assets/models/miya/*/
 !assets/models/miya/unlock.json
-!assets/models/miya/*/
-# 绿幕原片与改图源图不入库：原图留在 .assets/ 下。
-assets/models/miya/*/avatar.png
-.VSCodeCounter
-.tmp*
-# 本地临时目录：出图与合成的中间产物，不入库。
-/tmp/
-todo.md
-.video-avatar
-.backup
-.assets
-.repro
+!assets/models/miya/default/
+!assets/models/miya/bunny_hoodie/
+!assets/models/miya/cloud_hoodie/
+
+
+# 服装包（mod）打出来的产物：复制到安装目录用的，不进版本库。
+mods/
+outfits/

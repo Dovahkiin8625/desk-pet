@@ -5,15 +5,18 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { applyCandidate, applyClipRaw, applyOutfitImage, removeOutfitAssets } from './lib/apply.mjs';
 import { outfitAssets } from './lib/assets.mjs';
 import { listCategories } from './lib/categories.mjs';
 import { clipPrompt, generateCandidate, generateClipRaw } from './lib/generate.mjs';
 import { createJobs } from './lib/jobs.mjs';
+import { candidateSeed, clipSeed, resolveCandidateSeed, resolveClipSeed } from './lib/seeds.mjs';
 import {
   addCategory,
   addClip,
+  checkNewOutfitId,
   findClip,
   findOutfit,
   readModel,
@@ -38,16 +41,19 @@ import {
   writeCandidates,
 } from './lib/candidates.mjs';
 import {
-  deletePromptVersion,
+  bumpAllActions,
+  deleteActionVersion,
   getAction,
-  listPromptVersions,
+  listActionVersions,
   missingActions,
-  readPromptVersion,
+  readActionVersion,
   readPrompts,
+  saveActionVersion,
   setAction,
   writePrompts,
 } from './lib/prompts.mjs';
 import { CANDIDATE_DIR, CLIP_RAW_DIR, ROOT, VERSIONS_DIR } from './lib/paths.mjs';
+import { buildThemesStylesheet, listThemes } from './lib/themes.mjs';
 import { candidatePrompt } from '../scripts/assets/models/lib/pipeline.mjs';
 import { bilingual } from '../scripts/assets/models/lib/lang.mjs';
 import { listRecords, removeRecord } from '../scripts/assets/models/lib/records.mjs';
@@ -57,7 +63,13 @@ let server = null;
 let port = 0;
 
 // 工具自己的数据目录，别跟 Miya 本体抢 userData。
-app.setPath('userData', join(app.getPath('appData'), 'miya-model-tools'));
+if (process.env.MIYA_TOOLS_USER_DATA) {
+  // setPath 要求目录已经存在。
+  mkdirSync(process.env.MIYA_TOOLS_USER_DATA, { recursive: true });
+  app.setPath('userData', process.env.MIYA_TOOLS_USER_DATA);
+} else {
+  app.setPath('userData', join(app.getPath('appData'), 'miya-model-tools'));
+}
 
 /* --------------------------------- 静态服务 --------------------------------- */
 
@@ -65,7 +77,17 @@ app.setPath('userData', join(app.getPath('appData'), 'miya-model-tools'));
 function startServer() {
   server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
-    const rel = decodeURIComponent(url.pathname.replace(/^\/preview\//, ''));
+    // 主题样式表：themes 目录里的每个主题拼成一张。
+    if (url.pathname === '/__dp-themes.css') {
+      res.writeHead(200, {
+        'Content-Type': 'text/css',
+        'Cache-Control': 'no-store',
+      });
+      res.end(await buildThemesStylesheet());
+      return;
+    }
+    // 前导斜杠去掉：绝对路径按盘根解析会跑出工程目录。
+    const rel = decodeURIComponent(url.pathname).replace(/^\/preview\//, '').replace(/^\/+/, '');
     const file = resolve(ROOT, normalize(rel));
     const inside = relative(ROOT, file);
     if (inside.startsWith('..') || inside.split(/[\\/]/).includes('..')) {
@@ -125,8 +147,10 @@ function contentType(file) {
       '.mp4': 'video/mp4',
       '.webm': 'video/webm',
       '.json': 'application/json',
+      '.html': 'text/html',
       '.css': 'text/css',
       '.js': 'text/javascript',
+      '.mjs': 'text/javascript',
       '.txt': 'text/plain',
     }[ext] || 'application/octet-stream'
   );
@@ -144,9 +168,59 @@ function relPath(file) {
 
 /* --------------------------------- 任务 --------------------------------- */
 
-const jobs = createJobs((event) => {
-  if (win && !win.isDestroyed()) win.webContents.send('job:update', event);
-});
+const COMFY_HOST = process.env.COMFY_HOST || '127.0.0.1';
+const COMFY_PORT = Number(process.env.COMFY_PORT || 8188);
+
+/** 让 ComfyUI 那边停掉这个 prompt：光杀本地子进程，GPU 那边还在算。 */
+async function cancelComfyPrompt(promptId) {
+  if (!promptId) return;
+  try {
+    await fetch(`http://${COMFY_HOST}:${COMFY_PORT}/api/jobs/${promptId}/cancel`, { method: 'POST' });
+  } catch {
+    // 取消是尽力而为：ComfyUI 没起来就算了。
+  }
+}
+
+const jobs = createJobs(
+  (event) => {
+    if (win && !win.isDestroyed()) win.webContents.send('job:update', event);
+  },
+  { cancelPrompt: cancelComfyPrompt, persist: persistJobs },
+);
+
+/** 任务历史存在工具自己的数据目录：关掉工具再打开，还看得到之前的任务。 */
+const JOBS_FILE = join(app.getPath('userData'), 'jobs.json');
+
+/** 存多少条：多到这份文件就只是历史了。 */
+const JOBS_KEEP = 200;
+
+async function readJobs() {
+  try {
+    const rows = JSON.parse(await readFile(JOBS_FILE, 'utf8'));
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeJobs(rows) {
+  const keep = rows.slice(-JOBS_KEEP);
+  try {
+    writeFileSync(JOBS_FILE, JSON.stringify(keep), 'utf8');
+  } catch (err) {
+    console.warn('[miya-tools] 任务写盘失败：', err.message);
+  }
+}
+
+/** 任务状态一变就落盘：进度那类高频的除外。 */
+function persistJobs(rows) {
+  writeJobs(rows);
+}
+
+/** 主进程这边的一句话，送到渲染层的日志页签。 */
+function log(text, kind = '') {
+  if (win && !win.isDestroyed()) win.webContents.send('tool:log', { text, kind });
+}
 
 /* --------------------------------- IPC --------------------------------- */
 
@@ -154,7 +228,18 @@ const jobs = createJobs((event) => {
 async function state() {
   const model = await readModel();
   const prompts = await readPrompts();
-  const candidates = await readCandidates();
+  const spec = await readCandidates();
+  const candidates = {
+    ...spec,
+    candidates: await Promise.all(
+      spec.candidates.map(async (c) => ({
+        ...c,
+        lang: c.lang || 'en',
+        seedMode: c.seedMode || 'manual',
+        seed: await resolveCandidateSeed(c),
+      })),
+    ),
+  };
   return {
     model,
     prompts,
@@ -166,13 +251,17 @@ async function state() {
   };
 }
 
-/** 候选的中英文提示词：版本快照里两份都存。 */
-async function candidateVersions(candidate) {
+/** 候选当时选的那种语言的完整提示词。 */
+async function candidateSnapshotPrompt(candidate) {
   const prompts = await readPrompts();
-  return {
-    zh: candidatePrompt(prompts, candidate, 'zh'),
-    en: candidatePrompt(prompts, candidate, 'en'),
-  };
+  return candidatePrompt(prompts, candidate, candidate.lang || 'en');
+}
+
+/** 种子：留空就是 null，走默认种子。 */
+function parseSeed(value) {
+  if (value === '' || value === null || value === undefined) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.floor(n) : null;
 }
 
 function registerIpc() {
@@ -199,9 +288,8 @@ function registerIpc() {
   // —— 新建服装：清单里加一条，形象来自候选图或上传的图片 ——
   ipcMain.handle('tool:createOutfit', async (_e, options) => {
     const id = String(options.id || '').trim();
-    if (!/^[a-z0-9_]+$/.test(id)) throw new Error('服装 id 只能用小写字母、数字、下划线');
     const model = await readModel();
-    if (findOutfit(model, id)) throw new Error('已经有这套服装了');
+    checkNewOutfitId(model, id);
 
     const source = options.source || {};
     let imageFile = null;
@@ -271,30 +359,37 @@ function registerIpc() {
   });
 
   // —— 提示词 ——
-  ipcMain.handle('tool:saveAction', async (_e, { id, action, sound }) => {
+  ipcMain.handle('tool:saveAction', async (_e, { id, action, sound, snapshot }) => {
     const prompts = await readPrompts();
-    setAction(prompts, id, action, sound);
+    const row = setAction(prompts, id, action, sound);
     await writePrompts(prompts);
+    // 快照只在点保存时留：生成不自动存。
+    if (snapshot) await saveActionVersion(id, row);
     return state();
   });
   ipcMain.handle('tool:savePrompts', async (_e, prompts) => {
     await writePrompts(prompts);
     return state();
   });
-  ipcMain.handle('tool:promptVersions', () => listPromptVersions());
-  ipcMain.handle('tool:viewPromptVersion', async (_e, id) => {
-    const data = await readPromptVersion(id);
+  ipcMain.handle('tool:actionPrompt', async (_e, { action, sound, lang }) =>
+    clipPrompt(await readPrompts(), { action, sound }, lang).prompt,
+  );
+  ipcMain.handle('tool:actionVersions', (_e, id) => listActionVersions(id));
+  ipcMain.handle('tool:viewActionVersion', async (_e, { id, versionId }) => {
+    const data = await readActionVersion(id, versionId);
     if (!data) throw new Error('这一版读不出来');
     return data;
   });
-  ipcMain.handle('tool:restorePromptVersion', async (_e, id) => {
-    const data = await readPromptVersion(id);
+  ipcMain.handle('tool:restoreActionVersion', async (_e, { id, versionId }) => {
+    const data = await readActionVersion(id, versionId);
     if (!data) throw new Error('这一版读不出来');
-    await writePrompts(data);
+    const prompts = await readPrompts();
+    prompts.actions[id] = data.action;
+    await writePrompts(prompts);
     return state();
   });
-  ipcMain.handle('tool:deletePromptVersion', async (_e, id) => {
-    await deletePromptVersion(id);
+  ipcMain.handle('tool:deleteActionVersion', async (_e, { id, versionId }) => {
+    await deleteActionVersion(id, versionId);
     return state();
   });
   // —— 通用提示词：带占位符的模板，候选图与动作片各一条 ——
@@ -308,6 +403,7 @@ function registerIpc() {
     } else if (kind === 'action') {
       prompts.action = prompts.action || {};
       prompts.action.template = text;
+      bumpAllActions(prompts);
     } else {
       throw new Error('不知道是哪一类模板');
     }
@@ -320,14 +416,17 @@ function registerIpc() {
     const spec = await readCandidates();
     const row = addCandidate(spec, candidate);
     await writeCandidates(spec);
-    await saveCandidateVersion(row, candidateVersions(row));
+    await saveCandidateVersion(row, await candidateSnapshotPrompt(row));
     return state();
   });
   ipcMain.handle('tool:updateCandidate', async (_e, { id, patch }) => {
     const spec = await readCandidates();
     const row = updateCandidate(spec, id, patch || {});
     await writeCandidates(spec);
-    if (row) await saveCandidateVersion(row, candidateVersions(row));
+    // 快照只在点保存时留：生成不自动存。
+    if (row && patch && patch.snapshot) {
+      await saveCandidateVersion(row, await candidateSnapshotPrompt(row));
+    }
     return state();
   });
   ipcMain.handle('tool:removeCandidate', async (_e, id) => {
@@ -339,12 +438,6 @@ function registerIpc() {
   ipcMain.handle('tool:candidatePrompt', async (_e, { candidate, lang }) =>
     candidatePrompt(await readPrompts(), candidate, lang),
   );
-  ipcMain.handle('tool:updateNegatives', async (_e, { source, text }) => {
-    const spec = await readCandidates();
-    spec.negatives[source] = bilingual(text);
-    await writeCandidates(spec);
-    return state();
-  });
   ipcMain.handle('tool:candidateRecords', async (_e, id) => {
     const spec = await readCandidates();
     const ids = id ? [id] : spec.candidates.map((c) => c.id);
@@ -382,15 +475,24 @@ function registerIpc() {
   });
 
   // —— 生成 ——
-  ipcMain.handle('tool:generateCandidates', async (_e, { ids, lang }) => {
+  // 每条候选用它自己的语言与种子：批量生成也是各出各的。
+  ipcMain.handle('tool:generateCandidates', async (_e, { ids }) => {
     const spec = await readCandidates();
     const prompts = await readPrompts();
     const picked = spec.candidates.filter((c) => ids.includes(c.id));
     return jobs.add(
       picked.map((candidate) => ({
         label: `候选图 ${candidate.name}`,
-        fn: async () => {
-          const file = await generateCandidate(prompts, candidate, spec.negatives, lang);
+        kind: 'candidate',
+        target: { view: 'candidates', id: candidate.id },
+        fn: async (ctx) => {
+          const file = await generateCandidate(
+            prompts,
+            candidate,
+            candidate.lang || 'en',
+            await candidateSeed(candidate),
+            ctx,
+          );
           return { file: previewUrl(relPath(file)) };
         },
       })),
@@ -423,47 +525,171 @@ function registerIpc() {
   });
 
   // —— 单个动作：只改这一套服装的这一次生成 ——
-  ipcMain.handle('tool:clipPrompt', async (_e, { outfitId, clipId, lang }) => {
+  ipcMain.handle('tool:clipPrompt', async (_e, { outfitId, clipId, lang, action, sound }) => {
     const prompts = await readPrompts();
     const model = await readModel();
     const outfit = findOutfit(model, outfitId);
     const clip = findClip(model, clipId);
     if (!outfit || !clip) throw new Error('没有这套服装或这个动作');
     const base = getAction(prompts, clipId) || { action: { zh: '', en: '' }, sound: { zh: '', en: '' } };
-    return clipPrompt(prompts, outfit, clip, base, lang);
+    return clipPrompt(prompts, {
+      ...base,
+      action: action && typeof action === 'object' ? action : base.action,
+      sound: sound && typeof sound === 'object' ? sound : base.sound,
+    }, lang);
   });
-  ipcMain.handle('tool:generateClipOne', async (_e, { outfitId, clipId, action, sound, prompt, lang }) => {
+  ipcMain.handle('tool:generateClipOne', async (_e, { outfitId, clipId, action, sound, prompt, lang, seed }) => {
     const prompts = await readPrompts();
     const model = await readModel();
     const outfit = findOutfit(model, outfitId);
     const clip = findClip(model, clipId);
     if (!outfit || !clip) throw new Error('没有这套服装或这个动作');
     const base = getAction(prompts, clipId) || { action: { zh: '', en: '' }, sound: { zh: '', en: '' } };
-    const use = { action: action ?? base.action, sound: sound ?? base.sound };
-    const index = model.clips.indexOf(clip);
+    const use = { version: base.version, action: action ?? base.action, sound: sound ?? base.sound };
     return jobs.add([
       {
         label: `${outfit.name} · ${clip.label}`,
-        fn: async () => {
-          const file = await generateClipRaw(prompts, outfit, clip, use, index, 0, prompt || '', lang);
+        kind: 'clip',
+        target: { view: 'outfits', outfitId, clipId },
+        fn: async (ctx) => {
+          const file = await generateClipRaw(
+            prompts,
+            outfit,
+            clip,
+            use,
+            prompt || '',
+            lang,
+            await clipSeed(outfitId, clip, parseSeed(seed)),
+            ctx,
+          );
           return { file: previewUrl(relPath(file)) };
         },
       },
     ]);
   });
-  ipcMain.handle('tool:applyClipOne', async (_e, { outfitId, clipId }) => {
+  ipcMain.handle('tool:generateClips', async (_e, { outfitId, clipIds, lang }) => {
+    const prompts = await readPrompts();
+    const model = await readModel();
+    const outfit = findOutfit(model, outfitId);
+    if (!outfit) throw new Error('没有这套服装');
+    const clips = model.clips.filter((c) => (clipIds || []).includes(c.id));
+    if (!clips.length) throw new Error('没有要生成的动作');
+    return jobs.add(
+      clips.map((clip) => {
+        const use = getAction(prompts, clip.id) || { action: { zh: '', en: '' }, sound: { zh: '', en: '' } };
+        return {
+          label: `${outfit.name} · ${clip.label}`,
+          kind: 'clip',
+          target: { view: 'outfits', outfitId, clipId: clip.id },
+          fn: async (ctx) => {
+            const file = await generateClipRaw(
+              prompts,
+              outfit,
+              clip,
+              use,
+              '',
+              lang,
+              await clipSeed(outfitId, clip),
+              ctx,
+            );
+            return { file: previewUrl(relPath(file)) };
+          },
+        };
+      }),
+    );
+  });
+  // —— 一个动作在所有服装下各出一条原片 ——
+  ipcMain.handle('tool:generateClipAllOutfits', async (_e, { clipId, lang }) => {
+    const prompts = await readPrompts();
+    const model = await readModel();
+    const clip = findClip(model, clipId);
+    if (!clip) throw new Error('没有这个动作');
+    const use = getAction(prompts, clip.id) || { action: { zh: '', en: '' }, sound: { zh: '', en: '' } };
+    return jobs.add(
+      model.outfits.map((outfit) => ({
+        label: `${outfit.name} · ${clip.label}`,
+        kind: 'clip',
+        target: { view: 'outfits', outfitId: outfit.id, clipId: clip.id },
+        fn: async (ctx) => {
+          const file = await generateClipRaw(
+            prompts,
+            outfit,
+            clip,
+            use,
+            '',
+            lang,
+            await clipSeed(outfit.id, clip),
+            ctx,
+          );
+          return { file: previewUrl(relPath(file)) };
+        },
+      })),
+    );
+  });
+  // —— 动作的种子：这个动作在这个服装下上次用的种子 ——
+  ipcMain.handle('tool:clipSeed', async (_e, { outfitId, clipId }) => {
+    const model = await readModel();
+    const clip = findClip(model, clipId);
+    if (!clip) throw new Error('没有这个动作');
+    return resolveClipSeed(outfitId, clip);
+  });
+  ipcMain.handle('tool:applyClips', async (_e, { outfitId, clipIds }) => {
+    const prompts = await readPrompts();
+    const model = await readModel();
+    const outfit = findOutfit(model, outfitId);
+    if (!outfit) throw new Error('没有这套服装');
+    const clips = model.clips.filter((c) => (clipIds || []).includes(c.id));
+    const skipped = [];
+    const items = [];
+    for (const clip of clips) {
+      const versions = await listRecords(`${CLIP_RAW_DIR}/${outfitId}/${clip.id}`, '.mp4');
+      if (!versions.length) {
+        skipped.push(clip.label);
+        continue;
+      }
+      items.push({
+        label: `应用 ${outfit.name} · ${clip.label}`,
+        kind: 'apply',
+        target: { view: 'outfits', outfitId, clipId: clip.id },
+        fn: async () => {
+          await applyClipRaw(prompts, outfit, clip, versions[0].file);
+        },
+      });
+    }
+    if (items.length) jobs.add(items);
+    return { queued: items.length, skipped };
+  });
+  ipcMain.handle('tool:applyClipRecord', async (_e, { outfitId, clipId, name }) => {
     const prompts = await readPrompts();
     const model = await readModel();
     const outfit = findOutfit(model, outfitId);
     const clip = findClip(model, clipId);
     if (!outfit || !clip) throw new Error('没有这套服装或这个动作');
-    const versions = await listRecords(`${CLIP_RAW_DIR}/${outfitId}/${clipId}`, '.mp4');
-    if (!versions.length) throw new Error('还没有原片');
-    const applied = await applyClipRaw(prompts, outfit, clip, versions[0].file);
+    const applied = await applyClipRaw(prompts, outfit, clip, join(CLIP_RAW_DIR, outfitId, clipId, name));
     return { applied, state: await state() };
+  });
+  ipcMain.handle('tool:outfitRawIndex', async (_e, { outfitId }) => {
+    const model = await readModel();
+    const out = [];
+    for (const clip of model.clips) {
+      const versions = await listRecords(`${CLIP_RAW_DIR}/${outfitId}/${clip.id}`, '.mp4');
+      if (versions.length) out.push({ clipId: clip.id, name: versions[0].name, rel: relPath(versions[0].file) });
+    }
+    return out.sort((a, b) => (a.name < b.name ? 1 : -1));
   });
 
   ipcMain.handle('tool:previewUrl', (_e, file) => previewUrl(relPath(file)));
+
+  // —— 任务管理 ——
+  ipcMain.handle('tool:jobs', () => jobs.list());
+  ipcMain.handle('tool:cancelJob', (_e, id) => jobs.cancel(id));
+  ipcMain.handle('tool:cancelAllJobs', () => jobs.cancelAll());
+  ipcMain.handle('tool:clearJobs', () => jobs.clear());
+
+  // —— 主题：跟 Miya 本体共用一套 ——
+  ipcMain.handle('tool:themes', async () =>
+    (await listThemes()).map((t) => ({ id: t.id, label: t.label })),
+  );
 }
 
 /* --------------------------------- 窗口 --------------------------------- */
@@ -471,19 +697,36 @@ function registerIpc() {
 async function createWindow() {
   port = await startServer();
   registerIpc();
+  // 上次没跑完的任务：算作已取消，恢复成一份历史。
+  jobs.restore(await readJobs());
 
   win = new BrowserWindow({
     width: 1440,
     height: 940,
     title: 'Miya 模型管理',
-    backgroundColor: '#14161c',
+    backgroundColor: '#1c1b18',
     webPreferences: {
       preload: join(ROOT, 'assets-tools', 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
     },
   });
-  win.loadFile(join(ROOT, 'assets-tools', 'renderer', 'index.html'));
+
+  // 关窗之前问渲染层：还有没保存的就别关。
+  let allowClose = false;
+  win.on('close', (ev) => {
+    if (allowClose) return;
+    ev.preventDefault();
+    win.webContents.send('tool:beforeClose');
+  });
+  ipcMain.handle('tool:allowClose', () => {
+    allowClose = true;
+    win.close();
+  });
+
+  // 页面从本地服务上取：共享设计系统与主题样式表都在同一个源下，
+  // 绝对路径才认得出来。
+  win.loadURL(`http://127.0.0.1:${port}/assets-tools/renderer/index.html`);
 }
 
 app.whenReady().then(createWindow);

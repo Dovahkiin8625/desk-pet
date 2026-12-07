@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "author": "felix",
   "description": "住在桌面上的二次元助手 Miya",
   "main": "src/main/index.js",
   "engines": {
@@ -16,8 +17,9 @@
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "node --test \"test/unit/**/*.test.js\"",
     "test:e2e": "playwright test",
-    "dist": "electron-builder --win --publish never",
-    "dist:dir": "electron-builder --win --dir --publish never"
+    "dist": "electron-builder --win --publish never && npm run dist:mods",
+    "dist:dir": "electron-builder --win --dir --publish never",
+    "dist:mods": "node scripts/package/outfit-mods.mjs"
   },
   "build": {
     "appId": "com.miya.deskpet",
@@ -29,10 +31,12 @@
       "src/**/*",
       "assets/**/*",
       "plugins/**/*",
-      "package.json"
-    ],
-    "exclude": [
-      "assets/models/**/mp4/**"
+      "package.json",
+      "!assets/models/**/mp4/**",
+      "!assets/models/miya/miya_new/**",
+      "!assets/models/miya/bunny_hoodie/**",
+      "!assets/models/miya/black_lace_bodysuit/**",
+      "!assets/models/miya/cloud_hoodie/**"
     ],
     "asar": true,
     "win": {

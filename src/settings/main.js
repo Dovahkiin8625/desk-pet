@@ -166,7 +166,13 @@ const clickThroughBox = document.getElementById('clickThrough');
 const edgeSnapBox = document.getElementById('edgeSnap');
 const dockEnabledBox = document.getElementById('dockEnabled');
 const debugModeBox = document.getElementById('debugMode');
+const devtoolsEnabledBox = document.getElementById('devtoolsEnabled');
 const systemError = document.getElementById('systemError');
+// 家：旅行时长的远近按它算。
+const travelHomeValue = document.getElementById('travelHomeValue');
+const travelHomeSave = document.getElementById('travelHomeSave');
+const travelHomeAuto = document.getElementById('travelHomeAuto');
+const travelHomeHint = document.getElementById('travelHomeHint');
 
 /**
  * 两个全局快捷键在界面上的对应物。
@@ -458,7 +464,7 @@ function refreshNavSummaries() {
 
   setSummary('memory', `${llmFactsList.children.length} 条`);
 
-  // 系统：六项里开了几项（快捷键非空即算「开」）。
+  // 系统：这几项里开了几项（快捷键非空即算「开」）。
   const systemFlags = [
     autoLaunchBox.checked,
     Boolean(HOTKEY_FIELDS.hotkey.input.value.trim()),
@@ -467,6 +473,7 @@ function refreshNavSummaries() {
     edgeSnapBox.checked,
     dockEnabledBox.checked,
     Boolean(debugModeBox?.checked),
+    Boolean(devtoolsEnabledBox?.checked),
   ];
   setSummary('system', `${systemFlags.filter(Boolean).length}/${systemFlags.length}`);
 }
@@ -2391,6 +2398,7 @@ const SYSTEM_TOGGLES = [
   [edgeSnapBox, 'edgeSnap'],
   [dockEnabledBox, 'dockEnabled'],
   [debugModeBox, 'debugMode'],
+  [devtoolsEnabledBox, 'devtoolsEnabled'],
 ].filter(([box]) => box);
 
 for (const [box, key] of SYSTEM_TOGGLES) {
@@ -2414,6 +2422,50 @@ growthEnabledBox?.addEventListener('change', async () => {
   }
 });
 
+/** 把当前记着的家显示出来：地名、来源、查没查着。 */
+async function refreshTravelHome() {
+  if (!travelHomeValue) return;
+  const home = (await window.pet?.travelGetHome?.()) || { mode: 'auto', name: '' };
+  if (document.activeElement !== travelHomeValue) {
+    travelHomeValue.value = home.mode === 'manual' ? home.name || '' : '';
+  }
+  if (!travelHomeHint) return;
+  if (home.mode === 'manual') {
+    travelHomeHint.textContent = home.name
+      ? `家：${home.name}`
+      : '还没查到，手动写一个地名。';
+  } else {
+    travelHomeHint.textContent = home.name
+      ? `家：${home.name}（自动定位）`
+      : '出门远近决定这一趟待多久：近的短，远的久。';
+  }
+}
+
+travelHomeSave?.addEventListener('click', async () => {
+  const name = (travelHomeValue?.value || '').trim();
+  if (!name) {
+    show('先写一个地名。', 'error');
+    return;
+  }
+  try {
+    await window.pet.travelSetHome({ mode: 'manual', name });
+    await refreshTravelHome();
+    show('家设置好了。');
+  } catch (err) {
+    show(`设置失败：${err?.message || err}`, 'error');
+  }
+});
+
+travelHomeAuto?.addEventListener('click', async () => {
+  try {
+    await window.pet.travelSetHome({ mode: 'auto' });
+    await refreshTravelHome();
+    show('自动定位好了。');
+  } catch (err) {
+    show(`定位失败：${err?.message || err}`, 'error');
+  }
+});
+
 async function init() {
   // 先挂监听再取数据：设置可能在读取期间就变了，漏掉的那次广播
   // 会让界面停在旧值上。
@@ -2434,6 +2486,9 @@ async function init() {
     if (typeof s.theme === 'string' && s.theme !== themeSent) setTheme(s.theme);
     if (typeof s.mode === 'string' && s.mode !== modeSent) setMode(s.mode);
     if (typeof s.debugMode === 'boolean' && debugModeBox) debugModeBox.checked = s.debugMode;
+    if (typeof s.devtoolsEnabled === 'boolean' && devtoolsEnabledBox) {
+      devtoolsEnabledBox.checked = s.devtoolsEnabled;
+    }
     if (typeof s.growthEnabled === 'boolean' && growthEnabledBox) {
       growthEnabledBox.checked = s.growthEnabled;
     }
@@ -2534,6 +2589,7 @@ async function init() {
   setRangeValue(rangeFields.scale, latest.scale);
   setRangeValue(rangeFields.opacity, latest.opacity);
   if (debugModeBox) debugModeBox.checked = Boolean(latest.debugMode);
+  if (devtoolsEnabledBox) devtoolsEnabledBox.checked = Boolean(latest.devtoolsEnabled);
   if (growthEnabledBox) growthEnabledBox.checked = latest.growthEnabled !== false;
   // 主题清单要先到，下拉框才知道有哪些可选。
   themeList = (await window.pet.themes?.()) || [];
@@ -2551,6 +2607,7 @@ async function init() {
   showLlmKeyStatus(llm);
   // 插件清单：目录上的「N/M」摘要要一开始就对。
   await refreshPlugins();
+  await refreshTravelHome();
   refreshNavSummaries();
   // 落在默认分区（外观）。roving tabindex 也在这一步定下来。
   activateSection('appearance');

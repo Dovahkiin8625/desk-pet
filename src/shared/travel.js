@@ -10,14 +10,102 @@
 
 import manifest from '../../assets/travel/manifest.json' with { type: 'json' };
 
-/** 一趟旅行的时长：两个小时。 */
+/** 基准行程时长：两小时。各时刻都按这个基准的比例排。 */
 export const TRIP_DURATION_MS = 2 * 60 * 60 * 1000;
+
+/** 太短的来不及在路上说话，太长的没完没了。 */
+export const MIN_TRIP_DURATION_MS = 45 * 60 * 1000;
+export const MAX_TRIP_DURATION_MS = 8 * 60 * 60 * 1000;
+
+/** 平均车速：算路程时间用的。 */
+const TRIP_SPEED_KMH = 80;
+
+/** 走不满这么久的行程不值一篇笔记。 */
+export const NOTE_MIN_TRIP_MS = 30 * 60 * 1000;
+
+/** 这一趟走的时间够不够记一篇笔记。 */
+export function tripWorthNote(state, now) {
+  const active = state?.active;
+  if (!active) return false;
+  const elapsed = (Number(now) || 0) - (Number(active.startedAt) || 0);
+  return elapsed > NOTE_MIN_TRIP_MS;
+}
 
 /** 路上讲几句：这些时刻（从出发算起）各说一句当地的事。 */
 export const INTRO_OFFSETS = Object.freeze([8, 42, 78, 112].map((m) => m * 60 * 1000));
 
-/** 路上拍照：这些时刻（从出发算起）各联网抓一张当地的照片，进背包。 */
-export const PHOTO_OFFSETS = Object.freeze([18, 62, 104].map((m) => m * 60 * 1000));
+/** 一趟拍几张照片：照片在出发时就搜好，什么时候「找到」看运气。 */
+export const PHOTO_COUNT = 3;
+
+/** 拍照的时刻落在这段时间里（从出发算起）：前后都留一点余地。 */
+const PHOTO_WINDOW_START = 12 * 60 * 1000;
+const PHOTO_WINDOW_END = TRIP_DURATION_MS - 12 * 60 * 1000;
+
+/**
+ * 这趟行程，各个时刻按新时长重新排一遍。
+ *
+ * 基准是两小时：远近不同，时长不同，路上说话的节奏跟着一起伸缩。
+ */
+export function tripSchedule(active) {
+  const startedAt = Number(active?.startedAt) || 0;
+  const duration = Math.max(1, (Number(active?.endsAt) || 0) - startedAt || TRIP_DURATION_MS);
+  const k = duration / TRIP_DURATION_MS;
+  return {
+    duration,
+    intro: INTRO_OFFSETS.map((o) => Math.round(o * k)),
+    quote: QUOTE_OFFSETS.map((o) => Math.round(o * k)),
+    trinket: TRINKET_OFFSETS.map((o) => Math.round(o * k)),
+    photoWindow: [
+      Math.round(PHOTO_WINDOW_START * k),
+      Math.round(PHOTO_WINDOW_END * k),
+    ],
+  };
+}
+
+/**
+ * 随机排几个拍照时刻：一段路分几段，每段里随机挑一个点。
+ *
+ * 时刻之间不会挨在一起，也不会挤在开头或结尾。
+ */
+export function photoSchedule(count, rng, duration = TRIP_DURATION_MS) {
+  const n = Math.max(0, Math.floor(Number(count)) || 0);
+  if (!n) return [];
+  const rand = typeof rng === 'function' ? rng : Math.random;
+  const [start, end] = tripSchedule({ startedAt: 0, endsAt: duration }).photoWindow;
+  const span = Math.max(1, end - start);
+  const slot = Math.floor(span / n);
+  const out = [];
+  for (let i = 0; i < n; i += 1) {
+    const base = start + slot * i;
+    out.push(base + Math.floor(rand() * slot));
+  }
+  return out;
+}
+
+/** 两个经纬度之间的球面距离（公里）。 */
+export function distanceKm(from, to) {
+  const lat1 = Number(from?.latitude);
+  const lon1 = Number(from?.longitude);
+  const lat2 = Number(to?.latitude);
+  const lon2 = Number(to?.longitude);
+  if (![lat1, lon1, lat2, lon2].every((v) => Number.isFinite(v))) return null;
+  const rad = (v) => (v * Math.PI) / 180;
+  const dLat = rad(lat2 - lat1);
+  const dLon = rad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/** 离家多远，这趟就待多久。 */
+export function tripDurationMs(km) {
+  const d = Math.max(0, Number(km) || 0);
+  const ms = 30 * 60 * 1000 + (d / TRIP_SPEED_KMH) * 60 * 60 * 1000;
+  return Math.round(
+    Math.min(MAX_TRIP_DURATION_MS, Math.max(MIN_TRIP_DURATION_MS, ms)),
+  );
+}
 
 /** 路上摘句：这些时刻（从出发算起）各记一句当地的名句。 */
 export const QUOTE_OFFSETS = Object.freeze([32, 92].map((m) => m * 60 * 1000));
@@ -172,6 +260,10 @@ export function defaultTravelState(now) {
     trips: [],
     /** 点亮的省：省名 → { count, at, destinations }。 */
     visited: {},
+    /** 家在哪儿：{ mode, name, latitude, longitude }。mode 是 auto 或 manual。 */
+    home: { mode: 'auto', name: '', latitude: null, longitude: null },
+    /** 各目的地的经纬度缓存：id → { latitude, longitude }。 */
+    geo: {},
     /** 路上拍到的照片：进背包的「照片」分类。 */
     photos: [],
     /** 旅行笔记。 */
@@ -198,6 +290,15 @@ export function sanitizeTravelState(raw, now) {
       photoCount: Math.max(0, Math.floor(Number(active.photoCount)) || 0),
       quoteCount: Math.max(0, Math.floor(Number(active.quoteCount)) || 0),
       photoIds: (Array.isArray(active.photoIds) ? active.photoIds : []).map((id) => String(id)),
+      /** 出发时就搜好的照片：{ url, source, title, at }，到点了才算找到。 */
+      photoPlan: (Array.isArray(active.photoPlan) ? active.photoPlan : [])
+        .map((p) => ({
+          url: String(p?.url || ''),
+          source: String(p?.source || ''),
+          title: String(p?.title || ''),
+          at: Number(p?.at) || 0,
+        }))
+        .filter((p) => p.url),
       lines: (Array.isArray(active.lines) ? active.lines : []).map((s) => String(s || '')).filter(Boolean),
       quotes: (Array.isArray(active.quotes) ? active.quotes : [])
         .map((q) => ({ text: String(q?.text || ''), source: String(q?.source || '') }))
@@ -247,6 +348,24 @@ export function sanitizeTravelState(raw, now) {
   }
   out.visited = visited;
 
+  const home = raw.home && typeof raw.home === 'object' ? raw.home : {};
+  out.home = {
+    mode: home.mode === 'manual' ? 'manual' : 'auto',
+    name: String(home.name || ''),
+    latitude: Number.isFinite(Number(home.latitude)) ? Number(home.latitude) : null,
+    longitude: Number.isFinite(Number(home.longitude)) ? Number(home.longitude) : null,
+  };
+
+  const geo = {};
+  for (const [id, g] of Object.entries(raw.geo && typeof raw.geo === 'object' ? raw.geo : {})) {
+    if (!destinationById(id) || !g || typeof g !== 'object') continue;
+    const latitude = Number(g.latitude);
+    const longitude = Number(g.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
+    geo[id] = { latitude, longitude };
+  }
+  out.geo = geo;
+
   out.notes = (Array.isArray(raw.notes) ? raw.notes : [])
     .filter((n) => n && destinationById(n.destinationId))
     .map((n) => ({
@@ -289,6 +408,7 @@ export function sanitizeTravelState(raw, now) {
     .map((p) => ({
       id: String(p.id || ''),
       url: String(p.url || ''),
+      source: String(p.source || p.url || ''),
       title: String(p.title || ''),
       place: String(p.place || ''),
       province: String(p.province || ''),
@@ -303,19 +423,22 @@ export function sanitizeTravelState(raw, now) {
 }
 
 /** 出发去一个地方。已经在路上就不给去。 */
-export function startTrip(state, destinationId, now) {
+export function startTrip(state, destinationId, now, duration = TRIP_DURATION_MS) {
   const s = state || defaultTravelState(now);
   if (s.active) return { state: s, ok: false, reason: 'busy' };
   const dest = destinationById(destinationId);
   if (!dest) return { state: s, ok: false, reason: 'unknown' };
   const t = Number(now) || 0;
+  const span = Math.round(
+    Math.min(MAX_TRIP_DURATION_MS, Math.max(MIN_TRIP_DURATION_MS, Number(duration) || TRIP_DURATION_MS)),
+  );
   return {
     state: {
       ...s,
       active: {
         destinationId: dest.id,
         startedAt: t,
-        endsAt: t + TRIP_DURATION_MS,
+        endsAt: t + span,
         introIndex: 0,
         photoCount: 0,
         quoteCount: 0,
@@ -339,17 +462,19 @@ export function tripStatus(state, now) {
   const dest = destinationById(active.destinationId);
   const elapsed = Math.max(0, t - active.startedAt);
   const total = Math.max(1, active.endsAt - active.startedAt);
+  const schedule = tripSchedule(active);
   return {
     active: true,
     destinationId: active.destinationId,
     destination: dest,
     startedAt: active.startedAt,
     endsAt: active.endsAt,
+    duration: total,
     remaining: Math.max(0, active.endsAt - t),
     ratio: Math.min(1, elapsed / total),
     introIndex: active.introIndex,
     /** 下一个该讲的时刻：已经过了就是「现在就该讲」。 */
-    nextIntroAt: active.startedAt + (INTRO_OFFSETS[active.introIndex] ?? 0),
+    nextIntroAt: active.startedAt + (schedule.intro[active.introIndex] ?? 0),
   };
 }
 
@@ -358,7 +483,7 @@ export function pendingIntro(state, now) {
   const s = state || defaultTravelState(now);
   if (!s.active) return null;
   const t = Number(now) || 0;
-  const offset = INTRO_OFFSETS[s.active.introIndex];
+  const offset = tripSchedule(s.active).intro[s.active.introIndex];
   if (offset === undefined) return null;
   if (t < s.active.startedAt + offset) return null;
   const dest = destinationById(s.active.destinationId);
@@ -392,14 +517,17 @@ export function recordLine(state, line) {
   return { ...s, active: { ...s.active, lines: [...(s.active.lines || []), text] } };
 }
 
-/** 该拍照了吗：到点了就联网抓一张。 */
+/** 该找到照片了吗：到点了就把计划里的那张算作找到了。 */
 export function pendingPhoto(state, now) {
   const s = state || defaultTravelState(now);
   const a = s.active;
   if (!a) return null;
-  const due = PHOTO_OFFSETS.filter((o) => now >= a.startedAt + o).length;
-  if ((a.photoCount || 0) >= due) return null;
-  return { index: a.photoCount || 0 };
+  const plan = Array.isArray(a.photoPlan) ? a.photoPlan : [];
+  const index = a.photoCount || 0;
+  if (index >= plan.length) return null;
+  const entry = plan[index];
+  if (now < entry.at) return null;
+  return entry;
 }
 
 /** 记下拍到的照片：进背包的「照片」分类。 */
@@ -409,6 +537,7 @@ export function recordPhoto(state, photo) {
   const entry = {
     id: String(photo.id || `p-${s.active.startedAt}-${s.active.photoCount || 0}`),
     url: String(photo.url),
+    source: String(photo.source || photo.url),
     title: String(photo.title || ''),
     place: String(photo.place || ''),
     province: String(photo.province || ''),
@@ -426,12 +555,39 @@ export function recordPhoto(state, photo) {
   };
 }
 
+/**
+ * 把计划里剩下的照片都算作找到了。
+ *
+ * 旅行正常走完时用：还没到点的那些，到家前也翻出来了。
+ */
+export function revealAllPhotos(state) {
+  const s = state || defaultTravelState(0);
+  const a = s.active;
+  if (!a) return s;
+  const plan = Array.isArray(a.photoPlan) ? a.photoPlan : [];
+  const dest = destinationById(a.destinationId);
+  let cur = s;
+  for (let i = a.photoCount || 0; i < plan.length; i += 1) {
+    const e = plan[i];
+    cur = recordPhoto(cur, {
+      id: `tp-${a.destinationId}-${e.at}`,
+      url: e.url,
+      source: e.source,
+      title: e.title,
+      place: dest?.name || '',
+      province: dest?.province || '',
+      at: e.at,
+    });
+  }
+  return cur;
+}
+
 /** 该摘句了吗：到点就记一句当地的名句。 */
 export function pendingQuote(state, now) {
   const s = state || defaultTravelState(now);
   const a = s.active;
   if (!a) return null;
-  const due = QUOTE_OFFSETS.filter((o) => now >= a.startedAt + o).length;
+  const due = tripSchedule(a).quote.filter((o) => now >= a.startedAt + o).length;
   if ((a.quoteCount || 0) >= due) return null;
   const dest = destinationById(a.destinationId);
   if (!dest || !dest.quotes.length) return null;
@@ -464,7 +620,7 @@ export function pendingTrinket(state, now) {
   const s = state || defaultTravelState(0);
   const a = s.active;
   if (!a) return null;
-  const due = TRINKET_OFFSETS.filter((o) => now >= a.startedAt + o).length;
+  const due = tripSchedule(a).trinket.filter((o) => now >= a.startedAt + o).length;
   if ((a.trinkets || []).length >= due) return null;
   return { index: (a.trinkets || []).length };
 }
@@ -497,12 +653,13 @@ export function recordTrinket(state, trinket) {
  *
  * `note` 是写好的那篇笔记（没有就只记行程）。
  */
-export function finishTrip(state, now, note = null) {
+export function finishTrip(state, now, note = null, options = {}) {
   const s = state || defaultTravelState(now);
   if (!s.active) return { state: s, note: null };
   const t = Number(now) || 0;
   const dest = destinationById(s.active.destinationId);
   if (!dest) return { state: { ...s, active: null }, note: null };
+  const lightMap = options.lightMap !== false;
 
   const trip = {
     destinationId: dest.id,
@@ -511,14 +668,16 @@ export function finishTrip(state, now, note = null) {
     noteId: note?.id || '',
   };
   const prev = s.visited[dest.province] || { count: 0, at: 0, destinations: [] };
-  const visited = {
-    ...s.visited,
-    [dest.province]: {
-      count: prev.count + 1,
-      at: t,
-      destinations: [...new Set([...prev.destinations, dest.id])],
-    },
-  };
+  const visited = lightMap
+    ? {
+        ...s.visited,
+        [dest.province]: {
+          count: prev.count + 1,
+          at: t,
+          destinations: [...new Set([...prev.destinations, dest.id])],
+        },
+      }
+    : s.visited;
   const notes = note ? [...s.notes, note] : s.notes;
   return {
     state: {
@@ -531,6 +690,19 @@ export function finishTrip(state, now, note = null) {
     },
     note: note || null,
   };
+}
+
+/** 这个省的景点收齐了没有。 */
+export function provinceComplete(state, province) {
+  const list = TRAVEL_DESTINATIONS.filter((d) => d.province === province);
+  if (!list.length) return false;
+  const done = new Set(state?.visited?.[province]?.destinations || []);
+  return list.every((d) => done.has(d.id));
+}
+
+/** 收齐了的省有几个。 */
+export function completeProvinceCount(state) {
+  return provinceNames().filter((p) => provinceComplete(state, p)).length;
 }
 
 /** 背包里的笔记：分类是 note。 */

@@ -1,6 +1,6 @@
 // 背包：分类页签、拖拽排序、一键整理。
 import { test, expect, _electron as electron } from '@playwright/test';
-import { rm, mkdir } from 'node:fs/promises';
+import { rm, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const ROOT = process.cwd();
@@ -73,7 +73,7 @@ test('背包：分类页签、唱片能放、整理能存住', async () => {
 
     // 点开一张唱片：封面在前，听唱片的片子在后，还有能放的声音。
     await growth.locator('#trinket-shelf .trinket-slot').first().click();
-    await expect(growth.locator('#item-audio')).toBeVisible();
+    await expect(growth.locator('#item-player')).toBeVisible();
     await expect(growth.locator('#item-audio')).toHaveAttribute('src', /backpack\/records\/r\d+\.mp3/);
     await expect(growth.locator('#item-video')).toBeVisible();
     await expect(growth.locator('#item-video')).toHaveAttribute('src', /backpack\/videos\/miya-listening\.mp4/);
@@ -128,6 +128,55 @@ test('背包：垃圾桶能丢能拿，内置的丢不干净', async () => {
     await expect(growth.locator('#trash-list .trash-row')).toHaveCount(0);
     await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
     await expect(slots).toHaveCount(4);
+  } finally {
+    await app.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('唱片：自己就放、能换背景、能加进音乐播放器的歌单', async () => {
+  const dir = USER_DATA;
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dir, { recursive: true });
+
+  const { app, pet } = await launch(dir);
+  try {
+    await app.evaluate(() => globalThis.__e2eGrowth.apply({ level: 3 }));
+    const growth = await openGrowth(app, pet);
+    await growth.click('.tab[data-tab="backpack"]');
+    await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
+    await growth.locator('#trinket-shelf .trinket-slot').first().click();
+
+    // 打开就自己放起来了。
+    await growth.waitForFunction(
+      () => {
+        const a = document.querySelector('#item-audio');
+        return a && !a.paused && a.currentTime > 0;
+      },
+      null,
+      { timeout: 15000 }
+    );
+
+    // 换背景：封面铺满整张卡，片子收到左下角的小框里。
+    await growth.click('#item-cover-toggle');
+    await expect(growth.locator('#item-card')).toHaveClass(/item-card--cover/);
+    const coverBg = await growth.evaluate(
+      () => getComputedStyle(document.querySelector('#item-card')).backgroundImage
+    );
+    expect(coverBg).toMatch(/backpack\/records\/r\d+\.jpg/);
+
+    // 加进音乐播放器的歌单。
+    await growth.click('#item-playlist');
+    await growth.waitForFunction(
+      () => document.body.innerText.includes('加到「Miya的唱片」了'),
+      null,
+      { timeout: 15000 }
+    );
+    const playlists = JSON.parse(await readFile(join(dir, 'music-playlists.json'), 'utf8'));
+    const miya = playlists.playlists.find((p) => p.id === 'miya-records');
+    expect(miya).toBeTruthy();
+    expect(miya.tracks.length).toBe(1);
+    expect(miya.tracks[0].file).toMatch(/backpack[\\/]records[\\/]r\d+\.mp3/);
   } finally {
     await app.close();
     await rm(dir, { recursive: true, force: true });

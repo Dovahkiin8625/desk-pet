@@ -199,16 +199,17 @@ async function fetchRegistry() {
 }
 
 /**
- * 挑一套服装。
+ * 问主进程：这套服装的素材在哪儿。
  *
- * 服装表在**模型级**清单里（`outfits`）：每套服装有自己的目录与清单文件。
- * 认不出要的服装就拿第一套——与「找不到形象就拿注册表首个」同一套回退规则。
+ * 服装包（mod）不在模型清单里，渲染层拿不到它的位置——问主进程。
  */
-function pickOutfit(manifestJson, outfitId) {
-  const list = Array.isArray(manifestJson?.outfits) ? manifestJson.outfits : [];
-  if (list.length === 0) return null;
-  const wanted = typeof outfitId === 'string' ? outfitId.trim() : '';
-  return list.find((o) => o && typeof o.id === 'string' && o.id === wanted) || list[0];
+async function fetchOutfitInfo(outfitId) {
+  try {
+    const info = await window.pet?.outfitInfo?.(outfitId);
+    return info && typeof info.id === 'string' ? info : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -295,19 +296,42 @@ export async function loadManifest(modelId, registry, opts = {}) {
     if (!manifestJson) throw new Error(`视频形象缺少清单：${entryId}`);
     // 有服装的模型：动作是**模型级的一份模板**，所有服装共用同一套；
     // 服装目录里只放素材（avatar / webm / preview）。
-    const outfit = pickOutfit(manifestJson, opts.outfitId);
-    const modelDir = outfit ? manifestPath.replace(/[^/]+$/, '') : '';
+    //
+    // 服装包（mod）不在模型清单的位置上：问主进程要它在哪儿。
+    const wanted = typeof opts.outfitId === 'string' ? opts.outfitId.trim() : '';
+    const info = wanted ? await fetchOutfitInfo(wanted) : null;
+    const modelDir = manifestPath.replace(/[^/]+$/, '');
+    const manifestOutfits = Array.isArray(manifestJson.outfits) ? manifestJson.outfits : [];
+    const candidates = [];
+    if (info && typeof info.id === 'string') {
+      candidates.push({ id: info.id, dir: info.dir, clipBase: info.clipBase, source: info.source });
+    }
+    for (const o of manifestOutfits) {
+      if (!o || typeof o.id !== 'string') continue;
+      if (candidates.some((c) => c.id === o.id)) continue;
+      candidates.push({
+        id: o.id,
+        dir: `${modelDir}${o.dir || ''}`,
+        clipBase: undefined,
+        source: 'bundled',
+      });
+    }
     // 防御性规整：内置的 avatar.json 由导入流程写好规整版，
     // 这条路径对的是手写的形象（或用户手改的注册表）。
     const { clips } = normalizeClipList(manifestJson.clips);
     let available = clips.filter((c) => c.file);
-    if (outfit) {
-      // 主进程按这套服装目录里实际存在的文件过滤过：模板里的动作
-      // 一一对应所有服装，某套还没生成出来的那些不算有。
-      const existing = await fetchOutfitClips(outfit.id);
-      if (existing) {
-        const keep = new Set(existing.map((c) => c.id));
-        available = available.filter((c) => keep.has(c.id));
+    // 主进程按这套服装目录里实际存在的文件过滤过：模板里的动作
+    // 一一对应所有服装，某套还没生成出来的那些不算有。
+    // 要的那套没装（不是服装包、素材也没随程序一起装）就换下一套——
+    // 不换的话整个形象都加载不出来。
+    let chosen = candidates[0] || null;
+    for (const c of candidates) {
+      const existing = await fetchOutfitClips(c.id);
+      if (Array.isArray(existing) && existing.length) {
+        chosen = c;
+        const keep = new Set(existing.map((x) => x.id));
+        available = available.filter((x) => keep.has(x.id));
+        break;
       }
     }
     if (available.length === 0) throw new Error(`视频形象没有任何可用的视频：${entryId}`);
@@ -332,8 +356,10 @@ export async function loadManifest(modelId, registry, opts = {}) {
       base: urlBase,
       source: entry.source || 'bundled',
       // 有服装时 clip 相对**服装目录**，没有服装时相对模型目录（= 形象 id）。
-      dir: outfit ? `${modelDir}${outfit.dir || ''}` : '',
-      outfit: outfit?.id || '',
+      // 服装包（mod）在程序目录之外，clip 有自己的 URL 前缀。
+      dir: chosen?.dir || '',
+      clipBase: chosen?.clipBase,
+      outfit: chosen?.id || '',
     };
   }
 

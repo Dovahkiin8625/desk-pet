@@ -14,8 +14,7 @@
 import { access, copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pick } from './lib/lang.mjs';
-import { buildPrompt, characterLine } from './lib/pipeline.mjs';
+import { buildPrompt } from './lib/pipeline.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const MIYA_DIR = join(ROOT, 'assets', 'models', 'miya');
@@ -74,12 +73,6 @@ async function exists(file) {
   }
 }
 
-/** 这套服装在动作片里的样子。 */
-function characterOf(outfit, clip) {
-  const travel = clip.id.startsWith('travel-');
-  return characterLine(pick(outfit.clothes, 'en'), travel, spec, 'en');
-}
-
 let moved = 0;
 let skipped = 0;
 const missing = [];
@@ -107,7 +100,7 @@ for (const outfit of manifest.outfits) {
       continue;
     }
     const action = spec.actions[clip.id] || { action: { zh: '', en: '' }, sound: { zh: '', en: '' } };
-    const prompt = buildPrompt(spec, action, characterOf(outfit, clip), 'en');
+    const prompt = buildPrompt(spec, action, 'en');
     await mkdir(dir, { recursive: true });
     await copyFile(source, dest);
     await writeFile(
@@ -118,6 +111,7 @@ for (const outfit of manifest.outfits) {
           outfitId: outfit.id,
           clipId: clip.id,
           prompt,
+          promptVersion: action.version || 1,
           action: action.action,
           sound: action.sound,
           seed: 100000 + manifest.clips.indexOf(clip) * 7919,

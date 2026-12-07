@@ -7,7 +7,7 @@
 // 参数：
 //   --avatar=<png>   绿幕全身像，必填。可以是候选图，也可以是已有的 avatar.png。
 //   --output=<目录>  产物目录，必填。目录名就是形象 id。
-//   --character=<英文服装描述>  这身穿什么（英文），写进动作片与送礼那帧的提示词。
+//   --character=<英文服装描述>  这身穿什么（英文），写进送礼那一帧的提示词。
 //   --name=<显示名>  清单里的名字，默认用目录名。
 //   --style=<风格>   风格标签，只作记录。
 //   --unlock=<等级>  解锁等级，默认接在现有服装后面。
@@ -27,7 +27,6 @@ import { CLIP_RAW_DIR, MIYA_DIR } from './lib/layout.mjs';
 import { listRecords, writeRecord } from './lib/records.mjs';
 import {
   buildPrompt,
-  characterLine,
   editedStill,
   giftPrompt,
   keyOutWebm,
@@ -144,16 +143,11 @@ async function makeVideos(outfit) {
   const only = arg('only');
   const picked = only ? new Set(only.split(',')) : null;
   const clips = picked ? manifest.clips.filter((c) => picked.has(c.id)) : manifest.clips;
-  // 服装自带的提示词优先：换了衣服，人物设定与送礼那一帧都要跟着改。
-  // 没写这身穿什么就用默认那套（奶油色露肩毛衣）。
+  // 送礼那一帧要换图，所以还要知道这身穿什么。
   const clothes = pick(outfit.clothes, 'en');
-  const character = characterLine(clothes, false, spec, 'en');
-  // 出门那几片：背上包、挂上相机。
-  const travelCharacter = characterLine(clothes, true, spec, 'en');
   const giftEdit = {
     ...spec.giftEdit,
     prompt: giftPrompt(spec, clothes, 'en'),
-    negative: pick(spec.giftEdit.negative, 'en'),
   };
 
   const still = await uploadImage(join(OUT_DIR, 'avatar.png'), HOST, PORT, `miya_${OUTFIT_ID}.png`);
@@ -189,7 +183,7 @@ async function makeVideos(outfit) {
           : isTravel
             ? await editedStill(spec.travelEdit, still, HOST, PORT, join(ROOT, 'tmp', 'gen'))
             : still;
-      const prompt = buildPrompt(spec, action, isTravel ? travelCharacter : character, 'en');
+      const prompt = buildPrompt(spec, action, 'en');
       // seed 从完整清单里的序号算，--only 筛过之后也还是同一条片子的同一个 seed。
       const seed = 100000 + manifest.clips.indexOf(clip) * 7919 + (Number(process.env.SEED_OFFSET) || 0);
 
@@ -216,6 +210,7 @@ async function makeVideos(outfit) {
         outfitId: OUTFIT_ID,
         clipId: clip.id,
         prompt,
+        promptVersion: action.version || 1,
         action: action.action,
         sound: action.sound,
         seed,

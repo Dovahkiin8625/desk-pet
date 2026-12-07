@@ -11,19 +11,6 @@ import { downsample } from '../../icons/gen-icon.mjs';
 import { keyOutGreen } from '../gen-avatar.mjs';
 import { pick } from './lang.mjs';
 
-/**
- * 人物设定句：这身穿什么。
- *
- * 动作片与送礼那帧的提示词都要用它，换服装时只改 clothes。
- * 句子的模板在提示词库里（character），中英文各一份。
- */
-export function characterLine(clothes, travel = false, spec = {}, lang = 'en') {
-  const gear = travel ? `${pick(spec.travelGear, lang)} ` : '';
-  return pick(spec.character, lang)
-    .replace('{clothes}', clothes || '')
-    .replace('{gear}', gear);
-}
-
 /** 送礼那帧的改图提示词：模板在提示词库里（giftEdit），{clothes} 是这身穿什么。 */
 export function giftPrompt(spec, clothes, lang = 'en') {
   return pick(spec.giftEdit.prompt, lang).replace('{clothes}', clothes || '');
@@ -38,16 +25,14 @@ export function candidatePrompt(spec, candidate, lang = 'en') {
 }
 
 /**
- * 拼一条提示词：把通用模板里的四个洞填上。
+ * 拼一条提示词：把通用模板里的两个洞填上。
  *
  * 模板在提示词库里（action.template），复用给所有动作：
- * {duration} 时长、{character} 人物设定句、{action} 动作句、{sound} 声音句。
+ * {action} 动作句、{sound} 声音句。
+ * 服装不在提示词里：首帧图已经带着了。
  */
-export function buildPrompt(spec, action, character, lang = 'en') {
-  const { fps, frames } = spec.video;
+export function buildPrompt(spec, action, lang = 'en') {
   const values = {
-    duration: (frames / fps).toFixed(2),
-    character,
     action: pick(action.action, lang),
     sound: pick(action.sound, lang),
   };
@@ -85,24 +70,30 @@ async function existsFile(file) {
  *
  * 改好的首帧缓存在 tmp/gen/ 下，名字固定：同一套服装不重复改。
  */
-export async function editedStill(edit, stillName, host, port, cacheDir) {
+export async function editedStill(edit, stillName, host, port, cacheDir, opts = {}) {
   const out = join(cacheDir, `${edit.name}-${stillName}.png`);
   if (!(await existsFile(out))) {
     const slots = {};
     for (const [slot, value] of Object.entries(edit.slots)) {
       if (value === '@still') slots[slot] = stillName;
       else if (value === '@prompt') slots[slot] = edit.prompt;
-      else if (value === '@negative') slots[slot] = edit.negative;
       else slots[slot] = value;
     }
-    const env = await runTemplateEnvelope(edit.template, slots, { host, port, timeout: 2400 });
+    const env = await runTemplateEnvelope(edit.template, slots, {
+      host,
+      port,
+      timeout: 2400,
+      signal: opts.signal,
+      onPromptId: opts.onPromptId,
+      onProgress: opts.onProgress,
+    });
     const first = env?.data?.outputs?.[0];
     if (!first) throw new Error('改图没有产物');
     const url = typeof first === 'string' ? first : first.url;
     await mkdir(dirname(out), { recursive: true });
     await writeFile(out, await fetchBinary(url));
   }
-  return uploadImage(out, host, port, `${edit.name}-${stillName}.png`);
+  return uploadImage(out, host, port, `${edit.name}-${stillName}.png`, { signal: opts.signal });
 }
 
 /**

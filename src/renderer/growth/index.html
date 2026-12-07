@@ -139,6 +139,7 @@
       <div class="travel-page">
         <aside class="travel-side">
           <div class="travel-trip" id="travel-trip"></div>
+          <button type="button" id="travel-blindbox" class="travel-blindbox">🎲 盲盒出行</button>
           <div class="travel-stage">
             <div class="travel-stage-bg" id="travel-stage-bg"></div>
             <div class="travel-clips" id="travel-clips"></div>
@@ -155,7 +156,6 @@
             <span class="travel-stat"><b id="travel-stat-trip">0</b><i>走过</i></span>
             <span class="travel-stat"><b id="travel-stat-note">0</b><i>篇笔记</i></span>
           </div>
-          <button type="button" id="travel-blindbox" class="travel-blindbox">🎲 盲盒出行</button>
         </div>
       </div>
     </section>
@@ -279,7 +279,16 @@
           <div class="item-word" id="item-word"></div>
           <div class="item-date muted" id="item-date"></div>
         </div>
-        <audio id="item-audio" controls hidden></audio>
+        <audio id="item-audio" preload="none"></audio>
+        <div class="item-tools" id="item-tools" hidden>
+          <button type="button" id="item-cover-toggle" class="item-tool" title="用封面当背景"></button>
+          <button type="button" id="item-playlist" class="item-tool" title="加到音乐播放器的「Miya的唱片」"></button>
+        </div>
+        <div class="item-player" id="item-player" hidden>
+          <button type="button" id="item-player-toggle" class="item-player-btn" title="播放 / 暂停"></button>
+          <div class="item-player-track" id="item-player-track"><div class="item-player-fill" id="item-player-fill"></div></div>
+          <div class="item-player-time" id="item-player-time">0:00</div>
+        </div>
         <button type="button" id="item-wear" class="item-wear" hidden>穿上</button>
         <button type="button" id="item-close" title="关闭">×</button>
       </div>

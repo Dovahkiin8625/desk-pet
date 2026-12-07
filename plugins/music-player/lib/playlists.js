@@ -22,6 +22,12 @@ export const DEFAULT_PLAYLIST_ID = 'default';
 /** 默认列表的名字。 */
 const DEFAULT_PLAYLIST_NAME = '默认列表';
 
+/** Miya 的唱片：背包里收集到的唱片都放这儿。 */
+export const MIYA_RECORDS_ID = 'miya-records';
+
+/** 这个歌单的名字。 */
+export const MIYA_RECORDS_NAME = 'Miya的唱片';
+
 /** 歌单文件的位置。 */
 export function playlistsPath(userDataDir) {
   return join(userDataDir, PLAYLISTS_FILE);
@@ -45,6 +51,28 @@ function normalizeTrack(raw) {
     base,
     title: title || base,
     artist: String(raw.artist || '').trim(),
+  };
+}
+
+/**
+ * 外面给的一首歌：别处递来路径与名字。
+ *
+ * 歌名与歌手工写（不从文件名里猜）——背包里的唱片有自己的名字。
+ *
+ * @param {string} file 音频文件的绝对路径
+ * @param {{title?: string, artist?: string}} [meta]
+ * @returns {object|null}
+ */
+export function makeExternalTrack(file, meta = {}) {
+  const path = String(file || '').trim();
+  if (!path) return null;
+  const base = basename(path, extname(path));
+  return {
+    id: path,
+    file: path,
+    base,
+    title: String(meta?.title || '').trim() || base,
+    artist: String(meta?.artist || '').trim(),
   };
 }
 
@@ -101,6 +129,32 @@ export function ensureDefaultPlaylist(playlists) {
     tracks: Array.isArray(base?.tracks) ? base.tracks : [],
   };
   return [head, ...list.filter((p) => p.id !== DEFAULT_PLAYLIST_ID)];
+}
+
+/**
+ * 保证「Miya的唱片」这个歌单在，紧跟在默认列表后面。
+ *
+ * 它是**固定**的：删不掉，也改不了名字。
+ * 里面放的是背包里收集到的唱片——成长模式关着时它不出现在界面上，
+ * 但歌留着（关掉再打开还在）。
+ *
+ * @param {Array} playlists
+ * @returns {Array}
+ */
+export function ensureMiyaPlaylist(playlists) {
+  const list = Array.isArray(playlists) ? playlists : [];
+  const base = list.find((p) => p.id === MIYA_RECORDS_ID);
+  const head = {
+    ...(base || {}),
+    id: MIYA_RECORDS_ID,
+    name: MIYA_RECORDS_NAME,
+    cover: String(base?.cover || ''),
+    tracks: Array.isArray(base?.tracks) ? base.tracks : [],
+  };
+  const rest = list.filter((p) => p.id !== MIYA_RECORDS_ID);
+  const at = rest.findIndex((p) => p.id === DEFAULT_PLAYLIST_ID);
+  const index = at >= 0 ? at + 1 : 0;
+  return [...rest.slice(0, index), head, ...rest.slice(index)];
 }
 
 /** 一页默认给几首（给 agent 看的清单，不是界面）。 */

@@ -221,4 +221,28 @@ test.describe('设置页分区与记忆', () => {
       await app.close();
     }
   });
+
+  test('系统里管着位置、成长与 F12', async () => {
+    await writeAssistantState(USER_DATA);
+    const app = await launch(USER_DATA);
+    try {
+      const settings = await openSettings(app);
+      await settings.click('#tab-system');
+      await settings.waitForSelector('#panel-system:not([hidden])', { timeout: 10000 });
+
+      // 定位设置在系统这一节里。
+      await expect(settings.locator('#travelHomeValue')).toHaveCount(1);
+      await expect(settings.locator('#travelHomeAuto')).toHaveCount(1);
+      await expect(settings.locator('#travelHomeSave')).toHaveCount(1);
+
+      // 启用成长系统也搬到了系统这一节。
+      await expect(settings.locator('#growthEnabled')).toHaveCount(1);
+      await expect(settings.locator('#panel-appearance #growthEnabled')).toHaveCount(0);
+
+      // F12 开发者工具是个开关。
+      await expect(settings.locator('#devtoolsEnabled')).toHaveCount(1);
+    } finally {
+      await app.close();
+    }
+  });
 });

@@ -49,7 +49,6 @@ async function runRouteA(host, port, stillPath) {
       '470.image': sceneName,
       '475.image': charName,
       '459.prompt': EDIT_PROMPT,
-      '459.negative_prompt': 'blurry, deformed hands, extra limbs, text, watermark, green screen',
       '459.switch_1': 'false',
       '459.steps': '25',
     },

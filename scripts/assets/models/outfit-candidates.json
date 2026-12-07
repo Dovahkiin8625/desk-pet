@@ -1,14 +1,4 @@
 {
-  "negatives": {
-    "miya_new": {
-      "zh": "不同角色，不同脸型，不同发型，不同发色，背景改变，裁切，缩放，特写，文字，水印，模糊，手部畸形，多余手指，多余肢体，裸露，上身赤裸，露骨",
-      "en": "different character, different face, different hairstyle, different hair color, changed background, cropped, zoomed, close-up, text, watermark, blurry, deformed hands, extra fingers, extra limbs, nudity, topless, explicit"
-    },
-    "default": {
-      "zh": "不同角色，不同脸型，不同发型，不同发色，背景改变，裁切，缩放，特写，文字，水印，模糊，手部畸形，多余手指，多余肢体，裸露，暴露服装，深V乳沟，露出腹部",
-      "en": "different character, different face, different hairstyle, different hair color, changed background, cropped, zoomed, close-up, text, watermark, blurry, deformed hands, extra fingers, extra limbs, nudity, revealing clothes, deep cleavage, bare midriff"
-    }
-  },
   "candidates": [
     {
       "id": "velvet_gown",
@@ -18,17 +8,10 @@
       "clothes": {
         "zh": "奢华的午夜蓝丝绒晚礼服，贴合的束身衣身，细细的吊带，领口与下摆有闪光的金线勾边，腰间系一条纤细金链腰带，左侧开高叉至大腿，穿半透明深蓝色长款礼宾手套至肘上，戴一条细金链吊坠项链，配小金耳环和黑色细高跟鞋",
         "en": "a luxurious midnight-blue velvet evening gown with a fitted bodice and thin spaghetti straps, a shimmering gold thread that traces the neckline and the hem, a delicate gold chain belt at the waist, a thigh-high slit on the left side, sheer dark blue opera gloves that end above the elbow, a thin gold pendant necklace, small gold earrings and black stiletto pumps"
-      }
-    },
-    {
-      "id": "satin_slip",
-      "name": "香槟色缎面吊带裙",
-      "style": "性感",
-      "source": "miya_new",
-      "clothes": {
-        "zh": "香槟色真丝缎面吊带连衣裙，柔软垂褶领口和精细吊带，光泽随布面褶皱泛起微光，腰间一条纤细金质体链，穿半透明黑色过膝袜和同色香槟细带高跟鞋",
-        "en": "a champagne-colored silk satin slip dress with a soft cowl neckline and fine spaghetti straps, a subtle sheen that ripples along the fabric folds, a slim gold body chain at the waist, sheer black sheer thigh-high stockings and slim strappy high heels in the same champagne tone。\n"
-      }
+      },
+      "lang": "en",
+      "seed": 38750,
+      "seedMode": "manual"
     },
     {
       "id": "lace_white",
@@ -78,7 +61,10 @@
       "clothes": {
         "zh": "优雅的樱花粉汉服：长交领右衽长袍，袖型宽大飘逸，袖口与下摆有淡雅刺绣樱花，内衬白色领口微微露出，系一条宽大的浅色腰带并配玉扣，插一支玉簪，配浅色绣花布鞋",
         "en": "a graceful sakura-pink hanfu: a long cross-collar ru robe with wide flowing sleeves and subtle embroidered cherry blossoms along the sleeves and hem, a white inner collar peeking out, a wide pale obi sash tied with a jade buckle, a jade hairpin and pale embroidered cloth shoes"
-      }
+      },
+      "lang": "en",
+      "seed": 46612,
+      "seedMode": "manual"
     },
     {
       "id": "qipao",
@@ -168,7 +154,10 @@
       "clothes": {
         "zh": "奇幻学院长袍：深青色连帽长袍，下摆与宽袖有金色刺绣，内衬星光蓝，束一条棕色皮带并挂小袋，胸前别符文吊坠，配深色紧身裤和系带皮靴",
         "en": "a fantasy academy robe: a deep teal hooded robe with gold embroidery along the hem and the wide sleeves, a starry blue inner lining, a brown leather belt with a small pouch, a rune pendant at the chest, dark leggings and lace-up leather boots"
-      }
+      },
+      "lang": "en",
+      "seed": 94101,
+      "seedMode": "manual"
     },
     {
       "id": "tennis_sport",
@@ -178,7 +167,10 @@
       "clothes": {
         "zh": "网球运动装：白色无袖网球连衣裙，百褶裙身配绿色滚边，戴白色遮阳帽，穿白色中筒袜和白色网球鞋，肩背球拍，手腕戴吸汗带",
         "en": "a tennis outfit: a white sleeveless tennis dress with a pleated skirt and green trim, a white visor cap, white crew socks and white tennis shoes, a racket strapped over her shoulder and a sweatband on her wrist"
-      }
+      },
+      "lang": "en",
+      "seed": 40760,
+      "seedMode": "random"
     },
     {
       "id": "resort_summer",
@@ -226,9 +218,12 @@
       "style": "端庄性感",
       "source": "miya_new",
       "clothes": {
-        "zh": "深祖母绿真丝长礼服，深V挂脖领口与收腰剪裁，右侧高开叉至大腿，下摆有金线刺绣，戴祖母绿垂坠耳环、细金脚链和金色细带高跟鞋",
+        "zh": "深祖母绿真丝长礼服，深V挂脖领口与收腰剪裁，右侧高开叉至大腿，下摆有金线刺绣，戴祖母绿垂坠耳环、细金脚链和金色细带高跟鞋，黑色蕾丝丝袜",
         "en": "a deep emerald-green silk gown with a plunging halter neckline and a fitted waist, a high thigh slit on the right side, gold thread embroidery along the hem, emerald drop earrings, a thin gold anklet and gold strappy heels"
-      }
+      },
+      "lang": "zh",
+      "seed": 87138,
+      "seedMode": "manual"
     },
     {
       "id": "pearl_slip",
@@ -268,7 +263,10 @@
       "clothes": {
         "zh": "黑色蕾丝连体衣，深领口，蕾丝扇贝花边覆于细网纱底料之上，配半透明蕾丝袖，大腿处黑色吊袜带，穿半透明黑色过膝袜和黑色系带厚底高跟鞋",
         "en": "a black lace bodysuit with a plunging neckline and scalloped lace edges over a fine mesh base, sheer lace sleeves, black garter straps on the thighs, sheer black thigh-high stockings and black lace-up platform heels"
-      }
+      },
+      "lang": "zh",
+      "seed": 8447,
+      "seedMode": "random"
     },
     {
       "id": "leather_moto",
@@ -288,7 +286,10 @@
       "clothes": {
         "zh": "炭灰色修身连体衣，驳领深V领口配一条细黑缎面腰带，肩部挺括有垫肩，下摆短至胯部像件短西装外套，穿半透明黑色连裤袜和利落黑色尖头短靴",
         "en": "a charcoal grey tailored bodysuit with a plunging lapel neckline and a thin black satin belt, sharp padded shoulders, a cropped blazer hem at the hips, sheer black tights and sleek black pointed ankle boots"
-      }
+      },
+      "lang": "en",
+      "seed": 37158,
+      "seedMode": "random"
     },
     {
       "id": "black_tie_gown",
@@ -328,7 +329,10 @@
       "clothes": {
         "zh": "黑色透明真丝浴衣式长袍，系深红色腰带，宽袖，下摆有细金箔花纹，领口露出红色内层，穿木屐，插一支簪子",
         "en": "a black sheer silk yukata-style robe with an obi sash in deep red, wide sleeves and a fine gold leaf pattern along the hem, a red underlayer visible at the collar, a wooden geta sandal and a kanzashi hairpin"
-      }
+      },
+      "lang": "en",
+      "seed": 34677,
+      "seedMode": "random"
     },
     {
       "id": "star_gradient",
@@ -358,7 +362,10 @@
       "clothes": {
         "zh": "短款黑色透明蕾丝吊带睡裙，可调节缎带肩带，裙摆为扇贝蕾丝花边，胸前一个小蝴蝶结，穿半透明黑色连裤袜和柔软的黑色蕾丝拖鞋",
         "en": "a short black sheer lace slip nightdress with adjustable ribbon straps, scalloped lace trim along the hem and a small bow at the chest, sheer black stockings and soft black lace slippers"
-      }
+      },
+      "lang": "en",
+      "seed": 26556,
+      "seedMode": "random"
     },
     {
       "id": "fur_stole_gown",
@@ -508,7 +515,10 @@
       "clothes": {
         "zh": "秋日南瓜橙连衣裙，贴合束身衣身配大摆圆裙，下摆缀小绿叶贴花，奶油色蕾丝领，系带棕色麂皮腰带配小黄铜扣，穿奶油色连裤袜和棕色系带靴",
         "en": "an autumn pumpkin-orange dress with a fitted bodice and a full circle skirt, tiny green leaf appliques along the hem, a cream lace collar, a brown suede belt with a small brass buckle, cream tights and brown lace-up boots"
-      }
+      },
+      "lang": "en",
+      "seed": 53032,
+      "seedMode": "manual"
     },
     {
       "id": "denim_overall",
@@ -518,7 +528,10 @@
       "clothes": {
         "zh": "浅蓝牛仔背带裤配黄铜纽扣，胸袋绣小爱心，外搭纯白短袖T恤，肩背一个猫脸帆布托特包，穿白色中筒袜和白色帆布鞋",
         "en": "light blue denim overalls with brass buttons and a small embroidered heart on the chest pocket, worn over a plain white short-sleeve tee, a canvas tote bag with a cat face, white crew socks and white canvas sneakers"
-      }
+      },
+      "lang": "en",
+      "seed": 62087,
+      "seedMode": "random"
     },
     {
       "id": "cloud_hoodie",
@@ -554,7 +567,7 @@
       "id": "frill_swimsuit",
       "name": "荷叶边连体泳衣",
       "style": "清爽可爱",
-      "source": "default",
+      "source": "miya_new",
       "clothes": {
         "zh": "明快的白色连体泳衣，肩带与腿口有天蓝色荷叶边，胸前一枚小太阳徽章，腰间系一条半透明蓝色沙滩罩衫，配白色厚底凉鞋",
         "en": "a cheerful one-piece swimsuit in white with sky-blue ruffles along the straps and the leg openings, a small yellow sun emblem on the chest, a sheer blue beach cover-up tied at the waist, white platform sandals"
@@ -609,6 +622,45 @@
         "zh": "亮面浅黄色雨衣，带透明格纹，兜帽上别小雨滴徽章和黄色按扣，下摆下露出白色百褶裙，配白色雨袜和亮黄色橡胶靴",
         "en": "a glossy pale-yellow raincoat with a clear windowpane check, a hood with a small raindrop badge and yellow toggles, a white pleated skirt visible below the hem, white rain socks and bright yellow rubber boots"
       }
+    },
+    {
+      "id": "swimsuit",
+      "name": "泳装式紧身衣",
+      "style": "性感",
+      "source": "miya_new",
+      "clothes": {
+        "zh": "半透明薄纱亮粉色连体泳装式紧身衣，深V领口与高开叉大腿缝，表面布满精细蕾丝花边与细密缝线，肩带与侧腰有多层交叉绑带和金属环扣，下摆微微卷起露出大腿根部蕾丝边，搭配同色半透明过膝丝袜与细高跟凉鞋。",
+        "en": ""
+      },
+      "lang": "zh",
+      "seed": 27221,
+      "seedMode": "manual"
+    },
+    {
+      "id": "lace_stockings_set",
+      "name": "蕾丝吊带丝袜情趣套装",
+      "style": "性感",
+      "source": "miya_new",
+      "clothes": {
+        "zh": "",
+        "en": "半透明黑色繁复蕾丝吊带连体衣，深V领口与高开叉设计，细密蕾丝花纹覆盖全身并带精细缝线与包边，吊带与大腿根部多层交叉细带和金属环扣，内搭极薄半透明黑色丁字裤边沿隐约可见，搭配同色超薄过膝丝袜与细带高跟鞋。"
+      },
+      "lang": "en",
+      "seed": 83138,
+      "seedMode": "random"
+    },
+    {
+      "id": "nude_lace_stockings",
+      "name": "裸色蕾丝丝袜情趣装",
+      "style": "性感",
+      "source": "miya_new",
+      "clothes": {
+        "zh": "",
+        "en": "肤色半透明繁复蕾丝连体情趣衣外穿，深领与高开叉设计，细密蕾丝花纹几乎贴合肌肤并带精细缝线与包边，肩带与大腿处多层交叉细带和金属环扣，内搭同色极薄半透明丁字裤边沿隐约可见，搭配肤色超薄过膝丝袜与细高跟。"
+      },
+      "lang": "en",
+      "seed": 51254,
+      "seedMode": "random"
     }
   ]
 }

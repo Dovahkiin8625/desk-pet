@@ -1,6 +1,6 @@
 import { bindTheme } from '../ui/theme.js';
 import { initPersonaName, personaText } from '../ui/persona.js';
-import { hydrateIcons, iconSvg } from '../ui/icons.js';
+import { hydrateIcons, iconSvg, setIcon } from '../ui/icons.js';
 import { createDrawer } from '../ui/drawer.js';
 import { BADGE_TIERS, monthGrid, dateKey } from '../../shared/growth.js';
 import { cardImageUrl } from '../../shared/cardImage.js';
@@ -131,6 +131,7 @@ const travelStageBgEl = el('travel-stage-bg');
 const travelMapEmptyEl = el('travel-map-empty');
 const travelHoverEl = el('travel-hover');
 const travelTripEl = el('travel-trip');
+const travelBlindboxEl = el('travel-blindbox');
 const travelStatProvinceEl = el('travel-stat-province');
 const travelStatTripEl = el('travel-stat-trip');
 const travelStatNoteEl = el('travel-stat-note');
@@ -158,6 +159,17 @@ const itemNameEl = el('item-name');
 const itemWordEl = el('item-word');
 const itemDateEl = el('item-date');
 const itemWearEl = el('item-wear');
+const itemToolsEl = el('item-tools');
+const itemCoverToggleEl = el('item-cover-toggle');
+const itemPlaylistEl = el('item-playlist');
+const itemPlayerEl = el('item-player');
+const itemPlayerToggleEl = el('item-player-toggle');
+const itemPlayerTrackEl = el('item-player-track');
+const itemPlayerFillEl = el('item-player-fill');
+const itemPlayerTimeEl = el('item-player-time');
+
+/** 现在开着的是哪一件东西（加歌单、切换背景都要用它）。 */
+let openedItem = null;
 
 initPersonaName();
 bindTheme(window.pet);
@@ -1625,7 +1637,7 @@ function askConfirm(message, okText = '确定', cancelText = '再想想') {
 /** 出发去某个省：随机解锁那里的一个地点。 */
 async function travelGo(province) {
   hideTravelHover();
-  const ok = await askConfirm(`去${province}旅行？大概两小时，路上会给你发消息。`, '出发');
+  const ok = await askConfirm(`去${province}旅行？路上会给你发消息。`, '出发');
   if (!ok) return;
   const res = await window.pet?.travelStartProvince?.(province);
   if (res?.ok) {
@@ -1671,6 +1683,8 @@ function renderTravelTrip() {
 
   if (!travelTripEl) return;
   travelTripEl.replaceChildren();
+  // 在路上就收起来：已经在路上了，不用再摇一次。
+  if (travelBlindboxEl) travelBlindboxEl.hidden = Boolean(travelTrip);
 
   if (!travelTrip) {
     const idle = document.createElement('div');
@@ -2127,9 +2141,12 @@ function openItem(it) {
     openNote(it);
     return;
   }
+  openedItem = it;
   const isRecord = it.category === 'record';
   itemCardEl?.classList.toggle('item-card--wide', it.category === 'photo');
   itemCardEl?.classList.toggle('item-card--record', isRecord);
+  itemCardEl?.classList.toggle('item-card--cover', false);
+  itemCardEl?.style.setProperty('--item-cover', it.cover ? `url("${it.cover}")` : 'none');
   itemImageEl.src = isRecord ? (it.cover || it.image) : it.image;
   itemImageEl.hidden = false;
   itemVideoEl?.pause();
@@ -2148,10 +2165,18 @@ function openItem(it) {
   }
   itemAudioEl.pause();
   itemAudioEl.removeAttribute('src');
-  itemAudioEl.hidden = true;
-  if (it.mediaType === 'audio') {
+  itemPlayerEl.hidden = true;
+  if (isRecord && it.mediaType === 'audio' && it.media) {
     itemAudioEl.src = it.media;
-    itemAudioEl.hidden = false;
+    itemPlayerEl.hidden = false;
+    resetItemPlayer();
+    // 打开就直接放起来：点一下才响太不像「挑一张唱片来听」。
+    void itemAudioEl.play().then(() => updateItemPlayerIcon()).catch(() => {});
+  }
+  itemToolsEl.hidden = !isRecord;
+  if (isRecord) {
+    setIcon(itemCoverToggleEl, 'image');
+    setIcon(itemPlaylistEl, 'list');
   }
   itemNameEl.textContent = it.label;
   itemWordEl.textContent = it.word || '';
@@ -2168,10 +2193,43 @@ function openItem(it) {
 
 function closeItem() {
   if (!itemModalEl) return;
+  openedItem = null;
   itemAudioEl.pause();
   itemVideoEl?.pause();
   itemVideoRevEl?.pause();
   itemModalEl.hidden = true;
+}
+
+/** 秒 → 分:秒。 */
+function formatSeconds(value) {
+  const total = Math.max(0, Math.floor(Number(value) || 0));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** 进度条归零、按钮回到「播放」。 */
+function resetItemPlayer() {
+  if (itemPlayerFillEl) itemPlayerFillEl.style.width = '0%';
+  if (itemPlayerTimeEl) itemPlayerTimeEl.textContent = '0:00';
+  updateItemPlayerIcon();
+}
+
+/** 播放键的图标跟着实际状态走。 */
+function updateItemPlayerIcon() {
+  const playing = itemAudioEl && !itemAudioEl.paused && !itemAudioEl.ended;
+  setIcon(itemPlayerToggleEl, playing ? 'pause' : 'play');
+  if (itemPlayerToggleEl) itemPlayerToggleEl.title = playing ? '暂停' : '播放';
+}
+
+/** 进度条与时间跟着播放头走。 */
+function updateItemPlayerProgress() {
+  const dur = Number(itemAudioEl?.duration) || 0;
+  const at = Number(itemAudioEl?.currentTime) || 0;
+  if (itemPlayerFillEl) {
+    itemPlayerFillEl.style.width = dur > 0 ? `${Math.min(100, (at / dur) * 100)}%` : '0%';
+  }
+  if (itemPlayerTimeEl) {
+    itemPlayerTimeEl.textContent = dur > 0 ? `${formatSeconds(at)} / ${formatSeconds(dur)}` : formatSeconds(at);
+  }
 }
 
 /**
@@ -2274,6 +2332,44 @@ noteModalEl?.addEventListener('click', (e) => {
 el('item-close')?.addEventListener('click', closeItem);
 itemModalEl?.addEventListener('click', (e) => {
   if (e.target === itemModalEl) closeItem();
+});
+
+itemAudioEl?.addEventListener('timeupdate', updateItemPlayerProgress);
+itemAudioEl?.addEventListener('loadedmetadata', updateItemPlayerProgress);
+itemAudioEl?.addEventListener('play', updateItemPlayerIcon);
+itemAudioEl?.addEventListener('pause', updateItemPlayerIcon);
+itemAudioEl?.addEventListener('ended', updateItemPlayerIcon);
+
+itemPlayerToggleEl?.addEventListener('click', () => {
+  if (!itemAudioEl) return;
+  if (itemAudioEl.paused) void itemAudioEl.play().catch(() => {});
+  else itemAudioEl.pause();
+});
+
+itemPlayerTrackEl?.addEventListener('click', (e) => {
+  const dur = Number(itemAudioEl?.duration) || 0;
+  if (!dur) return;
+  const rect = itemPlayerTrackEl.getBoundingClientRect();
+  const ratio = (e.clientX - rect.left) / (rect.width || 1);
+  itemAudioEl.currentTime = Math.min(dur, Math.max(0, ratio * dur));
+});
+
+/** 背景换成封面：片子收到左下角的小框里，封面铺满整张卡。 */
+itemCoverToggleEl?.addEventListener('click', () => {
+  const coverMode = !itemCardEl?.classList.contains('item-card--cover');
+  itemCardEl?.classList.toggle('item-card--cover', coverMode);
+  if (itemCoverToggleEl) {
+    itemCoverToggleEl.title = coverMode ? '用背景片' : '用封面当背景';
+    setIcon(itemCoverToggleEl, coverMode ? 'video' : 'image');
+  }
+});
+
+/** 把这张唱片加进音乐播放器的歌单。 */
+itemPlaylistEl?.addEventListener('click', async () => {
+  const it = openedItem;
+  if (!it) return;
+  const res = await window.pet?.growthAddRecordToPlaylist?.(it.key);
+  showToast(res?.ok ? '加到「Miya的唱片」了' : res?.message || '加不进去', Boolean(res?.ok));
 });
 itemWearEl?.addEventListener('click', async () => {
   const outfitId = itemWearEl.dataset.outfitId || '';

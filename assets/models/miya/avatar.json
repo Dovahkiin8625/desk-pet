@@ -71,7 +71,22 @@
       "clothes": {
         "zh": "一件黑色蕾丝连体衣，深开领口搭配扇贝形蕾丝花边，罩在细密网纱底衬之上，透明蕾丝袖，大腿上的黑色吊袜带，透明黑色过膝袜和黑色系带厚底高跟鞋",
         "en": "a black lace bodysuit with a plunging neckline and scalloped lace edges over a fine mesh base, sheer lace sleeves, black garter straps on the thighs, sheer black thigh-high stockings and black lace-up platform heels"
-      }
+      },
+      "thumb": "black_lace_bodysuit/outfit-thumb.png"
+    },
+    {
+      "id": "cloud_hoodie",
+      "name": "云朵白连帽卫衣",
+      "dir": "cloud_hoodie",
+      "avatar": "cloud_hoodie/avatar-head.png",
+      "portrait": "cloud_hoodie/avatar-full.png",
+      "unlockLevel": 15,
+      "style": "可爱",
+      "clothes": {
+        "zh": "宽大的白色连帽卫衣，胸前与袖口有柔软蓝天白云印花，兜帽内衬蓬松羊羔绒并缀一个小蓝绒球，长下摆下露出浅蓝色宽松短裤，配厚实白色毛绒袜和白色绒面拖鞋",
+        "en": "an oversized white hoodie with a soft blue cloud print across the chest and cuffs, a fluffy sherpa-lined hood with a small blue pom-pom, pale blue loose shorts under the long hem, thick white fluffy socks and white plush slippers"
+      },
+      "thumb": "cloud_hoodie/outfit-thumb.png"
     }
   ],
   "clips": [
@@ -258,7 +273,9 @@
       "file": "webm/4. 害羞与心动/02_比心双手.webm",
       "label": "比心（双手）",
       "category": "害羞与心动",
-      "semantic": "tapBody"
+      "semantic": "tapBody",
+      "seed": 305894,
+      "seedMode": "manual"
     },
     {
       "id": "heart-wink",
@@ -290,7 +307,9 @@
       "file": "webm/4. 害羞与心动/07_羞赧侧头.webm",
       "label": "羞赧侧头",
       "category": "害羞与心动",
-      "semantic": "tapHead"
+      "semantic": "tapHead",
+      "seed": 345489,
+      "seedMode": "manual"
     },
     {
       "id": "shy-turn-away",
@@ -302,7 +321,9 @@
       "id": "love-heartbeat",
       "file": "webm/4. 害羞与心动/09_怦怦心动.webm",
       "label": "怦怦心动",
-      "category": "害羞与心动"
+      "category": "害羞与心动",
+      "seed": 361327,
+      "seedMode": "manual"
     },
     {
       "id": "pout",
@@ -561,14 +582,18 @@
       "id": "please-tiptoe",
       "file": "webm/10. 撒娇与祈求/06_踮脚探头.webm",
       "label": "踮脚探头",
-      "category": "撒娇与祈求"
+      "category": "撒娇与祈求",
+      "seed": 693925,
+      "seedMode": "random"
     },
     {
       "id": "dance-sway",
       "file": "webm/11. 舞蹈与律动/01_原地摇摆.webm",
       "label": "原地摇摆",
       "category": "舞蹈与律动",
-      "sound": true
+      "sound": true,
+      "seed": 61654,
+      "seedMode": "manual"
     },
     {
       "id": "dance-clap",
@@ -603,14 +628,18 @@
       "file": "webm/11. 舞蹈与律动/06_拉丁式扭胯.webm",
       "label": "拉丁式扭胯",
       "category": "舞蹈与律动",
-      "sound": true
+      "sound": true,
+      "seed": 9098,
+      "seedMode": "manual"
     },
     {
       "id": "dance-bounce",
       "file": "webm/11. 舞蹈与律动/07_弹跳律动.webm",
       "label": "弹跳律动",
       "category": "舞蹈与律动",
-      "sound": true
+      "sound": true,
+      "seed": 54178,
+      "seedMode": "manual"
     },
     {
       "id": "dance-tap",
@@ -645,7 +674,9 @@
       "file": "webm/11. 舞蹈与律动/12_扭腰Twist.webm",
       "label": "扭腰 Twist",
       "category": "舞蹈与律动",
-      "sound": true
+      "sound": true,
+      "seed": 42413,
+      "seedMode": "random"
     },
     {
       "id": "dance-air-drums",

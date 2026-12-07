@@ -34,6 +34,18 @@ export function findOutfit(model, id) {
   return model.outfits.find((o) => o.id === id) || null;
 }
 
+/** 服装 id 合法吗（要能当目录名）。 */
+export function validOutfitId(id) {
+  return typeof id === 'string' && /^[a-z0-9_]+$/.test(id);
+}
+
+/** 这个 id 能拿来新建服装吗（格式合法，清单里还没有）。 */
+export function checkNewOutfitId(model, id) {
+  if (!validOutfitId(id)) throw new Error('服装 id 只能用小写字母、数字、下划线');
+  if (findOutfit(model, id)) throw new Error(`已经有 id 为 ${id} 的服装了`);
+  return id;
+}
+
 /**
  * 登记或更新一套服装。
  *
@@ -67,7 +79,7 @@ export function findClip(model, id) {
   return model.clips.find((c) => c.id === id) || null;
 }
 
-/** 改一条动作的元信息（label / loop / sound / semantic）。 */
+/** 改一条动作的元信息（label / loop / sound / semantic / 种子）。 */
 export function updateClip(model, id, patch) {
   const clip = findClip(model, id);
   if (!clip) return null;
@@ -75,6 +87,9 @@ export function updateClip(model, id, patch) {
   if (typeof patch.loop === 'boolean') clip.loop = patch.loop;
   if (typeof patch.sound === 'boolean') clip.sound = patch.sound;
   if (typeof patch.semantic === 'string') clip.semantic = patch.semantic;
+  if (patch.seed === null) clip.seed = null;
+  else if (Number.isFinite(Number(patch.seed))) clip.seed = Math.floor(Number(patch.seed));
+  if (patch.seedMode === 'manual' || patch.seedMode === 'random') clip.seedMode = patch.seedMode;
   return clip;
 }
 
@@ -100,9 +115,12 @@ export async function setClipCategory(model, id, category) {
 
 /** 新增一个类目（空类目也要留着，得有个地方声明）。 */
 export function addCategory(model, name) {
-  if (!name || model.categories.includes(name)) return null;
-  model.categories.push(name);
-  return name;
+  const label = String(name || '').trim();
+  if (!label) throw new Error('类目名不能为空');
+  if (/[\\/:*?"<>|]/.test(label)) throw new Error('类目名里不能有 / \\ : * ? " < > |');
+  if (model.categories.includes(label)) throw new Error(`已经有 ${label} 这个类目了`);
+  model.categories.push(label);
+  return label;
 }
 
 /**
@@ -122,8 +140,15 @@ export function removeClip(model, id) {
   model.clips = model.clips.filter((c) => c.id !== id);
 }
 
+/** 动作 id 合法吗（要能当文件名）。 */
+export function validClipId(id) {
+  return typeof id === 'string' && /^[a-z0-9_-]+$/.test(id);
+}
+
 /** 加一条动作。 */
 export function addClip(model, clip) {
+  if (!validClipId(clip.id)) throw new Error('动作 id 只能用小写字母、数字、下划线、连字符');
+  if (findClip(model, clip.id)) throw new Error(`已经有 id 为 ${clip.id} 的动作了`);
   const category = clip.category || '';
   model.clips.push({
     id: clip.id,

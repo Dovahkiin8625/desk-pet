@@ -22,14 +22,6 @@ const CHAR_SRC = join(ROOT, 'assets', 'models', 'miya', 'avatar-full.png');
 const WIDTH = 896;
 const HEIGHT = 1152;
 
-/** 首帧的负面提示词：挡掉比例失调和「贴纸感」。 */
-const NEGATIVE_PROMPT = [
-  'blurry, deformed hands, extra limbs, extra fingers, text, watermark, green screen, flat lighting,',
-  'tiny figure, distant, different camera angle, changed scene, oversized person, person larger than',
-  'the furniture, cut off at the bottom of the frame, pasted cutout, harsh studio lighting on the person,',
-  'mismatched lighting on the person, plastic skin, cgi look',
-].join(' ');
-
 /** 把 Miya 放进空景里的提示词。 */
 function photoPrompt(item) {
   return [
@@ -88,7 +80,6 @@ async function main() {
         '470.image': bgName,
         '475.image': charName,
         '459.prompt': photoPrompt(item),
-        '459.negative_prompt': NEGATIVE_PROMPT,
         '459.switch': 'true',
         '459.switch_1': 'false',
         '459.width': String(WIDTH),

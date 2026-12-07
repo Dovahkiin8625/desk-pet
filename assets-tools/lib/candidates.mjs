@@ -16,7 +16,6 @@ export async function readCandidates() {
   const spec = await readJson(CANDIDATES, null);
   if (!spec) throw new Error('读不到候选配置');
   spec.candidates = Array.isArray(spec.candidates) ? spec.candidates : [];
-  spec.negatives = spec.negatives || {};
   return spec;
 }
 
@@ -33,12 +32,19 @@ export function validCandidateId(id) {
 
 /** 加一个候选。 */
 export function addCandidate(spec, candidate) {
+  if (!validCandidateId(candidate.id)) throw new Error('候选 id 只能用小写字母、数字、下划线');
+  if (spec.candidates.some((c) => c.id === candidate.id)) {
+    throw new Error(`已经有 id 为 ${candidate.id} 的候选了`);
+  }
   spec.candidates.push({
     id: candidate.id,
     name: candidate.name || candidate.id,
     style: candidate.style || '',
     source: candidate.source || 'default',
     clothes: bilingual(candidate.clothes),
+    lang: candidate.lang === 'zh' ? 'zh' : 'en',
+    seed: Number.isFinite(candidate.seed) ? Math.floor(candidate.seed) : null,
+    seedMode: candidate.seedMode === 'random' ? 'random' : 'manual',
   });
   return spec.candidates[spec.candidates.length - 1];
 }
@@ -51,6 +57,10 @@ export function updateCandidate(spec, id, patch) {
     if (typeof patch[key] === 'string') row[key] = patch[key];
   }
   if (patch.clothes !== undefined) row.clothes = bilingual(patch.clothes);
+  if (patch.lang === 'zh' || patch.lang === 'en') row.lang = patch.lang;
+  if (patch.seed === null) row.seed = null;
+  else if (Number.isFinite(Number(patch.seed))) row.seed = Math.floor(Number(patch.seed));
+  if (patch.seedMode === 'manual' || patch.seedMode === 'random') row.seedMode = patch.seedMode;
   return row;
 }
 
@@ -64,7 +74,7 @@ export async function listCandidateRecords(candidateId) {
   return listRecords(`${CANDIDATE_DIR}/${candidateId}`, '.png');
 }
 
-/** 存一版候选的提示词。 */
+/** 存一版候选的提示词：只存这一条当时选的那种语言。 */
 export async function saveCandidateVersion(candidate, prompt) {
   const dir = VERS_DIR(candidate.id);
   await mkdir(dir, { recursive: true });
@@ -77,6 +87,7 @@ export async function saveCandidateVersion(candidate, prompt) {
       style: candidate.style,
       source: candidate.source,
       clothes: candidate.clothes,
+      lang: candidate.lang || 'en',
     },
     prompt: prompt || '',
   });

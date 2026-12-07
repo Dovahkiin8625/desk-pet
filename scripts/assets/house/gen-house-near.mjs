@@ -45,8 +45,6 @@ async function main() {
       '470.image': sceneName,
       '475.image': charName,
       '459.prompt': PUT,
-      '459.negative_prompt':
-        'blurry, deformed hands, extra limbs, extra fingers, text, watermark, green screen, flat lighting, tiny figure, distant',
       '459.switch_1': 'false',
       '459.steps': '25',
     },

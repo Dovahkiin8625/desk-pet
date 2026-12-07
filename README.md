@@ -462,11 +462,17 @@ npm run assets
 ```bash
 npm run dist       # Windows：NSIS 安装包 + 免安装版，产物在 out/
 npm run dist:dir   # 只出免安装目录（out/win-unpacked），跑起来快，适合试
+npm run dist:mods  # 只打服装包：产物在 mods/outfits/
 ```
 
 产物：`out/Miya-<版本>-setup.exe`（安装向导）、`out/Miya-<版本>-portable.exe`（免安装）。
 没配代码签名，Windows 会弹「未知发布者」，属正常。
 
+安装包只带默认那一套衣服，其余的做成**服装包**：把 `mods/outfits/` 复制到
+安装目录的 `resources/outfits/` 下，重启 Miya 就能换装。详见
+[服装包](./docs/形象制作/服装包.md)。
+
 ## 许可
 
 见 [NOTICE](./NOTICE)。Cubism Core 为 Live2D 专有许可代码，官方样例模型限非商业用途。
+

@@ -100,7 +100,11 @@ test('旅游页：全页地图、悬停卡片与点省出发', async () => {
       globalThis.__e2eGrowth.apply({
         travel: {
           visited: {
-            海南: { count: 1, at: Date.now(), destinations: ['hainan-sanya'] },
+            海南: {
+              count: 3,
+              at: Date.now(),
+              destinations: ['hainan-sanya', 'hainan-haitou', 'hainan-yalongwan'],
+            },
             湖南: { count: 1, at: Date.now(), destinations: ['hunan-zhangjiajie'] },
           },
         },
@@ -128,6 +132,9 @@ test('旅游页：全页地图、悬停卡片与点省出发', async () => {
     await growth.waitForSelector('.miya-confirm', { state: 'detached', timeout: 5000 });
     expect(await growth.$('.travel-trip-card')).toBeNull();
 
+    // 还没出发：盲盒出行按钮在人物上方那一条。
+    await expect(growth.locator('#travel-blindbox')).toBeVisible();
+
     // 点湖南：先问一句，确认后才出发；行程卡出现，湖南被高亮（current）。
     await growth.click('#travel-map .travel-prov[data-name="湖南"]');
     await growth.waitForSelector('.miya-confirm', { timeout: 5000 });
@@ -143,9 +150,13 @@ test('旅游页：全页地图、悬停卡片与点省出发', async () => {
     const stageBg = await growth.$eval('#travel-stage-bg', (e) => e.style.getPropertyValue('--travel-stage-bg'));
     expect(stageBg).not.toBe('');
 
-    // 盲盒出行：在路上就提示已经在路上，行程卡照样在。
-    await growth.click('#travel-blindbox');
-    await growth.waitForSelector('.travel-trip-card', { timeout: 15000 });
+    // 在路上：盲盒出行按钮收起来。
+    await expect(growth.locator('#travel-blindbox')).toBeHidden();
+    // 按钮在左边那一栏里，人物的上方。
+    const blindboxInSide = await growth.$eval('#travel-blindbox', (e) =>
+      Boolean(e.closest('.travel-side')),
+    );
+    expect(blindboxInSide).toBe(true);
 
     // 中途结束：行程卡上有「结束旅行」，确认后行程卡消失。
     await growth.click('.travel-trip-stop');

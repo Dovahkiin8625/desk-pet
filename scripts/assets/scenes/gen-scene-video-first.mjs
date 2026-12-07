@@ -41,7 +41,6 @@ async function main() {
         '470.image': baseName,
         '475.image': charName,
         '459.prompt': shot.still,
-        '459.negative_prompt': 'blurry, deformed hands, extra limbs, extra fingers, text, watermark, green screen, flat lighting, cartoon',
         '459.switch_1': 'false',
         '459.steps': '25',
       },

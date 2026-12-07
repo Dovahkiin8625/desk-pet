@@ -10,10 +10,13 @@ import { lyricPathsFor, scanLibrary, searchTracks, makeTrack, normalizeMatch, AU
 import { decodeLyrics, lineIndexAt, parseLrc } from './lrc.js';
 import {
   DEFAULT_PLAYLIST_ID,
+  MIYA_RECORDS_ID,
   addPlaylist,
   addTracksToPlaylist,
   ensureDefaultPlaylist,
+  ensureMiyaPlaylist,
   listSongs,
+  makeExternalTrack,
   readPlaylists,
   removePlaylist,
   removeTrackFromPlaylist,
@@ -175,14 +178,32 @@ export function createPlayer({ ctx, pluginDir }) {
     syncConfig();
     state.lyricsOpen = Boolean(readConfig().lyricsOn);
     if (state.lyricsOpen) ensureLyricsWindow().open();
-    state.playlists = ensureDefaultPlaylist(await readPlaylists(userDataDir));
+    state.playlists = ensureMiyaPlaylist(ensureDefaultPlaylist(await readPlaylists(userDataDir)));
     state.activePlaylistId = DEFAULT_PLAYLIST_ID;
     void refreshCovers();
   }
 
+  /**
+   * 成长模式开着没有。
+   *
+   * 关着的时候「Miya的唱片」这个歌单不出现——
+   * 里面装的是背包里收集的唱片，没有成长模式就没有那些唱片。
+   */
+  function growthEnabled() {
+    return ctx.host?.isGrowthEnabled?.() !== false;
+  }
+
+  /** 界面上看得见的歌单（成长模式关着时藏起「Miya的唱片」）。 */
+  function visiblePlaylists() {
+    if (growthEnabled()) return state.playlists;
+    return state.playlists.filter((p) => p.id !== MIYA_RECORDS_ID);
+  }
+
   /** 现在放的是哪个歌单。 */
   function activePlaylist() {
-    return state.playlists.find((p) => p.id === state.activePlaylistId) || null;
+    const found = state.playlists.find((p) => p.id === state.activePlaylistId) || null;
+    if (found && found.id === MIYA_RECORDS_ID && !growthEnabled()) return null;
+    return found;
   }
 
   /** 现在在放的是哪一份列表。 */
@@ -199,7 +220,7 @@ export function createPlayer({ ctx, pluginDir }) {
   function allTracks() {
     const seen = new Set();
     const out = [];
-    for (const playlist of state.playlists) {
+    for (const playlist of visiblePlaylists()) {
       for (const track of playlist.tracks) {
         if (seen.has(track.file)) continue;
         seen.add(track.file);
@@ -232,11 +253,13 @@ export function createPlayer({ ctx, pluginDir }) {
       index: state.index,
       activePlaylistId: state.activePlaylistId,
       defaultPlaylistId: DEFAULT_PLAYLIST_ID,
-      playlists: state.playlists.map((p) => ({
+      playlists: visiblePlaylists().map((p) => ({
         id: p.id,
         name: p.name,
         count: p.tracks.length,
         cover: p.cover || '',
+        /** 固定歌单：删不掉（默认列表与「Miya的唱片」）。 */
+        fixed: p.id === DEFAULT_PLAYLIST_ID || p.id === MIYA_RECORDS_ID,
       })),
       current: track
         ? { id: track.id, title: track.title, artist: track.artist, file: track.file }
@@ -613,6 +636,9 @@ export function createPlayer({ ctx, pluginDir }) {
     if (!playlist) {
       return { ok: false, message: '这个歌单已经不在了' };
     }
+    if (playlist.id === MIYA_RECORDS_ID && !growthEnabled()) {
+      return { ok: false, message: '成长模式开着才有这个歌单' };
+    }
     state.activePlaylistId = want;
     // 列表换了：正在放的歌不一定在里面，下标要重新对。
     const currentFile = state.current?.file || '';
@@ -644,6 +670,9 @@ export function createPlayer({ ctx, pluginDir }) {
     const target = String(id || '');
     if (target === DEFAULT_PLAYLIST_ID) {
       return { ok: false, message: '默认列表删不掉' };
+    }
+    if (target === MIYA_RECORDS_ID) {
+      return { ok: false, message: '这个歌单删不掉' };
     }
     const playlist = state.playlists.find((p) => p.id === target);
     if (!playlist) return { ok: false, message: '这个歌单已经不在了' };
@@ -685,6 +714,37 @@ export function createPlayer({ ctx, pluginDir }) {
     await savePlaylists();
     void refreshCovers();
     state.status = added ? `加了 ${added} 首` : '这些歌都在列表里了';
+    notify();
+    return { ok: true, message: state.status };
+  }
+
+  /**
+   * 外面给的一首歌加进歌单（别处递来路径与名字）。
+   *
+   * 不指定歌单时：成长模式开着就进「Miya的唱片」，
+   * 否则进当前放着的那个列表。
+   */
+  async function addTrackToPlaylist(payload) {
+    const target = String(
+      payload?.id || (growthEnabled() ? MIYA_RECORDS_ID : state.activePlaylistId) || DEFAULT_PLAYLIST_ID
+    );
+    if (!state.playlists.some((p) => p.id === target)) {
+      return { ok: false, message: '先选一个列表' };
+    }
+    if (target === MIYA_RECORDS_ID && !growthEnabled()) {
+      return { ok: false, message: '成长模式开着才有这个歌单' };
+    }
+    const track = makeExternalTrack(payload?.file, {
+      title: payload?.title,
+      artist: payload?.artist,
+    });
+    if (!track) return { ok: false, message: '没有歌' };
+    const { playlists, added } = addTracksToPlaylist(state.playlists, target, [track]);
+    state.playlists = playlists;
+    touchList();
+    await savePlaylists();
+    void refreshCovers();
+    state.status = added ? `加了《${track.title}》` : '这首歌已经在列表里了';
     notify();
     return { ok: true, message: state.status };
   }
@@ -843,7 +903,7 @@ export function createPlayer({ ctx, pluginDir }) {
    * @param {{playlist?: string, offset?: number, limit?: number}} query
    */
   function listSongsPage(query) {
-    return listSongs(state.playlists, query);
+    return listSongs(visiblePlaylists(), query);
   }
 
   /** 放一首歌：给了名字就在列表里找，找不到就放第一首。 */
@@ -916,6 +976,7 @@ export function createPlayer({ ctx, pluginDir }) {
     deletePlaylist,
     addFilesToPlaylist,
     addFolderToPlaylist,
+    addTrackToPlaylist,
     removeSongFromPlaylist,
     setPlaylistCoverImage,
     choosePlaylistCover,

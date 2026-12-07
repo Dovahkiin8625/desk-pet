@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rename, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,6 +8,7 @@ import { folderOf, listCategories, moveClipToCategory } from '../../assets-tools
 import {
   addCategory,
   addClip,
+  checkNewOutfitId,
   findClip,
   findOutfit,
   removeCategory,
@@ -16,11 +17,20 @@ import {
   setClipCategory,
   updateClip,
   upsertOutfit,
+  validClipId,
+  validOutfitId,
 } from '../../assets-tools/lib/model.mjs';
-import { setAction } from '../../assets-tools/lib/prompts.mjs';
+import {
+  deleteActionVersion,
+  listActionVersions,
+  readActionVersion,
+  saveActionVersion,
+  setAction,
+} from '../../assets-tools/lib/prompts.mjs';
+import { VERSIONS_DIR } from '../../assets-tools/lib/paths.mjs';
+import { applyOutfitImage } from '../../assets-tools/lib/apply.mjs';
 import { addCandidate, removeCandidate, updateCandidate } from '../../assets-tools/lib/candidates.mjs';
 import { listRecords, removeRecord, writeRecord } from '../../scripts/assets/models/lib/records.mjs';
-import { snapshot, listSnapshots, versionId } from '../../assets-tools/lib/store.mjs';
 
 const clips = [
   { id: 'idle-1', file: 'webm/1. 待机与呼吸/01_呼吸起伏.webm', label: '待机', category: '待机与呼吸' },
@@ -92,8 +102,39 @@ test('删类目：连带这个类目下的动作一起删', () => {
 test('新增类目：声明一次就留着', () => {
   const model = { outfits: [], clips: [], categories: [] };
   addCategory(model, '睡觉');
-  addCategory(model, '睡觉');
   assert.deepEqual(model.categories, ['睡觉']);
+  assert.throws(() => addCategory(model, '睡觉'), /已经有/);
+});
+
+test('新建服装：id 不合法或已经有这套就建不了', () => {
+  const model = { outfits: [{ id: 'default' }] };
+  assert.equal(checkNewOutfitId(model, 'new_outfit'), 'new_outfit');
+  assert.throws(() => checkNewOutfitId(model, 'default'), /已经有/);
+  assert.throws(() => checkNewOutfitId(model, 'Bad-Id'), /只能用/);
+  assert.equal(validOutfitId('ok_1'), true);
+  assert.equal(validOutfitId('Bad'), false);
+});
+
+test('新增动作：id 不合法或已经有这条就加不进去', () => {
+  const model = { outfits: [], clips: [...clips], categories: [] };
+  assert.equal(validClipId('idle-1'), true);
+  assert.equal(validClipId('Bad Id'), false);
+  assert.throws(() => addClip(model, { id: 'idle-1', label: '又一个' }), /已经有/);
+  assert.throws(() => addClip(model, { id: 'Bad Id', label: '新的' }), /只能用/);
+  assert.equal(model.clips.length, clips.length);
+});
+
+test('新增类目：空名字或者带路径符号的都不行', () => {
+  const model = { outfits: [], clips: [], categories: [] };
+  assert.throws(() => addCategory(model, '  '), /不能为空/);
+  assert.throws(() => addCategory(model, 'a/b'), /不能有/);
+});
+
+test('新增候选：id 不合法或已经有这个就加不进去', () => {
+  const spec = { candidates: [{ id: 'velvet' }] };
+  assert.throws(() => addCandidate(spec, { id: 'velvet' }), /已经有/);
+  assert.throws(() => addCandidate(spec, { id: 'Velvet-1' }), /只能用/);
+  assert.equal(spec.candidates.length, 1);
 });
 
 test('改类目：清单里的文件跟着改', async () => {
@@ -113,7 +154,7 @@ test('提示词：改一条动作', () => {
 });
 
 test('候选：加、改、删', () => {
-  const spec = { candidates: [], negatives: {} };
+  const spec = { candidates: [] };
   addCandidate(spec, { id: 'velvet', name: '晚礼服', style: '华丽', source: 'miya_new', clothes: 'a gown' });
   assert.equal(spec.candidates.length, 1);
   updateCandidate(spec, 'velvet', { name: '午夜蓝' });
@@ -123,13 +164,25 @@ test('候选：加、改、删', () => {
   assert.equal(spec.candidates.length, 0);
 });
 
-test('版本快照：存一份能列出来', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'miya-ver-'));
-  const version = await snapshot(dir, { a: 1 });
-  const list = await listSnapshots(dir);
+test('应用服装图：已经有这套就不许再写进去', async () => {
+  await assert.rejects(() => applyOutfitImage('nonexistent.png', { id: 'default' }), /已经有/);
+});
+
+test('版本快照：一个动作存一版，能列出来也能删掉', async () => {
+  const id = 'test-version-snapshot';
+  const dir = join(VERSIONS_DIR, 'prompts', id);
+  await rm(dir, { recursive: true, force: true });
+  const row = { version: 2, action: { zh: '她站着不动', en: 'She stands still' }, sound: { zh: '', en: '' } };
+  const version = await saveActionVersion(id, row);
+  const list = await listActionVersions(id);
   assert.equal(list.length, 1);
   assert.equal(list[0].id, version.id);
-  assert.ok(versionId().match(/^\d{8}-\d{6}$/));
+  assert.equal(list[0].data.action.action.zh, '她站着不动');
+  const read = await readActionVersion(id, version.id);
+  assert.equal(read.action.version, 2);
+  await deleteActionVersion(id, version.id);
+  assert.equal((await listActionVersions(id)).length, 0);
+  await rm(dir, { recursive: true, force: true });
 });
 
 test('生成记录：提示词与参数跟着产物一起存', async () => {

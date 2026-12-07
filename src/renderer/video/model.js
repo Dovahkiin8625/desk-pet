@@ -108,7 +108,7 @@ function releaseItem(item) {
 export async function loadVideoModel(manifest, opts = {}) {
   const PIXI = window.PIXI;
   if (!PIXI?.Sprite || !PIXI?.Texture) throw new Error('PIXI 运行时没有加载');
-  const base = manifest?.base || '/assets/models';
+  const base = manifest?.clipBase || manifest?.base || '/assets/models';
   // 有服装时 clip 相对服装目录（模型目录下的 outfit 子目录），
   // 没有服装时相对模型目录——那正是形象 id。
   const dir = manifest?.dir ? `${base}/${manifest.dir}` : `${base}/${manifest.id}`;

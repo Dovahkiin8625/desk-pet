@@ -1324,6 +1324,14 @@ body {
   text-align: left;
   background: #0d0a07;
   color-scheme: dark;
+  --item-cover: none;
+}
+
+/* 换成封面当背景：片子收进左下角的小框。 */
+.item-card.item-card--record.item-card--cover {
+  background-image: var(--item-cover, none);
+  background-size: cover;
+  background-position: center;
 }
 
 .item-card.item-card--record video {
@@ -1359,6 +1367,24 @@ body {
   height: 128px;
 }
 
+/* 封面当背景时，左下角的小框留给片子。 */
+.item-card.item-card--record.item-card--cover .item-art {
+  display: none;
+}
+
+.item-card.item-card--record.item-card--cover video {
+  inset: auto;
+  left: 20px;
+  bottom: 78px;
+  z-index: 3;
+  width: 128px;
+  height: 128px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 10px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+}
+
 .item-card.item-card--record .item-art img {
   width: 100%;
   height: 100%;
@@ -1387,13 +1413,108 @@ body {
   color: rgba(255, 255, 255, 0.55);
 }
 
-.item-card.item-card--record audio {
+.item-card audio {
+  display: none;
+}
+
+/* 播放条：半透明的小条，压在画面下边。 */
+.item-player {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   left: 20px;
-  bottom: 18px;
-  width: calc(100% - 40px);
-  margin-top: 0;
+  right: 20px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(6px);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 11px;
+}
+
+.item-card .item-player-btn {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.item-card .item-player-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.item-player-btn .dp-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.item-player-track {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+}
+
+.item-player-fill {
+  width: 0;
+  height: 100%;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.item-player-time {
+  min-width: 68px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+/* 唱片右上角的两个小图标。 */
+.item-tools {
+  position: absolute;
+  z-index: 4;
+  top: 8px;
+  right: 40px;
+  display: flex;
+  gap: 4px;
+}
+
+.item-card .item-tool {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+}
+
+.item-card .item-tool:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.item-tool .dp-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .item-card.item-card--record button {
@@ -2490,11 +2611,8 @@ body {
 }
 
 .travel-blindbox {
-  position: absolute;
-  left: 14px;
-  bottom: 12px;
-  z-index: 3;
   flex: none;
+  align-self: center;
   padding: 6px 14px;
   border: 1px solid var(--dp-accent-strong);
   border-radius: 999px;

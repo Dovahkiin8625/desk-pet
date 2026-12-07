@@ -37,6 +37,42 @@
       ]
     },
     {
+      "id": "beijing-tiantan",
+      "province": "北京",
+      "code": "110000",
+      "name": "天坛",
+      "brief": "明清两代祭天的地方，圆形祈年殿的蓝琉璃顶在老城的一片瓦色里最亮，三层的汉白玉台基把人托得老高。",
+      "intros": [
+        "回音壁那头有人拍手，声音绕着墙转了半圈才散。",
+        "柏树比城墙还老，风过来的时候整片林子都在响。"
+      ],
+      "image": "/assets/travel/art/beijing-tiantan.webp",
+      "quotes": [
+        {
+          "text": "独有宦游人偏惊物候新。",
+          "source": "唐·杜甫《晚出左省》"
+        }
+      ]
+    },
+    {
+      "id": "beijing-summerpalace",
+      "province": "北京",
+      "code": "110000",
+      "name": "颐和园",
+      "brief": "昆明湖托着半座园子，长廊沿湖转了四里地，十七孔桥在日出时被染成金色。",
+      "intros": [
+        "从万寿山顶往下看，昆明湖是一面摊开的镜子。",
+        "长廊的柱子一根接一根，走着走着就忘了走了多远。"
+      ],
+      "image": "/assets/travel/art/beijing-summerpalace.webp",
+      "quotes": [
+        {
+          "text": "一蓑烟雨任平生。",
+          "source": "宋·苏轼《定风波》"
+        }
+      ]
+    },
+    {
       "id": "tianjin-wudadao",
       "province": "天津",
       "code": "120000",
@@ -51,6 +87,42 @@
         {
           "text": "九河下梢是天津卫。",
           "source": "天津民谚"
+        }
+      ]
+    },
+    {
+      "id": "tianjin-italian",
+      "province": "天津",
+      "code": "120000",
+      "name": "意式风情区",
+      "brief": "一百多年前租界留下的洋楼一条街，坡道、拱券和花砖墙，红绿灯还照着老规矩闪。",
+      "intros": [
+        "走在坡道上，鞋底能感到街是斜的。",
+        "有家小店的咖啡是现磨的，门口摆着两张铁椅子。"
+      ],
+      "image": "/assets/travel/art/tianjin-italian.webp",
+      "quotes": [
+        {
+          "text": "海河夜市灯火稠，津门故里说风流。",
+          "source": "清·《津门杂记》"
+        }
+      ]
+    },
+    {
+      "id": "tianjin-guchengjie",
+      "province": "天津",
+      "code": "120000",
+      "name": "古文化街",
+      "brief": "一条买卖泥人张和风筝魏的旧街，牌楼下面全是手艺人，红纸灯笼一路挂到街尾。",
+      "intros": [
+        "铺子里的泥人张手艺人在低头捏脸，谁也不抬头。",
+        "糖画的勺子举在半空，金色的糖丝往下坠。"
+      ],
+      "image": "/assets/travel/art/tianjin-guchengjie.webp",
+      "quotes": [
+        {
+          "text": "天津古文化街，津门故里千百年。",
+          "source": "民谣"
         }
       ]
     },
@@ -91,6 +163,42 @@
       ]
     },
     {
+      "id": "shanghai-yuyuan",
+      "province": "上海",
+      "code": "310000",
+      "name": "豫园",
+      "brief": "明代园林，曲廊绕着太湖石转，九曲桥把湖面切成一段一段的。",
+      "intros": [
+        "石头缝里长出一棵老树，根把栏杆都顶歪了。",
+        "站在桥上看荷花，水面上飘着一点碎光。"
+      ],
+      "image": "/assets/travel/art/shanghai-yuyuan.webp",
+      "quotes": [
+        {
+          "text": "园林深深几许，风流地宜幽胜。",
+          "source": "明·沈仕《豫园》"
+        }
+      ]
+    },
+    {
+      "id": "shanghai-lujiazui",
+      "province": "上海",
+      "code": "310000",
+      "name": "陆家嘴",
+      "brief": "上海最 modern 的一块地，玻璃幕墙一栋比一栋高，夜里整片天际线都在发光。",
+      "intros": [
+        "从江边往回看，灯一层叠着一层，像没关掉的屏保。",
+        "轮渡过江只要几分钟，比走路还快。"
+      ],
+      "image": "/assets/travel/art/shanghai-lujiazui.webp",
+      "quotes": [
+        {
+          "text": "昔闻洞庭水，今上岳阳楼。",
+          "source": "唐·杜甫《登岳阳楼》"
+        }
+      ]
+    },
+    {
       "id": "chongqing-hongyadong",
       "province": "重庆",
       "code": "500000",
@@ -105,6 +213,42 @@
         {
           "text": "朝辞白帝彩云间，千里江陵一日还。",
           "source": "唐·李白《早发白帝城》"
+        }
+      ]
+    },
+    {
+      "id": "chongqing-liziba",
+      "province": "重庆",
+      "code": "500000",
+      "name": "李子坝轻轨站",
+      "brief": "轻轨从居民楼里穿出去那几秒，楼里住着日常，楼外跑着列车。",
+      "intros": [
+        "列车钻出来的时候，窗口的人都低头看了一眼。",
+        "楼下的面馆照旧热闹，跟楼上的轨道各走各的。"
+      ],
+      "image": "/assets/travel/art/chongqing-liziba.webp",
+      "quotes": [
+        {
+          "text": "朝辞白帝彩云间，千里江陵一日还。",
+          "source": "唐·李白《早发白帝城》"
+        }
+      ]
+    },
+    {
+      "id": "chongqing-wulong",
+      "province": "重庆",
+      "code": "500000",
+      "name": "武隆天生三桥",
+      "brief": "喀斯特地貌凿出的三座天生石桥，天生一个坑里架着两座桥，底下是地下河。",
+      "intros": [
+        "站在桥上看下去，谷底那点绿特别小。",
+        "水声一直在，只是走了很久才听清它在哪儿。"
+      ],
+      "image": "/assets/travel/art/chongqing-wulong.webp",
+      "quotes": [
+        {
+          "text": "巴山蜀水钟灵秀，渝州山水甲天下。",
+          "source": "谚语"
         }
       ]
     },
@@ -145,6 +289,24 @@
       ]
     },
     {
+      "id": "hebei-shanhaiguan",
+      "province": "河北",
+      "code": "130000",
+      "name": "山海关",
+      "brief": "长城入海的那一段，的老龙头伸进渤海，烽火台一路排到崖上。",
+      "intros": [
+        "站在老龙头的石阶上，风里有咸味。",
+        "城楼上的箭窗朝着海，开了就能看见浪。"
+      ],
+      "image": "/assets/travel/art/hebei-shanhaiguan.webp",
+      "quotes": [
+        {
+          "text": "两京锁钥无双地，万里长城第一关。",
+          "source": "明·萧显《山海关》"
+        }
+      ]
+    },
+    {
       "id": "shanxi-pingyao",
       "province": "山西",
       "code": "140000",
@@ -159,6 +321,42 @@
         {
           "text": "吃百姓之饭，穿百姓之衣，莫道百姓可欺，自己也是百姓。",
           "source": "平遥县衙楹联"
+        }
+      ]
+    },
+    {
+      "id": "shanxi-yungang",
+      "province": "山西",
+      "code": "140000",
+      "name": "云冈石窟",
+      "brief": "北魏的石窟群，五十一座主窟里立着五千多尊造像，最出名的是那尊十七米的露天大佛。",
+      "intros": [
+        "抬头看大佛，脖子得仰到后仰才看得全。",
+        "石壁上一排小龛，每个里面都有一尊坐佛。"
+      ],
+      "image": "/assets/travel/art/shanxi-yungang.webp",
+      "quotes": [
+        {
+          "text": "凿山开窟，容千人。",
+          "source": "北魏·昙曜"
+        }
+      ]
+    },
+    {
+      "id": "shanxi-qiaojiadayuan",
+      "province": "山西",
+      "code": "140000",
+      "name": "乔家大院",
+      "brief": "晋商留下的宅子，六重院落套在一起，砖雕木雕把「囍」和「寿」刻了满墙。",
+      "intros": [
+        "每个院子的门都朝着不同的方向，说是风水。",
+        "房梁上的雕花摸上去有一层包浆。"
+      ],
+      "image": "/assets/travel/art/shanxi-qiaojiadayuan.webp",
+      "quotes": [
+        {
+          "text": "院深深，帘幕垂，庭院深深深几许。",
+          "source": "清·纳兰性德《桃源忆故人》"
         }
       ]
     },
@@ -199,6 +397,42 @@
       ]
     },
     {
+      "id": "neimenggu-chengjisihanling",
+      "province": "内蒙古",
+      "code": "150000",
+      "name": "成吉思汗陵",
+      "brief": "鄂尔多斯草原上的陵寝，八白宫与苏勒德祭祀殿围着一片开阔的草场。",
+      "intros": [
+        "远处的蒙古包像撒在草地上的白点。",
+        "风从草尖上滚过去，一层一层的。"
+      ],
+      "image": "/assets/travel/art/neimenggu-chengjisihanling.webp",
+      "quotes": [
+        {
+          "text": "天苍苍，野茫茫，风吹草低见牛羊。",
+          "source": "北朝民歌《敕勒歌》"
+        }
+      ]
+    },
+    {
+      "id": "neimenggu-xilamuren",
+      "province": "内蒙古",
+      "code": "150000",
+      "name": "希拉穆仁草原",
+      "brief": "阴山北麓的草原景区，蒙古包、马群和摔跤的汉子，游客来了还能骑马走一段。",
+      "intros": [
+        "马蹄下的草被踩出一小片深色。",
+        "傍晚有人在草坡上唱长调，声音拖得很远。"
+      ],
+      "image": "/assets/travel/art/neimenggu-xilamuren.webp",
+      "quotes": [
+        {
+          "text": "敕勒川，阴山下。天似穹庐，笼盖四野。",
+          "source": "北朝民歌《敕勒歌》"
+        }
+      ]
+    },
+    {
       "id": "liaoning-shenyang",
       "province": "辽宁",
       "code": "210000",
@@ -213,6 +447,42 @@
         {
           "text": "剑外忽传收蓟北，初闻涕泪满衣裳。",
           "source": "唐·杜甫《闻官军收河南河北》"
+        }
+      ]
+    },
+    {
+      "id": "liaoning-xinghai",
+      "province": "辽宁",
+      "code": "210000",
+      "name": "星海广场",
+      "brief": "大连海边最大的广场，面朝海铺开去，回头就是城市的天际线。",
+      "intros": [
+        "风把海鸥的影子吹到脚边。",
+        "华灯亮起来的时候，海面比天还亮。"
+      ],
+      "image": "/assets/travel/art/liaoning-xinghai.webp",
+      "quotes": [
+        {
+          "text": "落霞与孤鹜齐飞，秋水共长天一色。",
+          "source": "唐·王勃《滕王阁序》"
+        }
+      ]
+    },
+    {
+      "id": "liaoning-lushun",
+      "province": "辽宁",
+      "code": "210000",
+      "name": "旅顺",
+      "brief": "大连南边那座小城，铁路、军港和白色老房子，白玉山上的塔看得见整个海湾。",
+      "intros": [
+        "军港的锚链盘在岸边，一圈一圈的。",
+        "老房子之间的巷子窄，只够两个人并排走。"
+      ],
+      "image": "/assets/travel/art/liaoning-lushun.webp",
+      "quotes": [
+        {
+          "text": "旅顺口是天下良港，形势险要。",
+          "source": "清·《旅顺口志》"
         }
       ]
     },
@@ -235,6 +505,42 @@
       ]
     },
     {
+      "id": "jilin-wusong",
+      "province": "吉林",
+      "code": "220000",
+      "name": "雾凇岛",
+      "brief": "江边的柳树挂满冰花，一夜之间长成一片琼枝，风一吹就往下掉。",
+      "intros": [
+        "树上的冰挂透着光，像玻璃做的。",
+        "脚下踩到断枝，声音脆得像敲玻璃。"
+      ],
+      "image": "/assets/travel/art/jilin-wusong.webp",
+      "quotes": [
+        {
+          "text": "忽如一夜春风来，千树万树梨花开。",
+          "source": "唐·岑参《白雪歌送武判官归京》"
+        }
+      ]
+    },
+    {
+      "id": "jilin-songhua",
+      "province": "吉林",
+      "code": "220000",
+      "name": "松花湖",
+      "brief": "丰满水库改名来的湖，冬日结成大片的冰，湖边是雾凇，水上是雪道。",
+      "intros": [
+        "冰面上有雪，风把雪推成一道一道的纹。",
+        "从湖这头看那头，雪道像画在白色上的线。"
+      ],
+      "image": "/assets/travel/art/jilin-songhua.webp",
+      "quotes": [
+        {
+          "text": "北风卷地白草折，胡天八月即飞雪。",
+          "source": "唐·岑参《白雪歌送武判官归京》"
+        }
+      ]
+    },
+    {
       "id": "heilongjiang-bingxue",
       "province": "黑龙江",
       "code": "230000",
@@ -249,6 +555,42 @@
         {
           "text": "风一更，雪一更，聒碎乡心梦不成，故园无此声。",
           "source": "清·纳兰性德《长相思·山一程》"
+        }
+      ]
+    },
+    {
+      "id": "heilongjiang-zhongyangdajie",
+      "province": "黑龙江",
+      "code": "230000",
+      "name": "中央大街",
+      "brief": "哈尔滨最老的一条街，路面是方块的，面包石被磨得发亮，两边是欧式老建筑。",
+      "intros": [
+        "冬天从街上走过，鞋底会打滑。",
+        "路灯杆上挂着冰柱，风一吹叮叮当当。"
+      ],
+      "image": "/assets/travel/art/heilongjiang-zhongyangdajie.webp",
+      "quotes": [
+        {
+          "text": "北国风光，千里冰封，万里雪飘。",
+          "source": "毛泽东《沁园春·雪》"
+        }
+      ]
+    },
+    {
+      "id": "heilongjiang-yabuli",
+      "province": "黑龙江",
+      "code": "230000",
+      "name": "亚布力",
+      "brief": "中国最老的滑雪场之一，雪道从山腰铺到谷底，冬天整座山都在动。",
+      "intros": [
+        "缆车往山上走，窗外的雪坡越来越陡。",
+        "滑到一半停下来，眼前的山全白了。"
+      ],
+      "image": "/assets/travel/art/heilongjiang-yabuli.webp",
+      "quotes": [
+        {
+          "text": "银装素裹，分外妖娆。",
+          "source": "毛泽东《沁园春·雪》"
         }
       ]
     },
@@ -293,6 +635,42 @@
       ]
     },
     {
+      "id": "jiangsu-shouxihu",
+      "province": "江苏",
+      "code": "320000",
+      "name": "瘦西湖",
+      "brief": "扬州的湖，一条瘦长的水面串起小金山与二十四桥，春天满堤的柳。",
+      "intros": [
+        "过二十四桥的时候，水面上只剩桥影。",
+        "船划过，柳条一根根往后倒。"
+      ],
+      "image": "/assets/travel/art/jiangsu-shouxihu.webp",
+      "quotes": [
+        {
+          "text": "烟花三月下扬州。",
+          "source": "唐·李白《黄鹤楼送孟浩然之广陵》"
+        }
+      ]
+    },
+    {
+      "id": "jiangsu-zhouzhuang",
+      "province": "江苏",
+      "code": "320000",
+      "name": "周庄",
+      "brief": "江南水乡里最有名的镇子，十几座石桥连着明清的老屋，夜里灯笼倒映在水里。",
+      "intros": [
+        "桥上站满了人，桥下船从人缝里钻过去。",
+        "夜里走到桥中间，水里的灯晃得人站不稳。"
+      ],
+      "image": "/assets/travel/art/jiangsu-zhouzhuang.webp",
+      "quotes": [
+        {
+          "text": "春水碧于天，画船听雨眠。",
+          "source": "唐·韦庄《菩萨蛮》"
+        }
+      ]
+    },
+    {
       "id": "zhejiang-xihu",
       "province": "浙江",
       "code": "330000",
@@ -333,6 +711,42 @@
       ]
     },
     {
+      "id": "zhejiang-putuoshan",
+      "province": "浙江",
+      "code": "330000",
+      "name": "普陀山",
+      "brief": "海上的观音道场，岛上庙宇沿着山势一重一重，脚下全是海。",
+      "intros": [
+        "从山顶往下看，庙和海连成一片。",
+        "潮声从石阶下面一直传上来。"
+      ],
+      "image": "/assets/travel/art/zhejiang-putuoshan.webp",
+      "quotes": [
+        {
+          "text": "海到无边天作岸，山登绝顶我为峰。",
+          "source": "清·林则徐《登泰山绝顶》"
+        }
+      ]
+    },
+    {
+      "id": "zhejiang-xitang",
+      "province": "浙江",
+      "code": "330000",
+      "name": "西塘",
+      "brief": "一条被水道串起来的江南古镇，廊棚沿着河岸一路盖过去，下雨天也不湿身。",
+      "intros": [
+        "在廊棚底下躲雨，看雨落在河里成一片雾。",
+        "摇橹船从桥洞里钻出来，船娘的动作很稳。"
+      ],
+      "image": "/assets/travel/art/zhejiang-xitang.webp",
+      "quotes": [
+        {
+          "text": "小桥流水人家，古道西风瘦马。",
+          "source": "元·马致远《天净沙·秋思》"
+        }
+      ]
+    },
+    {
       "id": "anhui-huangshan",
       "province": "安徽",
       "code": "340000",
@@ -347,6 +761,42 @@
         {
           "text": "五岳归来不看山，黄山归来不看岳。",
           "source": "明·徐霞客《游黄山日记》"
+        }
+      ]
+    },
+    {
+      "id": "anhui-hongcun",
+      "province": "安徽",
+      "code": "340000",
+      "name": "宏村",
+      "brief": "皖南的白墙黑瓦倒映在半月形的湖里，村子是按牛形规划的，水渠从每家门前穿过。",
+      "intros": [
+        "雨后的村口，水面上全是房子的影子。",
+        "沿着水渠走，能听见每户人家门前的流水声。"
+      ],
+      "image": "/assets/travel/art/anhui-hongcun.webp",
+      "quotes": [
+        {
+          "text": "一生痴绝处，无梦到徽州。",
+          "source": "明·汤显祖《牡丹亭》"
+        }
+      ]
+    },
+    {
+      "id": "anhui-jiuhuashan",
+      "province": "安徽",
+      "code": "340000",
+      "name": "九华山",
+      "brief": "安徽的四大名山之一，山上禅寺多，庙宇顺着山势排开，香火常年不断。",
+      "intros": [
+        "石阶两边的树上挂着经幡，风一吹就响。",
+        "庙里的香火味顺着山风飘下来。"
+      ],
+      "image": "/assets/travel/art/anhui-jiuhuashan.webp",
+      "quotes": [
+        {
+          "text": "妙手偶得之，妙在不可得。",
+          "source": "明·笪重光《画筌》"
         }
       ]
     },
@@ -387,6 +837,42 @@
       ]
     },
     {
+      "id": "fujian-wuyishan",
+      "province": "福建",
+      "code": "350000",
+      "name": "武夷山",
+      "brief": "茶山连着丹霞山峰，九曲溪在山间绕了十九道弯，坐竹筏漂一段最出片。",
+      "intros": [
+        "竹筏拐弯的时候，山壁上的字就换了。",
+        "茶园的采茶人背着篓子，脚步很慢。"
+      ],
+      "image": "/assets/travel/art/fujian-wuyishan.webp",
+      "quotes": [
+        {
+          "text": "溪流九曲泻云液，山光倒影浸琉璃。",
+          "source": "宋·朱熹《九曲棹歌》"
+        }
+      ]
+    },
+    {
+      "id": "fujian-qingyuanshan",
+      "province": "福建",
+      "code": "350000",
+      "name": "清源山",
+      "brief": "泉州老城边上的山，山里是道观与老岩，清源湖从山脚绕过去。",
+      "intros": [
+        "老君岩的石像就那样坐在山崖上，很多年了。",
+        "山路两边的树把天遮掉一半。"
+      ],
+      "image": "/assets/travel/art/fujian-qingyuanshan.webp",
+      "quotes": [
+        {
+          "text": "此地古称佛国，满街都是圣人。",
+          "source": "宋·朱熹《游灵岩》"
+        }
+      ]
+    },
+    {
       "id": "jiangxi-lushan",
       "province": "江西",
       "code": "360000",
@@ -405,6 +891,42 @@
         {
           "text": "飞流直下三千尺，疑是银河落九天。",
           "source": "唐·李白《望庐山瀑布》"
+        }
+      ]
+    },
+    {
+      "id": "jiangxi-wuyuan",
+      "province": "江西",
+      "code": "360000",
+      "name": "婺源",
+      "brief": "油菜花田绕着白墙黑瓦的村子铺开，春天整片山谷都是黄的。",
+      "intros": [
+        "花田中间的小路上，游人比花还密。",
+        "傍晚的村子亮起灯，河水把光揉碎了。"
+      ],
+      "image": "/assets/travel/art/jiangxi-wuyuan.webp",
+      "quotes": [
+        {
+          "text": "儿童急走追黄蝶，飞入菜花无处寻。",
+          "source": "宋·杨万里《宿新市徐公店》"
+        }
+      ]
+    },
+    {
+      "id": "jiangxi-tengwangge",
+      "province": "江西",
+      "code": "360000",
+      "name": "滕王阁",
+      "brief": "赣江边上的楼，一层比一层高，栏杆外头就是江面，晚风里能站很久。",
+      "intros": [
+        "从楼上往下看，江上的船小得像树叶。",
+        "落日把整面江照成金色。"
+      ],
+      "image": "/assets/travel/art/jiangxi-tengwangge.webp",
+      "quotes": [
+        {
+          "text": "落霞与孤鹜齐飞，秋水共长天一色。",
+          "source": "唐·王勃《滕王阁序》"
         }
       ]
     },
@@ -449,6 +971,42 @@
       ]
     },
     {
+      "id": "shandong-laoshan",
+      "province": "山东",
+      "code": "370000",
+      "name": "崂山",
+      "brief": "青岛东边的山，海水一直拍到山脚下，山里是茶园和道观。",
+      "intros": [
+        "爬到半山腰回头看，海就在脚下铺着。",
+        "山里的茶园被雾罩着，只露出几个尖。"
+      ],
+      "image": "/assets/travel/art/shandong-laoshan.webp",
+      "quotes": [
+        {
+          "text": "山不厌高，海不厌深。",
+          "source": "三国·曹操《短歌行》"
+        }
+      ]
+    },
+    {
+      "id": "shandong-penglai",
+      "province": "山东",
+      "code": "370000",
+      "name": "蓬莱阁",
+      "brief": "海边的古楼群，传说里海市蜃楼出现的地方，阁子下面就是礁石和浪。",
+      "intros": [
+        "阁上的风很大，站在栏杆边能听见海在下面撞石头。",
+        "雾起来的傍晚，海面上什么也没有。"
+      ],
+      "image": "/assets/travel/art/shandong-penglai.webp",
+      "quotes": [
+        {
+          "text": "蓬莱此去无多路，青鸟殷勤为探看。",
+          "source": "唐·李商隐《蓬莱》"
+        }
+      ]
+    },
+    {
       "id": "henan-longmen",
       "province": "河南",
       "code": "410000",
@@ -467,6 +1025,42 @@
       ]
     },
     {
+      "id": "henan-shaolin",
+      "province": "河南",
+      "code": "410000",
+      "name": "少林寺",
+      "brief": "嵩山下的寺院，塔林一排排立在山脚，拳风与钟声都在这山里练了几千年。",
+      "intros": [
+        "塔林里每座塔都矮矮的，影子拉得很长。",
+        "早上山里有钟声，一声一声往林子里散。"
+      ],
+      "image": "/assets/travel/art/henan-shaolin.webp",
+      "quotes": [
+        {
+          "text": "十方同聚会，个个学无为。",
+          "source": "唐·僧一行"
+        }
+      ]
+    },
+    {
+      "id": "henan-qingming",
+      "province": "河南",
+      "code": "410000",
+      "name": "清明上河园",
+      "brief": "照着《清明上河图》造出来的园子，宋代的市井在里头一天到晚都在热闹。",
+      "intros": [
+        "桥上挤满了人，桥下船正要过去。",
+        "打铁的铺子前围了一圈看热闹的。"
+      ],
+      "image": "/assets/travel/art/henan-qingming.webp",
+      "quotes": [
+        {
+          "text": "清明时节雨纷纷，路上行人欲断魂。",
+          "source": "宋·杜牧《清明》"
+        }
+      ]
+    },
+    {
       "id": "hubei-enshi",
       "province": "湖北",
       "code": "420000",
@@ -481,6 +1075,42 @@
         {
           "text": "若有人兮山之阿，被薜荔兮带女萝。",
           "source": "《楚辞·九歌·山鬼》"
+        }
+      ]
+    },
+    {
+      "id": "hubei-huanghelou",
+      "province": "湖北",
+      "code": "420000",
+      "name": "黄鹤楼",
+      "brief": "长江边的楼，歇山顶压着江面，楼上看的江和楼下听的故事是同一条江。",
+      "intros": [
+        "江上的雾一层层往上翻。",
+        "楼下的江鸥一点也不怕人。"
+      ],
+      "image": "/assets/travel/art/hubei-huanghelou.webp",
+      "quotes": [
+        {
+          "text": "故人西辞黄鹤楼，烟花三月下扬州。",
+          "source": "唐·李白《黄鹤楼送孟浩然之广陵》"
+        }
+      ]
+    },
+    {
+      "id": "hubei-wudangshan",
+      "province": "湖北",
+      "code": "420000",
+      "name": "武当山",
+      "brief": "道教名山，金顶建在山脊上，台阶两边是古松，山里安静得能听见自己的脚步。",
+      "intros": [
+        "松枝横在路中间，绕过去才能上台阶。",
+        "到了金顶，风把云推成一片海。"
+      ],
+      "image": "/assets/travel/art/hubei-wudangshan.webp",
+      "quotes": [
+        {
+          "text": "五岳寻仙不辞远，一生好入名山游。",
+          "source": "唐·李白《庐山谣寄卢侍御虚舟》"
         }
       ]
     },
@@ -521,6 +1151,42 @@
       ]
     },
     {
+      "id": "hunan-yueyanglou",
+      "province": "湖南",
+      "code": "430000",
+      "name": "岳阳楼",
+      "brief": "洞庭湖边的楼，范仲淹写《岳阳楼记》的那一块地方，楼下的湖一直连到天边。",
+      "intros": [
+        "站在楼上，洞庭湖和天分不清界线。",
+        "风把楼下的水声送上来，一阵一阵。"
+      ],
+      "image": "/assets/travel/art/hunan-yueyanglou.webp",
+      "quotes": [
+        {
+          "text": "先天下之忧而忧，后天下之乐而乐。",
+          "source": "宋·范仲淹《岳阳楼记》"
+        }
+      ]
+    },
+    {
+      "id": "hunan-shaoshan",
+      "province": "湖南",
+      "code": "430000",
+      "name": "韶山",
+      "brief": "湘中一处安静的小地方，山冲里的老屋、荷塘和松树，来的人不多，风很慢。",
+      "intros": [
+        "荷塘的水静得能看见水底的草。",
+        "屋后的山把风挡得很轻。"
+      ],
+      "image": "/assets/travel/art/hunan-shaoshan.webp",
+      "quotes": [
+        {
+          "text": "问渠那得清如许，为有源头活水来。",
+          "source": "宋·朱熹《观书有感》"
+        }
+      ]
+    },
+    {
       "id": "guangdong-zhujiang",
       "province": "广东",
       "code": "440000",
@@ -557,6 +1223,42 @@
       ]
     },
     {
+      "id": "guangdong-shamian",
+      "province": "广东",
+      "code": "440000",
+      "name": "沙面",
+      "brief": "广州江边那片小岛，榕树、教堂和旧洋房都在，江风从珠江上吹过来。",
+      "intros": [
+        "榕树的气根垂到地上，像一道道帘子。",
+        "傍晚有人坐在江边的石栏上发呆。"
+      ],
+      "image": "/assets/travel/art/guangdong-shamian.webp",
+      "quotes": [
+        {
+          "text": "花自飘零水自流。",
+          "source": "宋·李清照《一剪梅》"
+        }
+      ]
+    },
+    {
+      "id": "guangdong-kaiping",
+      "province": "广东",
+      "code": "440000",
+      "name": "开平碉楼",
+      "brief": "田野里一片石砌的高楼群，是当年旅居海外的人回来建的，中西样式混在一起。",
+      "intros": [
+        "碉楼的影子落在稻田里，一格一格的。",
+        "爬到顶层，风从四面来。"
+      ],
+      "image": "/assets/travel/art/guangdong-kaiping.webp",
+      "quotes": [
+        {
+          "text": "万里归程空白首，故园桑梓又重光。",
+          "source": "清·黄培烽"
+        }
+      ]
+    },
+    {
       "id": "guangxi-guilin",
       "province": "广西",
       "code": "450000",
@@ -575,6 +1277,42 @@
       ]
     },
     {
+      "id": "guangxi-beihai",
+      "province": "广西",
+      "code": "450000",
+      "name": "北海银滩",
+      "brief": "长长一片白沙，海水浅得能一直往前走，傍晚整片滩都被染成橘色。",
+      "intros": [
+        "沙子被太阳晒得发烫，踩上去直冒热气。",
+        "退潮时沙滩上留下一道道水纹。"
+      ],
+      "image": "/assets/travel/art/guangxi-beihai.webp",
+      "quotes": [
+        {
+          "text": "沧海月明珠有泪，蓝田日暖玉生烟。",
+          "source": "唐·李商隐《锦瑟》"
+        }
+      ]
+    },
+    {
+      "id": "guangxi-longji",
+      "province": "广西",
+      "code": "450000",
+      "name": "龙脊梯田",
+      "brief": "层层叠在山上的田，一层一层绕着坡转，早晨云在田里走。",
+      "intros": [
+        "沿着田埂走，脚下的水一层一层往下落。",
+        "田里的水映着天，一格一格亮着。"
+      ],
+      "image": "/assets/travel/art/guangxi-longji.webp",
+      "quotes": [
+        {
+          "text": "锄禾日当午，汗滴禾下土。",
+          "source": "唐·李绅《悯农》"
+        }
+      ]
+    },
+    {
       "id": "hainan-sanya",
       "province": "海南",
       "code": "460000",
@@ -589,6 +1327,42 @@
         {
           "text": "九死南荒吾不恨，兹游奇绝冠平生。",
           "source": "宋·苏轼《六月二十日夜渡海》"
+        }
+      ]
+    },
+    {
+      "id": "hainan-haitou",
+      "province": "海南",
+      "code": "460000",
+      "name": "骑楼老街",
+      "brief": "海口的老街，一整排南洋风情的骑楼，柱子在人行道上，楼下是咖啡与旧招牌。",
+      "intros": [
+        "骑楼的廊下躲着太阳，也躲着突然下的雨。",
+        "老招牌的字褪了色，店还在。"
+      ],
+      "image": "/assets/travel/art/hainan-haitou.webp",
+      "quotes": [
+        {
+          "text": "海内存知己，天涯若比邻。",
+          "source": "唐·王勃《送杜少府之任蜀州》"
+        }
+      ]
+    },
+    {
+      "id": "hainan-yalongwan",
+      "province": "海南",
+      "code": "460000",
+      "name": "亚龙湾",
+      "brief": "椰林围着一段白沙，海水蓝得很清，湾里没什么浪。",
+      "intros": [
+        "椰子树的影子落在沙滩上，一直排到水边。",
+        "水浅的地方能看见沙子上的纹。"
+      ],
+      "image": "/assets/travel/art/hainan-yalongwan.webp",
+      "quotes": [
+        {
+          "text": "海内存知己，天涯若比邻。",
+          "source": "唐·王勃《送杜少府之任蜀州》"
         }
       ]
     },
@@ -629,6 +1403,42 @@
       ]
     },
     {
+      "id": "sichuan-leshan",
+      "province": "四川",
+      "code": "510000",
+      "name": "乐山大佛",
+      "brief": "三江汇流处凿出来的弥勒佛，山上的凌云栈道还留着。",
+      "intros": [
+        "从江面看，佛的手指比树还粗。",
+        "游船从佛脚底下过，水声闷闷的。"
+      ],
+      "image": "/assets/travel/art/sichuan-leshan.webp",
+      "quotes": [
+        {
+          "text": "山从人面起，云傍马头生。",
+          "source": "唐·李白《送友人入蜀》"
+        }
+      ]
+    },
+    {
+      "id": "sichuan-dujiangyan",
+      "province": "四川",
+      "code": "510000",
+      "name": "都江堰",
+      "brief": "两千多年前的水利工程还在用，鱼嘴分水、宝瓶口的水日夜不停地流。",
+      "intros": [
+        "站在飞沙堰上，脚下的水冲得人站不稳。",
+        "离堆公园的树荫下全是喝茶的人。"
+      ],
+      "image": "/assets/travel/art/sichuan-dujiangyan.webp",
+      "quotes": [
+        {
+          "text": "江水流向城东去，绕过成都出西门。",
+          "source": "唐·杜甫《野望》"
+        }
+      ]
+    },
+    {
       "id": "guizhou-huangguoshu",
       "province": "贵州",
       "code": "520000",
@@ -643,6 +1453,42 @@
         {
           "text": "圣人之道，吾性自足，向之求理于事物者误也。",
           "source": "明·王阳明《龙场驿书》"
+        }
+      ]
+    },
+    {
+      "id": "guizhou-xijiang",
+      "province": "贵州",
+      "code": "520000",
+      "name": "西江千户苗寨",
+      "brief": "整座山都是吊脚楼，晚上万家灯火亮起来，楼下是河，楼上住着人。",
+      "intros": [
+        "从对面山上看，灯一层一层铺到山顶。",
+        "梯田上的水在夜里泛着月光。"
+      ],
+      "image": "/assets/travel/art/guizhou-xijiang.webp",
+      "quotes": [
+        {
+          "text": "远处的山在唱歌，唱着千古的歌。",
+          "source": "侗族民谣"
+        }
+      ]
+    },
+    {
+      "id": "guizhou-fanjing",
+      "province": "贵州",
+      "code": "520000",
+      "name": "梵净山",
+      "brief": "黔东的名山，红云金顶立在云里，蘑菇石和佛光是它最出名的两件事。",
+      "intros": [
+        "云从山顶上漫过来，路就断在一片白里。",
+        "金顶上的庙小得只容得下几个人。"
+      ],
+      "image": "/assets/travel/art/guizhou-fanjing.webp",
+      "quotes": [
+        {
+          "text": "无边落木萧萧下，不尽长江滚滚来。",
+          "source": "唐·杜甫《登高》"
         }
       ]
     },
@@ -678,6 +1524,42 @@
       "quotes": []
     },
     {
+      "id": "yunnan-yulongxueshan",
+      "province": "云南",
+      "code": "530000",
+      "name": "玉龙雪山",
+      "brief": "丽江北边的雪山，山下是古城，山上是终年不化的雪和索道。",
+      "intros": [
+        "从古城抬头，雪山就挂在屋顶上面。",
+        "索道升上去，风把云推成一条一条的。"
+      ],
+      "image": "/assets/travel/art/yunnan-yulongxueshan.webp",
+      "quotes": [
+        {
+          "text": "玉龙雪山十三峰，峰峰皆插天。",
+          "source": "清·纳兰性德《塞外曲》"
+        }
+      ]
+    },
+    {
+      "id": "yunnan-shangrila",
+      "province": "云南",
+      "code": "530000",
+      "name": "香格里拉",
+      "brief": "高原上的古城，松赞林寺的金顶在草原尽头，冬天到处是雪。",
+      "intros": [
+        "草原上的云低得像要掉下来。",
+        "寺顶的金顶在夕阳下亮得刺眼。"
+      ],
+      "image": "/assets/travel/art/yunnan-shangrila.webp",
+      "quotes": [
+        {
+          "text": "此心安处是吾乡。",
+          "source": "宋·苏轼《定风波·南海归赠王定国侍人寓娘》"
+        }
+      ]
+    },
+    {
       "id": "xizang-potala",
       "province": "西藏",
       "code": "540000",
@@ -692,6 +1574,42 @@
         {
           "text": "住进布达拉宫，我是雪域最大的王。",
           "source": "六世达赖·仓央嘉措《情歌》"
+        }
+      ]
+    },
+    {
+      "id": "xizang-namucuo",
+      "province": "西藏",
+      "code": "540000",
+      "name": "纳木错",
+      "brief": "海拔最高的大湖之一，念青唐古拉山就贴在湖对岸，湖水蓝得没有一点杂色。",
+      "intros": [
+        "湖边的风把经幡吹得哗哗响。",
+        "走到一半会喘，山上的空气太薄。"
+      ],
+      "image": "/assets/travel/art/xizang-namucuo.webp",
+      "quotes": [
+        {
+          "text": "天苍苍，野茫茫，风吹草低见牛羊。",
+          "source": "北朝民歌《敕勒歌》"
+        }
+      ]
+    },
+    {
+      "id": "xizang-yarlung",
+      "province": "西藏",
+      "code": "540000",
+      "name": "雅鲁藏布大峡谷",
+      "brief": "世界最深的峡谷，珠峰南坡的大水在这里切进山体，公路沿着江走。",
+      "intros": [
+        "拐过一个弯，整条江忽然出现在脚下。",
+        "崖壁上的水汽在阳光下挂成一道白线。"
+      ],
+      "image": "/assets/travel/art/xizang-yarlung.webp",
+      "quotes": [
+        {
+          "text": "众山皆北向，兀立如长墙。",
+          "source": "宋·陆游《入蜀记》"
         }
       ]
     },
@@ -736,6 +1654,42 @@
       ]
     },
     {
+      "id": "shaanxi-huashan",
+      "province": "陕西",
+      "code": "610000",
+      "name": "华山",
+      "brief": "「奇险天下第一山」，长空栈道挂在绝壁上，苍龙岭的一线天窄得只容一人。",
+      "intros": [
+        "扶着那道铁索往上挪，不敢往下看。",
+        "到了北峰回头，之前的路只是一根线。"
+      ],
+      "image": "/assets/travel/art/shaanxi-huashan.webp",
+      "quotes": [
+        {
+          "text": "西岳峥嵘何壮哉！黄河如丝天际来。",
+          "source": "唐·李白《西岳云台歌送丹丘子》"
+        }
+      ]
+    },
+    {
+      "id": "shaanxi-dayanta",
+      "province": "陕西",
+      "code": "610000",
+      "name": "大雁塔",
+      "brief": "西安城里的唐代砖塔，七层，站在广场上看它，塔身上有当年的刻痕。",
+      "intros": [
+        "晚上塔身被灯光照成淡金色。",
+        "广场上的鸽子一起飞起来，比塔还高。"
+      ],
+      "image": "/assets/travel/art/shaanxi-dayanta.webp",
+      "quotes": [
+        {
+          "text": "塔势如涌出，孤高耸天宫。",
+          "source": "唐·杜甫《大历三年春白帝城放船出瞿塘峡久居夔府将适江陵漂泊有诗凡四十韵》"
+        }
+      ]
+    },
+    {
       "id": "gansu-mogaoku",
       "province": "甘肃",
       "code": "620000",
@@ -750,6 +1704,42 @@
         {
           "text": "劝君更尽一杯酒，西出阳关无故人。",
           "source": "唐·王维《送元二使安西》"
+        }
+      ]
+    },
+    {
+      "id": "gansu-zhangye",
+      "province": "甘肃",
+      "code": "620000",
+      "name": "张掖丹霞",
+      "brief": "彩色的山丘一层压着一层，落日时红得像烧起来。",
+      "intros": [
+        "光从山脊的斜坡上滑过去，红色一层层变深。",
+        "风从谷底上来，带着一点干冷的土味。"
+      ],
+      "image": "/assets/travel/art/gansu-zhangye.webp",
+      "quotes": [
+        {
+          "text": "丹霞夹石柱，菡萏金芙蓉。",
+          "source": "唐·白居易《泛舟观涨》"
+        }
+      ]
+    },
+    {
+      "id": "gansu-jiayuguan",
+      "province": "甘肃",
+      "code": "620000",
+      "name": "嘉峪关",
+      "brief": "明长城最西的关口，戈壁上的关城，两翼的长城一直伸到远处的雪山上。",
+      "intros": [
+        "关外一望无际，路上只有一辆车。",
+        "城墙上的砖缝里长着一点点绿。"
+      ],
+      "image": "/assets/travel/art/gansu-jiayuguan.webp",
+      "quotes": [
+        {
+          "text": "长城饮马寒宵月，戍火连营夜不惊。",
+          "source": "明·于谦《塞上曲》"
         }
       ]
     },
@@ -772,6 +1762,42 @@
       ]
     },
     {
+      "id": "qinghai-chaka",
+      "province": "青海",
+      "code": "630000",
+      "name": "茶卡盐湖",
+      "brief": "天空之镜，浅浅的盐卤水在脚下，远处是祁连山的雪。",
+      "intros": [
+        "水面上什么都没有，只有一片白。",
+        "走快了鞋上会留下一圈盐印。"
+      ],
+      "image": "/assets/travel/art/qinghai-chaka.webp",
+      "quotes": [
+        {
+          "text": "天青海一色。",
+          "source": "清·张问陶《船过茶卡》"
+        }
+      ]
+    },
+    {
+      "id": "qinghai-taersi",
+      "province": "青海",
+      "code": "630000",
+      "name": "塔尔寺",
+      "brief": "青海的塔尔寺建在谷口，寺墙的红在山坳里特别显眼，酥油灯把殿内熏得很暖。",
+      "intros": [
+        "殿里的酥油味很重，灯芯偶尔爆一下。",
+        "转经的人转得很慢，一圈又一圈。"
+      ],
+      "image": "/assets/travel/art/qinghai-taersi.webp",
+      "quotes": [
+        {
+          "text": "心随朗月高，志与秋霜洁。",
+          "source": "唐·李德裕"
+        }
+      ]
+    },
+    {
       "id": "ningxia-shapotou",
       "province": "宁夏",
       "code": "640000",
@@ -786,6 +1812,42 @@
         {
           "text": "塞下秋来风景异，衡阳雁去无留意。",
           "source": "宋·范仲淹《渔家傲》"
+        }
+      ]
+    },
+    {
+      "id": "ningxia-zhenbeibao",
+      "province": "宁夏",
+      "code": "640000",
+      "name": "镇北堡西部影城",
+      "brief": "荒漠里搭出来的旧城，月亮门、破酒旗，风一吹土就起来。",
+      "intros": [
+        "土墙上剥落的地方露出更老的土色。",
+        "黄昏的时候整个影城是金红色的。"
+      ],
+      "image": "/assets/travel/art/ningxia-zhenbeibao.webp",
+      "quotes": [
+        {
+          "text": "大漠孤烟直，长河落日圆。",
+          "source": "唐·王维《使至塞上》"
+        }
+      ]
+    },
+    {
+      "id": "ningxia-xixia",
+      "province": "宁夏",
+      "code": "640000",
+      "name": "西夏王陵",
+      "brief": "贺兰山下的土墩子，一排排的陵塔立着，夯土层里埋着九百年的秘密。",
+      "intros": [
+        "土堆上长着干草，风一吹全往一边倒。",
+        "太阳落下去的时候，陵塔的影子拉得很长。"
+      ],
+      "image": "/assets/travel/art/ningxia-xixia.webp",
+      "quotes": [
+        {
+          "text": "黄河远上白云间，一片孤城万仞山。",
+          "source": "唐·王之涣《凉州词》"
         }
       ]
     },
@@ -826,6 +1888,42 @@
       ]
     },
     {
+      "id": "xinjiang-tianshan",
+      "province": "新疆",
+      "code": "650000",
+      "name": "天山天池",
+      "brief": "博格达峰脚下的高山湖，湖水蓝得发冷，池边的云杉一直长到水面。",
+      "intros": [
+        "湖面上的风很凉，手伸进去会麻。",
+        "远处的雪峰和湖之间夹着一排树。"
+      ],
+      "image": "/assets/travel/art/xinjiang-tianshan.webp",
+      "quotes": [
+        {
+          "text": "天山雪云常不开，千峰万岭雪崔嵬。",
+          "source": "唐·岑参《天山》"
+        }
+      ]
+    },
+    {
+      "id": "xinjiang-kashi",
+      "province": "新疆",
+      "code": "650000",
+      "name": "喀什老城",
+      "brief": "土黄色的巷子迷宫，手工铜器与艾德莱斯绸，街尾就是清真寺。",
+      "intros": [
+        "巷子里到处是手工敲铜器的声音。",
+        "晾在窗外的花布被风吹得直飘。"
+      ],
+      "image": "/assets/travel/art/xinjiang-kashi.webp",
+      "quotes": [
+        {
+          "text": "劝君更尽一杯酒，西出阳关无故人。",
+          "source": "唐·王维《送元二使安西》"
+        }
+      ]
+    },
+    {
       "id": "taiwan-alishan",
       "province": "台湾",
       "code": "710000",
@@ -840,6 +1938,42 @@
         {
           "text": "百感中来不自由，角声孤起夕阳楼。",
           "source": "清·丘逢甲《春愁》"
+        }
+      ]
+    },
+    {
+      "id": "taiwan-riyue",
+      "province": "台湾",
+      "code": "710000",
+      "name": "日月潭",
+      "brief": "南投的高山湖泊，岛中小岛，环湖坐一趟船，风从水面上来。",
+      "intros": [
+        "湖上的雾很薄，一层一层贴在水面。",
+        "从缆车上看下去，岛像浮在水上。"
+      ],
+      "image": "/assets/travel/art/taiwan-riyue.webp",
+      "quotes": [
+        {
+          "text": "半江瑟瑟半江红。",
+          "source": "唐·白居易《暮江吟》"
+        }
+      ]
+    },
+    {
+      "id": "taiwan-gugong",
+      "province": "台湾",
+      "code": "710000",
+      "name": "台北故宫",
+      "brief": "收藏着历代书画瓷器的博物馆，夜里亮着灯，隔着基隆河看过去很安静。",
+      "intros": [
+        "展厅里人很少，只听得见自己的脚步。",
+        "玻璃柜里的瓷器在灯下白得发亮。"
+      ],
+      "image": "/assets/travel/art/taiwan-gugong.webp",
+      "quotes": [
+        {
+          "text": "水光潋滟晴方好，山色空蒙雨亦奇。",
+          "source": "宋·苏轼《饮湖上初晴后雨》"
         }
       ]
     },
@@ -862,6 +1996,42 @@
       ]
     },
     {
+      "id": "hongkong-taiping",
+      "province": "香港",
+      "code": "810000",
+      "name": "太平山顶",
+      "brief": "缆车上山，整片维港摊在脚底下，晚上八点霓虹一齐亮起来。",
+      "intros": [
+        "风很大，缆车晃得厉害。",
+        "从山顶往下看，车灯像水一样在动。"
+      ],
+      "image": "/assets/travel/art/hongkong-taiping.webp",
+      "quotes": [
+        {
+          "text": "不畏浮云遮望眼，自缘身在最高层。",
+          "source": "宋·王安石《登飞来峰》"
+        }
+      ]
+    },
+    {
+      "id": "hongkong-starferry",
+      "province": "香港",
+      "code": "810000",
+      "name": "天星小轮",
+      "brief": "尖沙咀到中环那班百年老渡轮，甲板上的风比空调更管用。",
+      "intros": [
+        "汽笛一响，整条维港都听得见。",
+        "站在船尾，能看见山和楼挤在一起。"
+      ],
+      "image": "/assets/travel/art/hongkong-starferry.webp",
+      "quotes": [
+        {
+          "text": "海阔凭鱼跃，天高任鸟飞。",
+          "source": "唐·李白"
+        }
+      ]
+    },
+    {
       "id": "macau-senado",
       "province": "澳门",
       "code": "820000",
@@ -873,6 +2043,42 @@
       ],
       "image": "/assets/travel/art/macau-senado.webp",
       "quotes": []
+    },
+    {
+      "id": "macau-macao",
+      "province": "澳门",
+      "code": "820000",
+      "name": "妈阁庙",
+      "brief": "半山腰上的老庙，门口的石阶一直伸到海，文第士街在脚下窄窄的。",
+      "intros": [
+        "庙里的香火味和外面的海腥味混在一起。",
+        "从石阶往下走，能看见码头的船在晃。"
+      ],
+      "image": "/assets/travel/art/macau-macao.webp",
+      "quotes": [
+        {
+          "text": "海上升明月，天涯共此时。",
+          "source": "唐·张九龄《望月怀远》"
+        }
+      ]
+    },
+    {
+      "id": "macau-venice",
+      "province": "澳门",
+      "code": "820000",
+      "name": "威尼斯人",
+      "brief": "运河复制出来的城，天花板是一整片假天空，贡多拉划得比陆地上慢。",
+      "intros": [
+        "抬头看，天永远是傍晚的颜色。",
+        "船穿过拱桥，灯光一层层掠过去。"
+      ],
+      "image": "/assets/travel/art/macau-venice.webp",
+      "quotes": [
+        {
+          "text": "海纳百川，有容乃大。",
+          "source": "清·林则徐"
+        }
+      ]
     }
   ],
   "roads": [

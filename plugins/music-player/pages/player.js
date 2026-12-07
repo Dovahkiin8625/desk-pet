@@ -230,7 +230,7 @@ function renderSide() {
       count.className = 'count';
       count.textContent = playlist.count ? `${playlist.count}` : '';
       li.append(count);
-      if (playlist.id !== state.defaultPlaylistId) {
+      if (!playlist.fixed) {
         const remove = document.createElement('button');
         remove.className = 'rm';
         remove.type = 'button';

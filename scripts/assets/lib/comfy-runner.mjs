@@ -41,33 +41,115 @@ export function templatesDir() {
   );
 }
 
-/** 跑一条 comfy-cli 命令，返回它的 JSON 信封。 */
-function cli(args, host, port) {
+/**
+ * 跑一条 comfy-cli 命令，返回它的 JSON 信封。
+ *
+ * opts.signal：中断信号，收到就杀掉 comfy-cli（ComfyUI 那边还要另外取消 prompt）。
+ * opts.stream：走 --json-stream，一行一个事件；靠它才能早点拿到 prompt_id。
+ * opts.onPromptId：拿到 prompt_id 时回调一次（只有 stream 模式才有）。
+ * opts.onProgress：跑到哪一步了时回调一次（只有 stream 模式才有）。
+ */
+function cli(args, host, port, opts = {}) {
+  const { signal, stream, onPromptId, onProgress } = opts;
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(comfyCli(), [...args, '--host', host, '--port', String(port)], {
+    const argv = stream ? ['--json-stream', ...args] : args;
+    const child = spawn(comfyCli(), [...argv, '--host', host, '--port', String(port)], {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let out = '';
     let err = '';
+    let aborted = false;
+    let envelope = null;
+    let pending = '';
+    let gotPrompt = false;
+    let graceTimer = null;
+    // 跑到哪一步了：节点名 + 该节点里的步数进度。
+    const progress = { label: '', completed: 0, total: 0 };
+    // 中断后先不急着杀：prompt_id 那行还没到的话，
+    // 杀了就拿不到它，ComfyUI 那边会接着算完这一条。
+    const kill = () => {
+      if (graceTimer) {
+        clearTimeout(graceTimer);
+        graceTimer = null;
+      }
+      child.kill();
+    };
+    const onAbort = () => {
+      aborted = true;
+      if (!stream || gotPrompt) kill();
+      else graceTimer = setTimeout(kill, 5000);
+    };
+    if (signal) {
+      if (signal.aborted) onAbort();
+      else signal.addEventListener('abort', onAbort, { once: true });
+    }
+    // stream 模式下一行一个事件，边收边看：queued 那行里有 prompt_id，
+    // 拿到它才能在任务还在跑的时候去 ComfyUI 那边取消。
+    const takeEvent = (line) => {
+      const item = line.trim();
+      if (!item) return;
+      let event;
+      try {
+        event = JSON.parse(item);
+      } catch {
+        return;
+      }
+      if (event?.type === 'queued' && event.prompt_id) {
+        gotPrompt = true;
+        onPromptId?.(event.prompt_id);
+        if (aborted) kill();
+      } else if (event?.type === 'executing') {
+        progress.label = event.title || event.class_type || '';
+        progress.completed = 0;
+        progress.total = 0;
+        onProgress?.({ ...progress });
+      } else if (event?.type === 'progress') {
+        progress.completed = Number(event.completed) || 0;
+        progress.total = Number(event.total) || 0;
+        onProgress?.({ ...progress });
+      }
+      if (event?.type === 'envelope') envelope = event;
+    };
     child.stdout.on('data', (d) => {
-      out += String(d);
+      const text = String(d);
+      if (!stream) {
+        out += text;
+        return;
+      }
+      pending += text;
+      const lines = pending.split('\n');
+      pending = lines.pop();
+      for (const line of lines) takeEvent(line);
     });
     child.stderr.on('data', (d) => {
       err += String(d);
     });
     child.on('error', reject);
     child.on('close', (code) => {
-      const text = out.trim();
-      if (!text) {
-        reject(new Error(`comfy-cli 没有输出：${err || code}`));
+      signal?.removeEventListener('abort', onAbort);
+      if (graceTimer) clearTimeout(graceTimer);
+      if (aborted) {
+        reject(new Error('已取消'));
         return;
       }
-      let envelope;
-      try {
-        envelope = JSON.parse(text);
-      } catch {
-        reject(new Error(`comfy-cli 的输出不是 JSON：${text.slice(0, 300)}`));
-        return;
+      if (stream) {
+        if (pending.trim()) takeEvent(pending);
+        if (!envelope) {
+          reject(new Error(`comfy-cli 没有输出：${err || code}`));
+          return;
+        }
+      } else {
+        const text = out.trim();
+        if (!text) {
+          reject(new Error(`comfy-cli 没有输出：${err || code}`));
+          return;
+        }
+        try {
+          envelope = JSON.parse(text);
+        } catch {
+          reject(new Error(`comfy-cli 的输出不是 JSON：${text.slice(0, 300)}`));
+          return;
+        }
       }
       if (envelope?.ok === false) {
         reject(new Error(envelope?.error?.message || 'comfy-cli 报错'));
@@ -84,7 +166,7 @@ function cli(args, host, port) {
  * `asName` 是传到对面的文件名：各房间的底图都叫 base.png，
  * 不改名字就会互相覆盖，A 房间的首帧会用上 B 房间的底图。
  */
-export async function uploadImage(file, host, port, asName = '') {
+export async function uploadImage(file, host, port, asName = '', opts = {}) {
   let src = file;
   if (asName) {
     const workDir = join(ROOT, 'tmp', 'comfy');
@@ -92,7 +174,7 @@ export async function uploadImage(file, host, port, asName = '') {
     src = join(workDir, asName);
     await copyFile(file, src);
   }
-  const env = await cli(['upload', src, '--overwrite'], host, port);
+  const env = await cli(['upload', src, '--overwrite'], host, port, opts);
   const first = env?.data?.uploads?.[0];
   if (!first?.cloud_name) throw new Error('上传失败');
   return first.cloud_name;
@@ -139,13 +221,14 @@ export async function runTemplateEnvelope(name, slots, opts = {}) {
     for (const [key, value] of Object.entries(slots)) {
       args.push(`${key}=${value}`);
     }
-    await cli(args, host, port);
+    await cli(args, host, port, { signal: opts.signal });
   }
 
   return cli(
     ['run', '--workflow', file, '--wait', '--timeout', String(opts.timeout || 900)],
     host,
     port,
+    { signal: opts.signal, stream: true, onPromptId: opts.onPromptId, onProgress: opts.onProgress },
   );
 }
 

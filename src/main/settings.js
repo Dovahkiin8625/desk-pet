@@ -45,6 +45,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   dock: null,
   // 调试模式：默认关。开启后才显示内置调试插件的页面与调试能力。
   debugMode: false,
+  // F12 开发者工具：默认关。勾上以后按 F12 能打开控制台。
+  devtoolsEnabled: false,
   // 成长系统：默认开。关掉只是冻结（等级、徽章、已解锁的动作都保留）。
   growthEnabled: true,
   // 外观：换过的头像 / 头像框。空串 = 用默认。
@@ -126,6 +128,7 @@ export function sanitizeSettings(raw) {
   // 边名清单在 edgeDock.js（DOCK_SIDES）——那是唯一的一份。
   if (DOCK_SIDES.includes(raw.dock)) out.dock = raw.dock;
   if (typeof raw.debugMode === 'boolean') out.debugMode = raw.debugMode;
+  if (typeof raw.devtoolsEnabled === 'boolean') out.devtoolsEnabled = raw.devtoolsEnabled;
   if (typeof raw.growthEnabled === 'boolean') out.growthEnabled = raw.growthEnabled;
   // 外观 id：只认短字符串（是 id 不是路径），空串合法——空串就是「用默认」。
   for (const key of ['avatarId', 'avatarFrame', 'wallpaperId']) {

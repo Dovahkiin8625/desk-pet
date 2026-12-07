@@ -36,7 +36,6 @@ async function edit(host, port, sceneName, charName, prompt) {
       '470.image': sceneName,
       '475.image': charName,
       '459.prompt': prompt,
-      '459.negative_prompt': 'blurry, deformed hands, extra limbs, extra fingers, text, watermark, green screen',
       '459.switch_1': 'false',
       '459.steps': '25',
     },

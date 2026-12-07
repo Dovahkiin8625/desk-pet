@@ -83,9 +83,9 @@ export function backpackItemByKey(key) {
   return BACKPACK_ITEMS.find((it) => backpackKey(it.category, it.id) === key) || null;
 }
 
-/** 背包的存档：解锁表、排列顺序与垃圾桶。 */
+/** 背包的存档：解锁表、每级解锁时刻、排列顺序与垃圾桶。 */
 export function defaultBackpack() {
-  return { unlocked: {}, order: [], trash: [] };
+  return { unlocked: {}, unlockLevels: {}, order: [], trash: [] };
 }
 
 /**
@@ -104,6 +104,15 @@ export function sanitizeBackpack(raw, extraKeys = []) {
     if (!known(key)) continue;
     unlocked[key] = Math.max(1, Math.floor(Number(lv)) || 1);
   }
+  // 每一级是什么时候到的：唱片与照片的「得到日期」靠它。
+  const unlockLevels = {};
+  const levels = raw.unlockLevels && typeof raw.unlockLevels === 'object' ? raw.unlockLevels : {};
+  for (const [lv, at] of Object.entries(levels)) {
+    const level = Math.floor(Number(lv));
+    const when = Math.floor(Number(at));
+    if (!Number.isFinite(level) || level < 1 || !Number.isFinite(when) || when <= 0) continue;
+    unlockLevels[level] = when;
+  }
   const order = (Array.isArray(raw.order) ? raw.order : []).filter(
     (key) => typeof key === 'string' && known(key),
   );
@@ -111,7 +120,12 @@ export function sanitizeBackpack(raw, extraKeys = []) {
   const trash = (Array.isArray(raw.trash) ? raw.trash : []).filter(
     (key) => typeof key === 'string' && /^[a-z]+:[^\s]+$/.test(key),
   );
-  return { unlocked, order: [...new Set(order)], trash: [...new Set(trash)] };
+  return {
+    unlocked,
+    unlockLevels,
+    order: [...new Set(order)],
+    trash: [...new Set(trash)],
+  };
 }
 
 /** 这件东西在不在垃圾桶里。 */
@@ -149,19 +163,24 @@ export function backpackUnlocksAtLevel(level) {
  * 把等级解锁的背包物件算出来。
  *
  * 已经开过的不会重复开：存档里记着每一件是第几级开的。
+ *
+ * `unlockLevels` 记的是「每一级是什么时候到的」——唱片与照片的
+ * 「得到日期」靠它（解锁表里存的是等级，不是时间）。
  */
-export function grantBackpackUnlocks(state, level) {
+export function grantBackpackUnlocks(state, level, now = 0) {
   const unlocked = { ...(state?.backpack?.unlocked || {}) };
+  const unlockLevels = { ...(state?.backpack?.unlockLevels || {}) };
   const granted = [];
   const maxLevel = Math.max(1, Math.floor(Number(level)) || 1);
   for (let l = 2; l <= maxLevel; l += 1) {
+    if (unlockLevels[l] === undefined) unlockLevels[l] = Math.floor(Number(now) || 0);
     for (const key of backpackUnlocksAtLevel(l)) {
       if (unlocked[key]) continue;
       unlocked[key] = l;
       granted.push(key);
     }
   }
-  return { unlocked, granted };
+  return { unlocked, unlockLevels, granted };
 }
 
 /** 整理背包时的顺序：先按分类（唱片→照片→小玩意→笔记→服装），同类按得到的时间。 */

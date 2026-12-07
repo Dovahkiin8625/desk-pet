@@ -125,6 +125,15 @@ export async function createPluginHost({
    * 省略就是没有：插件拿到的是空串。
    */
   getInputText = null,
+  /**
+   * 成长系统开着没有。
+   *
+   * 插件据此决定某些东西要不要露脸——
+   * 比如音乐播放器的「Miya的唱片」歌单只在成长模式开着时才有。
+   *
+   * 省略就是开着。
+   */
+  growthEnabled = null,
 }) {
   const isVisible = (id) => records.has(String(id || ''));
   /** id → 插件记录。 */
@@ -523,6 +532,8 @@ export async function createPluginHost({
         onSurfaceChange: (cb) => onSurfaceChange(cb),
         /** 插件自己的配置值（当前值）。 */
         getConfig: () => getConfig(record.manifest.id),
+        /** 成长系统开着没有（关着时有些东西该藏起来）。 */
+        isGrowthEnabled: () => (typeof growthEnabled === 'function' ? Boolean(growthEnabled()) : true),
         /** 改插件自己的配置值。 */
         setConfig: (patch) => setConfig(record.manifest.id, patch),
         /** 读**别的**插件的配置值（只读）。 */

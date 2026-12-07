@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findPhoto, photoScore, rankPhotos } from '../../src/main/travelPhoto.js';
+import { findPhotos, photoScore, rankPhotos } from '../../src/main/travelPhoto.js';
 import { photoQueries } from '../../src/shared/travel.js';
 
 const candidate = (title) => ({ title, url: `https://x/${encodeURIComponent(title)}`, thumb: '' });
@@ -74,10 +74,10 @@ test('找到照片时用第一个能下下来的', async () => {
       },
     };
   };
-  const found = await findPhoto(fetchImpl, ['五大道 风景'], '五大道');
-  assert.ok(found);
-  assert.equal(found.title, '五大道街景摄影');
-  assert.equal(found.buf.length, 1024 * 16);
+  const found = await findPhotos(fetchImpl, ['五大道 风景'], '五大道');
+  assert.equal(found.length, 1);
+  assert.equal(found[0].title, '五大道街景摄影');
+  assert.equal(found[0].buf.length, 1024 * 16);
   assert.ok(calls.some((u) => u.includes('a.jpg')));
 });
 
@@ -88,5 +88,45 @@ test('搜不到就一张也不给', async () => {
     }
     return { ok: true, status: 200, headers: { get: () => 'image/jpeg' }, async arrayBuffer() { return new Uint8Array(1024).buffer; } };
   };
-  assert.equal(await findPhoto(fetchImpl, ['五大道 风景'], '五大道'), null);
+  assert.deepEqual(await findPhotos(fetchImpl, ['五大道 风景'], '五大道'), []);
+});
+
+const multiFetch = (titles) => async (url) => {
+  if (url.includes('/images/async')) {
+    const html = titles
+      .map((t, i) => `m="{&quot;t&quot;:&quot;${t}&quot;,&quot;murl&quot;:&quot;https://img/${i}.jpg&quot;,&quot;turl&quot;:&quot;https://img/${i}.jpg&quot;}"`)
+      .join('');
+    return { ok: true, status: 200, async text() { return html; } };
+  }
+  return {
+    ok: true,
+    status: 200,
+    headers: { get: () => 'image/jpeg' },
+    async arrayBuffer() { return new Uint8Array(1024 * 16).buffer; },
+  };
+};
+
+test('已经拍过的图不再拍第二遍', async () => {
+  const fetchImpl = multiFetch(['五大道实景摄影', '五大道夜景摄影']);
+  const found = await findPhotos(fetchImpl, ['五大道 风景'], '五大道', {
+    count: 2,
+    exclude: ['https://img/0.jpg'],
+  });
+  assert.equal(found.length, 1);
+  assert.equal(found[0].url, 'https://img/1.jpg');
+});
+
+test('候选有好几张时随机挑，不会次次都挑第一张', async () => {
+  const fetchImpl = multiFetch(['五大道实景摄影', '五大道夜景摄影', '五大道全景摄影']);
+  const first = await findPhotos(fetchImpl, ['五大道 风景'], '五大道', { rng: () => 0 });
+  const second = await findPhotos(fetchImpl, ['五大道 风景'], '五大道', { rng: () => 0.9 });
+  assert.equal(first[0].url, 'https://img/0.jpg');
+  assert.equal(second[0].url, 'https://img/2.jpg');
+});
+
+test('要几张就给几张', async () => {
+  const fetchImpl = multiFetch(['五大道实景摄影', '五大道夜景摄影', '五大道全景摄影']);
+  const found = await findPhotos(fetchImpl, ['五大道 风景'], '五大道', { count: 2, rng: () => 0 });
+  assert.equal(found.length, 2);
+  assert.deepEqual(found.map((f) => f.url), ['https://img/0.jpg', 'https://img/1.jpg']);
 });

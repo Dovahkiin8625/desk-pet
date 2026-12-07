@@ -42,13 +42,6 @@ const EDIT = [
   'white shorts, white socks.',
 ].join(' ');
 
-const NEGATIVE = [
-  'blurry, deformed hands, extra limbs, extra fingers, text, watermark, green screen, flat lighting,',
-  'tiny figure, distant, different camera angle, changed room, oversized person,',
-  'person larger than the furniture, cut off at the bottom of the frame, pasted cutout,',
-  'harsh studio lighting on the person, mismatched lighting on the person, standing, walking',
-].join(' ');
-
 const MOTION = [
   'For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.',
   '',
@@ -133,7 +126,6 @@ async function main() {
         '470.image': baseName,
         '475.image': charName,
         '459.prompt': EDIT,
-        '459.negative_prompt': NEGATIVE,
         '459.switch_1': 'false',
         '459.steps': '25',
       },

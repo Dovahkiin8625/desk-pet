@@ -15,13 +15,6 @@ const DIR = 'records';
 /** 构图参考：一张 CD 实物照片。 */
 const REF_SRC = join(ROOT, '.assets', '临时素材', '204f3016066f9602288e01b644dd104d.jpg');
 
-const NEGATIVE_PROMPT = [
-  'artwork, painting, illustration, picture on the cover,',
-  'text, letters, words, barcode numbers, logo, watermark, signature, sticker, price tag,',
-  'cd mockup, mockup label, writing on the disc, text on the disc label',
-  'blurry, low resolution, jpeg artifacts, distorted, warped, skewed, human hands, people'
-].join(' ');
-
 const PROMPT = [
   'Edit <image1> in place.',
   'On the front cover of the CD jewel case, erase the printed album artwork completely and fill the',
@@ -100,7 +93,6 @@ async function main() {
       '470.image': refName,
       '475.image': refName,
       '459.prompt': PROMPT,
-      '459.negative_prompt': NEGATIVE_PROMPT,
       '459.switch': 'true',
       '459.switch_1': 'false',
       '459.width': '1280',

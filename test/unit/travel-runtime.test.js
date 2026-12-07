@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTravel, parseNote, parsePlan } from '../../src/main/travel.js';
-import { defaultTravelState, TRIP_DURATION_MS } from '../../src/shared/travel.js';
+import { defaultTravelState, destinationsByProvince, TRIP_DURATION_MS } from '../../src/shared/travel.js';
 import { defaultAffection } from '../../src/shared/affection.js';
 
 /** 一个能跑的假存档：整个状态放在内存里。 */
@@ -159,10 +159,11 @@ test('联网抓来的照片存进用户数据目录', async () => {
     getLlmConfig: async () => null,
   });
   await travel.start('hunan-zhangjiajie');
+  await travel.photosReady();
   clock = TRIP_DURATION_MS + 1;
   await travel.tick();
   const photo = store.state.travel.notes[0].photos[0].url;
-  assert.match(photo, /^\/__travel__\/hunan-zhangjiajie-\d+\.jpg$/);
+  assert.match(photo, /^\/__travel__\/hunan-zhangjiajie-\d+-\d+\.jpg$/);
   const file = join(dir, 'travel-photos', photo.split('/').pop());
   assert.ok(existsSync(file), '照片没落盘');
   await rm(dir, { recursive: true, force: true });
@@ -285,6 +286,62 @@ test('中途结束：提前回家，留下一篇笔记', async () => {
   assert.ok(said.some((s) => s.includes('回来')));
 });
 
+test('提前回家不点亮地图', async () => {
+  const store = fakeStore();
+  let clock = 0;
+  const travel = createTravel({
+    ...store,
+    now: () => clock,
+    say: () => {},
+    addExp: async () => {},
+    grantAffection: async () => {},
+    fetchImpl: fakeFetch(),
+    getLlmConfig: async () => null,
+  });
+  await travel.start('hunan-zhangjiajie');
+  clock = 10 * 60 * 1000;
+  await travel.cancel();
+  assert.deepEqual(store.state.travel.visited, {});
+});
+
+test('待不满半小时不记笔记', async () => {
+  const store = fakeStore();
+  let clock = 0;
+  const travel = createTravel({
+    ...store,
+    now: () => clock,
+    say: () => {},
+    addExp: async () => {},
+    grantAffection: async () => {},
+    fetchImpl: fakeFetch(),
+    getLlmConfig: async () => null,
+  });
+  await travel.start('hunan-zhangjiajie');
+  clock = 30 * 60 * 1000;
+  await travel.cancel();
+  assert.equal(store.state.travel.notes.length, 0);
+});
+
+test('走完一趟点亮地图上的这个省', async () => {
+  const store = fakeStore();
+  let clock = 0;
+  const travel = createTravel({
+    ...store,
+    now: () => clock,
+    say: () => {},
+    addExp: async () => {},
+    grantAffection: async () => {},
+    fetchImpl: fakeFetch(),
+    getLlmConfig: async () => null,
+  });
+  await travel.start('hunan-zhangjiajie');
+  clock = TRIP_DURATION_MS + 1;
+  await travel.tick();
+  const visited = store.state.travel.visited;
+  assert.ok(visited['湖南']);
+  assert.ok(visited['湖南'].destinations.includes('hunan-zhangjiajie'));
+});
+
 test('不在路上时结束旅行没有结果', async () => {
   const store = fakeStore();
   const travel = createTravel({ ...store, now: () => 1000 });
@@ -341,7 +398,7 @@ test('选定省份出发：随机解锁该省一个地点', async () => {
 
   // 全省都去过了：从全省里随机，算复刻游玩，只出发不结束，次数不变。
   store.state.travel.active = null;
-  store.state.travel.visited['湖南'].destinations.push('hunan-fenghuang');
+  store.state.travel.visited['湖南'].destinations = destinationsByProvince('湖南').map((d) => d.id);
   const r3 = await travel.startByProvince('湖南');
   assert.equal(r3.ok, true);
   assert.equal(r3.destination.id, 'hunan-zhangjiajie');

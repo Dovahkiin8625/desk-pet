@@ -12,7 +12,9 @@ import {
   addPlaylist,
   addTracksToPlaylist,
   ensureDefaultPlaylist,
+  ensureMiyaPlaylist,
   listSongs,
+  makeExternalTrack,
   normalizePlaylists,
   playlistsPath,
   readPlaylists,
@@ -74,6 +76,32 @@ test('往歌单里加歌：加的是整首歌（歌名、歌手都留着）', ()
   assert.equal(track.title, '歌名');
   assert.equal(track.artist, '歌手');
   assert.equal(track.base, TRACK.base, '歌词文件靠它找');
+});
+
+test('「Miya的唱片」：紧跟在默认列表后面，歌留着', () => {
+  const list = ensureMiyaPlaylist(ensureDefaultPlaylist([]));
+  assert.equal(list.length, 2);
+  assert.equal(list[0].id, 'default');
+  assert.equal(list[1].id, 'miya-records');
+  assert.equal(list[1].name, 'Miya的唱片');
+
+  // 里面的歌留着：再读一次还在。
+  const withTrack = addTracksToPlaylist(list, 'miya-records', [TRACK]);
+  const again = ensureMiyaPlaylist(withTrack.playlists);
+  assert.equal(again.length, 2);
+  assert.equal(again[1].tracks.length, 1);
+  assert.equal(again[1].tracks[0].title, '歌名');
+});
+
+test('外面给的一首歌：歌名照给的算，没给才拿文件名顶上', () => {
+  const track = makeExternalTrack('E:/app/assets/backpack/records/r01.mp3', { title: '雨天的窗' });
+  assert.equal(track.file, 'E:/app/assets/backpack/records/r01.mp3');
+  assert.equal(track.title, '雨天的窗');
+  assert.equal(track.base, 'r01');
+  assert.equal(track.artist, '');
+  const plain = makeExternalTrack('E:/app/music/a.mp3');
+  assert.equal(plain.title, 'a');
+  assert.equal(makeExternalTrack(''), null);
 });
 
 test('从歌单里拿掉一首歌', () => {

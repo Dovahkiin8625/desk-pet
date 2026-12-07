@@ -100,14 +100,6 @@ function editPrompt(room, look, action) {
   ].join(' ');
 }
 
-/** 首帧的负面提示词：挡掉比例失调和「贴纸感」。 */
-const NEGATIVE_PROMPT = [
-  'blurry, deformed hands, extra limbs, extra fingers, text, watermark, green screen, flat lighting,',
-  'tiny figure, distant, different camera angle, changed room, water on the ground, water spilling',
-  'on the floor, oversized person, person larger than the furniture, cut off at the bottom of the frame,',
-  'pasted cutout, harsh studio lighting on the person, mismatched lighting on the person',
-].join(' ');
-
 function videoPrompt(room, look, action) {
   const motion = look.motion || 'the light shifts very gently';
   return [
@@ -299,7 +291,6 @@ async function main() {
               '470.image': baseName,
               '475.image': charName,
               '459.prompt': editPrompt(room, look, action),
-              '459.negative_prompt': NEGATIVE_PROMPT,
               '459.switch_1': 'false',
               '459.steps': '25',
             },

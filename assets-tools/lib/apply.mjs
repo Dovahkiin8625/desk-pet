@@ -12,7 +12,7 @@ import {
 } from '../../scripts/assets/models/lib/pipeline.mjs';
 import { bilingual } from '../../scripts/assets/models/lib/lang.mjs';
 import { MIYA_DIR } from './paths.mjs';
-import { readModel, upsertOutfit, writeModel } from './model.mjs';
+import { readModel, upsertOutfit, writeModel, checkNewOutfitId } from './model.mjs';
 
 /**
  * 把一张全身像变成一套服装。
@@ -21,6 +21,9 @@ import { readModel, upsertOutfit, writeModel } from './model.mjs';
  */
 export async function applyOutfitImage(imageFile, options = {}) {
   const id = options.id;
+  const model = await readModel();
+  checkNewOutfitId(model, id);
+
   const dir = join(MIYA_DIR, id);
   await mkdir(dir, { recursive: true });
 
@@ -28,7 +31,6 @@ export async function applyOutfitImage(imageFile, options = {}) {
   await makePortraitFiles(join(dir, 'avatar.png'), dir);
   await makeOutfitThumb(join(dir, 'avatar-full.png'), join(dir, 'outfit-thumb.png'));
 
-  const model = await readModel();
   upsertOutfit(model, {
     id,
     name: options.name || id,
