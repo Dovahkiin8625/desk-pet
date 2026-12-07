@@ -33,6 +33,7 @@
       "plugins/**/*",
       "package.json",
       "!assets/models/**/mp4/**",
+      "!assets/models/miya/black_sheer_stockings/**",
       "!assets/models/miya/miya_new/**",
       "!assets/models/miya/bunny_hoodie/**",
       "!assets/models/miya/black_lace_bodysuit/**",

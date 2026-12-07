@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('pet', {
   outfitClips: (outfitId) => ipcRenderer.invoke('pet:outfitClips', outfitId),
   // 这套服装的素材在哪儿：服装包（mod）有自己的 URL 前缀。
   outfitInfo: (outfitId) => ipcRenderer.invoke('pet:outfitInfo', outfitId),
+  outfitInfos: () => ipcRenderer.invoke('pet:outfitInfos'),
   // 换装：穿上之后桌面上的 Miya 立刻换成那套衣服。
   switchOutfit: (id) => ipcRenderer.invoke('pet:switchOutfit', id),
   // 导入用户自己的 Live2D 模型：主进程弹原生文件夹选择器，

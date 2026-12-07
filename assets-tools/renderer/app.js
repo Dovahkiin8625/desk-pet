@@ -1703,7 +1703,7 @@ function rawVideo(rec, autoplay) {
   return video;
 }
 
-/** 服装基本信息：清单里的那一条，改在弹窗里。 */
+/** 服装基本信息：这套服装自己的配置，改在弹窗里。 */
 function openOutfitBasic(outfit) {
   openModal(`编辑服装 ${outfit.id}`, (body, close) => {
     const draft = { ...outfit };

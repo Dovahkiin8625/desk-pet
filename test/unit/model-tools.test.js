@@ -13,13 +13,12 @@ import {
   findOutfit,
   removeCategory,
   removeClip,
-  removeOutfit,
   setClipCategory,
   updateClip,
-  upsertOutfit,
   validClipId,
   validOutfitId,
 } from '../../assets-tools/lib/model.mjs';
+import { listOutfitDirs } from '../../src/shared/outfits.js';
 import {
   deleteActionVersion,
   listActionVersions,
@@ -68,16 +67,37 @@ test('改类目：素材跟着搬到新文件夹', async () => {
   await assert.rejects(rename(from, from), /ENOENT/);
 });
 
-test('服装：登记、更新、删除', () => {
-  const model = { outfits: [], clips: [] };
-  upsertOutfit(model, { id: 'default', name: '米白毛衣', unlockLevel: 1, clothes: 'sweater' });
-  assert.equal(model.outfits.length, 1);
-  assert.equal(findOutfit(model, 'default').name, '米白毛衣');
-  upsertOutfit(model, { id: 'default', name: '改过的', unlockLevel: 3 });
-  assert.equal(model.outfits.length, 1);
-  assert.equal(findOutfit(model, 'default').unlockLevel, 3);
-  removeOutfit(model, 'default');
-  assert.equal(model.outfits.length, 0);
+test('服装：配置写在它自己的目录里', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'miya-outfit-'));
+  const outfitDir = join(dir, 'default');
+  await mkdir(outfitDir, { recursive: true });
+  await writeFile(join(outfitDir, 'avatar-head.png'), 'x');
+
+  // 目录里有约定的头像就算一套服装，缺的按约定补齐。
+  let outfits = await listOutfitDirs(dir);
+  assert.equal(outfits.length, 1);
+  assert.equal(outfits[0].id, 'default');
+  assert.equal(outfits[0].name, 'default');
+  assert.equal(outfits[0].unlockLevel, 1);
+  assert.equal(outfits[0].avatar, 'avatar-head.png');
+
+  // 写上配置就按配置来。
+  await writeFile(
+    join(outfitDir, 'outfit.json'),
+    JSON.stringify({ name: '米白毛衣', unlockLevel: 3, clothes: { zh: '毛衣', en: 'sweater' } }),
+  );
+  outfits = await listOutfitDirs(dir);
+  assert.equal(outfits.length, 1);
+  assert.equal(outfits[0].name, '米白毛衣');
+  assert.equal(outfits[0].unlockLevel, 3);
+  assert.equal(outfits[0].clothes.zh, '毛衣');
+
+  // 既没有配置也没有约定的头像，就不是一套服装。
+  await mkdir(join(dir, 'empty'), { recursive: true });
+  outfits = await listOutfitDirs(dir);
+  assert.equal(outfits.length, 1);
+
+  await rm(dir, { recursive: true, force: true });
 });
 
 test('动作：加、改元信息、删', () => {

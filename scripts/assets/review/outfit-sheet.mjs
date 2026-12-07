@@ -7,6 +7,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodePng, encodePng } from '../lib/png.js';
+import { candidatesFile } from '../models/lib/layout.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const DIR = join(ROOT, 'tmp', 'outfit-candidates');
@@ -51,7 +52,7 @@ function scale({ width, height, data }, target) {
   return { width: w, height: h, data: out };
 }
 
-const spec = JSON.parse(await readFile(join(ROOT, 'scripts', 'assets', 'models', 'outfit-candidates.json'), 'utf8'));
+const spec = JSON.parse(await readFile(await candidatesFile(), 'utf8'));
 const cells = [];
 for (const candidate of spec.candidates) {
   try {

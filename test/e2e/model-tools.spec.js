@@ -3,13 +3,29 @@ import { _electron as electron } from 'playwright';
 import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { listOutfitDirs } from '../../src/shared/outfits.js';
 
 const readJson = async (rel) => JSON.parse(await readFile(join(process.cwd(), rel), 'utf8'));
+
+// 候选配置只留本机：本机没有就用种子文件那份。
+const CAND_FILE = join('.assets', 'models', 'outfit-candidates.json');
+const CAND_SEED = join('scripts', 'assets', 'models', 'outfit-candidates.json');
+// 服装表不在模型级清单里了：数服装目录。
+const outfitCount = async () =>
+  (await listOutfitDirs(join(process.cwd(), 'assets', 'models', 'miya'))).length;
+
+const readCandidates = async () => {
+  try {
+    return await readJson(CAND_FILE);
+  } catch {
+    return await readJson(CAND_SEED);
+  }
+};
 
 // 模型管理工具（assets-tools）冒烟：窗口起得来，三个页签都有东西。
 test('模型管理工具：窗口起得来，候选图、动作、服装都列得出来', async () => {
   const manifest = await readJson(join('assets', 'models', 'miya', 'avatar.json'));
-  const candidates = await readJson(join('scripts', 'assets', 'models', 'outfit-candidates.json'));
+  const candidates = await readCandidates();
 
   const app = await electron.launch({ args: [join(process.cwd(), 'assets-tools', 'main.mjs')] });
   const win = await app.firstWindow();
@@ -19,7 +35,7 @@ test('模型管理工具：窗口起得来，候选图、动作、服装都列�
 
   // 侧栏的概览：服装数、动作数、类目数。
   const note = await win.textContent('#side-note');
-  expect(note).toContain(`${manifest.outfits.length} 套服装`);
+  expect(note).toContain(`${await outfitCount()} 套服装`);
   expect(note).toContain(`${manifest.clips.length} 个动作`);
 
   // 服装候选图：一张卡片一个候选。
@@ -55,7 +71,7 @@ test('模型管理工具：窗口起得来，候选图、动作、服装都列�
   // 服装管理：每套服装都能选，动作按类目分组展示。
   await win.click('.tab[data-view="outfits"]');
   await expect(win.locator('#view-outfits')).toBeVisible();
-  expect(await win.locator('#outfit-pick option').count()).toBe(manifest.outfits.length);
+  expect(await win.locator('#outfit-pick option').count()).toBe(await outfitCount());
   expect(await win.locator('#outfit-list .card').count()).toBe(manifest.clips.length);
   expect(await win.locator('#outfit-list .card .sound-mark').count()).toBe(
     manifest.clips.filter((c) => c.sound === true).length,
@@ -76,7 +92,12 @@ test('模型管理工具：窗口起得来，候选图、动作、服装都列�
 
 // 底下那块面板：任务页是任务列表，日志页是日志。
 test('模型管理工具：底下分任务与日志两页，任务页能清理', async () => {
-  const app = await electron.launch({ args: [join(process.cwd(), 'assets-tools', 'main.mjs')] });
+  // 单独一份数据目录：任务历史是上一轮留下的，这条用例要的是空列表。
+  const userData = await mkdtemp(join(tmpdir(), 'miya-tools-'));
+  const app = await electron.launch({
+    args: [join(process.cwd(), 'assets-tools', 'main.mjs')],
+    env: { ...process.env, MIYA_TOOLS_USER_DATA: userData },
+  });
   const win = await app.firstWindow();
   const errors = [];
   win.on('pageerror', (err) => errors.push(String(err)));
@@ -121,6 +142,7 @@ test('模型管理工具：底下分任务与日志两页，任务页能清理',
 
   expect(errors).toEqual([]);
   await app.close();
+  await rm(userData, { recursive: true, force: true });
 });
 
 // 主进程把任务状态发过来，任务行要显示成「进行中」，不能一直停在「排队中」。
@@ -251,7 +273,7 @@ test('模型管理工具：关掉再打开，任务还在', async () => {
 
 // 双击任务：跳到它对应的地方，并选中那张卡片。
 test('模型管理工具：双击任务跳到对应的卡片', async () => {
-  const candidates = await readJson(join('scripts', 'assets', 'models', 'outfit-candidates.json'));
+  const candidates = await readCandidates();
   const target = candidates.candidates[1];
 
   const app = await electron.launch({ args: [join(process.cwd(), 'assets-tools', 'main.mjs')] });
@@ -443,9 +465,9 @@ test('模型管理工具：明暗与配色可以切换', async () => {
 });
 
 // 服装 id 撞上了：话就写在弹窗里，清单里原来那套不动。
-test('模型管理工具：服装 id 重复时在弹窗里报错', async () => {  const manifestPath = join(process.cwd(), 'assets', 'models', 'miya', 'avatar.json');
+test('模型管理工具：服装 id 重复时在弹窗里报错', async () => {
+  const manifestPath = join(process.cwd(), 'assets', 'models', 'miya', 'avatar.json');
   const before = await readFile(manifestPath, 'utf8');
-  const manifest = JSON.parse(before);
 
   const app = await electron.launch({ args: [join(process.cwd(), 'assets-tools', 'main.mjs')] });
   const win = await app.firstWindow();
@@ -454,7 +476,7 @@ test('模型管理工具：服装 id 重复时在弹窗里报错', async () => {
   await win.click('#outfit-add');
   await expect(win.locator('.modal-panel')).toBeVisible();
 
-  const id = manifest.outfits[0].id;
+  const id = (await listOutfitDirs(join(process.cwd(), 'assets', 'models', 'miya')))[0].id;
   await win.locator('.modal-body input').first().fill(id);
   await win.click('.modal-body .row-actions button.primary');
 
@@ -468,8 +490,7 @@ test('模型管理工具：服装 id 重复时在弹窗里报错', async () => {
 
 // 提示词改了不落盘，切走之前问一句。
 test('模型管理工具：提示词改了不点保存不落盘，切走时问一句', async () => {
-  const candPath = join(process.cwd(), 'scripts', 'assets', 'models', 'outfit-candidates.json');
-  const before = await readFile(candPath, 'utf8');
+  const candPath = join(process.cwd(), '.assets', 'models', 'outfit-candidates.json');
 
   const app = await electron.launch({ args: [join(process.cwd(), 'assets-tools', 'main.mjs')] });
   const win = await app.firstWindow();
@@ -479,6 +500,7 @@ test('模型管理工具：提示词改了不点保存不落盘，切走时问�
     d.accept();
   });
   await win.waitForSelector('#cand-list .card');
+  const before = await readFile(candPath, 'utf8');
 
   // 选第一条候选，在提示词页签里改名字。
   await win.locator('#cand-list .card').first().click();

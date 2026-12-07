@@ -60,14 +60,15 @@ test('服装：跟别的东西一个格子，等级不够的不出现', async ()
     await app.evaluate(() => globalThis.__e2eGrowth.apply({ level: 1 }));
     const growth = await openGrowth(app, pet);
 
-    // 服装页签里列着当前形象的服装：一套。
+    // 服装页签里列着当前形象的服装。
     await openOutfitTab(growth);
-    const slots = growth.locator('#trinket-shelf .trinket-slot');
-    await expect(slots).toHaveCount(1);
-    await expect(slots.first()).toHaveAttribute('title', '米白毛衣');
+    // 等级够的那套在；等级不够的不在（数量随本机的服装目录变，不写死）。
+    const first = growth.locator('#trinket-shelf .trinket-slot[title="米白毛衣"]');
+    await expect(first).toHaveCount(1);
+    await expect(growth.locator('#trinket-shelf .trinket-slot[title="米白毛衣·新绘"]')).toHaveCount(0);
 
     // 格子跟别的东西一样：图就那么大。
-    const outfitImg = slots.first().locator('img');
+    const outfitImg = first.locator('img');
     await expect(outfitImg).toHaveAttribute('src', /outfit-thumb\.png$/);
     const box = await outfitImg.boundingBox();
     expect(Math.round(box.width)).toBe(40);
@@ -93,11 +94,10 @@ test('服装：等级够了才出现，穿上就换', async () => {
     const growth = await openGrowth(app, pet);
     await openOutfitTab(growth);
 
-    const slots = growth.locator('#trinket-shelf .trinket-slot');
-    await expect(slots).toHaveCount(2);
-
-    // 点开第二套：详情里有「穿上」。
-    await slots.nth(1).click();
+    // 点开新绘那套：详情里有「穿上」。
+    const newer = growth.locator('#trinket-shelf .trinket-slot[title="米白毛衣·新绘"]');
+    await expect(newer).toHaveCount(1);
+    await newer.click();
     await expect(growth.locator('#item-modal')).toBeVisible();
     await expect(growth.locator('#item-wear')).toBeVisible();
     await growth.click('#item-wear');

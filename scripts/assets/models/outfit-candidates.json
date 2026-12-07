@@ -256,19 +256,6 @@
       }
     },
     {
-      "id": "black_lace_bodysuit",
-      "name": "黑蕾丝连体衣",
-      "style": "成熟性感",
-      "source": "miya_new",
-      "clothes": {
-        "zh": "黑色蕾丝连体衣，深领口，蕾丝扇贝花边覆于细网纱底料之上，配半透明蕾丝袖，大腿处黑色吊袜带，穿半透明黑色过膝袜和黑色系带厚底高跟鞋",
-        "en": "a black lace bodysuit with a plunging neckline and scalloped lace edges over a fine mesh base, sheer lace sleeves, black garter straps on the thighs, sheer black thigh-high stockings and black lace-up platform heels"
-      },
-      "lang": "zh",
-      "seed": 8447,
-      "seedMode": "random"
-    },
-    {
       "id": "leather_moto",
       "name": "黑色皮衣短裤套装",
       "style": "帅气性感",
@@ -322,19 +309,6 @@
       }
     },
     {
-      "id": "bathrobe_kimono",
-      "name": "黑纱和风浴衣",
-      "style": "和风性感",
-      "source": "miya_new",
-      "clothes": {
-        "zh": "黑色透明真丝浴衣式长袍，系深红色腰带，宽袖，下摆有细金箔花纹，领口露出红色内层，穿木屐，插一支簪子",
-        "en": "a black sheer silk yukata-style robe with an obi sash in deep red, wide sleeves and a fine gold leaf pattern along the hem, a red underlayer visible at the collar, a wooden geta sandal and a kanzashi hairpin"
-      },
-      "lang": "en",
-      "seed": 34677,
-      "seedMode": "random"
-    },
-    {
       "id": "star_gradient",
       "name": "星空渐变薄纱长裙",
       "style": "梦幻",
@@ -353,19 +327,6 @@
         "zh": "炭灰色短款西装外套敞开穿，内搭细肩带白色真丝吊带衫，高腰深灰及膝铅笔裙，穿半透明黑色连裤袜和黑色皮短靴，系一条细金链腰带",
         "en": "a charcoal cropped blazer worn open over a white silk camisole with thin straps, a high-waisted dark grey pencil skirt to the knee, sheer black pantyhose, black leather ankle boots and a slim gold chain belt"
       }
-    },
-    {
-      "id": "lace_boudoir",
-      "name": "黑纱蕾丝吊带睡裙",
-      "style": "性感",
-      "source": "miya_new",
-      "clothes": {
-        "zh": "短款黑色透明蕾丝吊带睡裙，可调节缎带肩带，裙摆为扇贝蕾丝花边，胸前一个小蝴蝶结，穿半透明黑色连裤袜和柔软的黑色蕾丝拖鞋",
-        "en": "a short black sheer lace slip nightdress with adjustable ribbon straps, scalloped lace trim along the hem and a small bow at the chest, sheer black stockings and soft black lace slippers"
-      },
-      "lang": "en",
-      "seed": 26556,
-      "seedMode": "random"
     },
     {
       "id": "fur_stole_gown",
@@ -622,45 +583,6 @@
         "zh": "亮面浅黄色雨衣，带透明格纹，兜帽上别小雨滴徽章和黄色按扣，下摆下露出白色百褶裙，配白色雨袜和亮黄色橡胶靴",
         "en": "a glossy pale-yellow raincoat with a clear windowpane check, a hood with a small raindrop badge and yellow toggles, a white pleated skirt visible below the hem, white rain socks and bright yellow rubber boots"
       }
-    },
-    {
-      "id": "swimsuit",
-      "name": "泳装式紧身衣",
-      "style": "性感",
-      "source": "miya_new",
-      "clothes": {
-        "zh": "半透明薄纱亮粉色连体泳装式紧身衣，深V领口与高开叉大腿缝，表面布满精细蕾丝花边与细密缝线，肩带与侧腰有多层交叉绑带和金属环扣，下摆微微卷起露出大腿根部蕾丝边，搭配同色半透明过膝丝袜与细高跟凉鞋。",
-        "en": ""
-      },
-      "lang": "zh",
-      "seed": 27221,
-      "seedMode": "manual"
-    },
-    {
-      "id": "lace_stockings_set",
-      "name": "蕾丝吊带丝袜情趣套装",
-      "style": "性感",
-      "source": "miya_new",
-      "clothes": {
-        "zh": "",
-        "en": "半透明黑色繁复蕾丝吊带连体衣，深V领口与高开叉设计，细密蕾丝花纹覆盖全身并带精细缝线与包边，吊带与大腿根部多层交叉细带和金属环扣，内搭极薄半透明黑色丁字裤边沿隐约可见，搭配同色超薄过膝丝袜与细带高跟鞋。"
-      },
-      "lang": "en",
-      "seed": 83138,
-      "seedMode": "random"
-    },
-    {
-      "id": "nude_lace_stockings",
-      "name": "裸色蕾丝丝袜情趣装",
-      "style": "性感",
-      "source": "miya_new",
-      "clothes": {
-        "zh": "",
-        "en": "肤色半透明繁复蕾丝连体情趣衣外穿，深领与高开叉设计，细密蕾丝花纹几乎贴合肌肤并带精细缝线与包边，肩带与大腿处多层交叉细带和金属环扣，内搭同色极薄半透明丁字裤边沿隐约可见，搭配肤色超薄过膝丝袜与细高跟。"
-      },
-      "lang": "en",
-      "seed": 51254,
-      "seedMode": "random"
     }
   ]
 }

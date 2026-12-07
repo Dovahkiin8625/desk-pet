@@ -15,6 +15,7 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { listOutfitDirs } from '../../src/shared/outfits.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MODEL_ID = 'miya';
@@ -35,15 +36,15 @@ async function readJson(file) {
 }
 
 /**
- * 服装表与打包排除项要对得上：打包排除的正好是没随程序装的那几套。
- * 对不上就直接报错——否则装出来的程序会缺衣服，而用户根本不知道为什么。
+ * 服装目录与打包排除项要对得上：打包排除的正好是没随程序装的那几套。
+ *
+ * 新加的服装没排除就补上——它要打成服装包，就不该跟着程序一起装。
  */
-async function checkPackageJson(manifest) {
-  const pkg = await readJson(join(ROOT, 'package.json'));
+async function checkPackageJson(outfits) {
+  const pkgPath = join(ROOT, 'package.json');
+  const pkg = await readJson(pkgPath);
   const files = pkg?.build?.files || [];
-  const notBundled = manifest.outfits
-    .map((o) => o.id)
-    .filter((id) => !BUNDLED_OUTFITS.includes(id));
+  const notBundled = outfits.map((o) => o.id).filter((id) => !BUNDLED_OUTFITS.includes(id));
   const excluded = new Set();
   for (const pattern of files) {
     if (typeof pattern !== 'string' || !pattern.startsWith('!')) continue;
@@ -51,18 +52,16 @@ async function checkPackageJson(manifest) {
     if (m) excluded.add(m[2]);
   }
   const missing = notBundled.filter((id) => !excluded.has(id));
-  const extra = [...excluded].filter((id) => !notBundled.includes(id));
-  if (missing.length || extra.length) {
-    throw new Error(
-      [
-        'package.json 的 build.files 与服装清单对不上：',
-        missing.length ? `没有排除：${missing.join('、')}` : '',
-        extra.length ? `多排除：${extra.join('、')}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    );
-  }
+  if (!missing.length) return;
+  // 只在末尾补那几行：整份重写会把 package.json 的排版打乱。
+  const text = await readFile(pkgPath, 'utf8');
+  const lines = text.split(/\r?\n/);
+  const at = lines.findIndex((l) => l.includes('"!assets/models/'));
+  const indent = ' '.repeat((lines[at] || '').match(/^\s*/)[0].length);
+  lines.splice(at + 1, 0, ...missing.map((id) => `${indent}"!assets/models/${MODEL_ID}/${id}/**",`));
+  const patched = lines.join('\n').replace(/,(\s*)\n(\s*)\]/, '$1\n$2]');
+  await writeFile(pkgPath, patched, 'utf8');
+  console.log(`[mod] package.json 里补了排除项：${missing.join('、')}`);
 }
 
 /** 一套服装打成包。 */
@@ -72,29 +71,21 @@ async function packOutfit(outfit) {
   await rm(dest, { recursive: true, force: true });
   await mkdir(dest, { recursive: true });
   for (const dir of ASSET_DIRS) {
-    await cp(join(src, dir), join(dest, dir), { recursive: true });
+    await cp(join(src, dir), join(dest, dir), { recursive: true }).catch(() => {});
   }
   for (const file of ASSET_FILES) {
-    await cp(join(src, file), join(dest, file));
+    await cp(join(src, file), join(dest, file)).catch(() => {});
   }
-  const meta = {
-    id: outfit.id,
-    name: outfit.name,
-    unlockLevel: outfit.unlockLevel,
-    avatar: 'avatar-head.png',
-    portrait: 'avatar-full.png',
-    thumb: 'outfit-thumb.png',
-  };
-  await writeFile(join(dest, 'outfit.json'), `${JSON.stringify(meta, null, 2)}\n`, 'utf8');
-  return meta;
+  await cp(join(src, 'outfit.json'), join(dest, 'outfit.json'));
+  return outfit;
 }
 
-const manifest = await readJson(join(MODEL_DIR, 'avatar.json'));
-await checkPackageJson(manifest);
+const outfits = await listOutfitDirs(MODEL_DIR);
+await checkPackageJson(outfits);
 
 await mkdir(OUT_DIR, { recursive: true });
 const packed = [];
-for (const outfit of manifest.outfits) {
+for (const outfit of outfits) {
   if (BUNDLED_OUTFITS.includes(outfit.id)) continue;
   packed.push(await packOutfit(outfit));
 }

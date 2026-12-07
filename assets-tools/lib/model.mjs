@@ -1,9 +1,11 @@
-// 模型级清单：服装表与动作模板。
+// 模型级清单：动作模板。
 //
-// 只有一份 `assets/models/miya/avatar.json`：
-//   outfits[] 服装（配置 + 素材在哪）
-//   clips[]   动作模板（所有服装共用同一套）
-import { bilingual } from '../../scripts/assets/models/lib/lang.mjs';
+// 清单 `assets/models/miya/avatar.json` 里只有动作模板（`clips[]`），
+// 服装表不在清单里：每个服装目录自带一份配置（`outfit.json`），
+// 工具把它们拼成 `model.outfits` 给界面用。
+import { mkdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { listOutfitDirs, normalizeOutfit, OUTFIT_CONFIG } from '../../src/shared/outfits.js';
 import { folderOf, moveClipToCategory } from './categories.mjs';
 import { MANIFEST, MIYA_DIR } from './paths.mjs';
 import { readJson, writeJson } from './store.mjs';
@@ -12,15 +14,16 @@ import { readJson, writeJson } from './store.mjs';
 export async function readModel() {
   const model = await readJson(MANIFEST, null);
   if (!model) throw new Error('读不到模型级清单');
-  model.outfits = Array.isArray(model.outfits) ? model.outfits : [];
+  model.outfits = await listOutfitDirs(MIYA_DIR);
   model.clips = Array.isArray(model.clips) ? model.clips : [];
   model.categories = Array.isArray(model.categories) ? model.categories : [];
   return model;
 }
 
-/** 写模型级清单。 */
+/** 写模型级清单。服装表不在清单里，写的时候把它摘掉。 */
 export async function writeModel(model) {
-  await writeJson(MANIFEST, model);
+  const { outfits, ...rest } = model;
+  await writeJson(MANIFEST, rest);
   return model;
 }
 
@@ -49,29 +52,20 @@ export function checkNewOutfitId(model, id) {
 /**
  * 登记或更新一套服装。
  *
- * 服装只有配置：名字、风格、穿什么、解锁等级，以及素材在哪。
+ * 配置写在它自己的目录里：`assets/models/miya/<服装id>/outfit.json`。
  */
-export function upsertOutfit(model, outfit) {
-  const row = {
-    id: outfit.id,
-    name: outfit.name || outfit.id,
-    dir: outfit.dir || outfit.id,
-    avatar: outfit.avatar || `${outfit.dir || outfit.id}/avatar-head.png`,
-    portrait: outfit.portrait || `${outfit.dir || outfit.id}/avatar-full.png`,
-    unlockLevel: Number(outfit.unlockLevel) || 1,
-    style: outfit.style || '',
-    clothes: bilingual(outfit.clothes),
-  };
-  if (outfit.thumb) row.thumb = outfit.thumb;
-  const index = model.outfits.findIndex((o) => o.id === row.id);
-  if (index >= 0) model.outfits[index] = { ...model.outfits[index], ...row };
-  else model.outfits.push(row);
+export async function upsertOutfit(outfit) {
+  const row = normalizeOutfit(outfit, { id: outfit.id, dir: outfit.dir || outfit.id });
+  const dir = join(MIYA_DIR, row.dir);
+  await mkdir(dir, { recursive: true });
+  const { dir: _dir, ...config } = row;
+  await writeJson(join(dir, OUTFIT_CONFIG), config);
   return row;
 }
 
-/** 删一套服装（连它目录里的配置一起不管，素材由调用方处理）。 */
-export function removeOutfit(model, id) {
-  model.outfits = model.outfits.filter((o) => o.id !== id);
+/** 删一套服装的配置（素材目录由调用方处理）。 */
+export async function removeOutfit(id) {
+  await rm(join(MIYA_DIR, id, OUTFIT_CONFIG), { force: true });
 }
 
 /** 找一条动作。 */

@@ -2,18 +2,21 @@
 //
 // 模型目录多了一层「服装」：
 //
-//   assets/models/miya/avatar.json      模型级清单（outfits 表与 clip 模板在这）
-//   assets/models/miya/default/…         一套服装的素材（mp4 / preview / webm）
-//   assets/models/miya/miya_new/…        另一套
+//   assets/models/miya/avatar.json      模型级清单（clip 模板在这）
+//   assets/models/miya/default/outfit.json   一套服装自己的配置
+//   assets/models/miya/default/webm/…        这套服装的素材
+//
+// 服装表不在清单里了：每个服装目录自带一份配置，装衣服就是装目录。
 //
 // 动作清单只有一份，所有服装共用；换上服装 = 换一套同名素材上屏。
 //
-// 服装包（mod）：装在程序目录下的额外服装，结构与上面一套一样，
-// 外加一份 outfit.json 说明自己是谁。装上去就出现在同一个服装列表里。
+// 服装包（mod）：装在程序目录下的额外服装，结构与上面一套一样。
+// 装上去就出现在同一个服装列表里。
 //
-//   <程序目录>/outfits/<形象 id>/<服装 id>/outfit.json
-import { access, readFile, readdir } from 'node:fs/promises';
+//   <程序目录>/outfits/<形象 id>/<服装 id>/
+import { access, readFile } from 'node:fs/promises';
 import { join, resolve, relative, isAbsolute, sep } from 'node:path';
+import { listOutfitDirs } from '../shared/outfits.js';
 
 /** 内置模型的 URL 前缀。 */
 export const BUNDLED_MODELS_URL_PREFIX = '/assets/models';
@@ -38,16 +41,6 @@ async function fileExists(file) {
   }
 }
 
-/** 目录在不在。 */
-async function dirExists(dir) {
-  try {
-    await access(dir);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** 相对路径不许跑出根目录。 */
 function inside(root, rel) {
   if (typeof rel !== 'string' || rel === '') return '';
@@ -59,83 +52,30 @@ function inside(root, rel) {
 }
 
 /**
- * 读模型级清单里的服装表。
+ * 读这个形象的服装。
  *
- * 清单读不到就没有服装——不是错误：导入的形象本来就没有服装这一层。
- * 清单里列了但素材目录不在（没随程序一起装、可能是服装包）的不算数。
+ * 服装表不在模型级清单里了：模型目录下的每个服装子目录就是一套服装，
+ * 配置（outfit.json）在目录里。装了的服装包盖过内置的那一套。
+ *
+ * 一个动作都还没有的目录不算一套服装：换上去也没有片子可播，
+ * 摆进换装列表反而让人点了个空。
  */
 export async function readOutfits(entry, ctx) {
   if (!entry || typeof entry.id !== 'string') return [];
   const root = modelRootOnDisk(entry.base, ctx);
-  const rel = entry.manifest || `${entry.id}/avatar.json`;
-  const file = inside(root, rel);
-  if (!file) return [];
-  let json = null;
-  try {
-    json = JSON.parse(await readFile(file, 'utf8'));
-  } catch {
-    return [];
-  }
-  const list = Array.isArray(json?.outfits) ? json.outfits : [];
-  const mods = await readModOutfits(entry, ctx);
+  const bundled = await listOutfitDirs(join(root, entry.id));
+  const mods = ctx?.modRoot ? await listOutfitDirs(join(ctx.modRoot, entry.id)) : [];
   const modIds = new Set(mods.map((m) => m.id));
-  const out = [];
-  for (const o of list) {
-    const outfit = normalizeOutfit(o);
-    if (!outfit) continue;
-    // 装了的服装包盖过内置的那套：它是用户特意装上来的。
-    if (modIds.has(outfit.id)) continue;
-    if (!(await dirExists(join(root, entry.id, outfit.dir)))) continue;
-    out.push({ ...outfit, source: 'bundled' });
+  const out = bundled
+    .filter((o) => !modIds.has(o.id))
+    .map((o) => ({ ...o, source: 'bundled' }));
+  out.push(...mods.map((o) => ({ ...o, source: 'mod' })));
+  const templates = await clipTemplates(entry, ctx);
+  const playable = [];
+  for (const o of out) {
+    if (await hasAnyClip(templates, outfitDirOf(entry, o, ctx))) playable.push(o);
   }
-  out.push(...mods);
-  return out;
-}
-
-/** 服装条目规整成统一形状。 */
-function normalizeOutfit(o) {
-  if (!o || typeof o.id !== 'string' || o.id.trim() === '') return null;
-  return {
-    id: o.id.trim(),
-    name: typeof o.name === 'string' && o.name ? o.name : o.id.trim(),
-    dir: typeof o.dir === 'string' ? o.dir : '',
-    avatar: typeof o.avatar === 'string' ? o.avatar : '',
-    portrait: typeof o.portrait === 'string' ? o.portrait : '',
-    thumb: typeof o.thumb === 'string' ? o.thumb : '',
-    unlockLevel: Math.max(1, Math.floor(Number(o.unlockLevel)) || 1),
-  };
-}
-
-/**
- * 读装在程序目录下的服装包。
- *
- * 目录：<程序目录>/outfits/<形象 id>/<服装 id>/outfit.json
- */
-async function readModOutfits(entry, ctx) {
-  const modRoot = ctx?.modRoot;
-  if (!modRoot) return [];
-  const dir = join(modRoot, entry.id);
-  let names = [];
-  try {
-    names = await readdir(dir, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  const out = [];
-  for (const item of names) {
-    if (!item.isDirectory()) continue;
-    const modDir = join(dir, item.name);
-    let json = null;
-    try {
-      json = JSON.parse(await readFile(join(modDir, 'outfit.json'), 'utf8'));
-    } catch {
-      continue;
-    }
-    const outfit = normalizeOutfit({ ...json, id: json?.id || item.name });
-    if (!outfit) continue;
-    out.push({ ...outfit, source: 'mod' });
-  }
-  return out;
+  return playable;
 }
 
 /**
@@ -146,6 +86,18 @@ async function readModOutfits(entry, ctx) {
  */
 export async function readOutfitClips(entry, outfit, ctx) {
   if (!outfit || !entry?.id) return [];
+  const templates = await clipTemplates(entry, ctx);
+  const outfitDir = outfitDirOf(entry, outfit, ctx);
+  const out = [];
+  for (const c of templates) {
+    if (!(await fileExists(join(outfitDir, c.file)))) continue;
+    out.push(c);
+  }
+  return out;
+}
+
+/** 模型级清单里的动作模板。 */
+async function clipTemplates(entry, ctx) {
   const root = modelRootOnDisk(entry.base, ctx);
   const file = inside(root, entry.manifest || `${entry.id}/avatar.json`);
   if (!file) return [];
@@ -156,38 +108,44 @@ export async function readOutfitClips(entry, outfit, ctx) {
     return [];
   }
   const list = Array.isArray(json?.clips) ? json.clips : [];
-  const outfitDir = outfitDirOf(entry, outfit, ctx);
   const out = [];
   for (const c of list) {
     if (!c || typeof c.id !== 'string' || typeof c.file !== 'string' || !c.file) continue;
-    const rel = c.file.replace(/\\/g, '/');
-    if (!(await fileExists(join(outfitDir, rel)))) continue;
     out.push({
       id: c.id.trim(),
       label: typeof c.label === 'string' && c.label ? c.label : c.id.trim(),
       category: typeof c.category === 'string' ? c.category : '',
-      file: rel,
+      file: c.file.replace(/\\/g, '/'),
     });
   }
   return out;
 }
 
+/** 这套服装目录里有没有动作片。找到一个就够，不必全查。 */
+async function hasAnyClip(templates, outfitDir) {
+  for (const c of templates) {
+    if (await fileExists(join(outfitDir, c.file))) return true;
+  }
+  return false;
+}
+
 /** 这套服装的素材目录在哪儿。 */
 function outfitDirOf(entry, outfit, ctx) {
+  const dir = outfit.dir || outfit.id;
   if (outfit.source === 'mod') {
-    return join(ctx?.modRoot || '', entry.id, outfit.id);
+    return join(ctx?.modRoot || '', entry.id, dir);
   }
-  return join(modelRootOnDisk(entry.base, ctx), entry.id, outfit.dir || '');
+  return join(modelRootOnDisk(entry.base, ctx), entry.id, dir);
 }
 
 /** 服装目录里的图（头像、全身像）的 URL。 */
 export function outfitAssetUrl(entry, outfit, field) {
   const rel = typeof outfit?.[field] === 'string' ? outfit[field].trim() : '';
   if (!rel) return '';
+  const dir = outfit.dir || outfit.id;
   if (outfit.source === 'mod') {
-    return `${MOD_OUTFITS_URL_PREFIX}/${entry.id}/${outfit.id}/${rel}`;
+    return `${MOD_OUTFITS_URL_PREFIX}/${entry.id}/${dir}/${rel}`;
   }
   const base = typeof entry?.base === 'string' && entry.base ? entry.base : BUNDLED_MODELS_URL_PREFIX;
-  const insideModel = rel.startsWith(`${entry.id}/`) ? rel.slice(entry.id.length + 1) : rel;
-  return `${base}/${entry.id}/${insideModel}`;
+  return `${base}/${entry.id}/${dir}/${rel}`;
 }

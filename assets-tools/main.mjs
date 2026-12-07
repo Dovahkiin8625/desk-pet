@@ -273,15 +273,11 @@ function registerIpc() {
     return state();
   });
   ipcMain.handle('tool:upsertOutfit', async (_e, outfit) => {
-    const model = await readModel();
-    upsertOutfit(model, outfit);
-    await writeModel(model);
+    await upsertOutfit(outfit);
     return state();
   });
   ipcMain.handle('tool:removeOutfit', async (_e, id) => {
-    const model = await readModel();
-    removeOutfit(model, id);
-    await writeModel(model);
+    await removeOutfit(id);
     await removeOutfitAssets(id);
     return state();
   });

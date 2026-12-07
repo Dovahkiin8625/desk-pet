@@ -42,6 +42,11 @@ assets/models/miya/*/
 !assets/models/miya/default/
 !assets/models/miya/bunny_hoodie/
 !assets/models/miya/cloud_hoodie/
+!assets/models/miya/miya_new/
+!assets/models/miya/black_lace_bodysuit/
+# 这两套只跟踪素材与配置：原始输入图（avatar.png）只留本机。
+assets/models/miya/miya_new/avatar.png
+assets/models/miya/black_lace_bodysuit/avatar.png
 
 
 # 服装包（mod）打出来的产物：复制到安装目录用的，不进版本库。

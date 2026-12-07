@@ -3,7 +3,7 @@
 //   node scripts/assets/models/gen-outfit-candidates.mjs
 //   node scripts/assets/models/gen-outfit-candidates.mjs --only=hanfu,maid
 //
-// 候选服装写在 scripts/assets/models/outfit-candidates.json 里。
+// 候选服装写在 .assets/models/outfit-candidates.json 里（本机那份没有就用种子文件）。
 // 每条候选自带 source：成熟线用 miya_new 的底图，清纯线用 default 的底图。
 // 产物：.assets/models/miya/candidates/<服装id>/<时间戳>.png（绿幕全身像，只供挑选，不入库）。
 // 可续跑：已经存在的图直接跳过。
@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchBinary, runTemplateEnvelope, uploadImage } from '../lib/comfy-runner.mjs';
 import { candidatePrompt } from './lib/pipeline.mjs';
+import { candidatesFile } from './lib/layout.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const HERE = join(ROOT, 'scripts', 'assets', 'models');
@@ -21,7 +22,7 @@ const PORT = Number(process.env.COMFY_PORT || 8188);
 // 采样步数：一张改图在 1088×1920 上要跑几分钟，步数直接决定出图时长。
 const STEPS = Number(process.env.STEPS || 25);
 
-const spec = JSON.parse(await readFile(join(HERE, 'outfit-candidates.json'), 'utf8'));
+const spec = JSON.parse(await readFile(await candidatesFile(), 'utf8'));
 const prompts = JSON.parse(await readFile(join(HERE, 'prompts.json'), 'utf8'));
 const outDir = join(ROOT, '.assets', 'models', 'miya', 'candidates');
 

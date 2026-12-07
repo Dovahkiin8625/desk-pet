@@ -23,7 +23,8 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchBinary, runTemplateEnvelope, uploadImage } from '../lib/comfy-runner.mjs';
 import { versionId } from './lib/fsutil.mjs';
-import { CLIP_RAW_DIR, MIYA_DIR } from './lib/layout.mjs';
+import { listOutfitDirs } from '../../../src/shared/outfits.js';
+import { CLIP_RAW_DIR, MIYA_DIR, candidatesFile } from './lib/layout.mjs';
 import { listRecords, writeRecord } from './lib/records.mjs';
 import {
   buildPrompt,
@@ -84,20 +85,20 @@ const STYLE = arg('style', '');
 
 const spec = JSON.parse(await readFile(join(HERE, 'prompts.json'), 'utf8'));
 
-/** 模型级清单：服装表与动作模板都在这一份里。 */
+/** 模型级清单：动作模板在这一份里。 */
 async function readManifest() {
   return JSON.parse(await readFile(MANIFEST, 'utf8'));
 }
 
 /**
- * 候选款式：文件名就是款式 id，描述与名字都在 outfit-candidates.json 里。
+ * 候选款式：文件名就是款式 id，描述与名字都在候选配置里。
  *
  * 拿候选图当全身像时，款式信息跟着图一起走，不用再写一遍。
  */
 async function readCandidate() {
   const id = basename(AVATAR).replace(/\.png$/i, '');
   try {
-    const cand = JSON.parse(await readFile(join(HERE, 'outfit-candidates.json'), 'utf8'));
+    const cand = JSON.parse(await readFile(await candidatesFile(), 'utf8'));
     return cand.candidates.find((c) => c.id === id) || null;
   } catch {
     return null;
@@ -105,33 +106,35 @@ async function readCandidate() {
 }
 
 /**
- * 把这套服装登记进模型级清单。
+ * 把这套服装的配置写进它自己的目录。
  *
- * 服装只有配置（名字、风格、穿什么、解锁等级），素材在它自己的目录里；
+ * 配置（名字、风格、穿什么、解锁等级）就在服装目录里：
+ * assets/models/miya/<服装id>/outfit.json。
  * 动作是模型级的一份模板，所有服装共用同一套。
  */
 async function writeOutfit() {
-  const manifest = await readManifest();
-  const registered = manifest.outfits.find((o) => o.id === OUTFIT_ID);
+  const dir = join(MIYA_DIR, OUTFIT_ID);
+  const outfits = await listOutfitDirs(MIYA_DIR);
+  const registered = outfits.find((o) => o.id === OUTFIT_ID);
   const level =
     Number(arg('unlock', '')) ||
     registered?.unlockLevel ||
-    Math.max(0, ...manifest.outfits.map((o) => o.unlockLevel || 0)) + 1;
+    Math.max(0, ...outfits.map((o) => o.unlockLevel || 0)) + 1;
   const candidate = await readCandidate();
   const row = {
     id: OUTFIT_ID,
     name: NAME || candidate?.name || registered?.name || OUTFIT_ID,
-    dir: OUTFIT_ID,
-    avatar: `${OUTFIT_ID}/avatar-head.png`,
-    portrait: `${OUTFIT_ID}/avatar-full.png`,
     unlockLevel: level,
     style: STYLE || candidate?.style || registered?.style || '',
     clothes: bilingual(arg('character') || candidate?.clothes || registered?.clothes),
+    avatar: 'avatar-head.png',
+    portrait: 'avatar-full.png',
+    thumb: 'outfit-thumb.png',
   };
-  manifest.outfits = manifest.outfits.filter((o) => o.id !== OUTFIT_ID);
-  manifest.outfits.push(row);
-  await writeFile(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-  return row;
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'outfit.json'), `${JSON.stringify(row, null, 2)}
+`, 'utf8');
+  return { ...row, dir: OUTFIT_ID };
 }
 
 // ── 动作片 ────────────────────────────────────────────────────────

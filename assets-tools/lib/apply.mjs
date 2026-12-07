@@ -12,7 +12,7 @@ import {
 } from '../../scripts/assets/models/lib/pipeline.mjs';
 import { bilingual } from '../../scripts/assets/models/lib/lang.mjs';
 import { MIYA_DIR } from './paths.mjs';
-import { readModel, upsertOutfit, writeModel, checkNewOutfitId } from './model.mjs';
+import { readModel, upsertOutfit, checkNewOutfitId } from './model.mjs';
 
 /**
  * 把一张全身像变成一套服装。
@@ -31,18 +31,17 @@ export async function applyOutfitImage(imageFile, options = {}) {
   await makePortraitFiles(join(dir, 'avatar.png'), dir);
   await makeOutfitThumb(join(dir, 'avatar-full.png'), join(dir, 'outfit-thumb.png'));
 
-  upsertOutfit(model, {
+  await upsertOutfit({
     id,
     name: options.name || id,
     dir: id,
-    avatar: `${id}/avatar-head.png`,
-    portrait: `${id}/avatar-full.png`,
-    thumb: `${id}/outfit-thumb.png`,
+    avatar: 'avatar-head.png',
+    portrait: 'avatar-full.png',
+    thumb: 'outfit-thumb.png',
     unlockLevel: Number(options.unlockLevel) || 1,
     style: options.style || '',
     clothes: bilingual(options.clothes),
   });
-  await writeModel(model);
   return { id, dir };
 }
 

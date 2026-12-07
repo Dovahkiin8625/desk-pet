@@ -1,0 +1,13 @@
+{
+  "id": "cloud_hoodie",
+  "name": "云朵白连帽卫衣",
+  "style": "可爱",
+  "unlockLevel": 15,
+  "clothes": {
+    "zh": "宽大的白色连帽卫衣，胸前与袖口有柔软蓝天白云印花，兜帽内衬蓬松羊羔绒并缀一个小蓝绒球，长下摆下露出浅蓝色宽松短裤，配厚实白色毛绒袜和白色绒面拖鞋",
+    "en": "an oversized white hoodie with a soft blue cloud print across the chest and cuffs, a fluffy sherpa-lined hood with a small blue pom-pom, pale blue loose shorts under the long hem, thick white fluffy socks and white plush slippers"
+  },
+  "avatar": "avatar-head.png",
+  "portrait": "avatar-full.png",
+  "thumb": "outfit-thumb.png"
+}

@@ -4,15 +4,14 @@
 // 所以从全身像顶部裁一块正方形（头 + 肩 + 上身），缩到 256×256。
 //
 // 用法：node scripts/assets/models/gen-outfit-thumbs.mjs
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { listOutfitDirs } from '../../../src/shared/outfits.js';
 import { makeOutfitThumb } from './lib/pipeline.mjs';
 
 const ROOT = process.cwd();
 const MODELS = join(ROOT, 'assets', 'models', 'miya');
 
-const manifest = JSON.parse(await readFile(join(MODELS, 'avatar.json'), 'utf8'));
-const dirs = (manifest.outfits || []).map((o) => o.dir).filter(Boolean);
+const dirs = (await listOutfitDirs(MODELS)).map((o) => o.dir).filter(Boolean);
 
 for (const dir of dirs) {
   const src = join(MODELS, dir, 'avatar-full.png');

@@ -213,6 +213,20 @@ async function fetchOutfitInfo(outfitId) {
 }
 
 /**
+ * 问主进程：当前形象所有服装的素材在哪儿。
+ *
+ * 服装表不在模型清单里了，渲染层只能问主进程要。
+ */
+async function fetchOutfitInfos() {
+  try {
+    const list = await window.pet?.outfitInfos?.();
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
  * 问主进程：某套服装实际有哪几个动作。
  *
  * 动作是模型级的一份模板，主进程按这套服装目录里存在的文件过滤过。
@@ -233,7 +247,7 @@ async function fetchOutfitClips(outfitId) {
  * registry 可以由调用方传入（主进程给的合并注册表），
  * 不传就自己取——见 fetchRegistry。
  *
- * opts.outfitId 是要穿的那套服装：模型级清单里有 `outfits` 时才认它。
+ * opts.outfitId 是要穿的那套服装：主进程给的服装列表里有它才认。
  */
 export async function loadManifest(modelId, registry, opts = {}) {
   // 注册表读不出来时不能直接崩掉整个 boot——降级成空列表并让调用方拿到
@@ -300,21 +314,14 @@ export async function loadManifest(modelId, registry, opts = {}) {
     // 服装包（mod）不在模型清单的位置上：问主进程要它在哪儿。
     const wanted = typeof opts.outfitId === 'string' ? opts.outfitId.trim() : '';
     const info = wanted ? await fetchOutfitInfo(wanted) : null;
-    const modelDir = manifestPath.replace(/[^/]+$/, '');
-    const manifestOutfits = Array.isArray(manifestJson.outfits) ? manifestJson.outfits : [];
     const candidates = [];
     if (info && typeof info.id === 'string') {
       candidates.push({ id: info.id, dir: info.dir, clipBase: info.clipBase, source: info.source });
     }
-    for (const o of manifestOutfits) {
+    for (const o of await fetchOutfitInfos()) {
       if (!o || typeof o.id !== 'string') continue;
       if (candidates.some((c) => c.id === o.id)) continue;
-      candidates.push({
-        id: o.id,
-        dir: `${modelDir}${o.dir || ''}`,
-        clipBase: undefined,
-        source: 'bundled',
-      });
+      candidates.push({ id: o.id, dir: o.dir, clipBase: o.clipBase, source: o.source });
     }
     // 防御性规整：内置的 avatar.json 由导入流程写好规整版，
     // 这条路径对的是手写的形象（或用户手改的注册表）。

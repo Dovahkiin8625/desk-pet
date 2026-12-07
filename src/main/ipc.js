@@ -11,6 +11,7 @@ export function registerIpc({
   listOutfits,
   outfitClips,
   outfitInfo,
+  outfitInfos,
   switchOutfit,
   importModel,
   deleteModel,
@@ -87,6 +88,8 @@ export function registerIpc({
   ipcMain.handle('pet:outfitClips', (_e, outfitId) => outfitClips(outfitId));
   // 这套服装的素材在哪儿：服装包（mod）不在程序自己的资源目录里。
   ipcMain.handle('pet:outfitInfo', (_e, outfitId) => outfitInfo(outfitId));
+  // 当前形象所有服装的素材位置。
+  ipcMain.handle('pet:outfitInfos', () => outfitInfos());
   ipcMain.handle('pet:switchOutfit', (_e, outfitId) => switchOutfit(outfitId));
   // 导入 / 删除用户自己的 Live2D 模型。
   //

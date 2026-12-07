@@ -134,7 +134,8 @@ assets/frames/manifest.json     头像框清单与解锁节奏
 assets/wallpapers/manifest.json 总览页的壁纸清单（原图 + 缩略图）
 assets/themes/manifest.json     主题清单与解锁节奏
 assets/badges/manifest.json     徽章档位、分组与成就目录
-assets/models/miya/avatar.json     模型级清单（服装表 + 动作模板，所有服装共用）
+assets/models/miya/avatar.json     模型级清单（动作模板，所有服装共用）
+assets/models/miya/<服装id>/outfit.json  一套服装自己的配置（服装表不在清单里）
 assets/models/miya/unlock.json     动作片段的解锁规则
 src/shared/growthConfig.js   读那些清单，规整成冻结的表
 src/shared/growth.js       经验曲线、解锁表、成就判定、打卡与答题（纯函数，无 electron）

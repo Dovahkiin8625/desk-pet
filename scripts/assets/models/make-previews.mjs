@@ -7,7 +7,8 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { CLIP_RAW_DIR, MANIFEST } from './lib/layout.mjs';
+import { listOutfitDirs } from '../../../src/shared/outfits.js';
+import { CLIP_RAW_DIR, MANIFEST, MIYA_DIR } from './lib/layout.mjs';
 import { listRecords } from './lib/records.mjs';
 import { makePreviewGif } from './lib/pipeline.mjs';
 
@@ -17,8 +18,8 @@ const force = process.argv.includes('--force');
 let made = 0;
 let skipped = 0;
 
-for (const outfit of manifest.outfits) {
-  const dir = join(MANIFEST, '..', outfit.id);
+for (const outfit of await listOutfitDirs(MIYA_DIR)) {
+  const dir = join(MIYA_DIR, outfit.dir || outfit.id);
   const outDir = join(dir, 'preview');
   await mkdir(outDir, { recursive: true });
   for (const clip of manifest.clips) {

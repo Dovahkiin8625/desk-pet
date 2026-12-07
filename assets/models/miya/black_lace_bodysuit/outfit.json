@@ -1,0 +1,13 @@
+{
+  "id": "black_lace_bodysuit",
+  "name": "黑蕾丝连体衣",
+  "style": "成熟性感",
+  "unlockLevel": 4,
+  "clothes": {
+    "zh": "一件黑色蕾丝连体衣，深开领口搭配扇贝形蕾丝花边，罩在细密网纱底衬之上，透明蕾丝袖，大腿上的黑色吊袜带，透明黑色过膝袜和黑色系带厚底高跟鞋",
+    "en": "a black lace bodysuit with a plunging neckline and scalloped lace edges over a fine mesh base, sheer lace sleeves, black garter straps on the thighs, sheer black thigh-high stockings and black lace-up platform heels"
+  },
+  "avatar": "avatar-head.png",
+  "portrait": "avatar-full.png",
+  "thumb": "outfit-thumb.png"
+}

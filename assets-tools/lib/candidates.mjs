@@ -1,9 +1,10 @@
-// 候选服装：配置进版本库，生成的图落在 .assets/models/miya/candidates/。
+// 候选服装：配置只留本机（.assets/models/outfit-candidates.json），
+// 生成的图落在 .assets/models/miya/candidates/。
 //
 // 每条候选的提示词改一次就留一版，落在 .assets/models/miya/versions/candidates/<候选id>/。
-import { mkdir, readdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
-import { CANDIDATES, CANDIDATE_DIR, VERSIONS_DIR } from './paths.mjs';
+import { copyFile, mkdir, readdir, rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { CANDIDATES, CANDIDATES_SEED, CANDIDATE_DIR, VERSIONS_DIR } from './paths.mjs';
 import { bilingual } from '../../scripts/assets/models/lib/lang.mjs';
 import { listRecords } from '../../scripts/assets/models/lib/records.mjs';
 import { readJson, versionId, writeJson } from './store.mjs';
@@ -11,9 +12,14 @@ import { readJson, versionId, writeJson } from './store.mjs';
 /** 某个候选的版本目录。 */
 const VERS_DIR = (id) => `${VERSIONS_DIR}/candidates/${id}`;
 
-/** 读候选配置。 */
+/** 读候选配置：本机没有就用种子文件起一份。 */
 export async function readCandidates() {
-  const spec = await readJson(CANDIDATES, null);
+  let spec = await readJson(CANDIDATES, null);
+  if (!spec) {
+    await mkdir(dirname(CANDIDATES), { recursive: true });
+    await copyFile(CANDIDATES_SEED, CANDIDATES);
+    spec = await readJson(CANDIDATES, null);
+  }
   if (!spec) throw new Error('读不到候选配置');
   spec.candidates = Array.isArray(spec.candidates) ? spec.candidates : [];
   return spec;

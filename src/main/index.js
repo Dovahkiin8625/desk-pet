@@ -348,7 +348,7 @@ let currentOutfits = [];
  */
 let currentOutfitClips = [];
 
-/** 读模型级清单里的服装表，并缓存起来。 */
+/** 读当前形象的服装表，并缓存起来。 */
 async function refreshOutfits() {
   const list = await readModelRegistry();
   const entry = list.find((m) => m.id === settings?.modelId) || list[0];
@@ -1159,21 +1159,26 @@ async function outfitClipsOf(outfitId) {
  * 服装包（mod）不在程序自己的资源目录里，它有自己的 URL 前缀——
  * 渲染层据此去虚拟根里取。
  */
-async function outfitInfoOf(outfitId) {
+async function outfitInfosOf() {
   const models = await readModelRegistry();
   const entry = models.find((m) => m.id === settings?.modelId) || models[0];
-  if (!entry) return null;
+  if (!entry) return [];
   const outfits = await readOutfits(entry, outfitCtx());
+  return outfits.map((o) => {
+    const isMod = o.source === 'mod';
+    return {
+      id: o.id,
+      source: o.source,
+      dir: `${entry.id}/${o.dir || o.id}`,
+      clipBase: isMod ? MOD_OUTFITS_URL_PREFIX : entry.base || '/assets/models',
+    };
+  });
+}
+
+async function outfitInfoOf(outfitId) {
   const wanted = String(outfitId || '').trim();
-  const outfit = outfits.find((o) => o.id === wanted);
-  if (!outfit) return null;
-  const isMod = outfit.source === 'mod';
-  return {
-    id: outfit.id,
-    source: outfit.source,
-    dir: isMod ? `${entry.id}/${outfit.id}` : `${entry.id}/${outfit.dir || ''}`,
-    clipBase: isMod ? MOD_OUTFITS_URL_PREFIX : entry.base || '/assets/models',
-  };
+  const infos = await outfitInfosOf();
+  return infos.find((o) => o.id === wanted) || null;
 }
 
 /**
@@ -2219,6 +2224,7 @@ app.whenReady().then(async () => {
     listOutfits: () => listOutfits(),
     outfitClips: (outfitId) => outfitClipsOf(outfitId),
     outfitInfo: (outfitId) => outfitInfoOf(outfitId),
+    outfitInfos: () => outfitInfosOf(),
     switchOutfit: (outfitId) => switchOutfitTo(outfitId),
     // 导入 / 删除用户自己的 Live2D 模型。两者都要弹原生对话框，
     // 所以主进程会校验发起方是不是设置窗口。

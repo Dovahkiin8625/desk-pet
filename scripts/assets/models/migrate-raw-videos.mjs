@@ -14,6 +14,7 @@
 import { access, copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { listOutfitDirs } from '../../../src/shared/outfits.js';
 import { buildPrompt } from './lib/pipeline.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -77,7 +78,7 @@ let moved = 0;
 let skipped = 0;
 const missing = [];
 
-for (const outfit of manifest.outfits) {
+for (const outfit of await listOutfitDirs(MIYA_DIR)) {
   const index = await indexMp4(join(MIYA_DIR, outfit.dir || outfit.id, 'mp4'));
   const backup = await indexMp4(join(ROOT, '.assets', 'models', 'miya', outfit.dir || outfit.id, 'mp4'));
   for (const [name, file] of backup) {
