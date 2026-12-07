@@ -11,7 +11,7 @@ Miya 的内部开发文档。写代码前先看这里，别去猜。
 | [Agent 能力架构](./Agent能力架构.md) | **改宿主的人** | 你要加 agent（调工具、操作本机、后台任务） |
 | [旅游系统](./旅游系统.md) | **改宿主的人** | 你要动旅游的清单、行程或素材 |
 | [添加自己的形象](./添加自己的形象.md) | **换模型的人** | 你要把 Live2D 模型放进项目里，或写 `pet.json` 清单 |
-| [视频形象制作说明](./视频形象制作说明.md) | **换模型的人** | 你要用一组视频（绿幕→透明 WebM）做形象，或给 miya 补视频 |
+| [视频形象制作说明](../../miya-assets/docs/形象制作/视频形象制作说明.md) | **换模型的人** | 你要用一组视频（绿幕→透明 WebM）做形象，或给 miya 补视频 |
 
 ## 一页速查：写个插件
 
@@ -162,7 +162,7 @@ src/renderer/growth/badges.js 徽章图片路径与分组顺序（取自清单�
 设置页里可以关掉成长系统——关掉只是冻结，不惩罚。
 
 形象自己的小头像放在形象目录的 `avatar.png`（或注册表条目的 `avatar` 字段），
-内置 Miya 的那张由 `node scripts/assets/models/gen-avatar.mjs` 生成。
+内置 Miya 的那张由 `node ../miya-assets/scripts/models/gen-avatar.mjs` 生成。
 
 用户上传的头像与壁纸放在 userData 下（`avatars/` 与 `wallpapers/`），
 app:// 给它们各一个虚拟根（`/__avatars__` 与 `/__wallpapers__`）——

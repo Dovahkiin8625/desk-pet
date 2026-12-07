@@ -1,47 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFile, mkdtemp, mkdir, writeFile, readdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { mkdtemp, mkdir, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { decodePng } from '../../scripts/assets/lib/png.js';
 import { importModelDir, readMergedRegistry } from '../../src/main/live2dModels.js';
-
-const ROOT = process.cwd();
-
-test('头像：内置 Miya 的注册表条目带着头像 png', async () => {
-  const reg = JSON.parse(await readFile(join(ROOT, 'assets/models/index.json'), 'utf8'));
-  const miya = reg.models.find((m) => m.id === 'miya');
-  // 头像跟着第一套服装走。
-  assert.equal(miya.avatar, 'default/avatar-head.png');
-  assert.ok(existsSync(join(ROOT, 'assets/models/miya/default/avatar-head.png')));
-});
-
-test('头像：生成的头像是正方形 png', async () => {
-  const { width, height } = decodePng(await readFile(join(ROOT, 'assets/models/miya/default/avatar-head.png')));
-  assert.equal(width, height);
-  assert.ok(width >= 128);
-});
-
-test('头像：没有绿边残留，中心是脸', async () => {
-  const { width, height, data } = decodePng(
-    await readFile(join(ROOT, 'assets/models/miya/default/avatar-head.png')),
-  );
-  // 任何一个像素都不该是「绿过头」的——绿幕没抠干净就会露绿毛刺。
-  for (let i = 0; i < width * height; i++) {
-    const s = i * 4;
-    const r = data[s];
-    const g = data[s + 1];
-    const b = data[s + 2];
-    assert.ok(
-      !(g > r + 40 && g > b + 40),
-      `第 ${i} 个像素还是绿的（${r},${g},${b}）`,
-    );
-  }
-  // 中心是脸：不透明。
-  const c = ((Math.floor(height / 2) * width) + Math.floor(width / 2)) * 4;
-  assert.ok(data[c + 3] > 200, '中心应当是不透明的脸');
-});
 
 /** 摆一个够用的内置注册表目录。 */
 async function makeRoot() {

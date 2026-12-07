@@ -22,9 +22,6 @@ todo.md
 .video-avatar
 .backup
 .repro
-# 素材瘦身前的原始素材备份：只留本机，不进版本库。
-.assets/
-
 # Superpowers 的 SDD 工作区（台账、任务简报、审查包）——是过程产物，不入库。
 .superpowers/
 
