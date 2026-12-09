@@ -35,35 +35,6 @@ async function readJson(file) {
   return JSON.parse(await readFile(file, 'utf8'));
 }
 
-/**
- * 服装目录与打包排除项要对得上：打包排除的正好是没随程序装的那几套。
- *
- * 新加的服装没排除就补上——它要打成服装包，就不该跟着程序一起装。
- */
-async function checkPackageJson(outfits) {
-  const pkgPath = join(ROOT, 'package.json');
-  const pkg = await readJson(pkgPath);
-  const files = pkg?.build?.files || [];
-  const notBundled = outfits.map((o) => o.id).filter((id) => !BUNDLED_OUTFITS.includes(id));
-  const excluded = new Set();
-  for (const pattern of files) {
-    if (typeof pattern !== 'string' || !pattern.startsWith('!')) continue;
-    const m = pattern.match(/^!assets\/models\/([a-z0-9_-]+)\/([a-z0-9_-]+)\/\*\*$/);
-    if (m) excluded.add(m[2]);
-  }
-  const missing = notBundled.filter((id) => !excluded.has(id));
-  if (!missing.length) return;
-  // 只在末尾补那几行：整份重写会把 package.json 的排版打乱。
-  const text = await readFile(pkgPath, 'utf8');
-  const lines = text.split(/\r?\n/);
-  const at = lines.findIndex((l) => l.includes('"!assets/models/'));
-  const indent = ' '.repeat((lines[at] || '').match(/^\s*/)[0].length);
-  lines.splice(at + 1, 0, ...missing.map((id) => `${indent}"!assets/models/${MODEL_ID}/${id}/**",`));
-  const patched = lines.join('\n').replace(/,(\s*)\n(\s*)\]/, '$1\n$2]');
-  await writeFile(pkgPath, patched, 'utf8');
-  console.log(`[mod] package.json 里补了排除项：${missing.join('、')}`);
-}
-
 /** 一套服装打成包。 */
 async function packOutfit(outfit) {
   const src = join(MODEL_DIR, outfit.dir);
@@ -81,7 +52,6 @@ async function packOutfit(outfit) {
 }
 
 const outfits = await listOutfitDirs(MODEL_DIR);
-await checkPackageJson(outfits);
 
 await mkdir(OUT_DIR, { recursive: true });
 const packed = [];

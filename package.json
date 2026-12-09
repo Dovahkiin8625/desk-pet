@@ -27,15 +27,21 @@
     },
     "files": [
       "src/**/*",
-      "assets/**/*",
       "plugins/**/*",
       "package.json",
-      "!assets/models/**/mp4/**",
-      "!assets/models/miya/black_sheer_stockings/**",
-      "!assets/models/miya/miya_new/**",
-      "!assets/models/miya/bunny_hoodie/**",
-      "!assets/models/miya/black_lace_bodysuit/**",
-      "!assets/models/miya/cloud_hoodie/**"
+      "assets/avatars/**/*",
+      "assets/backpack/**/*",
+      "assets/badges/**/*",
+      "assets/frames/**/*",
+      "assets/house/**/*",
+      "assets/icons/**/*",
+      "assets/models/index.json",
+      "assets/models/miya/avatar.json",
+      "assets/models/miya/unlock.json",
+      "assets/models/miya/default/**/*",
+      "assets/themes/**/*",
+      "assets/travel/**/*",
+      "assets/wallpapers/**/*"
     ],
     "asar": true,
     "win": {
