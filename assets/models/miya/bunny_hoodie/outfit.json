@@ -1,0 +1,13 @@
+{
+  "id": "bunny_hoodie",
+  "name": "兔耳连帽衫",
+  "style": "可爱",
+  "unlockLevel": 3,
+  "clothes": {
+    "zh": "一件宽大的米白色连帽卫衣，帽子上有两只长而软垂的兔耳朵，胸口绣着一根小胡萝卜，带有蓬松的羊羔绒内衬帽，下摆露出一截浅粉色百褶短裙，白色过膝袜和柔软的粉色拖鞋",
+    "en": "an oversized cream hoodie with long floppy rabbit ears on the hood and a small embroidered carrot on the chest, a plush fleece-lined hood, a pale pink pleated mini skirt peeking out below, white thigh socks and soft pink slippers"
+  },
+  "avatar": "avatar-head.png",
+  "portrait": "avatar-full.png",
+  "thumb": "outfit-thumb.png"
+}
