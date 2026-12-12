@@ -1,0 +1,24 @@
+{
+  "room": "living",
+  "label": "客厅",
+  "clips": [
+    {
+      "id": "house-turn",
+      "label": "转身",
+      "file": "clips/turn.webm",
+      "loop": false
+    },
+    {
+      "id": "house-turn-back",
+      "label": "转回正面",
+      "file": "clips/turn-back.webm",
+      "loop": false
+    },
+    {
+      "id": "house-walk-side",
+      "label": "横向走动",
+      "file": "clips/walk-side.webm",
+      "loop": true
+    }
+  ]
+}
