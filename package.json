@@ -12,6 +12,7 @@
   "scripts": {
     "start": "electron .",
     "plugin:new": "node scripts/project/new-plugin.mjs",
+    "build:room3d": "node scripts/build-room3d.mjs",
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "node --test \"test/unit/**/*.test.js\"",
     "test:e2e": "playwright test",
@@ -49,11 +50,15 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
@@ -80,6 +85,8 @@
   "devDependencies": {
     "@playwright/test": "^1.49.0",
     "electron": "^45.0.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
   }
 }

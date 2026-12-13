@@ -49,6 +49,20 @@ contextBridge.exposeInMainWorld('pet', {
   openSettings: () => ipcRenderer.invoke('pet:openSettings'),
   // 弹出插件面板：**双击**Miya 时走这条路。
   openPanel: () => ipcRenderer.invoke('pet:openPanel'),
+  // 收起插件面板。
+  closePanel: () => ipcRenderer.invoke('pet:closePanel'),
+  // Miya 进小窝 / 回桌面。回执是「她现在在不在屋里」。
+  nestPetToggle: () => ipcRenderer.invoke('pet:nestPetToggle'),
+  // 她现在在不在屋里。
+  nestPetState: () => ipcRenderer.invoke('pet:nestPetState'),
+  // 小窝的场景换成了哪一种（视频场景里 Miya 不出现）。
+  nestSceneMode: (mode) => ipcRenderer.invoke('pet:nestSceneMode', mode),
+  // 小窝场景在窗口里的位置：主进程据此把 Miya 摆进屋里。
+  reportNestScene: (rect) => ipcRenderer.send('pet:reportNestScene', rect),
+  // Miya 进屋/出屋了。
+  onNestPetState: (cb) => {
+    ipcRenderer.on('pet:nestPetState', (_e, payload) => cb(payload));
+  },
   // 打开调试控制台：右键菜单里那一项走的也是这条路。
   // 调试模式没开时主进程会拒开。
   openDebugConsole: () => ipcRenderer.invoke('pet:openDebugConsole'),

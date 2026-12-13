@@ -30,62 +30,73 @@ body {
   --home-glow: color-mix(in srgb, var(--dp-accent) 30%, transparent);
 }
 
-/* 标题栏下面才是内容：内容的留白挪到这里。 */
-/* 这一层就是「房间」：墙纸加一盏从左上照下来的灯。 */
-#page-body {
-  box-sizing: border-box;
+/* 标题栏下面就是场景：整块铺满，浮层都压在它上面。 */
+#scene {
+  position: relative;
   flex: 1;
   min-height: 0;
-  padding: 16px 18px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
   overflow: hidden;
-  position: relative;
-  background:
-    radial-gradient(110% 70% at 6% -8%, color-mix(in srgb, var(--dp-accent) 24%, transparent), transparent 62%),
-    radial-gradient(90% 60% at 104% 108%, color-mix(in srgb, var(--dp-accent) 14%, transparent), transparent 60%),
-    linear-gradient(180deg, color-mix(in srgb, var(--dp-surface) 45%, var(--dp-bg)), var(--dp-bg));
+  background: var(--dp-bg);
 }
 
-/* 墙纸上的细竖纹。 */
-#page-body::before {
-  content: '';
+/* 视频场景与 3D 场景叠在一起：同一时刻只露一个。 */
+.scene-layer {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--dp-text) 4%, transparent) 0 1px, transparent 1px 16px);
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: var(--dp-surface-2);
 }
 
-/* 内容压在墙纸上面。 */
-#page-body>* {
-  position: relative;
-  z-index: 1;
+#scene-video {
+  display: none;
 }
 
-/* 顶栏比页签高一层：那颗心的悬浮提示要能压在页签上面。 */
-#page-body>#top {
-  z-index: 2;
+#scene.mode-video #scene-video {
+  display: block;
 }
 
-/* ---- 顶栏：头像 + 名字 + 等级 + 打卡 ---- */
-/* 顶栏：一块搁板，头像与名牌都摆在上头。 */
-#top {
+#scene.mode-3d #room3d {
+  display: block;
+}
+
+#room3d {
+  display: none;
+}
+
+/* ---- 左上：身份卡（她是谁） ---- */
+#identity {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 320px;
+}
+
+/* 玻璃卡片：压在场景上面，底下透出屋里的光。 */
+#identity-card {
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  max-width: 320px;
   padding: 12px 14px;
   border-radius: 16px;
-  border: 1px solid var(--dp-border-soft);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--dp-surface) 88%, var(--dp-accent) 12%), color-mix(in srgb, var(--dp-surface) 96%, var(--dp-bg)));
+  border: 1px solid color-mix(in srgb, var(--dp-border-soft) 70%, transparent);
+  background: color-mix(in srgb, var(--dp-surface) 82%, transparent);
+  backdrop-filter: blur(16px) saturate(1.1);
   box-shadow: 0 10px 24px -16px var(--dp-shadow-strong), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05));
 }
 
 /* 头像是一只嵌在墙上的小窗，外面罩着一圈暖光。 */
 #avatar-wrap {
   position: relative;
-  width: 74px;
-  height: 74px;
+  width: 58px;
+  height: 58px;
   flex: none;
   cursor: zoom-in;
 }
@@ -129,6 +140,7 @@ body {
   gap: 4px;
   min-width: 0;
   flex: 1;
+  overflow: hidden;
 }
 
 /* 名字与两个按钮同处一行。 */
@@ -143,9 +155,9 @@ body {
 #title-row {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   min-width: 0;
-  flex: none;
 }
 
 /* 名字是一块挂在墙上的小木牌。 */
@@ -282,23 +294,38 @@ body {
   filter: drop-shadow(0 1px 2px var(--dp-shadow));
 }
 
-/* 徽章带贴在两个按钮的正下方。 */
+/* 徽章带贴在身份卡下面。 */
 #unlocked-badges {
-  /* justify-content: flex-end; */
-  margin: 10px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dp-surface) 45%, transparent);
+  backdrop-filter: blur(10px);
 }
 
-/* ---- Tab 栏：一条凹进去的木条，选中的那个凸起来 ---- */
+/* ---- 顶部控制台 ---- */
+#console-bar {
+  position: absolute;
+  left: 50%;
+  top: 16px;
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
 .tabs {
   display: flex;
   gap: 3px;
   flex: none;
-  align-self: flex-start;
   padding: 4px;
-  border-radius: 12px;
-  border: 1px solid var(--dp-border-soft);
-  background: linear-gradient(180deg, var(--dp-surface-2), color-mix(in srgb, var(--dp-surface-2) 60%, var(--dp-bg)));
-  box-shadow: inset 0 1px 3px var(--dp-shadow);
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--dp-border-soft) 70%, transparent);
+  background: color-mix(in srgb, var(--dp-surface) 82%, transparent);
+  backdrop-filter: blur(16px) saturate(1.1);
+  box-shadow: 0 10px 24px -16px var(--dp-shadow-strong);
+  transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
 .tab {
@@ -307,7 +334,7 @@ body {
   cursor: pointer;
   background: none;
   border: none;
-  border-radius: 9px;
+  border-radius: 999px;
   color: var(--dp-text-soft);
   transition: background-color 0.15s ease, color 0.15s ease;
 }
@@ -323,11 +350,104 @@ body {
   box-shadow: 0 2px 6px var(--dp-shadow), inset 0 0 0 1px color-mix(in srgb, var(--dp-accent) 28%, transparent);
 }
 
-/* 头部、徽章条、tab 栏都不动，滚动条只出现在 tab 下方的内容区。 */
-#top,
-#unlocked-badges,
-.tabs {
+/* 收起时整条控制台藏起来，只剩那颗 V 按钮。 */
+#console-bar.collapsed .tabs {
+  max-width: 0;
+  padding: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateY(-14px);
+  pointer-events: none;
+}
+
+#console-fold {
   flex: none;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--dp-text-soft);
+  background: color-mix(in srgb, var(--dp-surface) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dp-border-soft) 70%, transparent);
+  border-radius: 50%;
+  backdrop-filter: blur(16px) saturate(1.1);
+  box-shadow: 0 10px 24px -16px var(--dp-shadow-strong);
+}
+
+#console-fold:hover {
+  color: var(--dp-text);
+}
+
+#console-fold .dp-icon {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.18s ease;
+}
+
+#console-bar.collapsed #console-fold .dp-icon {
+  transform: rotate(180deg);
+}
+
+/* ---- 浮层面板 ---- */
+#sheet {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 20;
+  width: min(720px, calc(100% - 32px));
+  max-height: 78%;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(-50%);
+  border-radius: 18px 18px 0 0;
+  border: 1px solid color-mix(in srgb, var(--dp-border-soft) 70%, transparent);
+  border-bottom: none;
+  background: color-mix(in srgb, var(--dp-surface) 82%, transparent);
+  backdrop-filter: blur(20px) saturate(1.1);
+  box-shadow: 0 -14px 40px -18px var(--dp-shadow-strong);
+}
+
+#sheet[hidden] {
+  display: none;
+}
+
+#sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--dp-border-soft);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+#sheet-close {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--dp-text-soft);
+  background: none;
+  border: none;
+  border-radius: 50%;
+}
+
+#sheet-close:hover {
+  color: var(--dp-text);
+  background: var(--dp-surface-hover);
+}
+
+#sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px;
 }
 
 .panel {
@@ -344,44 +464,16 @@ body {
   display: none;
 }
 
-/* ---- 总览：壁纸铺底，形象与日历都压在它上面 ---- */
-#panel-overview {
-  position: relative;
-  overflow: hidden;
-}
-
-/* 壁纸：一天一张，整块总览页铺满。 */
-#wallpaper {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-}
-
-.overview-top {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: stretch;
-  gap: 14px;
-  position: relative;
-  z-index: 1;
-  padding: 15px;
-}
-
-/* 日历：半透明的，壁纸从底下透上来。 */
+/* ---- 打卡日历（浮层里的一块挂历） ---- */
 .card.calendar-card {
-  padding: 30px;
+  padding: 16px;
   flex: 1;
   min-width: 0;
   overflow: hidden;
   position: relative;
-  padding-top: 22px;
-  background: color-mix(in srgb, var(--dp-surface) 30%, transparent);
-  backdrop-filter: blur(5px) saturate(1.05);
-  border-color: color-mix(in srgb, var(--dp-border-soft) 60%, transparent);
-  box-shadow: 0 10px 26px -14px var(--dp-shadow-strong), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06));
+  background: none;
+  border: none;
+  box-shadow: none;
 }
 
 /* 挂历的挂环。 */
@@ -396,23 +488,6 @@ body {
   background-size: 16px 9px;
   background-repeat: repeat-x;
   opacity: 0.9;
-}
-
-/* 全身像：站在壁纸前面，脚下就是壁纸里的地板。 */
-.portrait-wrap {
-  flex: none;
-  width: 240px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  position: relative;
-}
-
-#portrait {
-  display: block;
-  max-width: 100%;
-  max-height: 100%;
-  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.4));
 }
 
 /* ---- 卡片：屋里那几件家具 ---- */
@@ -839,21 +914,13 @@ body {
   color: var(--dp-accent-strong);
 }
 
-/* ---- 家：场景视频 ---- */
-/* 画面按素材的比例摆，居中：上下各留一点空白，不堆在下面。 */
-#panel-house {
-  justify-content: center;
-}
-
+/* ---- 场景：视频画面 ---- */
 .house-stage {
   box-sizing: border-box;
-  position: relative;
-  aspect-ratio: 720 / 462;
+  position: absolute;
+  inset: 0;
   background: var(--dp-surface-2);
-  border: none;
-  border-radius: 18px;
   overflow: hidden;
-  box-shadow: 0 18px 36px -20px var(--dp-shadow-strong);
 }
 
 /* 屋子里的光：四角暗一点，中间亮一点。 */
@@ -892,7 +959,7 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   background: var(--dp-surface-2);
   opacity: 0;
   transition: opacity 1.2s ease;
@@ -916,7 +983,7 @@ body {
   display: none;
 }
 
-/* 房间按钮：浮在画面左下角，半透明的一排图标。 */
+/* 她在路上：屋里没人，只挂一条提示。 */
 .house-away {
   position: absolute;
   left: 50%;
@@ -931,14 +998,17 @@ body {
   backdrop-filter: blur(6px);
 }
 
-.house-rooms {
+/* 房间按钮：浮在场景底部中间。 */
+#house-rooms {
   position: absolute;
-  left: 10px;
-  bottom: 10px;
-  z-index: 2;
+  left: 50%;
+  bottom: 16px;
+  z-index: 6;
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
+  transform: translateX(-50%);
 }
 
 .house-chip {
@@ -974,46 +1044,6 @@ body {
 .house-chip.locked {
   opacity: 0.35;
   cursor: default;
-}
-
-/* 总览与家：右下角的小浮动按钮，把当前画面设为桌面壁纸。 */
-.overview-set-wallpaper,
-.house-set-wallpaper {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  z-index: 3;
-  width: 34px;
-  height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: rgba(255, 250, 240, 0.9);
-  background: rgba(38, 27, 18, 0.5);
-  border: 1px solid rgba(255, 240, 220, 0.35);
-  border-radius: 50%;
-  backdrop-filter: blur(6px);
-  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.45);
-}
-
-/* 总览里这个按钮别压着日历，挪到左下角的墙面上。 */
-.overview-set-wallpaper {
-  right: auto;
-  left: 14px;
-  bottom: 14px;
-}
-
-.overview-set-wallpaper:hover,
-.house-set-wallpaper:hover {
-  background: rgba(38, 27, 18, 0.75);
-  border-color: rgba(255, 240, 220, 0.6);
-}
-
-.overview-set-wallpaper .dp-icon,
-.house-set-wallpaper .dp-icon {
-  width: 18px;
-  height: 18px;
 }
 
 /* ---- 好感度：顶部信息行里的一颗心 ---- */
@@ -1734,19 +1764,6 @@ body {
   color: var(--dp-accent-strong);
 }
 
-/* ---- 抽屉：换形象用的（抽屉本体是共用的 .dp-drawer） ---- */
-#appearance-holder {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  height: 100%;
-  min-height: 0;
-}
-
-#appearance-holder[hidden] {
-  display: none;
-}
-
 /* ---- 日历 ---- */
 .cal-top {
   display: flex;
@@ -2200,22 +2217,6 @@ body {
   gap: 10px;
 }
 
-/* 抽屉里那一格：窄，缩略图两列摆。 */
-.appearance-wallpapers {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
-  grid-auto-rows: min-content;
-  align-content: start;
-  gap: 8px;
-}
-
-.appearance-wallpapers[hidden] {
-  display: none;
-}
-
 .wallpaper-cell {
   font: inherit;
   display: flex;
@@ -2485,6 +2486,11 @@ body {
 .toast-success .toast-message { color: var(--dp-ok); }
 .toast-error .toast-message { color: var(--dp-danger); }
 /* —— 旅游 —— */
+/* 浮层里高度不定，地图就没了高度 */
+#panel-travel {
+  height: 420px;
+}
+
 .travel-page {
   position: relative;
   display: flex;
@@ -3032,3 +3038,106 @@ body {
   color: var(--dp-text-soft);
 }
 
+
+/* ---- 身份卡里的两枚小按钮：打卡与日历 ---- */
+.identity-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+#cal-open {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--dp-text-soft);
+  background: color-mix(in srgb, var(--dp-surface-2) 70%, transparent);
+  border: 1px solid var(--dp-border-soft);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+#cal-open:hover {
+  color: var(--dp-text);
+  border-color: var(--dp-border);
+}
+
+#cal-open .dp-icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---- 右上：3D 还是视频 ---- */
+#modes {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  z-index: 6;
+  display: flex;
+  gap: 8px;
+}
+
+#modes button {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: rgba(255, 250, 240, 0.9);
+  background: rgba(38, 27, 18, 0.45);
+  border: 1px solid rgba(255, 240, 220, 0.3);
+  border-radius: 50%;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.5);
+}
+
+#modes button:hover {
+  background: rgba(38, 27, 18, 0.68);
+}
+
+#modes button.on {
+  color: #2b2118;
+  background: rgba(255, 246, 232, 0.92);
+  border-color: transparent;
+}
+
+#modes .dp-icon {
+  width: 17px;
+  height: 17px;
+}
+
+/* Miya 进出小窝：跟场景切换隔开一点。 */
+#modes #pet-toggle {
+  margin-left: 6px;
+}
+
+#modes #pet-toggle[hidden] {
+  display: none;
+}
+
+/* ---- 更换形象：身份卡下面弹出来的小板 ---- */
+#appearance-pop {
+  position: relative;
+  z-index: 12;
+  width: 288px;
+  max-height: 60%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--dp-surface) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dp-border-soft) 70%, transparent);
+  backdrop-filter: blur(16px) saturate(1.1);
+  box-shadow: 0 14px 34px -18px var(--dp-shadow-strong);
+}
+
+#appearance-pop[hidden] {
+  display: none;
+}

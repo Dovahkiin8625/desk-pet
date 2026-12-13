@@ -19,6 +19,11 @@ export function registerIpc({
   onOpenSettings,
   onShowContextMenu,
   onOpenPanel,
+  onClosePanel,
+  onNestPetToggle,
+  onNestPetState,
+  onNestSceneMode,
+  onReportNestScene,
   onOpenGrowth,
   onOpenDebugConsole,
   onTap,
@@ -103,6 +108,16 @@ export function registerIpc({
   ipcMain.handle('pet:openSettings', () => onOpenSettings());
   // 双击 Miya → 弹出插件面板。
   ipcMain.handle('pet:openPanel', () => onOpenPanel());
+  // 收起插件面板（小窝里点空白处就用它）。
+  ipcMain.handle('pet:closePanel', () => onClosePanel?.());
+  // Miya 进小窝 / 回桌面。
+  ipcMain.handle('pet:nestPetToggle', () => onNestPetToggle?.());
+  // 她现在在不在屋里。
+  ipcMain.handle('pet:nestPetState', () => onNestPetState?.());
+  // 小窝的场景换成了哪一种（视频场景里 Miya 不出现）。
+  ipcMain.handle('pet:nestSceneMode', (_e, mode) => onNestSceneMode?.(mode));
+  // 小窝场景在窗口里的位置：主进程据此把 Miya 摆进屋里。
+  ipcMain.on('pet:reportNestScene', (_e, rect) => onReportNestScene?.(rect));
   // 打开「{人设名} 的小窝」窗口（成长页）。
   ipcMain.handle('pet:openGrowth', () => onOpenGrowth?.());
   // 打开调试控制台（调试模式开着时才有这个窗口）。

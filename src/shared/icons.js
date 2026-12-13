@@ -97,6 +97,14 @@ export const ICONS = Object.freeze({
     '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>',
   video:
     '<polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>',
+  cube:
+    '<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"></path><path d="M3.5 7 12 11.5 20.5 7"></path><path d="M12 11.5v10"></path>',
+  'chevron-up': '<polyline points="18 15 12 9 6 15"></polyline>',
+  'chevron-down': '<polyline points="6 9 12 15 18 9"></polyline>',
+  enter:
+    '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 5 12 10 7"></polyline><line x1="5" y1="12" x2="15" y2="12"></line>',
+  exit:
+    '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line>',
   'cloud-sun':
     '<circle cx="6.5" cy="6.5" r="2.6"></circle><line x1="6.5" y1="1.6" x2="6.5" y2="2.8"></line><line x1="1.6" y1="6.5" x2="2.8" y2="6.5"></line><line x1="3.2" y1="3.2" x2="4" y2="4"></line><line x1="9.8" y1="3.2" x2="9" y2="4"></line><path d="M18 12h-1.26A7 7 0 1 0 10 21h8a4.5 4.5 0 0 0 0-9z"></path>',
   sun:

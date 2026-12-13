@@ -230,13 +230,13 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('成长页：六个 tab，徽章墙与藏品页', async () => {
+  test('成长页：控制台四块，徽章墙与藏品页', async () => {
     const { app, pet } = await launch();
     try {
       const growth = await openGrowth(app, pet);
 
-      // 六个 tab 都在。
-      await expect(growth.locator('.tab')).toHaveCount(6);
+      // 四个 tab 都在。
+      await expect(growth.locator('.tab')).toHaveCount(4);
       // 头图那条徽章带：没挑过的时候是空的。
       await expect(growth.locator('#unlocked-badges img')).toHaveCount(0);
 
@@ -329,14 +329,14 @@ test.describe('成长系统', () => {
         )
         .toEqual(['初次相遇']);
 
-      // 徽章条自己占一行，在两个按钮下面。
-      const [stripBox, actionsBox, avatarBox] = await Promise.all([
+      // 徽章条自己占一行，在身份卡下面。
+      const [stripBox, actionsBox, cardBox] = await Promise.all([
         growth.locator('#unlocked-badges').boundingBox(),
         growth.locator('.head-actions').boundingBox(),
-        growth.locator('#avatar-wrap').boundingBox(),
+        growth.locator('#identity-card').boundingBox(),
       ]);
       expect(stripBox.y).toBeGreaterThan(actionsBox.y);
-      expect(stripBox.x).toBeGreaterThan(avatarBox.x);
+      expect(stripBox.x).toBeGreaterThanOrEqual(cardBox.x);
 
       // 徽章的说明钉在顶上，滚下去也还看得见。
       const position = await growth
@@ -460,7 +460,7 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('成长页：形象抽屉里只摆解锁了的外观', async () => {
+  test('成长页：形象小板上只摆解锁了的外观', async () => {
     const dir = join(ROOT, '.tmp-e2e-growth-drawer');
     await seedProfile(dir, 1);
     const { app, pet } = await launch(dir);
@@ -468,17 +468,17 @@ test.describe('成长系统', () => {
       await setUnlocked(app, ['avatar:aurora-deer', 'frame:arc-angel']);
       const growth = await openGrowth(app, pet);
 
-      // 抽屉默认关着，点日历上方那个图标才展开。
-      await expect(growth.locator('.dp-drawer')).toBeHidden();
+      // 小板默认关着，点身份卡上那个图标才展开。
+      await expect(growth.locator('#appearance-pop')).toBeHidden();
       await growth.click('#appearance-toggle');
-      await expect(growth.locator('.dp-drawer')).toBeVisible();
+      await expect(growth.locator('#appearance-pop')).toBeVisible();
 
-      // 抽屉贴着形象那一侧，不盖住形象（预览还得看得见）。
-      const [portraitBox, drawerBox] = await Promise.all([
-        growth.locator('#portrait-card').boundingBox(),
-        growth.locator('.dp-drawer').boundingBox(),
+      // 小板在身份卡下面，不压着卡片。
+      const [cardBox, popBox] = await Promise.all([
+        growth.locator('#identity-card').boundingBox(),
+        growth.locator('#appearance-pop').boundingBox(),
       ]);
-      expect(drawerBox.x).toBeGreaterThanOrEqual(portraitBox.x + portraitBox.width);
+      expect(popBox.y).toBeGreaterThanOrEqual(cardBox.y + cardBox.height - 1);
 
       // 头像：「原头像」+ 解锁的那张 + 那个上传的加号。
       await expect(growth.locator('#appearance-avatars .appearance-item')).toHaveCount(3);
@@ -488,17 +488,15 @@ test.describe('成长系统', () => {
       // 没有锁着的那几样了。
       await expect(growth.locator('.appearance-item.locked')).toHaveCount(0);
 
-      // 小 tab 切到壁纸那一组：只摆解锁了的壁纸。
-      await growth.click('#appearance-tabs .subtab[data-appear="wallpaper"]');
-      await expect(growth.locator('#appearance-wallpapers')).toBeVisible();
-      await expect(growth.locator('#appearance-wallpapers .wallpaper-cell')).toHaveCount(0);
+      // 小 tab 只有头像与头像框两页。
+      await expect(growth.locator('#appearance-tabs .subtab')).toHaveCount(2);
     } finally {
       await app.close();
       await rm(dir, { recursive: true, force: true });
     }
   });
 
-  test('成长页：抽屉里能换头像', async () => {
+  test('成长页：小板上能换头像', async () => {
     const dir = join(ROOT, '.tmp-e2e-growth-pick');
     await seedProfile(dir, 1);
     const { app, pet } = await launch(dir);
@@ -507,9 +505,9 @@ test.describe('成长系统', () => {
       const growth = await openGrowth(app, pet);
 
       await growth.click('#appearance-toggle');
-      await expect(growth.locator('.dp-drawer')).toBeVisible();
+      await expect(growth.locator('#appearance-pop')).toBeVisible();
 
-      // 点一张解锁了的头像：抽屉里换的，头部那颗头像跟着换。
+      // 点一张解锁了的头像：小板上换的，头部那颗头像跟着换。
       await growth.locator('#appearance-avatars .appearance-item').nth(1).click();
       await growth.waitForFunction(
         () => String(document.querySelector('#avatar')?.src || '').includes('/assets/avatars/'),
@@ -522,16 +520,13 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('家页：解锁了的房间才出现', async () => {
+  test('小窝：解锁了的房间才出现', async () => {
     const dir = join(ROOT, '.tmp-e2e-growth-house');
     await seedProfile(dir, 1);
     const { app, pet } = await launch(dir);
     try {
       await setUnlocked(app, ['house:living/day/day--tea', 'house:living/night/night--tea']);
       const growth = await openGrowth(app, pet);
-
-      await growth.click('.tab[data-tab="house"]');
-      await expect(growth.locator('#panel-house')).toBeVisible();
 
       // 只解锁了客厅：别的房间不出现。
       const rooms = growth.locator('#house-rooms .house-chip');
@@ -553,50 +548,47 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('成长页：总览左边是形象，右边是打卡日历', async () => {
+  test('小窝：身份卡带形象与日期，控制台四块', async () => {
     const { app, pet } = await launch();
     try {
       const growth = await openGrowth(app, pet);
 
-      // tab 叫「总览」「家」「旅游」「背包」「徽章」「藏品」。
+      // 控制台上四块：背包、成就、藏品、出行。
       expect(await growth.locator('.tab').allInnerTexts()).toEqual([
-        '总览',
-        '家',
-        '旅游',
         '背包',
-        '徽章',
+        '成就',
         '藏品',
+        '出行',
       ]);
 
-      // 总览里有角色形象，而且图真的加载出来了。
-      const portrait = growth.locator('#portrait');
-      await expect(portrait).toBeVisible();
-      expect(
-        await portrait.evaluate((el) => el.complete && el.naturalWidth > 0),
-      ).toBe(true);
-
-      // 总览底下铺着壁纸。
-      const wallpaper = growth.locator('#wallpaper');
-      await expect(wallpaper).toBeVisible();
-      expect(await wallpaper.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain(
-        '/assets/wallpapers/',
+      // 身份卡里的头像真的加载出来了。
+      await growth.waitForFunction(
+        () => {
+          const el = document.querySelector('#avatar');
+          return el && el.complete && el.naturalWidth > 0;
+        },
+        null,
+        { timeout: 15000 },
       );
 
-      // 形象靠左，日历在它右边。
-      const [portraitBox, calBox] = await Promise.all([
-        growth.locator('#portrait-card').boundingBox(),
-        growth.locator('#cal-grid').boundingBox(),
-      ]);
-      expect(portraitBox.x).toBeLessThan(calBox.x);
-      // 日历上方有连续与累计天数，还有换形象的那个按钮。
+      // 打卡与日期都在身份卡里。
+      await expect(growth.locator('#checkin')).toBeVisible();
+      await expect(growth.locator('#cal-open-text')).not.toBeEmpty();
+      await expect(growth.locator('#appearance-toggle')).toBeVisible();
+
+      // 点日期开出打卡日历。
+      await expect(growth.locator('#panel-calendar')).toBeHidden();
+      await growth.click('#cal-open');
+      await expect(growth.locator('#panel-calendar')).toBeVisible();
       await expect(growth.locator('#cal-streak')).not.toBeEmpty();
       await expect(growth.locator('#cal-total')).not.toBeEmpty();
-      await expect(growth.locator('#appearance-toggle')).toBeVisible();
-      // 抽屉默认是关着的。
-      await expect(growth.locator('.dp-drawer')).toBeHidden();
+      await growth.click('#sheet-close');
+      await expect(growth.locator('#panel-calendar')).toBeHidden();
+
+      // 形象小板默认是关着的。
+      await expect(growth.locator('#appearance-pop')).toBeHidden();
+
       // 经验条与奖励预告都没有了。
-      await expect(growth.locator('#panel-overview #exp-bar')).toHaveCount(0);
-      await expect(growth.locator('#panel-overview #rewards')).toHaveCount(0);
       await growth.click('.tab[data-tab="collection"]');
       await expect(growth.locator('#panel-collection #exp-bar')).toHaveCount(0);
       await expect(growth.locator('#panel-collection #rewards')).toHaveCount(0);
@@ -814,12 +806,14 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('成长页：总览里的打卡日历和天数', async () => {
+  test('成长页：打卡日历和天数', async () => {
     const { app, pet } = await launch();
     try {
       const growth = await openGrowth(app, pet);
 
-      // 总览页右边就是打卡日历：连续天数与累计天数在上头，日历是 6 行 7 列。
+      // 点日期开出打卡日历：连续天数与累计天数在上头，日历是 6 行 7 列。
+      await growth.click('#cal-open');
+      await expect(growth.locator('#panel-calendar')).toBeVisible();
       const before = Number((await growth.locator('#cal-streak').innerText()).trim()) || 0;
       expect(Number.isFinite(before)).toBe(true);
       await expect(growth.locator('#cal-grid .cal-cell')).toHaveCount(42);
@@ -860,6 +854,8 @@ test.describe('成长系统', () => {
       }
 
       // 日历里点打过卡的那天，那张卡片就弹出来。
+      await growth.click('#cal-open');
+      await expect(growth.locator('#panel-calendar')).toBeVisible();
       const cell = growth.locator('#cal-grid .cal-cell.on').first();
       await expect(cell).toBeVisible();
       await cell.click();
@@ -956,19 +952,19 @@ test.describe('成长系统', () => {
 
       // 原头像 + 解锁的那张 + 2 张上传 + 那个上传按钮。
       await growth.click('#appearance-toggle');
-      await expect(growth.locator('.dp-drawer')).toBeVisible();
+      await expect(growth.locator('#appearance-pop')).toBeVisible();
       await expect(growth.locator('#appearance-avatars .appearance-item')).toHaveCount(5);
       const labels = await growth.locator('#appearance-avatars .appearance-item .name').allInnerTexts();
       expect(labels).toContain('猫猫头像');
       expect(labels).toContain('兔耳头像');
 
-      // 藏品里的头像不含上传的那几张。抽屉开着的时候点外面就关上。
-      await growth.click('.dp-scrim');
-      await expect(growth.locator('.dp-drawer')).toBeHidden();
+      // 藏品里的头像不含上传的那几张。小板开着的时候点外面就关上。
+      await growth.click('#mode-video');
+      await expect(growth.locator('#appearance-pop')).toBeHidden();
       await growth.click('.tab[data-tab="collection"]');
       await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
       await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(1);
-      await growth.click('.tab[data-tab="overview"]');
+      await growth.click('#sheet-close');
 
       // 上传的头像没有等级门槛，选了就是它。
       const gate = await growth.evaluate(async () =>
@@ -983,7 +979,7 @@ test.describe('成长系统', () => {
 
       // 删掉一张：它从那一格里消失，头像回到默认。
       await growth.click('#appearance-toggle');
-      await expect(growth.locator('.dp-drawer')).toBeVisible();
+      await expect(growth.locator('#appearance-pop')).toBeVisible();
       await expect(growth.locator('#appearance-avatars .appearance-del')).toHaveCount(2);
       await growth.locator('#appearance-avatars .appearance-del').first().click();
       await expect(growth.locator('#appearance-avatars .appearance-item')).toHaveCount(4);
@@ -998,7 +994,7 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('成长页：上传过的壁纸列在壁纸那一格里，能选也能删', async () => {
+  test('成长页：上传过的壁纸列在藏品里，能选也能删', async () => {
     // 启动前先把一张「上传过的壁纸」放进 userData：原生文件框没法自动点。
     const dir = join(ROOT, '.tmp-e2e-growth-wallpaper');
     await seedProfile(dir, 1);
@@ -1016,19 +1012,18 @@ test.describe('成长系统', () => {
     try {
       const growth = await openGrowth(app, pet);
 
-      // 抽屉的壁纸页签里：上传的那张 + 那个上传按钮。
-      await growth.click('#appearance-toggle');
-      await expect(growth.locator('.dp-drawer')).toBeVisible();
-      await growth.click('#appearance-tabs .subtab[data-appear="wallpaper"]');
-      await expect(growth.locator('#appearance-wallpapers .wallpaper-item')).toHaveCount(2);
+      // 藏品里的壁纸：上传的那张 + 那个上传按钮。
+      await growth.click('.tab[data-tab="collection"]');
+      await growth.click('#collection-tabs .subtab[data-collect="wallpapers"]');
+      await expect(growth.locator('#collection-body .wallpaper-item')).toHaveCount(2);
       await expect(
-        growth.locator('#appearance-wallpapers .wallpaper-cell[data-wallpaper="wallpaper-111"] .name'),
+        growth.locator('#collection-body .wallpaper-cell[data-wallpaper="wallpaper-111"] .name'),
       ).toHaveText('我的壁纸');
       // 缩略图要真的能取到：上传的图在 userData 里，走 app:// 的虚拟根。
       await growth.waitForFunction(
         () => {
           const img = document.querySelector(
-            '#appearance-wallpapers .wallpaper-cell[data-wallpaper="wallpaper-111"] img',
+            '#collection-body .wallpaper-cell[data-wallpaper="wallpaper-111"] img',
           );
           return img && img.naturalWidth > 0;
         },
@@ -1037,33 +1032,21 @@ test.describe('成长系统', () => {
       );
 
       // 上传的壁纸没有等级门槛，选了就是它。
-      await growth.locator('#appearance-wallpapers .wallpaper-cell[data-wallpaper="wallpaper-111"]').click();
-      await growth.waitForFunction(
-        () =>
-          String(getComputedStyle(document.querySelector('#wallpaper')).backgroundImage).includes(
-            'wallpaper-111.png',
-          ),
-        null,
-        { timeout: 15000 },
-      );
+      await growth.locator('#collection-body .wallpaper-cell[data-wallpaper="wallpaper-111"]').click();
+      await expect(growth.locator('#preview-modal')).toBeVisible();
+      await growth.click('#preview-actions .preview-btn[title="用作小窝壁纸"]');
+      await expect(growth.locator('#preview-modal')).toBeHidden();
+      expect(
+        await growth.evaluate(async () => (await window.pet.growthView()).wallpaper?.id),
+      ).toBe('wallpaper-111');
 
-      // 删掉它：那一格里少一个，壁纸回到清单里的第一张。
-      await growth.click('.dp-scrim');
-      await expect(growth.locator('.dp-drawer')).toBeHidden();
-      await growth.click('#appearance-toggle');
-      await expect(growth.locator('.dp-drawer')).toBeVisible();
-      await growth.click('#appearance-tabs .subtab[data-appear="wallpaper"]');
-      await expect(growth.locator('#appearance-wallpapers .appearance-del')).toHaveCount(1);
-      await growth.locator('#appearance-wallpapers .appearance-del').first().click();
-      await expect(growth.locator('#appearance-wallpapers .wallpaper-item')).toHaveCount(1);
-      await growth.waitForFunction(
-        () =>
-          !String(getComputedStyle(document.querySelector('#wallpaper')).backgroundImage).includes(
-            'wallpaper-111.png',
-          ),
-        null,
-        { timeout: 15000 },
-      );
+      // 删掉它：那一格里少一个，当前壁纸也换掉。
+      await expect(growth.locator('#collection-body .wallpaper-item .appearance-del')).toHaveCount(1);
+      await growth.locator('#collection-body .wallpaper-item .appearance-del').first().click();
+      await expect(growth.locator('#collection-body .wallpaper-item')).toHaveCount(1);
+      expect(
+        await growth.evaluate(async () => (await window.pet.growthView()).wallpaper?.id),
+      ).not.toBe('wallpaper-111');
     } finally {
       await app.close();
       await rm(dir, { recursive: true, force: true });
@@ -1084,6 +1067,76 @@ test.describe('成长系统', () => {
 
       await growth.click('#avatar-modal', { position: { x: 5, y: 5 } });
       await expect(growth.locator('#avatar-modal')).toBeHidden();
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('小窝：Miya 能进屋也能回桌面', async () => {
+    const { app, pet } = await launch();
+    try {
+      const growth = await openGrowth(app, pet);
+
+      // 视频场景里 Miya 不出现，进屋的按钮也就没有。
+      await expect(growth.locator('#pet-toggle')).toBeHidden();
+      await growth.click('#mode-3d');
+      await expect(growth.locator('#pet-toggle')).toBeVisible();
+
+      const before = await app.evaluate(() => globalThis.__e2ePetBounds());
+      await growth.click('#pet-toggle');
+      await expect.poll(() => app.evaluate(() => globalThis.__e2ePetInside?.())).toBe(true);
+
+      // 她站进屋里了：本体落在场景那块地方。
+      const scene = await app.evaluate(() => globalThis.__e2eNestScene());
+      const rect = await app.evaluate(() => globalThis.__e2ePetRect());
+      expect(rect.x).toBeGreaterThanOrEqual(scene.x);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(scene.x + scene.width);
+      expect(rect.y).toBeGreaterThanOrEqual(scene.y);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(scene.y + scene.height);
+
+      // 再点一下：她回桌面了，位置还是原来那块。
+      await growth.click('#pet-toggle');
+      await expect.poll(() => app.evaluate(() => globalThis.__e2ePetInside?.())).toBe(false);
+      const after = await app.evaluate(() => globalThis.__e2ePetBounds());
+      expect(after.x).toBe(before.x);
+      expect(after.y).toBe(before.y);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('小窝：切到视频场景，Miya 就得出屋', async () => {
+    const { app, pet } = await launch();
+    try {
+      const growth = await openGrowth(app, pet);
+
+      await growth.click('#mode-3d');
+      await growth.click('#pet-toggle');
+      await expect.poll(() => app.evaluate(() => globalThis.__e2ePetInside?.())).toBe(true);
+
+      // 视频里已经有一只 Miya 了，屋里这只就得出屋。
+      await growth.click('#mode-video');
+      await expect.poll(() => app.evaluate(() => globalThis.__e2ePetInside?.())).toBe(false);
+      await expect(growth.locator('#pet-toggle')).toBeHidden();
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('小窝：双击空白处打开输入框，单击空白处收起来', async () => {
+    const { app, pet } = await launch();
+    try {
+      const growth = await openGrowth(app, pet);
+
+      await growth.mouse.dblclick(500, 400);
+      await expect
+        .poll(() => app.evaluate(() => globalThis.__e2ePanel?.isOpen?.()), { timeout: 10000 })
+        .toBe(true);
+
+      await growth.mouse.click(500, 400);
+      await expect
+        .poll(() => app.evaluate(() => globalThis.__e2ePanel?.isOpen?.()), { timeout: 10000 })
+        .toBe(false);
     } finally {
       await app.close();
     }

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小屋客厅 · 四季、天气与昼夜</title>
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="loading"><div class="spin"></div><div>正在布置客厅…</div></div>
+<div id="error"></div>
+
+<aside id="panel">
+  <header>
+    <div class="title">小屋客厅</div>
+    <div id="status">夏 · 晴 · 夜晚</div>
+    <button id="btn-collapse" class="icon" type="button" aria-label="收起或展开面板">▾</button>
+  </header>
+  <div class="body">
+    <div class="row"><span class="lab">季节</span>
+      <div class="seg" id="seg-season">
+        <button type="button" data-v="spring">春</button><button type="button" data-v="summer">夏</button><button type="button" data-v="autumn">秋</button><button type="button" data-v="winter">冬</button>
+      </div>
+    </div>
+    <div class="row"><span class="lab">天气</span>
+      <div class="seg" id="seg-weather">
+        <button type="button" data-v="clear">晴</button><button type="button" data-v="cloudy">多云</button><button type="button" data-v="rain">雨</button><button type="button" data-v="snow">雪</button><button type="button" data-v="fog">雾</button>
+      </div>
+    </div>
+    <div class="row"><span class="lab">时间</span>
+      <div class="seg" id="seg-time">
+        <button type="button" data-v="dawn">清晨</button><button type="button" data-v="day">白天</button><button type="button" data-v="dusk">黄昏</button><button type="button" data-v="night">夜晚</button>
+      </div>
+    </div>
+    <div class="row"><span class="lab">时刻</span>
+      <input id="hour" type="range" min="0" max="24" step="0.05" value="22.5" aria-label="时刻">
+      <span id="clock">22:30</span>
+    </div>
+    <div class="btns">
+      <button id="btn-reset" type="button">复位视角</button>
+      <button id="btn-help" type="button">玩法说明</button>
+    </div>
+  </div>
+</aside>
+
+<div id="help">
+  <div class="card">
+    <h2>怎么玩</h2>
+    <ul>
+      <li>拖动画面环视房间，滚轮或双指缩放。</li>
+      <li>左侧面板切换四季、天气与时刻，滑块可以精确到分钟。</li>
+      <li>能互动的物品：纸灯笼吊灯、蜡烛、茶杯、窗户、书、抱枕、盆栽、挂画、椅子、木箱、唱片机、茶壶、饼干、手账，以及随季节出现的花瓶、果盘、南瓜和圣诞树。</li>
+      <li>网址后加参数可直接进入某个状态，例如 #season=winter&amp;weather=snow&amp;hour=20。</li>
+    </ul>
+    <p class="close">点击任意处关闭</p>
+  </div>
+</div>
+
+<div id="tip"></div>
+<div id="hint">拖动环视 · 滚轮缩放 · 点击物品互动</div>
+
+<script type="x-shader/x-vertex" id="sky-vert">
+varying vec3 vDir;
+void main() {
+  vDir = position;
+  vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+  gl_Position = p.xyww;
+}
+</script>
+
+<script type="x-shader/x-fragment" id="sky-frag">
+varying vec3 vDir;
+uniform vec3 uZenith, uHorizon, uSunDir, uSunColor, uMoonDir, uCloudLit, uCloudDark, uFogColor, uMwNormal;
+uniform float uSunDisc, uSunGlow, uMoon, uStars, uTime, uCloudCover, uFog, uFlash;
+
+float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; }
+  return s;
+}
+// 每个方向格子里最多一颗星
+float stars(vec3 d, float scale, float thresh) {
+  vec3 p = d * scale, ip = floor(p), fp = fract(p) - 0.5;
+  if (hash13(ip) < thresh) return 0.0;
+  vec3 off = (vec3(hash13(ip + 3.1), hash13(ip + 5.7), hash13(ip + 8.3)) - 0.5) * 0.4;
+  float r = 0.1 + 0.16 * hash13(ip + 11.9);
+  float b = smoothstep(r, 0.0, length(fp - off));
+  return b * b * (0.45 + 3.2 * pow(hash13(ip + 2.3), 3.0));
+}
+
+void main() {
+  vec3 d = normalize(vDir);
+  // 地平线到天顶的渐变
+  float t = pow(smoothstep(-0.02, 0.42, d.y), 0.7);
+  vec3 col = mix(uHorizon, uZenith, t);
+  col = mix(col, uHorizon * 0.5, smoothstep(0.0, -0.3, d.y));
+
+  // 太阳
+  float sd = dot(d, uSunDir), sdp = max(sd, 0.0);
+  col += uSunColor * (pow(sdp, 8.0) * 0.1 + pow(sdp, 64.0) * 0.3 + pow(sdp, 500.0) * 0.7) * uSunGlow;
+  col += uSunColor * smoothstep(0.99985, 0.99992, sd) * uSunDisc * 3.5;
+
+  // 月亮
+  float md = dot(d, uMoonDir), mdp = max(md, 0.0);
+  col += vec3(0.86, 0.9, 1.0) * (smoothstep(0.99966, 0.99982, md) * 1.5 + pow(mdp, 300.0) * 0.22 + pow(mdp, 30.0) * 0.04) * uMoon;
+
+  // 星空与银河
+  if (uStars > 0.003) {
+    float tw = 0.82 + 0.18 * sin(uTime * 2.4 + d.x * 90.0 + d.y * 70.0);
+    float st = stars(d, 150.0, 0.8) + stars(d, 260.0, 0.86) * 0.8;
+    float mwd = dot(d, uMwNormal);
+    float band = exp(-mwd * mwd / 0.012), halo = exp(-mwd * mwd / 0.05);
+    vec3 mu = normalize(cross(uMwNormal, vec3(0.0, 1.0, 0.0))), mv = cross(uMwNormal, mu);
+    vec2 q = vec2(dot(d, mu), dot(d, mv)) * 2.6 + mwd * 5.0;
+    float dust = fbm(q + 3.0);
+    float lane = smoothstep(0.42, 0.72, fbm(q * vec2(1.0, 2.6) + 11.0)) * exp(-mwd * mwd / 0.004);
+    vec3 mwCol = mix(vec3(0.1, 0.24, 1.0), vec3(0.4, 0.55, 1.0), smoothstep(0.4, 0.8, dust));
+    float mw = (band * (0.35 + 1.1 * dust) + halo * 0.14) * (1.0 - 0.85 * lane);
+    col += (vec3(0.92, 0.95, 1.0) * st * tw + mwCol * mw * 0.3 + vec3(0.85, 0.9, 1.0) * stars(d, 420.0, 0.84) * (0.25 + 2.2 * band)) * uStars;
+  }
+
+  // 云：大块积云，边缘利落、顶部受光发亮，接近手绘背景里的云
+  float cy = max(d.y, 0.0) + 0.12;
+  vec2 cuv = d.xz / cy * 0.55 + vec2(uTime * 0.006, uTime * 0.002);
+  float cn = fbm(cuv * 1.4) * 0.72 + fbm(cuv * 3.3 + 7.0) * 0.28;
+  float th = mix(0.72, 0.14, uCloudCover);
+  float cl = smoothstep(th, th + 0.1, cn) * smoothstep(0.0, 0.14, d.y);
+  float lit = clamp(0.25 + 0.75 * (1.0 - smoothstep(th, th + 0.42, cn)) + 0.45 * sdp, 0.0, 1.0);
+  float rim = smoothstep(th, th + 0.05, cn) * (1.0 - smoothstep(th + 0.05, th + 0.2, cn));
+  col = mix(col, mix(uCloudDark, uCloudLit, lit) + uCloudLit * rim * 0.35, cl * 0.95);
+
+  // 雾
+  float fg = uFog * (0.3 + 0.7 * (1.0 - smoothstep(-0.02, 0.45, d.y)));
+  col = mix(col, uFogColor, clamp(fg, 0.0, 1.0));
+  col += vec3(0.7, 0.75, 1.0) * uFlash;
+
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+</script>
+
+<script type="x-shader/x-vertex" id="rain-vert">
+attribute vec3 aOffset;
+attribute vec2 aRand;
+uniform float uTime, uAmount, uWind;
+uniform vec3 uBoxMin, uBoxSize;
+varying float vAlpha;
+varying vec2 vUv;
+void main() {
+  float speed = 9.0 + aRand.x * 5.0;
+  float y = fract(aOffset.y - uTime * speed / uBoxSize.y);
+  float fall = (1.0 - y) * uBoxSize.y;
+  float sx = uWind * 0.22;
+  vec3 p = uBoxMin + vec3(fract(aOffset.x + sx * fall / uBoxSize.x), y, aOffset.z) * uBoxSize;
+  vec3 vel = normalize(vec3(sx, -1.0, 0.0));
+  // 屋内不下雨
+  float inside = step(-2.35, p.x) * step(p.x, 3.45) * step(-0.3, p.z);
+  vAlpha = (1.0 - inside) * step(aRand.y, uAmount) * (0.45 + 0.55 * aRand.x);
+  vec3 side = normalize(cross(vel, normalize(cameraPosition - p)));
+  float len = 0.4 + aRand.y * 0.55, wid = 0.01 + aRand.x * 0.012;
+  vec3 wp = p + side * position.x * wid - vel * position.y * len;
+  vUv = vec2(position.x + 0.5, position.y);
+  gl_Position = vAlpha > 0.0 ? projectionMatrix * viewMatrix * vec4(wp, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+}
+</script>
+
+<script type="x-shader/x-fragment" id="rain-frag">
+uniform vec3 uColor;
+uniform float uOpacity;
+varying float vAlpha;
+varying vec2 vUv;
+void main() {
+  float a = (1.0 - abs(vUv.x * 2.0 - 1.0)) * smoothstep(0.0, 0.2, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+  gl_FragColor = vec4(uColor, a * vAlpha * uOpacity);
+}
+</script>
+
+<script type="x-shader/x-vertex" id="snow-vert">
+attribute vec2 aRand;
+uniform float uTime, uAmount, uWind, uSize;
+uniform vec3 uBoxMin, uBoxSize;
+varying float vAlpha;
+void main() {
+  float speed = 0.9 + aRand.x * 0.8;
+  float y = fract(position.y - uTime * speed / uBoxSize.y);
+  float fall = (1.0 - y) * uBoxSize.y;
+  float sx = uWind * 0.1;
+  vec3 p = uBoxMin + vec3(
+    fract(position.x + sx * fall / uBoxSize.x + sin(uTime * 0.7 + aRand.y * 6.2832) * 0.012),
+    y,
+    fract(position.z + cos(uTime * 0.5 + aRand.x * 6.2832) * 0.008)) * uBoxSize;
+  float inside = step(-2.35, p.x) * step(p.x, 3.45) * step(-0.3, p.z);
+  vAlpha = (1.0 - inside) * step(aRand.y, uAmount);
+  vec4 mv = viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = min(64.0, uSize * (0.45 + aRand.y) / max(0.6, -mv.z));
+  if (vAlpha <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}
+</script>
+
+<script type="x-shader/x-fragment" id="snow-frag">
+uniform vec3 uColor;
+varying float vAlpha;
+void main() {
+  float a = smoothstep(0.5, 0.12, length(gl_PointCoord - 0.5)) * vAlpha * 0.9;
+  gl_FragColor = vec4(uColor, a);
+}
+</script>
+
+<script type="x-shader/x-fragment" id="grade-frag">
+uniform sampler2D tDiffuse;
+uniform float uSat, uContrast, uVig, uGrain;
+varying vec2 vUv;
+void main() {
+  vec4 c = texture2D(tDiffuse, vUv);
+  vec3 col = max(c.rgb, 0.0);
+  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(l), col, uSat);
+  col *= mix(vec3(0.94, 0.98, 1.06), vec3(1.04, 1.0, 0.93), smoothstep(0.02, 0.5, l));
+  col = pow(col, vec3(uContrast));
+  vec2 q = vUv - 0.5;
+  col *= 1.0 - uVig * dot(q, q);
+  float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  col *= 1.0 + (n - 0.5) * uGrain;
+  gl_FragColor = vec4(col, c.a);
+}
+</script>
+
+<script>/*__THREE__*/</script>
+<script>/*__APP__*/</script>
+</body>
+</html>

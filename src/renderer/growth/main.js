@@ -1,7 +1,6 @@
 import { bindTheme } from '../ui/theme.js';
 import { initPersonaName, personaText } from '../ui/persona.js';
 import { hydrateIcons, iconSvg, setIcon } from '../ui/icons.js';
-import { createDrawer } from '../ui/drawer.js';
 import { BADGE_TIERS, monthGrid, dateKey } from '../../shared/growth.js';
 import { cardImageUrl } from '../../shared/cardImage.js';
 import { preloadCardImage } from './cardImageCache.js';
@@ -72,9 +71,6 @@ const avatarFrameEl = el('avatar-frame');
 const avatarModalEl = el('avatar-modal');
 const avatarLargeEl = el('avatar-large');
 const avatarLargeFrameEl = el('avatar-large-frame');
-const portraitEl = el('portrait');
-const portraitCardEl = el('portrait-card');
-const wallpaperEl = el('wallpaper');
 const nameEl = el('name');
 const levelEl = el('level');
 const ageEl = el('age');
@@ -110,8 +106,6 @@ const previewImageEl = el('preview-image');
 const previewOverlayEl = el('preview-overlay');
 const previewLabelEl = el('preview-label');
 const previewActionsEl = el('preview-actions');
-const overviewSetWallpaperEl = el('overview-set-wallpaper');
-const houseSetWallpaperEl = el('house-set-wallpaper');
 const houseClipModalEl = el('house-clip-modal');
 const houseClipVideoEl = el('house-clip-video');
 const houseClipLabelEl = el('house-clip-label');
@@ -167,6 +161,19 @@ const itemPlayerToggleEl = el('item-player-toggle');
 const itemPlayerTrackEl = el('item-player-track');
 const itemPlayerFillEl = el('item-player-fill');
 const itemPlayerTimeEl = el('item-player-time');
+const sceneEl = el('scene');
+const room3dEl = el('room3d');
+const mode3dBtn = el('mode-3d');
+const modeVideoBtn = el('mode-video');
+const petToggleEl = el('pet-toggle');
+const consoleBarEl = el('console-bar');
+const consoleFoldEl = el('console-fold');
+const sheetEl = el('sheet');
+const sheetTitleEl = el('sheet-title');
+const sheetCloseEl = el('sheet-close');
+const calOpenEl = el('cal-open');
+const calOpenTextEl = el('cal-open-text');
+const appearancePopEl = el('appearance-pop');
 
 /** 现在开着的是哪一件东西（加歌单、切换背景都要用它）。 */
 let openedItem = null;
@@ -175,41 +182,27 @@ initPersonaName();
 bindTheme(window.pet);
 hydrateIcons();
 
-/** 总览页的壁纸：用户在「藏品 → 壁纸」里挑的那张。 */
-function renderWallpaper(view) {
-  if (!wallpaperEl) return;
-  const image = view?.wallpaper?.image || '';
-  wallpaperEl.style.backgroundImage = image ? `url("${image}")` : '';
-}
-
 // 标题栏那个 ✕：关掉这一扇窗。
 el('win-close')?.addEventListener('click', () => {
   void window.pet?.closeWindow?.();
 });
 
-/**
- * 换形象的抽屉：跟插件那边弹出的是同一种（右侧滑出，带一层蒙版）。
- *
- * 抽屉盖住的是窗口右边那块，形象在左边，预览一直看得见。
- */
-const appearanceDrawer = createDrawer({
-  button: el('appearance-toggle'),
-  title: '更换形象',
-  // 让开标题栏那一行：抽屉开着的时候，标题栏的按钮照样点得着。
-  top: () => el('page').querySelector('.dp-window-head')?.offsetHeight || 0,
-});
-const appearanceHolder = el('appearance-holder');
-appearanceDrawer.body.append(appearanceHolder);
-appearanceHolder.hidden = false;
-
 const tabsEl = document.querySelector('.tabs');
 const panels = {
-  overview: el('panel-overview'),
   badges: el('panel-badges'),
   collection: el('panel-collection'),
-  house: el('panel-house'),
   travel: el('panel-travel'),
   backpack: el('panel-backpack'),
+  calendar: el('panel-calendar'),
+};
+
+/** 浮层上的标题。 */
+const SHEET_TITLE = {
+  badges: '成就',
+  collection: '藏品',
+  travel: '出行',
+  backpack: '背包',
+  calendar: '打卡日历',
 };
 
 /** 最近一次数据里的成就，按 id 查。 */
@@ -233,46 +226,61 @@ let travelClipTimer = 0;
 /** 头图徽章带的名单：用户点的先后顺序。 */
 let pickedIds = [];
 
-/** 当前开着哪个页签。 */
-let currentTab = 'overview';
+/** 现在开着哪块浮层（空串是都没开）。 */
+let currentSheet = '';
 
 /** 卡片图依次试哪几张。 */
 let cardImages = [];
 /** 现在试到第几张。 */
 let cardImageIndex = 0;
 
-function switchTab(name) {
+/**
+ * 打开一块浮层面板。
+ *
+ * 场景不切走，面板从底部升起来：同一时刻只开一块。
+ */
+function openSheet(name) {
   if (!panels[name]) return;
-  currentTab = name;
+  currentSheet = name;
   for (const btn of tabsEl.querySelectorAll('.tab')) {
     btn.setAttribute('aria-selected', String(btn.dataset.tab === name));
   }
   for (const [key, node] of Object.entries(panels)) {
     node.hidden = key !== name;
   }
-  // 场景视频不看的时候得停：不然它一直占着解码。
-  if (name === 'house') {
-    if (!houseAway) resumeHouse();
-  } else {
-    houseVideoEl.pause();
-    houseVideoNextEl.pause();
+  sheetTitleEl.textContent = SHEET_TITLE[name] || '';
+  sheetEl.hidden = false;
+  // 场景视频被浮层盖住时不播：省掉一段解码。
+  if (name !== 'travel') pauseTravelClips();
+  else playTravelClips();
+  // 来看她就是陪伴：好感度加一点，冷却由主进程管。
+  void window.pet?.growthVisitHouse?.();
+}
+
+function closeSheet() {
+  currentSheet = '';
+  for (const btn of tabsEl.querySelectorAll('.tab')) {
+    btn.setAttribute('aria-selected', 'false');
   }
-  // 旅游栏那几段片也是：不看就停。
-  if (name === 'travel') {
-    playTravelClips();
-  } else {
-    pauseTravelClips();
-  }
+  for (const node of Object.values(panels)) node.hidden = true;
+  sheetEl.hidden = true;
+  pauseTravelClips();
 }
 
 tabsEl.addEventListener('click', (e) => {
   const btn = e.target.closest('.tab');
   if (!btn) return;
-  switchTab(btn.dataset.tab);
-  // 来看她就是陪伴：好感度加一点，冷却由主进程管。
-  if (btn.dataset.tab === 'house' || btn.dataset.tab === 'backpack') {
-    void window.pet?.growthVisitHouse?.();
-  }
+  const name = btn.dataset.tab;
+  if (currentSheet === name) closeSheet();
+  else openSheet(name);
+});
+
+sheetCloseEl?.addEventListener('click', closeSheet);
+
+/** 打卡日历：点身份卡上那个日期。 */
+calOpenEl?.addEventListener('click', () => {
+  if (currentSheet === 'calendar') closeSheet();
+  else openSheet('calendar');
 });
 
 /** 陪伴时长：「3 天 2 小时」。 */
@@ -370,7 +378,7 @@ function renderUnlockedBadges(view) {
       console.warn('[miya] 徽章素材缺失：', id);
     });
     img.addEventListener('click', () => {
-      switchTab('badges');
+      openSheet('badges');
       focusBadge(id);
     });
     unlockedEl.appendChild(img);
@@ -638,12 +646,12 @@ function collectThemes(view) {
 }
 
 /**
- * 壁纸格子：缩略图 + 名字，点一下就换成它。
+ * 藏品里的壁纸格子：点一下先放大看，大图里再决定「用作小窝壁纸」
+ * 还是「设为桌面壁纸」。
  *
- * 正在用的那张描一圈边。用于「形象」抽屉里的壁纸列表：直接点即换。
  * 用户自己上传的那张带一个删除按钮。
  */
-function wallpaperCell(item, currentId) {
+function collectionWallpaperCell(item, currentId) {
   const wrap = document.createElement('div');
   wrap.className = 'wallpaper-item';
 
@@ -663,8 +671,8 @@ function wallpaperCell(item, currentId) {
   name.className = 'name';
   name.textContent = item.label;
   cell.appendChild(name);
-  cell.addEventListener('click', async () => {
-    await window.pet?.growthSetWallpaper?.(item.id);
+  cell.addEventListener('click', () => {
+    openWallpaperPreview(item);
   });
   wrap.appendChild(cell);
 
@@ -718,37 +726,10 @@ function wallpaperUploadCell() {
 }
 
 /**
- * 藏品里的壁纸格子：点一下先放大看，大图里再决定「用作小窝壁纸」
- * 还是「设为桌面壁纸」。
- */
-function collectionWallpaperCell(item, currentId) {
-  const cell = document.createElement('button');
-  cell.type = 'button';
-  cell.className = item.id === currentId ? 'wallpaper-cell on' : 'wallpaper-cell';
-  cell.dataset.wallpaper = item.id;
-  cell.title = item.label;
-  const img = document.createElement('img');
-  img.src = item.thumb || item.image || '';
-  img.alt = '';
-  img.addEventListener('error', () => {
-    img.remove();
-  });
-  cell.appendChild(img);
-  const name = document.createElement('span');
-  name.className = 'name';
-  name.textContent = item.label;
-  cell.appendChild(name);
-  cell.addEventListener('click', () => {
-    openWallpaperPreview(item);
-  });
-  return cell;
-}
-
-/**
  * 藏品里的壁纸：整份清单摆开，点一下看大图。
  */
 function collectWallpapers(view) {
-  const list = Array.isArray(view.wallpapers) ? view.wallpapers : [];
+  const list = Array.isArray(view.appearance?.wallpapers) ? view.appearance.wallpapers : [];
   const current = view.wallpaper?.id || '';
   const grid = document.createElement('div');
   grid.className = 'wallpaper-grid';
@@ -757,9 +738,9 @@ function collectWallpapers(view) {
     empty.className = 'muted';
     empty.textContent = '还没有壁纸';
     grid.appendChild(empty);
-    return grid;
   }
   for (const item of list) grid.appendChild(collectionWallpaperCell(item, current));
+  grid.appendChild(wallpaperUploadCell());
   return grid;
 }
 
@@ -845,7 +826,7 @@ function renderCollection(view) {
   const themes = Array.isArray(view.themes) ? view.themes : [];
   const appear = view.appearance || {};
   const rooms = Array.isArray(view.house?.rooms) ? view.house.rooms : [];
-  const wallpapers = Array.isArray(view.wallpapers) ? view.wallpapers : [];
+  const wallpapers = Array.isArray(appear.wallpapers) ? appear.wallpapers : [];
   const sig = `${collectTab}#${motions.map((m) => `${m.group}:${m.index}`).join(',')}#${themes
     .map((t) => t.id)
     .join(',')}#${['avatars', 'frames']
@@ -982,7 +963,7 @@ function appearanceGrid(box, kind, items, currentId, defaultLabel, defaultThumb)
   if (kind === 'avatar') box.appendChild(appearanceUploadCell());
 }
 
-/** 抽屉里的形象区：头像、头像框、壁纸三组。 */
+/** 身份卡下面的形象区：头像、头像框两组。 */
 function renderAppearance(view) {
   const a = view.appearance || {};
   appearanceGrid(
@@ -994,22 +975,15 @@ function renderAppearance(view) {
     view.modelAvatar || '',
   );
   appearanceGrid(el('appearance-frames'), 'frame', a.frames || [], a.frameId, '无框', '');
-
-  const box = el('appearance-wallpapers');
-  box.replaceChildren();
-  const current = view.wallpaper?.id || '';
-  for (const item of a.wallpapers || []) box.appendChild(wallpaperCell(item, current));
-  box.appendChild(wallpaperUploadCell());
 }
 
-/** 形象区里那排小 tab：头像 / 头像框 / 壁纸。 */
+/** 形象区里那排小 tab：头像 / 头像框。 */
 function switchAppearanceTab(kind) {
   for (const btn of document.querySelectorAll('#appearance-tabs .subtab')) {
     btn.setAttribute('aria-selected', String(btn.dataset.appear === kind));
   }
   el('appearance-avatars').hidden = kind !== 'avatar';
   el('appearance-frames').hidden = kind !== 'frame';
-  el('appearance-wallpapers').hidden = kind !== 'wallpaper';
 }
 
 document.getElementById('appearance-tabs')?.addEventListener('click', (e) => {
@@ -1295,6 +1269,8 @@ document.addEventListener('keydown', (e) => {
   else if (!previewModalEl.hidden) closePreview();
   else if (!houseClipModalEl.hidden) closeHouseClip();
   else if (!itemModalEl.hidden) closeItem();
+  else if (!appearancePopEl.hidden) appearancePopEl.hidden = true;
+  else if (!sheetEl.hidden) closeSheet();
 });
 
 el('cal-prev')?.addEventListener('click', () => {
@@ -1315,19 +1291,6 @@ el('cal-next')?.addEventListener('click', () => {
   renderCalendar(lastView);
 });
 
-/** 总览：把当前壁纸设为桌面壁纸。 */
-overviewSetWallpaperEl?.addEventListener('click', async () => {
-  const wp = lastView?.wallpaper;
-  if (!wp?.image) return;
-  try {
-    await window.pet?.setDesktopWallpaper?.(wp.image);
-    showToast('设为壁纸成功', true);
-  } catch (err) {
-    console.warn('[miya] 设为桌面壁纸失败：', err?.message || err);
-    showToast('设为壁纸失败', false);
-  }
-});
-
 /** 最近一次拿到的成长数据（翻月时要用）。 */
 let lastView = null;
 
@@ -1341,6 +1304,9 @@ const HOUSE_ROOM_ICON = {
   studio: 'brush',
   balcony: 'balcony',
 };
+
+/** 现在看的是哪一层场景：视频还是 3D。 */
+let sceneMode = 'video';
 
 /** 「家」页：当前看着哪间房、哪档画面、哪个动作（用户手选则压过自动挑的）。 */
 let houseRoomId = '';
@@ -1358,6 +1324,126 @@ let houseSwapSeq = 0;
 let housePreviewClip = null;
 /** 她是不是在路上：在路上屋里就只剩那边的景。 */
 let houseAway = false;
+
+/* ---- 场景：视频 / 3D ---- */
+
+/** 切场景层：视频画面停下来，3D 那层露出来。 */
+function setSceneMode(mode) {
+  if (mode === sceneMode) return;
+  sceneMode = mode;
+  sceneEl.classList.toggle('mode-video', mode === 'video');
+  sceneEl.classList.toggle('mode-3d', mode === '3d');
+  mode3dBtn.classList.toggle('on', mode === '3d');
+  modeVideoBtn.classList.toggle('on', mode === 'video');
+  // 视频里已经有一只 Miya 了，屋里就不该再站一只。
+  petToggleEl.hidden = mode === 'video';
+  if (mode === '3d') {
+    houseVideoEl.pause();
+    houseVideoNextEl.pause();
+  } else if (!houseAway) {
+    resumeHouse();
+  }
+  void window.pet?.nestSceneMode?.(mode);
+}
+
+mode3dBtn?.addEventListener('click', () => setSceneMode('3d'));
+modeVideoBtn?.addEventListener('click', () => setSceneMode('video'));
+
+/* ---- Miya 进出小窝 ---- */
+
+/** 她现在在屋里吗？ */
+let petInside = false;
+
+/** 按钮的样子跟着她进进出出换。 */
+function renderPetToggle() {
+  if (!petToggleEl) return;
+  // 视频场景里 Miya 不出现，这个按钮也就没用了。
+  petToggleEl.hidden = sceneMode === 'video';
+  petToggleEl.classList.toggle('on', petInside);
+  petToggleEl.title = petInside ? '让 Miya 回桌面' : '叫 Miya 进小窝';
+  setIcon(petToggleEl, petInside ? 'exit' : 'enter');
+}
+
+petToggleEl?.addEventListener('click', async () => {
+  petInside = Boolean(await window.pet?.nestPetToggle?.());
+  renderPetToggle();
+});
+
+window.pet?.onNestPetState?.((state) => {
+  petInside = Boolean(state?.inside);
+  renderPetToggle();
+});
+
+void window.pet?.nestPetState?.().then((inside) => {
+  petInside = Boolean(inside);
+  renderPetToggle();
+});
+renderPetToggle();
+
+/**
+ * 场景在窗口里的位置：主进程据此把 Miya 摆进屋里。
+ */
+function reportSceneRect() {
+  const rect = sceneEl.getBoundingClientRect();
+  void window.pet?.reportNestScene?.({
+    x: Math.round(rect.x),
+    y: Math.round(rect.y),
+    width: Math.round(rect.width),
+    height: Math.round(rect.height),
+  });
+}
+
+window.addEventListener('resize', reportSceneRect);
+reportSceneRect();
+
+/* ---- 控制台收起 ---- */
+
+consoleFoldEl?.addEventListener('click', () => {
+  consoleBarEl.classList.toggle('collapsed');
+});
+
+/* ---- 更换形象：身份卡下面那块小板 ---- */
+
+el('appearance-toggle')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  appearancePopEl.hidden = !appearancePopEl.hidden;
+});
+
+/** 小板开着的时候点别处就收起来。 */
+document.addEventListener('click', (e) => {
+  if (appearancePopEl.hidden) return;
+  if (e.target.closest('#appearance-pop, #appearance-toggle')) return;
+  appearancePopEl.hidden = true;
+});
+
+/* ---- 点空白处：叫出/收起 Miya 的输入框 ---- */
+
+/** 单击空白处是「收面板」，双击才是「叫输入框」——单击得等一等，看是不是双击的前一下。 */
+let sceneClickTimer = null;
+
+/** 点在空白处吗？（面板、身份卡、控制台这些不算。） */
+function isSceneBlank(target) {
+  return !target.closest('#identity, #console-bar, #modes, #house-rooms, #sheet, #appearance-pop');
+}
+
+sceneEl.addEventListener('click', (e) => {
+  if (!isSceneBlank(e.target)) return;
+  appearancePopEl.hidden = true;
+  if (sceneClickTimer) clearTimeout(sceneClickTimer);
+  sceneClickTimer = setTimeout(() => {
+    sceneClickTimer = null;
+    window.pet?.closePanel?.();
+  }, 250);
+});
+
+sceneEl.addEventListener('dblclick', (e) => {
+  if (!isSceneBlank(e.target)) return;
+  if (sceneClickTimer) {
+    clearTimeout(sceneClickTimer);
+    sceneClickTimer = null;
+  }
+  window.pet?.openPanel?.();
+});
 
 /** 已经见过的小玩意：用来判断哪一件是刚翻出来的。 */
 let knownTrinkets = null;
@@ -1832,7 +1918,7 @@ function showTravelClip(index) {
     item.hidden = !on;
     const video = item.querySelector('video');
     if (!video) return;
-    if (on && currentTab === 'travel') void video.play().catch(() => {});
+    if (on && currentSheet === 'travel') void video.play().catch(() => {});
     else video.pause();
   });
 }
@@ -1841,7 +1927,7 @@ function showTravelClip(index) {
 function startTravelClipTimer() {
   clearInterval(travelClipTimer);
   travelClipTimer = setInterval(() => {
-    if (currentTab !== 'travel') return;
+    if (currentSheet !== 'travel') return;
     if (travelClipItems().length < 2) return;
     showTravelClip(randomTravelClipIndex());
   }, 8000);
@@ -2459,7 +2545,7 @@ function renderHouse(view) {
     if (away) {
       houseVideoEl?.pause();
       houseVideoNextEl?.pause();
-    } else if (currentTab === 'house') {
+    } else if (sceneMode === 'video') {
       resumeHouse();
     }
   }
@@ -2549,7 +2635,7 @@ function showHouseClip(clip, fade) {
     front.src = clip.url;
     front.poster = clip.thumbUrl || clip.posterUrl || '';
     front.classList.add('on');
-    if (currentTab === 'house' && !houseAway) void front.play().catch(() => {});
+    if (sceneMode === 'video' && !houseAway) void front.play().catch(() => {});
     return;
   }
 
@@ -2562,7 +2648,7 @@ function showHouseClip(clip, fade) {
     started = true;
     back.classList.add('on');
     front.classList.remove('on');
-    if (currentTab === 'house' && !houseAway) void back.play().catch(() => {});
+    if (sceneMode === 'video' && !houseAway) void back.play().catch(() => {});
     houseFrontIsNext = !houseFrontIsNext;
     setTimeout(() => {
       if (seq !== houseSwapSeq) return;
@@ -2644,19 +2730,6 @@ houseVideoNextEl.addEventListener('ended', onHouseClipEnded);
 houseVideoEl.addEventListener('error', onHouseClipError);
 houseVideoNextEl.addEventListener('error', onHouseClipError);
 
-/** 家：把当前场景的画面设为桌面壁纸。 */
-houseSetWallpaperEl?.addEventListener('click', async () => {
-  const clip = houseClips.find((c) => c.id === houseClipId);
-  if (!clip?.posterUrl) return;
-  try {
-    await window.pet?.setDesktopWallpaper?.(clip.posterUrl);
-    showToast('设为壁纸成功', true);
-  } catch (err) {
-    console.warn('[miya] 设为桌面壁纸失败：', err?.message || err);
-    showToast('设为壁纸失败', false);
-  }
-});
-
 /** 把一份成长数据画到页面上。 */
 function render(view) {
   if (!view) return;
@@ -2667,13 +2740,6 @@ function render(view) {
   const frame = view.appearance?.frame || '';
   avatarFrameEl.src = frame;
   avatarFrameEl.hidden = !frame;
-  if (view.portrait) {
-    portraitEl.src = view.portrait;
-    portraitCardEl.hidden = false;
-  } else {
-    portraitCardEl.hidden = true;
-  }
-  renderWallpaper(view);
   levelEl.textContent = `Lv.${view.level || 1}`;
   ageEl.textContent = `${view.age || 18} 岁`;
   runtimeEl.textContent = `陪伴 ${formatDuration(view.runtimeMs)}`;
@@ -2688,6 +2754,9 @@ function render(view) {
   checkinBtn.disabled = !canCheckin;
   checkinBtn.textContent = canCheckin ? '打卡' : '已打卡';
   preloadTodayCardImage();
+
+  const now = new Date();
+  calOpenTextEl.textContent = `${now.getMonth() + 1} 月 ${now.getDate()} 日`;
 
   pickedIds = Array.isArray(view.badgePicks) ? [...view.badgePicks] : [];
   renderUnlockedBadges(view);

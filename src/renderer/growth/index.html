@@ -15,166 +15,192 @@
       <span class="dp-window-spacer"></span>
       <button id="win-close" class="dp-window-btn" type="button" title="关闭"><span class="icon" data-icon="close"></span></button>
     </header>
-    <div id="page-body">
-    <div id="top">
-      <div id="avatar-wrap">
-        <img id="avatar" alt="">
-        <img id="avatar-frame" alt="" hidden>
+
+    <div id="scene" class="mode-video">
+      <!-- 视频场景 -->
+      <div id="scene-video" class="scene-layer">
+        <div class="house-stage">
+          <div class="house-scene" id="house-scene"></div>
+          <video id="house-video" muted playsinline></video>
+          <video id="house-video-next" muted playsinline></video>
+          <div id="house-away" class="house-away" hidden></div>
+          <div id="house-empty" class="muted" hidden>还没有解锁的房间</div>
+        </div>
       </div>
-      <div id="who">
-        <div class="head-line">
-          <div id="title-row">
-            <span id="name">{name}</span>
-            <span id="affection-chip" class="affection-chip" tabindex="0">
-              <span class="icon" data-icon="heart"></span>
-              <span class="affection-tip">
-                <b id="affection-tip-stage">陌生</b>
-                <span id="affection-tip-detail"></span>
-                <span id="affection-tip-count"></span>
+
+      <!-- 3D 场景 -->
+      <iframe id="room3d" class="scene-layer" src="/src/renderer/nest/room3d.html#noui" title="3D 客厅"></iframe>
+
+      <!-- 左上：她是谁 -->
+      <div id="identity">
+        <div id="identity-card">
+        <div id="avatar-wrap">
+          <img id="avatar" alt="">
+          <img id="avatar-frame" alt="" hidden>
+        </div>
+        <div id="who">
+          <div class="head-line">
+            <div id="title-row">
+              <span id="name">{name}</span>
+              <span id="affection-chip" class="affection-chip" tabindex="0">
+                <span class="icon" data-icon="heart"></span>
+                <span class="affection-tip">
+                  <b id="affection-tip-stage">陌生</b>
+                  <span id="affection-tip-detail"></span>
+                  <span id="affection-tip-count"></span>
+                </span>
               </span>
-            </span>
-            <span id="level"></span>
-            <span class="sep">·</span>
-            <span id="age"></span>
-            <span class="sep">·</span>
-            <span id="runtime"></span>
-          </div>
-          <div class="head-actions">
-            <button id="appearance-toggle" type="button" title="更换形象">
-              <span class="icon" data-icon="image"></span>
-            </button>
-            <button id="checkin" type="button">打卡</button>
-          </div>
-        </div>
-        <div id="quote"></div>
-        <div id="unlocked-badges" class="icon-row"></div>
-      </div>
-    </div>
-
-    <div class="tabs" role="tablist">
-      <button type="button" class="tab" role="tab" data-tab="overview" aria-selected="true" aria-controls="panel-overview">总览</button>
-      <button type="button" class="tab" role="tab" data-tab="house" aria-selected="false" aria-controls="panel-house">家</button>
-      <button type="button" class="tab" role="tab" data-tab="travel" aria-selected="false" aria-controls="panel-travel">旅游</button>
-      <button type="button" class="tab" role="tab" data-tab="backpack" aria-selected="false" aria-controls="panel-backpack">背包</button>
-      <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false" aria-controls="panel-badges">徽章</button>
-      <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false" aria-controls="panel-collection">藏品</button>
-    </div>
-
-    <section id="panel-overview" class="panel" role="tabpanel">
-      <div id="wallpaper"></div>
-      <div class="overview-top">
-        <div class="portrait-wrap" id="portrait-card" hidden>
-          <img id="portrait" alt="">
-        </div>
-
-        <div class="card calendar-card">
-          <div class="cal-top">
-            <div class="cal-stats">
-              <span><b id="cal-streak">0</b>天连续</span>
-              <span><b id="cal-total">0</b>天累计</span>
+              <span id="level"></span>
+              <span class="sep">·</span>
+              <span id="age"></span>
+              <span class="sep">·</span>
+              <span id="runtime"></span>
+            </div>
+            <div class="head-actions">
+              <button id="appearance-toggle" type="button" title="更换形象">
+                <span class="icon" data-icon="image"></span>
+              </button>
             </div>
           </div>
-          <div class="cal-head">
-            <button type="button" id="cal-prev" title="上个月"><span class="icon" data-icon="back"></span></button>
-            <div class="month" id="cal-title"></div>
-            <button type="button" id="cal-next" title="下个月"><span class="icon" data-icon="forward"></span></button>
+          <div id="quote"></div>
+          <div class="identity-actions">
+            <button id="checkin" type="button">打卡</button>
+            <button id="cal-open" type="button" title="打卡日历">
+              <span class="icon" data-icon="clipboard"></span>
+              <span id="cal-open-text">今天</span>
+            </button>
           </div>
-          <div class="cal-week">
-            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+        </div>
+        </div>
+        <div id="unlocked-badges" class="icon-row"></div>
+
+        <!-- 更换形象 -->
+        <div id="appearance-pop" hidden>
+          <div class="subtabs" id="appearance-tabs" role="tablist">
+            <button type="button" class="subtab" role="tab" data-appear="avatar" aria-selected="true">头像</button>
+            <button type="button" class="subtab" role="tab" data-appear="frame" aria-selected="false">头像框</button>
           </div>
-          <div class="cal-grid" id="cal-grid"></div>
+          <div class="appearance-grid" id="appearance-avatars"></div>
+          <div class="appearance-grid" id="appearance-frames" hidden></div>
         </div>
       </div>
 
-      <button type="button" id="overview-set-wallpaper" class="overview-set-wallpaper" title="设为桌面壁纸">
-        <span class="icon" data-icon="monitor"></span>
-      </button>
-
-      <div id="appearance-holder" hidden>
-        <div class="subtabs" id="appearance-tabs" role="tablist">
-          <button type="button" class="subtab" role="tab" data-appear="avatar" aria-selected="true">头像</button>
-          <button type="button" class="subtab" role="tab" data-appear="frame" aria-selected="false">头像框</button>
-          <button type="button" class="subtab" role="tab" data-appear="wallpaper" aria-selected="false">壁纸</button>
-        </div>
-        <div class="appearance-grid" id="appearance-avatars"></div>
-        <div class="appearance-grid" id="appearance-frames" hidden></div>
-        <div class="appearance-wallpapers" id="appearance-wallpapers" hidden></div>
-      </div>
-    </section>
-
-    <section id="panel-badges" class="panel" role="tabpanel" hidden>
-      <div id="badge-detail"></div>
-      <div id="badge-groups"></div>
-    </section>
-
-    <section id="panel-collection" class="panel" role="tabpanel" hidden>
-      <div class="card">
-        <div class="subtabs" id="collection-tabs" role="tablist">
-          <button type="button" class="subtab" role="tab" data-collect="avatars" aria-selected="false">头像</button>
-          <button type="button" class="subtab" role="tab" data-collect="frames" aria-selected="false">头像框</button>
-          <button type="button" class="subtab" role="tab" data-collect="wallpapers" aria-selected="false">壁纸</button>
-          <button type="button" class="subtab" role="tab" data-collect="themes" aria-selected="false">主题</button>
-          <button type="button" class="subtab" role="tab" data-collect="house" aria-selected="false">家</button>
-          <button type="button" class="subtab" role="tab" data-collect="motions" aria-selected="true">动作</button>
-        </div>
-        <div id="collection-body"></div>
-      </div>
-    </section>
-
-    <section id="panel-house" class="panel" role="tabpanel" hidden>
-      <div class="house-stage">
-        <div class="house-scene" id="house-scene"></div>
-        <video id="house-video" muted playsinline></video>
-        <video id="house-video-next" muted playsinline></video>
-        <div id="house-away" class="house-away" hidden></div>
-        <div id="house-rooms" class="house-rooms"></div>
-        <div id="house-empty" class="muted">还没有解锁的房间</div>
-        <button type="button" id="house-set-wallpaper" class="house-set-wallpaper" title="设为桌面壁纸">
-          <span class="icon" data-icon="monitor"></span>
+      <!-- 顶部：控制台 -->
+      <div id="console-bar">
+        <nav class="tabs" id="console" role="tablist">
+          <button type="button" class="tab" role="tab" data-tab="backpack" aria-selected="false" aria-controls="panel-backpack">背包</button>
+          <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false" aria-controls="panel-badges">成就</button>
+          <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false" aria-controls="panel-collection">藏品</button>
+          <button type="button" class="tab" role="tab" data-tab="travel" aria-selected="false" aria-controls="panel-travel">出行</button>
+        </nav>
+        <button id="console-fold" type="button" title="收起控制台">
+          <span class="icon" data-icon="chevron-up"></span>
         </button>
       </div>
-    </section>
 
-    <section id="panel-travel" class="panel" role="tabpanel" hidden>
-      <div class="travel-page">
-        <aside class="travel-side">
-          <div class="travel-trip" id="travel-trip"></div>
-          <button type="button" id="travel-blindbox" class="travel-blindbox">🎲 盲盒出行</button>
-          <div class="travel-stage">
-            <div class="travel-stage-bg" id="travel-stage-bg"></div>
-            <div class="travel-clips" id="travel-clips"></div>
-          </div>
-        </aside>
-
-        <div class="travel-map-wrap">
-          <svg id="travel-map" preserveAspectRatio="xMidYMid meet"></svg>
-          <div id="travel-map-empty" class="muted" hidden>地图还没加载出来</div>
-          <div id="travel-hover" class="travel-hover" hidden></div>
-
-          <div class="travel-stats" id="travel-stats">
-            <span class="travel-stat"><b id="travel-stat-province">0</b><i>点亮省份</i></span>
-            <span class="travel-stat"><b id="travel-stat-trip">0</b><i>走过</i></span>
-            <span class="travel-stat"><b id="travel-stat-note">0</b><i>篇笔记</i></span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="panel-backpack" class="panel" role="tabpanel" hidden>
-      <div class="backpack-head">
-        <span class="backpack-stage" id="backpack-stage">陌生</span>
-        <span class="backpack-count" id="backpack-count">0 / 0</span>
-        <div class="backpack-tabs" id="backpack-tabs" role="tablist"></div>
-        <button type="button" id="backpack-tidy" class="backpack-tidy" title="一键整理">
-          <span class="icon" data-icon="sort"></span>
+      <!-- 右上：3D 还是视频，Miya 在不在屋里 -->
+      <div id="modes">
+        <button type="button" id="mode-3d" title="3D 场景">
+          <span class="icon" data-icon="cube"></span>
+        </button>
+        <button type="button" id="mode-video" class="on" title="视频场景">
+          <span class="icon" data-icon="video"></span>
+        </button>
+        <button type="button" id="pet-toggle" title="叫 Miya 进小窝" hidden>
+          <span class="icon" data-icon="enter"></span>
         </button>
       </div>
-      <div class="trinket-shelf" id="trinket-shelf"></div>
-      <div class="trash-list" id="trash-list" hidden></div>
-      <div id="backpack-empty" class="muted" hidden>背包里还什么都没有</div>
-    </section>
 
+      <!-- 底部中间：房间 -->
+      <div class="house-rooms" id="house-rooms"></div>
+
+      <!-- 浮层面板 -->
+      <div id="sheet" hidden>
+        <header id="sheet-head">
+          <span id="sheet-title">背包</span>
+          <span class="dp-window-spacer"></span>
+          <button id="sheet-close" type="button" title="关闭"><span class="icon" data-icon="close"></span></button>
+        </header>
+        <div id="sheet-body">
+          <section id="panel-backpack" class="panel" role="tabpanel" hidden>
+            <div class="backpack-head">
+              <span class="backpack-stage" id="backpack-stage">陌生</span>
+              <span class="backpack-count" id="backpack-count">0 / 0</span>
+              <div class="backpack-tabs" id="backpack-tabs" role="tablist"></div>
+              <button type="button" id="backpack-tidy" class="backpack-tidy" title="一键整理">
+                <span class="icon" data-icon="sort"></span>
+              </button>
+            </div>
+            <div class="trinket-shelf" id="trinket-shelf"></div>
+            <div class="trash-list" id="trash-list" hidden></div>
+            <div id="backpack-empty" class="muted" hidden>背包里还什么都没有</div>
+          </section>
+
+          <section id="panel-badges" class="panel" role="tabpanel" hidden>
+            <div id="badge-detail"></div>
+            <div id="badge-groups"></div>
+          </section>
+
+          <section id="panel-collection" class="panel" role="tabpanel" hidden>
+            <div class="subtabs" id="collection-tabs" role="tablist">
+              <button type="button" class="subtab" role="tab" data-collect="avatars" aria-selected="false">头像</button>
+              <button type="button" class="subtab" role="tab" data-collect="frames" aria-selected="false">头像框</button>
+              <button type="button" class="subtab" role="tab" data-collect="wallpapers" aria-selected="false">壁纸</button>
+              <button type="button" class="subtab" role="tab" data-collect="themes" aria-selected="false">主题</button>
+              <button type="button" class="subtab" role="tab" data-collect="house" aria-selected="false">家</button>
+              <button type="button" class="subtab" role="tab" data-collect="motions" aria-selected="true">动作</button>
+            </div>
+            <div id="collection-body"></div>
+          </section>
+
+          <section id="panel-travel" class="panel" role="tabpanel" hidden>
+            <div class="travel-page">
+              <aside class="travel-side">
+                <div class="travel-trip" id="travel-trip"></div>
+                <button type="button" id="travel-blindbox" class="travel-blindbox">🎲 盲盒出行</button>
+                <div class="travel-stage">
+                  <div class="travel-stage-bg" id="travel-stage-bg"></div>
+                  <div class="travel-clips" id="travel-clips"></div>
+                </div>
+              </aside>
+
+              <div class="travel-map-wrap">
+                <svg id="travel-map" preserveAspectRatio="xMidMid meet"></svg>
+                <div id="travel-map-empty" class="muted" hidden>地图还没加载出来</div>
+                <div id="travel-hover" class="travel-hover" hidden></div>
+
+                <div class="travel-stats" id="travel-stats">
+                  <span class="travel-stat"><b id="travel-stat-province">0</b><i>点亮省份</i></span>
+                  <span class="travel-stat"><b id="travel-stat-trip">0</b><i>走过</i></span>
+                  <span class="travel-stat"><b id="travel-stat-note">0</b><i>篇笔记</i></span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="panel-calendar" class="panel" role="tabpanel" hidden>
+            <div class="card calendar-card">
+              <div class="cal-top">
+                <div class="cal-stats">
+                  <span><b id="cal-streak">0</b>天连续</span>
+                  <span><b id="cal-total">0</b>天累计</span>
+                </div>
+              </div>
+              <div class="cal-head">
+                <button type="button" id="cal-prev" title="上个月"><span class="icon" data-icon="back"></span></button>
+                <div class="month" id="cal-title"></div>
+                <button type="button" id="cal-next" title="下个月"><span class="icon" data-icon="forward"></span></button>
+              </div>
+              <div class="cal-week">
+                <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+              </div>
+              <div class="cal-grid" id="cal-grid"></div>
+            </div>
+          </section>
+        </div>
+      </div>
     </div>
+
     <div id="avatar-modal" hidden>
       <div id="avatar-large-wrap">
         <img id="avatar-large" alt="">
@@ -234,7 +260,7 @@
 
     <div id="note-modal" hidden>
       <div class="note-book">
-        <button type="button" id="note-close" title="关闭">×</button>
+        <button id="note-close" type="button" title="关闭">×</button>
         <div class="note-scroll">
           <div class="note-cover">
             <img id="note-cover-image" alt="">
@@ -290,7 +316,7 @@
           <div class="item-player-time" id="item-player-time">0:00</div>
         </div>
         <button type="button" id="item-wear" class="item-wear" hidden>穿上</button>
-        <button type="button" id="item-close" title="关闭">×</button>
+        <button id="item-close" type="button" title="关闭">×</button>
       </div>
     </div>
 

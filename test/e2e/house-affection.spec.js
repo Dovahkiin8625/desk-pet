@@ -60,9 +60,8 @@ test('背包页：只摆已经翻出来的小玩意', async () => {
 
     const growth = await openGrowth(app, pet);
 
-    // 家页是原来的样子：小玩意不在那儿。
-    await growth.click('.tab[data-tab="house"]');
-    await expect(growth.locator('#panel-house #trinket-shelf')).toHaveCount(0);
+    // 小玩意不在场景里，只在背包里。
+    await expect(growth.locator('#panel-house')).toHaveCount(0);
 
     // 顶部那颗心：悬停看亲密度。
     await expect(growth.locator('#affection-chip')).toBeVisible();
@@ -71,14 +70,15 @@ test('背包页：只摆已经翻出来的小玩意', async () => {
     await expect(growth.locator('#affection-tip-count')).toHaveText('小玩意 1 / 32');
 
     await growth.click('.tab[data-tab="backpack"]');
+    await growth.locator('#backpack-tabs .backpack-tab').nth(3).click();
     await growth.waitForSelector('#trinket-shelf .trinket-slot');
 
-    // 背包里只摆已经翻出来的那些（外加一级就有的那套衣服）。
+    // 背包里只摆已经翻出来的那些（数量是全背包的：外加一级就有的那套衣服）。
     const slots = growth.locator('#trinket-shelf .trinket-slot');
-    await expect(slots).toHaveCount(2);
+    await expect(slots).toHaveCount(1);
     await expect(growth.locator('#trinket-shelf .trinket-slot .name').first()).toHaveText('贝壳');
     await expect(growth.locator('#backpack-stage')).toHaveText('依赖');
-    await expect(growth.locator('#backpack-count')).toHaveText('2 / 73');
+    await expect(growth.locator('#backpack-count')).toHaveText('7 / 78');
     await expect(growth.locator('#backpack-empty')).toBeHidden();
 
     // 点开它：卡片上是那句发现的话。

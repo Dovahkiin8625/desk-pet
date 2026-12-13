@@ -4,9 +4,9 @@ import { appUrl } from './protocol.js';
 import { appIconPath } from './appIcon.js';
 import { placeBesidePet } from './placement.js';
 
-/** 成长页的尺寸。固定大小：内容按这个宽排好，窗口不可改。 */
-const WIDTH = 760;
-const HEIGHT = 740;
+/** 小窝的尺寸。固定大小：场景按这个宽排好，窗口不可改。 */
+const WIDTH = 1000;
+const HEIGHT = 640;
 
 /**
  * 「{人设名} 的小窝」窗口：等级、徽章墙、签到、藏品。
@@ -22,6 +22,10 @@ export function createGrowthWindowController({
   getDisplays,
   getPersonaName,
   getBackgroundColor,
+  /** 窗口关了：Miya 得回桌上去。 */
+  onClosed,
+  /** 窗口挪了：屋里的人也该挪。 */
+  onMove,
 }) {
   let win = null;
 
@@ -75,8 +79,10 @@ export function createGrowthWindowController({
       win.show();
     });
     win.loadURL(appUrl('/src/renderer/growth/index.html'));
+    win.on('move', () => onMove?.());
     win.on('closed', () => {
       win = null;
+      onClosed?.();
     });
   }
 
@@ -90,6 +96,12 @@ export function createGrowthWindowController({
   function send(view) {
     if (!win || win.isDestroyed() || !view) return;
     win.webContents.send('pet:growthData', view);
+  }
+
+  /** Miya 进屋/出屋了，页面要知道。 */
+  function sendPetState(state) {
+    if (!win || win.isDestroyed() || !state) return;
+    win.webContents.send('pet:nestPetState', state);
   }
 
   /** 页面准备好了没有——没准备好时数据推过去会被丢弃。 */
@@ -107,6 +119,7 @@ export function createGrowthWindowController({
     open,
     close,
     send,
+    sendPetState,
     isOpen,
     place,
     refreshBackground,

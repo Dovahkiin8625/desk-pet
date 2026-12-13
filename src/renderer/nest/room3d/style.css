@@ -1,0 +1,115 @@
+:root {
+  --amber: #e9b872;
+  --ink: #f4ecdc;
+  --mute: rgba(244, 236, 220, 0.62);
+  --glass: rgba(24, 19, 15, 0.6);
+  --line: rgba(255, 232, 196, 0.16);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #0c0a09; color: var(--ink);
+  font: 14px/1.5 "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; outline: none; }
+#scene:active { cursor: grabbing; }
+
+/* ---------- 控制面板 ---------- */
+#panel {
+  position: fixed; top: 16px; left: 16px; width: 276px; z-index: 5;
+  padding: 12px 14px 14px; border-radius: 16px;
+  background: var(--glass); border: 1px solid var(--line);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(16px) saturate(1.25); -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  user-select: none; -webkit-user-select: none;
+}
+#panel header { display: flex; align-items: center; gap: 8px; }
+#panel .title { font-size: 15px; font-weight: 600; letter-spacing: 0.08em; white-space: nowrap; }
+#status { flex: 1; font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon {
+  width: 26px; height: 26px; padding: 0; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: var(--ink);
+  font-size: 13px; line-height: 1; transition: background 0.2s, transform 0.25s;
+}
+.icon:hover { background: rgba(255, 255, 255, 0.12); }
+#panel.collapsed .body { display: none; }
+#panel.collapsed #btn-collapse { transform: rotate(-90deg); }
+#panel .body { margin-top: 12px; display: grid; gap: 10px; }
+.row { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 8px; }
+.lab { font-size: 12px; color: var(--mute); }
+.seg {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 3px;
+  border-radius: 10px; background: rgba(0, 0, 0, 0.28); grid-column: 2 / 4;
+}
+.seg button {
+  appearance: none; border: 0; padding: 6px 0; border-radius: 7px; background: transparent;
+  color: var(--mute); font: inherit; font-size: 13px; cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.seg button:hover { color: var(--ink); background: rgba(255, 255, 255, 0.07); }
+.seg button.on { background: var(--amber); color: #2a1a08; font-weight: 600; box-shadow: 0 2px 10px rgba(233, 184, 114, 0.35); }
+
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 0; background: transparent; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, #1b2140 0%, #33406e 18%, #f0a05a 26%, #9fc6ee 45%, #bcd9f5 60%, #f0a05a 76%, #33406e 86%, #1b2140 100%);
+}
+input[type=range]::-moz-range-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, #1b2140 0%, #33406e 18%, #f0a05a 26%, #9fc6ee 45%, #bcd9f5 60%, #f0a05a 76%, #33406e 86%, #1b2140 100%);
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%;
+  background: #fff4dc; border: 2px solid var(--amber); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+input[type=range]::-moz-range-thumb {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #fff4dc; border: 2px solid var(--amber); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+#clock { font-variant-numeric: tabular-nums; font-size: 13px; min-width: 40px; text-align: right; }
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
+.btns button {
+  appearance: none; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: var(--ink);
+  font: inherit; font-size: 13px; padding: 7px 0; border-radius: 9px; cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.btns button:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 232, 196, 0.35); }
+
+/* ---------- 玩法说明 ---------- */
+#help { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: rgba(8, 6, 5, 0.5); }
+#help.show { display: grid; }
+#help .card {
+  width: min(440px, calc(100vw - 40px)); padding: 20px 24px; border-radius: 18px;
+  background: rgba(28, 22, 17, 0.92); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+#help h2 { margin: 0 0 10px; font-size: 16px; letter-spacing: 0.06em; color: var(--amber); }
+#help ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 13.5px; color: rgba(244, 236, 220, 0.86); }
+#help .close { margin: 14px 0 0; font-size: 12px; color: var(--mute); text-align: right; }
+
+/* ---------- 提示、加载、错误 ---------- */
+#tip {
+  position: fixed; left: 0; top: 0; z-index: 10; padding: 5px 10px; border-radius: 8px;
+  background: rgba(20, 15, 11, 0.82); border: 1px solid var(--line);
+  font-size: 12.5px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.15s;
+}
+#tip.show { opacity: 1; }
+#hint {
+  position: fixed; left: 50%; bottom: 16px; z-index: 4; transform: translateX(-50%);
+  padding: 6px 14px; border-radius: 999px; background: rgba(20, 15, 11, 0.5); border: 1px solid rgba(255, 232, 196, 0.1);
+  font-size: 12px; color: var(--mute); pointer-events: none; white-space: nowrap;
+}
+#loading {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 14px;
+  background: #0c0a09; color: var(--mute); transition: opacity 0.6s;
+}
+#loading.hide { opacity: 0; pointer-events: none; }
+.spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(233, 184, 114, 0.2); border-top-color: var(--amber); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#error { position: fixed; inset: 0; z-index: 40; display: none; place-items: center; padding: 24px; text-align: center; background: #0c0a09; color: #f0c9a0; line-height: 1.8; }
+#error.show { display: grid; }
+
+@media (max-width: 560px) {
+  #panel { width: calc(100vw - 24px); left: 12px; top: 12px; }
+  #hint { display: none; }
+}
