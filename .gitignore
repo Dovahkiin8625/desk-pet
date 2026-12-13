@@ -44,3 +44,4 @@ assets/models/miya/*/
 # 服装包（mod）打出来的产物：复制到安装目录用的，不进版本库。
 mods/
 outfits/
+demo/
