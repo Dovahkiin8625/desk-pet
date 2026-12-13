@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Miya 的小窝 · 场景原型</title>
+<style>
+  :root {
+    --ink: #14171c;
+    --glass: rgba(20, 24, 30, .40);
+    --glass-deep: rgba(14, 17, 21, .62);
+    --hair: rgba(255, 255, 255, .18);
+    --hair-strong: rgba(255, 255, 255, .30);
+    --cream: #f4ece0;
+    --cream-dim: rgba(244, 236, 224, .62);
+    --lamp: #e9b271;
+    --sky: #8fb3cf;
+    --sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    --serif: "Noto Serif SC", "Songti SC", "SimSun", Georgia, serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: #0c0e12;
+    color: var(--cream);
+    font-family: var(--sans);
+    overflow: hidden;
+  }
+
+  button { font: inherit; color: inherit; }
+
+  /* ---------- 窗口与场景 ---------- */
+
+  #app {
+    display: grid;
+    grid-template-rows: 42px 1fr;
+    height: 100%;
+  }
+
+  .titlebar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px 0 14px;
+    background: #0f1216;
+    border-bottom: 1px solid rgba(255, 255, 255, .07);
+    -webkit-app-region: drag;
+  }
+
+  .titlebar h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: .12em;
+    color: var(--cream-dim);
+  }
+
+  .titlebar .spacer { flex: 1; }
+
+  .titlebar button {
+    width: 30px;
+    height: 26px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--cream-dim);
+    cursor: pointer;
+  }
+
+  .titlebar button:hover { background: rgba(255, 255, 255, .08); color: var(--cream); }
+
+  #scene {
+    position: relative;
+    overflow: hidden;
+    background: #0c0e12;
+  }
+
+  #stage > * {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  #stage video { object-fit: cover; }
+  #stage iframe { display: none; }
+
+  #stage.mode-3d video { display: none; }
+  #stage.mode-3d iframe { display: block; }
+
+  /* 画面四角的暗角，把视线压到中间。 */
+  #scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(to bottom, rgba(10, 12, 15, .42), transparent 22%, transparent 62%, rgba(10, 12, 15, .58)),
+      radial-gradient(120% 95% at 50% 45%, transparent 55%, rgba(8, 10, 13, .40));
+    transition: background .45s ease;
+  }
+
+  #stage.dimmed ~ #scrim { background: rgba(8, 10, 13, .28); }
+
+  .glass {
+    background: var(--glass);
+    border: 1px solid var(--hair);
+    backdrop-filter: blur(16px) saturate(1.2);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .7);
+  }
+
+  /* ---------- 左上：她是谁 ---------- */
+
+  #identity {
+    position: absolute;
+    left: 16px;
+    top: 16px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 8px 12px 8px 8px;
+    border-radius: 999px;
+    z-index: 4;
+  }
+
+  #identity .face {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #20242b;
+    border: 1px solid var(--hair);
+  }
+
+  #identity .who { line-height: 1.35; }
+
+  #identity .name {
+    font-family: var(--serif);
+    font-size: 15px;
+    letter-spacing: .06em;
+  }
+
+  #identity .meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--cream-dim);
+  }
+
+  #identity .meta i { font-style: normal; opacity: .45; }
+
+  #identity .heart { color: var(--lamp); }
+
+  #identity .fold {
+    margin-left: 2px;
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--cream-dim);
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  #identity .fold:hover { background: rgba(255, 255, 255, .12); color: var(--cream); }
+
+  #identity.folded .who, #identity.folded .fold { display: none; }
+
+  /* ---------- 右上：房间与呈现方式 ---------- */
+
+  #corner {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    z-index: 4;
+  }
+
+  #rooms { display: flex; gap: 4px; padding: 4px; border-radius: 999px; }
+
+  #rooms button {
+    padding: 5px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font-size: 12px;
+    color: var(--cream-dim);
+    cursor: pointer;
+  }
+
+  #rooms button.on {
+    background: rgba(233, 178, 113, .18);
+    color: var(--lamp);
+    box-shadow: inset 0 0 0 1px rgba(233, 178, 113, .35);
+  }
+
+  #rooms button:disabled { opacity: .34; cursor: default; }
+
+  #modes { display: flex; padding: 4px; border-radius: 999px; }
+
+  #modes button {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font-size: 12px;
+    color: var(--cream-dim);
+    cursor: pointer;
+  }
+
+  #modes button.on { background: rgba(255, 255, 255, .14); color: var(--cream); }
+
+  /* ---------- 底部控制台 ---------- */
+
+  #rail {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    padding: 6px;
+    border-radius: 20px;
+    z-index: 5;
+  }
+
+  #rail .item {
+    position: relative;
+    width: 62px;
+    padding: 7px 0 6px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--cream-dim);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    transition: background .18s ease, color .18s ease, transform .18s ease;
+  }
+
+  #rail .item:hover { color: var(--cream); background: rgba(255, 255, 255, .08); transform: translateY(-2px); }
+
+  #rail .item.on { color: var(--cream); background: rgba(255, 255, 255, .12); }
+
+  #rail .item svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  #rail .item span { font-size: 11px; letter-spacing: .04em; }
+
+  /* 选中项头顶亮一盏灯。 */
+  #rail .item.on::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 50%;
+    width: 5px;
+    height: 5px;
+    margin-left: -2.5px;
+    border-radius: 50%;
+    background: var(--lamp);
+    box-shadow: 0 0 10px 2px rgba(233, 178, 113, .75);
+  }
+
+  #rail .divider { width: 1px; margin: 8px 6px; background: var(--hair); }
+
+  /* ---------- 浮层面板 ---------- */
+
+  #sheet {
+    position: absolute;
+    left: 50%;
+    bottom: 92px;
+    transform: translate(-50%, 14px);
+    width: min(880px, calc(100% - 32px));
+    max-height: min(62vh, 520px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 18px;
+    background: var(--glass-deep);
+    opacity: 0;
+    transition: opacity .22s ease, transform .22s ease;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  #sheet.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+
+  #sheet header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 12px 12px 20px;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  #sheet h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: .1em;
+  }
+
+  #sheet .tabs { display: flex; gap: 6px; margin-left: auto; }
+
+  #sheet .tabs button {
+    padding: 4px 11px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    font-size: 12px;
+    color: var(--cream-dim);
+    cursor: pointer;
+  }
+
+  #sheet .tabs button.on {
+    color: var(--lamp);
+    border-color: rgba(233, 178, 113, .4);
+    background: rgba(233, 178, 113, .12);
+  }
+
+  #sheet .close {
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--cream-dim);
+    cursor: pointer;
+    font-size: 15px;
+    line-height: 1;
+  }
+
+  #sheet .close:hover { background: rgba(255, 255, 255, .12); color: var(--cream); }
+
+  #sheet .body { padding: 18px 20px 22px; overflow: auto; }
+
+  /* ---------- 面板里的内容 ---------- */
+
+  .grid { display: grid; gap: 10px; }
+  .grid.thumbs { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
+  .grid.wide { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+
+  .tile {
+    position: relative;
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .05);
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color .16s ease, background .16s ease;
+  }
+
+  .tile:hover { border-color: var(--hair-strong); background: rgba(255, 255, 255, .10); }
+
+  .tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+  .tile.thumb { aspect-ratio: 1; }
+  .tile.wide { aspect-ratio: 16 / 10; }
+
+  .tile .tag {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 14px 8px 6px;
+    font-size: 11px;
+    color: var(--cream);
+    background: linear-gradient(transparent, rgba(8, 10, 13, .85));
+    text-align: left;
+  }
+
+  .tile .on-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--lamp);
+    box-shadow: 0 0 8px 1px rgba(233, 178, 113, .7);
+  }
+
+  .empty { padding: 40px 0; text-align: center; color: var(--cream-dim); font-size: 13px; }
+
+  /* 打卡：今日卡片 */
+  .today { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; align-items: stretch; }
+
+  .today figure { margin: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--hair); }
+  .today figure img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+  .today .side { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+
+  .today .quote {
+    font-family: var(--serif);
+    font-size: 16px;
+    line-height: 1.9;
+    letter-spacing: .04em;
+  }
+
+  .today .stamp { font-size: 12px; color: var(--cream-dim); }
+
+  .today .do {
+    align-self: flex-start;
+    padding: 8px 22px;
+    border: 1px solid rgba(233, 178, 113, .45);
+    border-radius: 999px;
+    background: rgba(233, 178, 113, .16);
+    color: var(--lamp);
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .today .do[disabled] { opacity: .5; cursor: default; }
+
+  /* 总览 */
+  .facts { display: flex; gap: 26px; margin-bottom: 16px; }
+  .fact b { display: block; font-family: var(--serif); font-size: 22px; font-weight: 500; }
+  .fact i { font-style: normal; font-size: 12px; color: var(--cream-dim); }
+
+  .cal { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; }
+
+  .cal span { aspect-ratio: 1; border-radius: 3px; background: rgba(255, 255, 255, .08); }
+  .cal span.on { background: rgba(233, 178, 113, .55); }
+
+  /* 旅游：地图 */
+  .trip { display: grid; grid-template-columns: 1fr 260px; gap: 18px; }
+
+  .trip .map {
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background:
+      radial-gradient(circle at 30% 40%, rgba(143, 179, 207, .18), transparent 60%),
+      rgba(255, 255, 255, .04);
+    min-height: 240px;
+    display: grid;
+    place-items: center;
+    color: var(--cream-dim);
+    font-size: 12px;
+  }
+
+  .trip .side { display: flex; flex-direction: column; gap: 10px; }
+  .trip .side .row { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px; border-bottom: 1px solid var(--hair); }
+  .trip .side .row b { font-family: var(--serif); font-size: 18px; font-weight: 500; }
+  .trip .side .row i { font-style: normal; font-size: 12px; color: var(--cream-dim); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="titlebar">
+    <h1>Miya 的小窝</h1>
+    <span class="spacer"></span>
+    <button type="button" title="最小化">—</button>
+    <button type="button" title="关闭">×</button>
+  </div>
+
+  <div id="scene">
+    <div id="stage">
+      <video id="clip" muted loop playsinline
+             src="../../assets/house/living/day--tea.mp4"
+             poster="../../assets/house/preview/living/day--tea.jpg"></video>
+      <iframe id="room3d" src="../../demo/living-room.html#noui" title="3D 客厅"></iframe>
+    </div>
+    <div id="scrim"></div>
+
+    <div id="identity" class="glass">
+      <img class="face" src="../../assets/avatars/fox-in-rain.png" alt="">
+      <div class="who">
+        <div class="name">Miya</div>
+        <div class="meta">
+          <span class="heart">♥ 陌生</span><i>·</i><span>Lv.3</span><i>·</i><span>第 12 天</span>
+        </div>
+      </div>
+      <button class="fold" type="button" title="收起">⌃</button>
+    </div>
+
+    <div id="corner">
+      <div id="rooms" class="glass">
+        <button type="button" class="on">客厅</button>
+        <button type="button" disabled>卧室</button>
+        <button type="button" disabled>厨房</button>
+        <button type="button" disabled>书房</button>
+      </div>
+      <div id="modes" class="glass">
+        <button type="button" data-mode="3d">3D</button>
+        <button type="button" data-mode="video" class="on">视频</button>
+      </div>
+    </div>
+
+    <nav id="rail" class="glass">
+      <button type="button" class="item" data-view="home">
+        <svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v9h12v-9"/></svg>
+        <span>总览</span>
+      </button>
+      <button type="button" class="item" data-view="avatar">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.4"/><path d="M5 19c1.5-3.6 4-5 7-5s5.5 1.4 7 5"/></svg>
+        <span>头像</span>
+      </button>
+      <button type="button" class="item" data-view="checkin">
+        <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
+        <span>打卡</span>
+      </button>
+      <button type="button" class="item" data-view="backpack">
+        <svg viewBox="0 0 24 24"><path d="M5 9a7 7 0 0 1 14 0v10H5z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/></svg>
+        <span>背包</span>
+      </button>
+      <button type="button" class="item" data-view="travel">
+        <svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>
+        <span>旅游</span>
+      </button>
+      <button type="button" class="item" data-view="badges">
+        <svg viewBox="0 0 24 24"><path d="M12 3l2.4 4.8 5.3.8-3.8 3.7.9 5.3-4.8-2.5-4.8 2.5.9-5.3L4.3 8.6l5.3-.8z"/></svg>
+        <span>徽章</span>
+      </button>
+      <button type="button" class="item" data-view="collection">
+        <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M9 5v14"/></svg>
+        <span>藏品</span>
+      </button>
+    </nav>
+
+    <section id="sheet" class="glass">
+      <header>
+        <h2 id="sheet-title">总览</h2>
+        <div class="tabs" id="sheet-tabs"></div>
+        <button type="button" class="close" id="sheet-close" title="关闭">×</button>
+      </header>
+      <div class="body" id="sheet-body"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+const A = '../../assets/';
+const img = (src, cls, tag, on) =>
+  `<div class="tile ${cls || 'thumb'}"><img src="${src}" alt="">${tag ? `<span class="tag">${tag}</span>` : ''}${on ? '<i class="on-badge"></i>' : ''}</div>`;
+
+const VIEWS = {
+  home: {
+    title: '总览',
+    render: () => `
+      <div class="facts">
+        <div class="fact"><b>Lv.3</b><i>等级</i></div>
+        <div class="fact"><b>12 天</b><i>住进来</i></div>
+        <div class="fact"><b>3.4 h</b><i>今天在一起</i></div>
+        <div class="fact"><b>36</b><i>收藏</i></div>
+      </div>
+      <div class="cal">${Array.from({ length: 28 }, (_, i) => `<span class="${i % 3 ? 'on' : ''}"></span>`).join('')}</div>`,
+  },
+  avatar: {
+    title: '头像',
+    tabs: ['头像', '头像框', '壁纸'],
+    render: (tab) => {
+      if (tab === '头像框') {
+        return `<div class="grid thumbs">${['arc-lantern', 'arc-ember', 'arc-frost', 'arc-jade', 'arc-cloud', 'arc-crystal', 'arc-dune', 'arc-astral']
+          .map((n, i) => img(A + 'frames/' + n + '.png', 'thumb', null, i === 0)).join('')}</div>`;
+      }
+      if (tab === '壁纸') {
+        return `<div class="grid wide">${['anime-cherry-platform', 'anime-cliff-windmill', 'anime-dune-sunset', 'anime-forest-stream', 'anime-greenhouse', 'anime-lighthouse-dusk']
+          .map((n, i) => img(A + 'wallpapers/' + n + '.jpg', 'wide', null, i === 0)).join('')}</div>`;
+      }
+      return `<div class="grid thumbs">${['fox-in-rain', 'plush-bunny', 'ink-wolf', 'aurora-deer', 'lantern-moth', 'ukiyo-fox', 'cross-stitch-girl', 'paper-fox']
+        .map((n, i) => img(A + 'avatars/' + n + '.png', 'thumb', null, i === 0)).join('')}</div>`;
+    },
+  },
+  checkin: {
+    title: '打卡',
+    render: () => `
+      <div class="today">
+        <figure><img src="${A}house/preview/living/day--tea.jpg" alt=""></figure>
+        <div class="side">
+          <div>
+            <div class="stamp">12 月 14 日 · 晴 · 第 12 天</div>
+            <div class="quote">「茶泡好了，窗外的光也刚好。坐一会儿吧。」</div>
+          </div>
+          <button class="do" type="button">打卡</button>
+        </div>
+      </div>`,
+  },
+  backpack: {
+    title: '背包',
+    tabs: ['小玩意', '照片', '记录'],
+    render: (tab) => {
+      if (tab === '照片') {
+        return `<div class="grid wide">${['p01', 'p02', 'p03', 'p04', 'p05', 'p06']
+          .map((n) => img(A + 'backpack/photos/' + n + '.jpg', 'wide')).join('')}</div>`;
+      }
+      if (tab === '记录') {
+        return `<div class="grid wide">${['r01', 'r02', 'r03', 'r04']
+          .map((n) => img(A + 'backpack/records/' + n + '.jpg', 'wide')).join('')}</div>`;
+      }
+      return `<div class="grid thumbs">${['compass', 'bookmark', 'driedflower', 'feather', 'bandaid', 'filmroll', 'button', 'candywrapper', 'ferriswheel', 'glassbadge']
+        .map((n) => img(A + 'backpack/trinkets/' + n + '.png', 'thumb')).join('')}</div>`;
+    },
+  },
+  travel: {
+    title: '旅游',
+    render: () => `
+      <div class="trip">
+        <div class="map">地图</div>
+        <div class="side">
+          <div class="row"><b>7</b><i>点亮省份</i></div>
+          <div class="row"><b>3</b><i>走过</i></div>
+          <div class="row"><b>12</b><i>篇笔记</i></div>
+          <div class="row"><b>42</b><i>张照片</i></div>
+        </div>
+      </div>`,
+  },
+  badges: {
+    title: '徽章',
+    render: () => `<div class="grid thumbs">${['day1', 'day7', 'day30', 'hour3', 'check10', 'lv10', 'act5', 'all']
+      .map((n, i) => img(A + 'badges/' + n + '.png', 'thumb', null, i < 3)).join('')}</div>`,
+  },
+  collection: {
+    title: '藏品',
+    tabs: ['头像', '头像框', '壁纸', '家', '动作'],
+    render: (tab) => {
+      if (tab === '家') {
+        return `<div class="grid wide">${[
+          ['living', 'living/day--tea.jpg', '客厅'],
+          ['bedroom', 'bedroom/day--lie.jpg', '卧室'],
+          ['kitchen', 'kitchen/day--noodles.jpg', '厨房'],
+        ].map(([id, path, name]) => img(A + 'house/preview/' + path, 'wide', name)).join('')}</div>`;
+      }
+      if (tab === '动作') {
+        return `<div class="grid thumbs">${['paper-fox', 'plush-bunny', 'sticker-bear', 'felt-fox', 'clay-panda', 'jelly-kid']
+          .map((n) => img(A + 'avatars/' + n + '.png', 'thumb')).join('')}</div>`;
+      }
+      return `<div class="grid wide">${['anime-cliff-windmill', 'anime-forest-stream', 'anime-lighthouse-dusk', 'anime-snow-train']
+        .map((n) => img(A + 'wallpapers/' + n + '.jpg', 'wide')).join('')}</div>`;
+    },
+  },
+};
+
+const sheet = document.getElementById('sheet');
+const sheetTitle = document.getElementById('sheet-title');
+const sheetBody = document.getElementById('sheet-body');
+const sheetTabs = document.getElementById('sheet-tabs');
+const stage = document.getElementById('stage');
+const rail = document.getElementById('rail');
+let current = '';
+
+function paint(view, tab) {
+  const def = VIEWS[view];
+  sheetTitle.textContent = def.title;
+  const tabs = def.tabs || [];
+  sheetTabs.innerHTML = tabs.map((t, i) =>
+    `<button type="button" class="${(tab || tabs[0]) === t ? 'on' : ''}" data-tab="${i}">${t}</button>`).join('');
+  sheetBody.innerHTML = def.render(tab || tabs[0]);
+  sheet.classList.add('show');
+  stage.classList.add('dimmed');
+  for (const b of rail.children) {
+    if (!b.dataset.view) continue;
+    b.classList.toggle('on', b.dataset.view === view);
+  }
+}
+
+for (const b of rail.querySelectorAll('.item')) {
+  b.addEventListener('click', () => {
+    const view = b.dataset.view;
+    if (view === current && sheet.classList.contains('show')) { close(); return; }
+    current = view;
+    paint(view);
+  });
+}
+
+sheetTabs.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  paint(current, VIEWS[current].tabs[+b.dataset.tab]);
+});
+
+document.getElementById('sheet-close').addEventListener('click', close);
+
+function close() {
+  sheet.classList.remove('show');
+  stage.classList.remove('dimmed');
+  for (const b of rail.children) {
+    if (b.dataset.view) b.classList.remove('on');
+  }
+}
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+
+document.getElementById('identity').querySelector('.fold').addEventListener('click', (e) => {
+  const id = document.getElementById('identity');
+  id.classList.add('folded');
+  e.currentTarget.textContent = '⌄';
+});
+
+for (const b of document.querySelectorAll('#modes button')) {
+  b.addEventListener('click', () => {
+    for (const o of document.querySelectorAll('#modes button')) o.classList.toggle('on', o === b);
+    stage.classList.toggle('mode-3d', b.dataset.mode === '3d');
+    if (b.dataset.mode === '3d') document.getElementById('clip').pause();
+    else document.getElementById('clip').play().catch(() => {});
+  });
+}
+
+paint('home');
+sheet.classList.remove('show');
+stage.classList.remove('dimmed');
+for (const b of rail.children) b.classList.remove('on');
+</script>
+</body>
+</html>
