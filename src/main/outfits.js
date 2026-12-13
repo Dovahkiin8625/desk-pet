@@ -114,7 +114,6 @@ async function clipTemplates(entry, ctx) {
     out.push({
       id: c.id.trim(),
       label: typeof c.label === 'string' && c.label ? c.label : c.id.trim(),
-      category: typeof c.category === 'string' ? c.category : '',
       file: c.file.replace(/\\/g, '/'),
     });
   }

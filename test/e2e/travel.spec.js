@@ -72,7 +72,7 @@ test('旅游页：全页地图、悬停卡片与点省出发', async () => {
     );
     expect(travelClips.length).toBeGreaterThan(0);
     expect(travelClips.length).toBeLessThanOrEqual(4);
-    expect(travelClips[0]).toContain('0.系统动作');
+    expect(travelClips[0]).toContain('0. 系统动作');
 
     // 一次只露一片，剩下的自己随机换。
     const visible = await growth.$$eval(

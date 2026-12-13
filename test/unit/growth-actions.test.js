@@ -4,8 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { menuTemplate } from '../../src/main/menuTemplate.js';
-import { filterClipsByUnlock } from '../../src/shared/growth.js';
-import { BUILTIN_MIYA_CLIP_ID_LIST } from '../../src/shared/growthClipIds.js';
+import { filterClipsByUnlock, isBuiltinMiyaClip } from '../../src/shared/growth.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 
@@ -72,10 +71,13 @@ test('菜单：「Miya 的小窝」在人设名改了之后跟着改', () => {
   assert.ok(items.some((i) => i.label === '小樱 的小窝'));
 });
 
-test('动作解锁：内置 Miya 的片段清单与 avatar.json 一致', async () => {
+test('动作解锁：内置 Miya 的片段就是清单里的那些', async () => {
   const manifest = JSON.parse(await readFile(join(ROOT, 'assets/models/miya/avatar.json'), 'utf8'));
-  const ids = manifest.clips.map((c) => c.id);
-  assert.deepEqual(BUILTIN_MIYA_CLIP_ID_LIST, ids);
+  for (const clip of manifest.clips) {
+    assert.ok(isBuiltinMiyaClip(clip.id), clip.id);
+  }
+  // 别的形象带来的片段不在清单里：门禁不碰它们。
+  assert.ok(!isBuiltinMiyaClip('mod-clip'));
 });
 
 test('动作解锁：过滤片段时，未解锁的不进表', () => {

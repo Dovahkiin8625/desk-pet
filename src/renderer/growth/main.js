@@ -499,14 +499,27 @@ function collectMotions(view) {
     box.appendChild(empty);
     return box;
   }
-  const groups = new Map();
+  // 按目录分层：素材目录就是分类，一级一级往下摆。
+  const root = { children: new Map(), items: [] };
   for (const m of motions) {
-    // 形象不上报分类时退回组名，不然几十个动作全堆在「其他」里。
-    const key = m.category || m.group || '其他';
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(m);
+    const dirs = Array.isArray(m.dirs) ? m.dirs : [];
+    let node = root;
+    for (const dir of dirs) {
+      const name = typeof dir?.name === 'string' ? dir.name.trim() : '';
+      if (!name) continue;
+      if (!node.children.has(name)) node.children.set(name, { name, children: new Map(), items: [] });
+      node = node.children.get(name);
+    }
+    node.items.push(m);
   }
-  for (const [key, items] of groups) {
+  appendMotionNodes(box, root, '');
+  return box;
+}
+
+/** 一层目录：子目录先摆，本层的动作随后。 */
+function appendMotionNodes(box, node, path) {
+  for (const child of node.children.values()) {
+    const key = path ? `${path} · ${child.name}` : child.name;
     const details = document.createElement('details');
     details.className = 'collection-group';
     details.open = expandedMotionGroups.has(key);
@@ -516,39 +529,44 @@ function collectMotions(view) {
     });
     const title = document.createElement('summary');
     title.className = 'card-title';
-    title.textContent = key;
-    const list = document.createElement('div');
-    list.className = 'action-grid';
-    for (const m of items) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'action-card';
-      btn.title = m.label;
-      if (m.preview) {
-        const img = document.createElement('img');
-        img.src = m.preview;
-        img.alt = '';
-        img.addEventListener('error', () => {
-          img.remove();
-          btn.classList.add('no-preview');
-        });
-        btn.appendChild(img);
-      } else {
-        btn.classList.add('no-preview');
-      }
-      const label = document.createElement('span');
-      label.className = 'action-name';
-      label.textContent = m.label;
-      btn.appendChild(label);
-      btn.addEventListener('click', () => {
-        window.pet?.growthPlayMotion?.(m.group, m.index);
-      });
-      list.appendChild(btn);
-    }
-    details.append(title, list);
+    title.textContent = child.name;
+    const body = document.createElement('div');
+    body.className = 'collection-body';
+    appendMotionNodes(body, child, key);
+    details.appendChild(title);
+    details.appendChild(body);
     box.appendChild(details);
   }
-  return box;
+  if (!node.items.length) return;
+  const list = document.createElement('div');
+  list.className = 'action-grid';
+  for (const m of node.items) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'action-card';
+    btn.title = m.label;
+    if (m.preview) {
+      const img = document.createElement('img');
+      img.src = m.preview;
+      img.alt = '';
+      img.addEventListener('error', () => {
+        img.remove();
+        btn.classList.add('no-preview');
+      });
+      btn.appendChild(img);
+    } else {
+      btn.classList.add('no-preview');
+    }
+    const label = document.createElement('span');
+    label.className = 'action-name';
+    label.textContent = m.label;
+    btn.appendChild(label);
+    btn.addEventListener('click', () => {
+      window.pet?.growthPlayMotion?.(m.group, m.index);
+    });
+    list.appendChild(btn);
+  }
+  box.appendChild(list);
 }
 
 /**

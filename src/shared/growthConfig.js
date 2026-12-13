@@ -15,6 +15,7 @@ import themesManifest from '../../assets/themes/manifest.json' with { type: 'jso
 import badgesManifest from '../../assets/badges/manifest.json' with { type: 'json' };
 import miyaManifest from '../../assets/models/miya/avatar.json' with { type: 'json' };
 import actionUnlockRaw from '../../assets/models/miya/unlock.json' with { type: 'json' };
+import { parseClipDirs } from './video.js';
 
 /** 清单里的条目：id、名字，图片可选。 */
 function manifestItems(manifest) {
@@ -80,14 +81,14 @@ export const BADGE_IMG = Object.freeze(
   ),
 );
 
-/** 内置 Miya 的片段：id、名字、分类、语义。 */
+/** 内置 Miya 的片段：id、名字、目录层、语义。 */
 export const MIYA_CLIPS = Object.freeze(
   (Array.isArray(miyaManifest?.clips) ? miyaManifest.clips : [])
     .filter((c) => c && typeof c.id === 'string' && c.id)
     .map((c) => ({
       id: c.id,
       label: String(c.label || c.id),
-      category: String(c.category || ''),
+      dirs: Object.freeze(parseClipDirs(c.file).map((d) => Object.freeze({ ...d }))),
       semantic: String(c.semantic || ''),
     })),
 );
@@ -106,10 +107,4 @@ export const ACTION_UNLOCK = Object.freeze({
   ),
   /** 一共保留几个待机片段。 */
   freeIdleCount: Math.max(0, Math.floor(Number(actionUnlockRaw?.freeIdleCount)) || 0),
-  /** 分类的先后顺序（藏品页里的分组按它排）。 */
-  categoryOrder: Object.freeze(
-    (Array.isArray(actionUnlockRaw?.categoryOrder) ? actionUnlockRaw.categoryOrder : []).map((s) =>
-      String(s),
-    ),
-  ),
 });

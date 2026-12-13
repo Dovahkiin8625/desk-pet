@@ -181,13 +181,13 @@ test('动作解锁：解锁了才在名单里', () => {
   const clips = [
     { id: 'idle-1', category: '待机与呼吸', semantic: 'idle' },
     { id: 'idle-2', category: '待机与呼吸', semantic: 'idle' },
-    { id: 'idle-3', category: '待机与呼吸', semantic: 'idle' },
-    { id: 'sleepy', category: '困倦与放松', semantic: '' },
+    { id: 'idle-tilt', category: '待机与呼吸', semantic: 'idle' },
+    { id: 'dance-spin', category: '舞蹈', semantic: '' },
   ];
   const s = defaultGrowthState(0);
-  assert.deepEqual(unlockedActionIds(s, clips), ['idle-1', 'idle-2', 'idle-3']);
-  const up = { ...s, unlocked: { [collectibleKey('action', 'sleepy')]: 2 } };
-  assert.ok(unlockedActionIds(up, clips).includes('sleepy'));
+  assert.deepEqual(unlockedActionIds(s, clips), ['idle-1', 'idle-2', 'idle-tilt']);
+  const up = { ...s, unlocked: { [collectibleKey('action', 'dance-spin')]: 2 } };
+  assert.ok(unlockedActionIds(up, clips).includes('dance-spin'));
 });
 
 test('动作解锁：不是内置 Miya 的模型全部可用', () => {

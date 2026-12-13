@@ -41,6 +41,7 @@ import { SCALE_STEP, clampScale, stepScale } from '../shared/viewport.js';
 import { DEFAULT_VOLUME } from '../shared/volume.js';
 import { decideTapVoice, TAP_VOICE_COOLDOWN_MS } from '../shared/tapVoice.js';
 import { motionListForMenu } from '../shared/motions.js';
+import { parseClipDirs } from '../shared/video.js';
 import { PET_STATE } from '../shared/assistant.js';
 
 window.__pet = {
@@ -891,7 +892,7 @@ async function doMountModel(modelId, token, outfitId) {
       ? manifest.clips.map((c) => ({
           id: c.id,
           label: c.label,
-          category: c.category || 'action',
+          dirs: parseClipDirs(c.file),
           semantic: c.semantic || '',
           loop: c.loop === true,
         }))

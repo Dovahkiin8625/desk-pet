@@ -17,7 +17,7 @@
  * 不是 group（那是动作的 key，英文的 "heart-1" 之类）。
  * 多动作组的上级仍用 group（Live2D 的动作组名 Idle / TapBody）。
  *
- * 视频形象会上报 category：此时按分类再分一层子菜单（分类 → 动作）。
+ * 视频形象会上报目录层 dirs：此时按目录一层层分菜单（一级 → 二级 → 动作）。
  */
 function buildMotionItem(actions) {
   const list = actions.listMotions?.() || [];
@@ -26,67 +26,53 @@ function buildMotionItem(actions) {
     : [];
   // 未解锁的动作整组不出现（成长系统的门禁之一）。
   const unlocked = groups.filter((g) => actions.isActionUnlocked?.(g.group) !== false);
-  const submenu = [];
-  const hasCategory = unlocked.some((g) => typeof g.category === 'string' && g.category.trim());
-  if (hasCategory) {
-    const byCat = new Map();
-    const catOrder = [];
-    for (const g of unlocked) {
-      const cat = typeof g.category === 'string' && g.category.trim() ? g.category.trim() : '其他';
-      if (!byCat.has(cat)) {
-        byCat.set(cat, []);
-        catOrder.push(cat);
-      }
-      byCat.get(cat).push(g);
+  const root = { children: new Map(), items: [] };
+  for (const g of unlocked) {
+    const dirs = Array.isArray(g.dirs) ? g.dirs : [];
+    let node = root;
+    for (const dir of dirs) {
+      const name = typeof dir?.name === 'string' ? dir.name.trim() : '';
+      if (!name) continue;
+      if (!node.children.has(name)) node.children.set(name, { name, children: new Map(), items: [] });
+      node = node.children.get(name);
     }
-    for (const cat of catOrder) {
-      const items = [];
-      for (const g of byCat.get(cat) || []) {
-        const motions = g.motions.filter((m) => m && Number.isInteger(m.index));
-        if (motions.length === 0) continue;
-        if (motions.length === 1) {
-          const only = motions[0];
-          items.push({
-            label: typeof only.label === 'string' && only.label ? only.label : g.group,
-            click: () => actions.playMotion?.(g.group, only.index),
-          });
-        } else {
-          items.push({
-            label: g.group,
-            submenu: motions.map((m) => ({
-              label: typeof m.label === 'string' && m.label ? m.label : `动作 ${m.index + 1}`,
-              click: () => actions.playMotion?.(g.group, m.index),
-            })),
-          });
-        }
-      }
-      if (items.length > 0) submenu.push({ label: cat, submenu: items });
-    }
-  } else {
-    for (const g of unlocked) {
-      const motions = g.motions.filter((m) => m && Number.isInteger(m.index));
-      if (motions.length === 0) continue;
-      if (motions.length === 1) {
-        const only = motions[0];
-        submenu.push({
-          label: typeof only.label === 'string' && only.label ? only.label : g.group,
-          click: () => actions.playMotion?.(g.group, only.index),
-        });
-      } else {
-        submenu.push({
-          label: g.group,
-          submenu: motions.map((m) => ({
-            label: typeof m.label === 'string' && m.label ? m.label : `动作 ${m.index + 1}`,
-            click: () => actions.playMotion?.(g.group, m.index),
-          })),
-        });
-      }
-    }
+    node.items.push(g);
   }
+  const submenu = renderMotionNode(root, actions);
   if (submenu.length === 0) {
     submenu.push({ label: '暂无可用动作', enabled: false });
   }
   return { label: '动作', submenu };
+}
+
+/** 一个目录节点展开成菜单项：子目录在前，本层的动作在后。 */
+function renderMotionNode(node, actions) {
+  const items = [];
+  for (const child of node.children.values()) {
+    const sub = renderMotionNode(child, actions);
+    if (sub.length === 0) continue;
+    items.push({ label: child.name, submenu: sub });
+  }
+  for (const g of node.items) {
+    const motions = g.motions.filter((m) => m && Number.isInteger(m.index));
+    if (motions.length === 0) continue;
+    if (motions.length === 1) {
+      const only = motions[0];
+      items.push({
+        label: typeof only.label === 'string' && only.label ? only.label : g.group,
+        click: () => actions.playMotion?.(g.group, only.index),
+      });
+    } else {
+      items.push({
+        label: g.group,
+        submenu: motions.map((m) => ({
+          label: typeof m.label === 'string' && m.label ? m.label : `动作 ${m.index + 1}`,
+          click: () => actions.playMotion?.(g.group, m.index),
+        })),
+      });
+    }
+  }
+  return items;
 }
 
 /** 基础菜单。托盘与右键都用它。 */

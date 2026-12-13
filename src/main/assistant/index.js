@@ -129,8 +129,13 @@ const PROGRESS_INTERVAL_MS =
 /** 深夜不搭话：[开始小时, 结束小时)。 */
 const QUIET_HOURS = [23, 8];
 
-/** Miya 自己起头时，动作表给哪一类。 */
-const PET_CLIP_CATEGORY = { proactive: '问候与礼仪', ambient: '卖萌与搞怪' };
+/**
+ * Miya 自己起头时，动作表给哪一组语义接线。
+ *
+ * 目录名不写死在这里：素材目录由素材工程管，桌宠这边只认语义。
+ * tapHead 是打招呼那类，tapBody 是卖萌那类。
+ */
+const PET_CLIP_SEMANTIC = { proactive: 'tapHead', ambient: 'tapBody' };
 
 /**
  * 语音播完的最长等待（毫秒）。
@@ -1552,15 +1557,15 @@ export function createAssistant({  userDataDir,
    * Miya 自己起头时能做的动作：**只给一小撮**。
    *
    * 整套动作表有上百条，光它就一千多 token——而这一轮顶多做一个动作。
-   * 搭话给「问候与礼仪」，自发反应给「卖萌与搞怪」；
-   * 没有这两个分类就退而求其次，给几条非待机的动作。
+   * 搭话给打招呼那组，自发反应给卖萌那组；
+   * 没有这些接线就退而求其次，给几条非待机的动作。
    */
   function petActionClips(trigger) {
     const all = filterClipsByUnlock(getClips?.() || [], isActionUnlocked).filter((c) => c && c.id);
-    const category = PET_CLIP_CATEGORY[trigger] || '';
-    const picked = all.filter((c) => c.category === category);
+    const semantic = PET_CLIP_SEMANTIC[trigger] || '';
+    const picked = all.filter((c) => c.semantic === semantic);
     if (picked.length) return picked;
-    return all.filter((c) => c.category !== '待机与呼吸').slice(0, 3);
+    return all.filter((c) => c.semantic !== 'idle').slice(0, 3);
   }
 
   /** 过热提醒的开关。 */

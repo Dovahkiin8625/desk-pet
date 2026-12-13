@@ -59,7 +59,7 @@ import { SUGGESTED_VOICES } from './assistant/tts/voices.js';
 import { buildTapVoicePayload } from '../shared/tapVoice.js';
 import { sanitizeMotions } from '../shared/motions.js';
 import { readOutfits, readOutfitClips, outfitAssetUrl } from './outfits.js';
-import { isSystemAction, sanitizeReportedClips, SYSTEM_ACTION_CATEGORY } from '../shared/video.js';
+import { isSystemAction, sanitizeReportedClips } from '../shared/video.js';
 import { GIFT_CLIP_ID, giftLine } from '../shared/gifts.js';
 import { SYSTEM_ACCELS, inputFromAccelerator } from '../shared/hotkeys.js';
 import {
@@ -2282,7 +2282,7 @@ app.whenReady().then(async () => {
     // 渲染层不是可信边界：上报的清单在这里再校验一遍。
     onMotionsReported: (list) => {
       // 系统内置动作不进菜单：它们只由系统自己触发。
-      petMotions = sanitizeMotions(list).filter((m) => m.category !== SYSTEM_ACTION_CATEGORY);
+      petMotions = sanitizeMotions(list).filter((m) => !isSystemAction(m));
       // 托盘菜单只在启动时构建一次：形象切换后它里面的「动作」会过期，
       // 必须重建，否则托盘菜单里播的还是上一个形象的动作。
       refreshTrayMenu();

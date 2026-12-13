@@ -16,11 +16,13 @@
  *   提示词里列出全部可用的 id 与 label，模型想做哪个动作就在
  *   <<META>> 里写 "action":"<id>"，由它自主决定，不做任何场景绑定。
  *
- * ## 分类（category）
+ * ## 目录即分类
  *
- * 素材按**文件夹分类**组织（与素材目录一致），纯属组织手段：
- * 分类不影响播放方式，只影响提示词/菜单里的分组呈现与清单的可读性。
- * 预制 miya 使用 13 个文件夹分类（待机与呼吸、困倦与放松……生活小动作）。
+ * 素材按**文件夹分层**组织（与素材目录一致），纯属组织手段：
+ * 目录不影响播放方式，只影响提示词/菜单里的分组呈现与清单的可读性。
+ * 目录名带序号（`3. 亲昵`），序号决定顺序；层级直接从素材路径推出来，
+ * 清单里不再单独记分类。序号 0 的一级目录是系统内置动作，
+ * 由系统自己触发（送礼、旅行），不进动作列表、不进成长系统、不进右键菜单。
  */
 
 /** 清单里的模型类型：视频。 */
@@ -47,56 +49,71 @@ const VIDEO_SEMANTIC_KEYS = new Set([
   'drag',
 ]);
 
-/**
- * 视频形象的文件夹分类（按素材目录顺序）。
- * 用于提示词/菜单的分组顺序与显示；category 字段可为任意非空字符串，
- * 但推荐与文件夹分类一致。
- */
-export const VIDEO_FOLDER_CATEGORIES = Object.freeze([
-  '待机与呼吸',
-  '困倦与放松',
-  '开心与喜悦',
-  '害羞与心动',
-  '闹别扭与生气',
-  '低落与委屈',
-  '惊讶与疑惑',
-  '卖萌与搞怪',
-  '问候与礼仪',
-  '撒娇与祈求',
-  '舞蹈与律动',
-  '音乐自娱',
-  '生活小动作',
-]);
+/** 目录名里的序号：`3. 亲昵` → 3。没有序号的目录 order 为 null。 */
+const DIR_NAME_RE = /^(\d+)[.．、]\s*(.+)$/;
 
-const KNOWN_CATEGORY_ORDER = new Map(VIDEO_FOLDER_CATEGORIES.map((c, i) => [c, i]));
-
-/**
- * 系统内置动作的分类（也是素材目录里的文件夹名）。
- *
- * 放在这个目录下的片段由系统自己触发（送礼、旅行），
- * 不进动作列表、不进成长系统、不进右键菜单。
- */
-export const SYSTEM_ACTION_CATEGORY = '0.系统动作';
-
-/** 这个片段是不是系统内置动作。 */
-export function isSystemAction(clip) {
-  return Boolean(clip) && clip.category === SYSTEM_ACTION_CATEGORY;
+/** 目录名 → { order, name }。 */
+export function parseDirName(segment) {
+  const raw = typeof segment === 'string' ? segment.trim() : '';
+  const m = DIR_NAME_RE.exec(raw);
+  if (!m) return { order: null, name: raw };
+  return { order: Number(m[1]), name: m[2].trim() };
 }
 
-/** 分类的显示名（提示词与菜单共用）。文件夹分类即其显示名。 */
-const CLIP_CATEGORY_LABELS = Object.freeze(
-  Object.fromEntries(VIDEO_FOLDER_CATEGORIES.map((c) => [c, c])),
-);
+/**
+ * 素材路径里的目录层：去掉 `webm` 根与文件名，最多三级。
+ *
+ * `webm/2. 欢快/1. 开怀大笑/01_开怀大笑.webm`
+ * → [{ order: 2, name: '欢快' }, { order: 1, name: '开怀大笑' }]
+ */
+export function parseClipDirs(file) {
+  if (typeof file !== 'string' || file === '') return [];
+  const parts = file.replace(/\\/g, '/').split('/').filter(Boolean);
+  const dirs = parts.slice(0, -1);
+  if (dirs[0] === 'webm') dirs.shift();
+  return dirs.slice(0, 3).map(parseDirName);
+}
+
+/**
+ * 这个片段的目录层。
+ *
+ * 上报的片段带着 dirs，清单里的片段按素材路径推。
+ */
+export function clipDirs(clip) {
+  if (!clip) return [];
+  if (Array.isArray(clip.dirs)) {
+    const out = [];
+    for (const d of clip.dirs.slice(0, 3)) {
+      const parsed = typeof d === 'string'
+        ? parseDirName(d)
+        : { order: Number.isFinite(Number(d?.order)) ? Number(d.order) : null, name: typeof d?.name === 'string' ? d.name.trim() : '' };
+      if (parsed.name) out.push(parsed);
+    }
+    return out;
+  }
+  return parseClipDirs(clip.file);
+}
+
+/** 这个片段是不是系统内置动作：序号 0 的一级目录。 */
+export function isSystemAction(clip) {
+  const dirs = clipDirs(clip);
+  return dirs.length > 0 && dirs[0].order === 0;
+}
+
+/** 目录层的显示串：`亲昵 · 问候礼仪`。 */
+export function dirPathLabel(dirs) {
+  const names = (Array.isArray(dirs) ? dirs : []).map((d) => d.name).filter(Boolean);
+  return names.length ? names.join(' · ') : '其他';
+}
 
 /**
  * 规整 avatar.json 里的 clips 列表。
  *
- * 每项：{ id, file, label, category, loop, sound, semantic }
+ * 每项：{ id, file, label, loop, sound, semantic }
  *   id       动作标识：唯一；既是右键菜单里的 group 名，也是 motion() 的参数，
  *            还是模型点播时写给程序看的编号
  *   file     相对模型目录的路径（webm/xxx.webm）；null = 缺失（本条目标记为未提供）
  *   label    菜单与提示词显示名
- *   category 分类/分组名（推荐为文件夹分类，如“待机与呼吸”）；缺省 → 空串
  *   loop     true = 循环播放（待机类）；false/缺省 = 一次性
  *   sound    true = 播放原声（默认静音）
  *   semantic 语义绑定（见 VIDEO_SEMANTIC_KEYS）。同一语义可绑**多条**
@@ -123,12 +140,10 @@ export function normalizeClipList(input) {
     seen.add(id);
     const file = typeof raw.file === 'string' && raw.file.trim() !== '' ? raw.file.trim() : null;
     const label = typeof raw.label === 'string' && raw.label.trim() !== '' ? raw.label.trim() : id;
-    const category = typeof raw.category === 'string' ? raw.category.trim().slice(0, 64) : '';
     const entry = {
       id,
       file,
       label,
-      category,
       loop: raw.loop === true,
       sound: raw.sound === true,
     };
@@ -170,7 +185,7 @@ export function deriveVideoMotions(clips) {
  * 渲染层上报的 clip 列表（供主进程组提示词）。
  *
  * 渲染层不是可信边界：上报的内容在这里再校验一遍——
- * 只留 id/label/category/semantic/loop，编号不重复、长度有上限。
+ * 只留 id/label/dirs/semantic/loop，编号不重复、长度有上限。
  */
 export function sanitizeReportedClips(input) {
   const out = [];
@@ -181,16 +196,28 @@ export function sanitizeReportedClips(input) {
     if (!id || seen.has(id)) continue;
     seen.add(id);
     const label = typeof raw?.label === 'string' && raw.label.trim() ? raw.label.trim().slice(0, 64) : id;
-    const category = typeof raw?.category === 'string' ? raw.category.trim().slice(0, 64) : '';
     const semantic = typeof raw?.semantic === 'string' ? raw.semantic.trim() : '';
     out.push({
       id,
       label,
-      category: category || 'action',
+      dirs: sanitizeDirs(raw?.dirs),
       semantic: VIDEO_SEMANTIC_KEYS.has(semantic) ? semantic : '',
       loop: raw?.loop === true,
     });
     if (out.length >= 256) break;
+  }
+  return out;
+}
+
+/** 上报的目录层：最多三级，每级一个名字（序号可有可无）。 */
+function sanitizeDirs(input) {
+  if (!Array.isArray(input)) return [];
+  const out = [];
+  for (const d of input.slice(0, 3)) {
+    const parsed = typeof d === 'string'
+      ? parseDirName(d)
+      : { order: Number.isFinite(Number(d?.order)) ? Number(d.order) : null, name: typeof d?.name === 'string' ? d.name.trim().slice(0, 64) : '' };
+    if (parsed.name) out.push({ order: parsed.order, name: parsed.name });
   }
   return out;
 }
@@ -204,28 +231,22 @@ export function sanitizeReportedClips(input) {
 export function buildClipSection(clips) {
   const list = (Array.isArray(clips) ? clips : []).filter((c) => c && c.id);
   if (list.length === 0) return '';
-  const byCategory = new Map();
+  const byDir = new Map();
   const order = [];
   for (const clip of list.slice(0, 256)) {
-    const category = typeof clip.category === 'string' && clip.category.trim() ? clip.category.trim() : '其他';
-    if (!byCategory.has(category)) {
-      byCategory.set(category, []);
-      order.push(category);
+    const label = dirPathLabel(clipDirs(clip));
+    if (!byDir.has(label)) {
+      byDir.set(label, []);
+      order.push(label);
     }
-    byCategory.get(category).push(clip);
+    byDir.get(label).push(clip);
   }
-  // 已知文件夹分类按目录顺序优先，其余保持首次出现顺序
-  const sorted = [
-    ...order.filter((c) => KNOWN_CATEGORY_ORDER.has(c)).sort((a, b) => KNOWN_CATEGORY_ORDER.get(a) - KNOWN_CATEGORY_ORDER.get(b)),
-    ...order.filter((c) => !KNOWN_CATEGORY_ORDER.has(c)),
-  ];
   const lines = [
     '你能做出的动作（想做某个动作时，在 <<META>> 里加 "action":"<id>"，id 只认下面这张表，认不出来就等于没做；动作播完自动回待机）：',
   ];
-  for (const category of sorted) {
-    const group = byCategory.get(category) || [];
+  for (const label of order) {
+    const group = byDir.get(label) || [];
     if (group.length === 0) continue;
-    const label = CLIP_CATEGORY_LABELS[category] || category;
     lines.push(`- ${label}：${group.map((c) => `${c.id}=${c.label}`).join('；')}`);
   }
   return lines.join('\n');

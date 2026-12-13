@@ -836,7 +836,7 @@ export function unlockedMotionList(motions, isUnlocked) {
         group: g.group,
         index: m.index,
         label: typeof m.label === 'string' && m.label ? m.label : g.group,
-        category: typeof g.category === 'string' ? g.category : '',
+        dirs: Array.isArray(g.dirs) ? g.dirs : [],
       });
     }
   }

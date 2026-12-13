@@ -174,24 +174,38 @@ test('调试模式没开时，菜单里没有「调试控制台」', () => {
   assert.equal(labels.includes('调试控制台…'), false);
 });
 
-test('带 category 的动作按分类分组到子菜单', () => {
+test('带目录层的动作按目录逐层分菜单', () => {
   const played = [];
   const items = menuTemplate(
     baseActions({
       listMotions: () => [
-        { group: 'idle-nod', category: '待机与呼吸', motions: [{ index: 0, label: '微微点头' }] },
-        { group: 'idle-tilt', category: '待机与呼吸', motions: [{ index: 0, label: '歪头' }] },
-        { group: 'laugh', category: '开心与喜悦', motions: [{ index: 0, label: '开怀大笑' }] },
+        {
+          group: 'idle-nod',
+          dirs: [{ order: 1, name: '平静' }, { order: 1, name: '待机与呼吸' }],
+          motions: [{ index: 0, label: '微微点头' }],
+        },
+        {
+          group: 'idle-tilt',
+          dirs: [{ order: 1, name: '平静' }, { order: 1, name: '待机与呼吸' }],
+          motions: [{ index: 0, label: '歪头' }],
+        },
+        {
+          group: 'laugh',
+          dirs: [{ order: 2, name: '欢快' }, { order: 1, name: '开怀大笑' }],
+          motions: [{ index: 0, label: '开怀大笑' }],
+        },
       ],
       playMotion: (group, index) => played.push({ group, index }),
     }),
   );
   const motion = motionItem(items);
-  assert.deepEqual(motion.submenu.map((i) => i.label), ['待机与呼吸', '开心与喜悦']);
-  assert.deepEqual(motion.submenu[0].submenu.map((i) => i.label), ['微微点头', '歪头']);
-  assert.deepEqual(motion.submenu[1].submenu.map((i) => i.label), ['开怀大笑']);
-  motion.submenu[0].submenu[1].click();
-  motion.submenu[1].submenu[0].click();
+  assert.deepEqual(motion.submenu.map((i) => i.label), ['平静', '欢快']);
+  const calm = motion.submenu[0].submenu;
+  assert.deepEqual(calm.map((i) => i.label), ['待机与呼吸']);
+  assert.deepEqual(calm[0].submenu.map((i) => i.label), ['微微点头', '歪头']);
+  assert.deepEqual(motion.submenu[1].submenu[0].submenu.map((i) => i.label), ['开怀大笑']);
+  calm[0].submenu[1].click();
+  motion.submenu[1].submenu[0].submenu[0].click();
   assert.deepEqual(played, [
     { group: 'idle-tilt', index: 0 },
     { group: 'laugh', index: 0 },

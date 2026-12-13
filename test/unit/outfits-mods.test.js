@@ -16,7 +16,7 @@ const ENTRY = {
 };
 
 /** 造一套服装包：<modRoot>/miya/<id>/outfit.json + 素材。 */
-async function makeMod(modRoot, id, { clipFile = 'webm/1. 待机与呼吸/01_呼吸起伏.webm' } = {}) {
+async function makeMod(modRoot, id, { clipFile = 'webm/1. 平静/1. 待机与呼吸/01_呼吸起伏.webm' } = {}) {
   const dir = join(modRoot, 'miya', id);
   await mkdir(join(dir, dirname(clipFile)), { recursive: true });
   await writeFile(join(dir, clipFile), 'x');

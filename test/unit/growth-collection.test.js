@@ -4,14 +4,14 @@ import test from 'node:test';
 test('收藏：只留已解锁的动作', async () => {
   const { unlockedMotionList } = await import('../../src/main/growth.js');
   const motions = [
-    { group: 'idle', category: '待机', motions: [{ index: 0, label: '呼吸' }] },
-    { group: 'heart', category: '害羞', motions: [{ index: 1, label: '心动' }] },
+    { group: 'idle', dirs: [{ order: 1, name: '平静' }], motions: [{ index: 0, label: '呼吸' }] },
+    { group: 'heart', dirs: [{ order: 3, name: '亲昵' }], motions: [{ index: 1, label: '心动' }] },
   ];
   const out = unlockedMotionList(motions, (g) => g === 'idle');
   assert.equal(out.length, 1);
   assert.equal(out[0].group, 'idle');
   assert.equal(out[0].label, '呼吸');
-  assert.equal(out[0].category, '待机');
+  assert.deepEqual(out[0].dirs, [{ order: 1, name: '平静' }]);
 });
 
 test('收藏：动作缺 index 的丢掉', async () => {
@@ -42,8 +42,8 @@ test('收藏：主题带上解锁状态', async () => {
 });
 
 const MOTIONS = [
-  { group: 'idle', category: '待机', motions: [{ index: 0, label: '呼吸' }] },
-  { group: 'heart', category: '害羞', motions: [{ index: 1, label: '心动' }] },
+  { group: 'idle', dirs: [{ order: 1, name: '平静' }], motions: [{ index: 0, label: '呼吸' }] },
+  { group: 'heart', dirs: [{ order: 3, name: '亲昵' }], motions: [{ index: 1, label: '心动' }] },
 ];
 
 test('播放门禁：清单里的动作放行', async () => {

@@ -4,7 +4,10 @@
  * 形状：[{ group, motions: [{ index, label }] }]
  *   - Live2D：group 是动作组名（Idle / TapBody），label 是组内动作文件去掉扩展名的原名
  *   - Spine：每个动画自成一个 group（count 恒为 1），label 就是动画名
+ *   - 视频形象：每个动作自成一个 group，还带着目录层 dirs（菜单按目录分层）
  */
+
+import { parseClipDirs } from './video.js';
 
 /** 菜单项上限：模型再多动作也撑不爆原生菜单 */
 const MAX_MOTION_GROUPS = 256;
@@ -25,7 +28,7 @@ export function motionLabelFromFile(file) {
 
 /** 由清单生成菜单数据（渲染层用它上报） */
 export function motionListForMenu(manifest) {
-  // 视频形象：按 clip 清单生成，携带分类信息（用于菜单分组）并保持清单顺序。
+  // 视频形象：按 clip 清单生成，携带目录层（用于菜单分组）并保持清单顺序。
   if (manifest?.type === 'video' && Array.isArray(manifest.clips)) {
     const out = [];
     for (const clip of manifest.clips) {
@@ -33,9 +36,9 @@ export function motionListForMenu(manifest) {
       const id = typeof clip.id === 'string' ? clip.id.trim().slice(0, 64) : '';
       if (!id) continue;
       const label = typeof clip.label === 'string' && clip.label.trim() ? clip.label.trim().slice(0, 64) : id;
-      const category = typeof clip.category === 'string' ? clip.category.trim().slice(0, 64) : '';
       const item = { group: id, motions: [{ index: 0, label }] };
-      if (category) item.category = category;
+      const dirs = parseClipDirs(clip.file);
+      if (dirs.length > 0) item.dirs = dirs;
       out.push(item);
       if (out.length >= MAX_MOTION_GROUPS) break;
     }
@@ -90,8 +93,13 @@ export function sanitizeMotions(input) {
     }
     if (motions.length > 0) {
       const item = { group, motions };
-      const category = typeof g?.category === 'string' ? g.category.trim().slice(0, 64) : '';
-      if (category) item.category = category;
+      const dirs = Array.isArray(g?.dirs)
+        ? g.dirs.slice(0, 3).map((d) => ({
+          order: Number.isFinite(Number(d?.order)) ? Number(d.order) : null,
+          name: typeof d?.name === 'string' ? d.name.trim().slice(0, 64) : '',
+        })).filter((d) => d.name)
+        : [];
+      if (dirs.length > 0) item.dirs = dirs;
       out.push(item);
     }
   }

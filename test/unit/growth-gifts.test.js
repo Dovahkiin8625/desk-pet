@@ -5,13 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { GIFT_CLIP_ID, giftLine } from '../../src/shared/gifts.js';
-import { SYSTEM_ACTION_CATEGORY } from '../../src/shared/video.js';
 import { createGrowth } from '../../src/main/growth.js';
 import { unlockedActionIds } from '../../src/shared/growth.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 
-const CLIPS = [{ id: 'dance-1', label: '跳舞', category: '舞蹈与律动', semantic: 'dance' }];
+const CLIPS = [{ id: 'dance-1', label: '跳舞', dirs: [{ order: 2, name: '欢快' }], semantic: 'dance' }];
 
 async function tempDir() {
   return mkdtemp(join(tmpdir(), 'growth-gift-'));
@@ -60,10 +59,10 @@ test('解锁东西时：Miya 把它当礼物送出去', async () => {
 
 test('送礼片段不是解锁物：它一直能播', () => {
   const clips = [
-    { id: 'idle-1', label: '待机', category: '待机与呼吸', semantic: 'idle' },
-    { id: 'idle-2', label: '待机', category: '待机与呼吸', semantic: 'idle' },
-    { id: 'idle-3', label: '待机', category: '待机与呼吸', semantic: 'idle' },
-    { id: GIFT_CLIP_ID, label: '送礼', category: SYSTEM_ACTION_CATEGORY },
+    { id: 'idle-1', label: '待机', dirs: [{ order: 1, name: '平静' }], semantic: 'idle' },
+    { id: 'idle-2', label: '待机', dirs: [{ order: 1, name: '平静' }], semantic: 'idle' },
+    { id: 'idle-3', label: '待机', dirs: [{ order: 1, name: '平静' }], semantic: 'idle' },
+    { id: GIFT_CLIP_ID, label: '送礼', dirs: [{ order: 0, name: '系统动作' }] },
   ];
   const ids = unlockedActionIds({ level: 1, unlocked: {} }, clips);
   assert.ok(ids.includes(GIFT_CLIP_ID));

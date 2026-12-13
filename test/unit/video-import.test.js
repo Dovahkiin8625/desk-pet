@@ -19,6 +19,7 @@ import {
   deriveVideoMotions,
   buildClipSection,
   sanitizeReportedClips,
+  parseClipDirs,
 } from '../../src/shared/video.js';
 
 /** 摆一个够用的内置注册表目录（根目录里要有 assets/models/index.json）。 */
@@ -102,16 +103,19 @@ test('normalizeClipList：应用不认的语义键被丢弃，条目退回菜单
   assert.equal(clips[2].semantic, undefined);
 });
 
-test('normalizeClipList：分类保留非空字符串（支持文件夹分类），缺省为空串', () => {
-  const { clips } = normalizeClipList([
-    { id: 'a', file: 'a.webm', category: '待机与呼吸' },
-    { id: 'b', file: 'b.webm', category: '开心与喜悦' },
-    { id: 'c', file: 'c.webm', category: 'action' },
-    { id: 'd', file: 'd.webm', category: 'special' },
-    { id: 'e', file: 'e.webm', category: 'bogus' },
-    { id: 'f', file: 'f.webm' },
-  ]);
-  assert.deepEqual(clips.map((c) => c.category), ['待机与呼吸', '开心与喜悦', 'action', 'special', 'bogus', '']);
+test('parseClipDirs：目录名剥掉序号，最多三级', () => {
+  assert.deepEqual(
+    parseClipDirs('webm/2. 欢快/1. 开怀大笑/01_开怀大笑.webm'),
+    [{ order: 2, name: '欢快' }, { order: 1, name: '开怀大笑' }],
+  );
+  // 没有序号的目录名照用，order 为 null。
+  assert.deepEqual(parseClipDirs('webm/待机/a.webm'), [{ order: null, name: '待机' }]);
+  // 超过三级只留前三级。
+  assert.equal(parseClipDirs('webm/1/2/3/4/a.webm').length, 3);
+  // 畸形路径不抛错。
+  assert.deepEqual(parseClipDirs('a.webm'), []);
+  assert.deepEqual(parseClipDirs(''), []);
+  assert.deepEqual(parseClipDirs(null), []);
 });
 
 test('deriveVideoMotions：语义键映射到 group，菜单组名用 id；多条同语义组成池', () => {
@@ -125,20 +129,20 @@ test('deriveVideoMotions：语义键映射到 group，菜单组名用 id；多�
   assert.deepEqual(motionNames.laugh, ['大笑']);
 });
 
-test('buildClipSection：按分类分组列出 id 与 label（按文件夹分类顺序）', () => {
+test('buildClipSection：按目录层级分组列出 id 与 label', () => {
   const section = buildClipSection([
-    { id: 'laugh', label: '开怀大笑', category: '开心与喜悦' },
-    { id: 'idle-1', label: '待机（呼吸）', category: '待机与呼吸', semantic: 'idle' },
-    { id: 'greet', label: '挥手打招呼', category: '问候与礼仪' },
+    { id: 'idle-1', label: '待机（呼吸）', dirs: [{ order: 1, name: '平静' }, { order: 1, name: '待机与呼吸' }], semantic: 'idle' },
+    { id: 'laugh', label: '开怀大笑', dirs: [{ order: 2, name: '欢快' }, { order: 1, name: '开怀大笑' }] },
+    { id: 'greet', label: '挥手打招呼', dirs: [{ order: 3, name: '亲昵' }, { order: 3, name: '问候礼仪' }] },
   ]);
   assert.match(section, /你能做出的动作/);
   assert.match(section, /<id>/);
-  assert.match(section, /待机与呼吸：idle-1=待机（呼吸）/);
-  assert.match(section, /开心与喜悦：laugh=开怀大笑/);
-  assert.match(section, /问候与礼仪：greet=挥手打招呼/);
-  // 已知文件夹分类按目录顺序输出
-  assert.ok(section.indexOf('待机与呼吸：') < section.indexOf('开心与喜悦：'));
-  assert.ok(section.indexOf('开心与喜悦：') < section.indexOf('问候与礼仪：'));
+  assert.match(section, /平静 · 待机与呼吸：idle-1=待机（呼吸）/);
+  assert.match(section, /欢快 · 开怀大笑：laugh=开怀大笑/);
+  assert.match(section, /亲昵 · 问候礼仪：greet=挥手打招呼/);
+  // 目录按清单里的先后顺序输出。
+  assert.ok(section.indexOf('平静 · 待机与呼吸：') < section.indexOf('欢快 · 开怀大笑：'));
+  assert.ok(section.indexOf('欢快 · 开怀大笑：') < section.indexOf('亲昵 · 问候礼仪：'));
 });
 
 test('buildClipSection：空清单返回空串', () => {
@@ -146,11 +150,11 @@ test('buildClipSection：空清单返回空串', () => {
   assert.equal(buildClipSection(null), '');
 });
 
-test('sanitizeReportedClips：去重、限长、分类与语义校验', () => {
+test('sanitizeReportedClips：去重、限长、目录与语义校验', () => {
   const out = sanitizeReportedClips([
-    { id: ' a ', label: ' 待机 ', category: 'idle', semantic: 'idle', loop: true },
-    { id: 'a', label: '重复', category: 'action' },
-    { id: 'x', label: 'q', category: 'bogus', semantic: 'happy' },
+    { id: ' a ', label: ' 待机 ', dirs: [{ order: 1, name: '平静' }], semantic: 'idle', loop: true },
+    { id: 'a', label: '重复', dirs: [{ order: 1, name: '平静' }] },
+    { id: 'x', label: 'q', dirs: [{ order: 9, name: '坏的' }, { order: null, name: '' }], semantic: 'happy' },
     '垃圾',
     { id: '', label: '空 id' },
   ]);
@@ -159,8 +163,9 @@ test('sanitizeReportedClips：去重、限长、分类与语义校验', () => {
   assert.equal(out[0].label, '待机');
   assert.equal(out[0].semantic, 'idle');
   assert.equal(out[0].loop, true);
-  // 非空分类原样保留，应用不认的语义（含情绪键）丢弃。
-  assert.equal(out[1].category, 'bogus');
+  assert.deepEqual(out[0].dirs, [{ order: 1, name: '平静' }]);
+  // 目录层最多三级，空名字丢掉；应用不认的语义（含情绪键）丢弃。
+  assert.deepEqual(out[1].dirs, [{ order: 9, name: '坏的' }]);
   assert.equal(out[1].semantic, '');
 });
 

@@ -62,9 +62,9 @@ test('背包：分类页签、唱片能放、整理能存住', async () => {
     await expect(tabs.nth(0)).toContainText('全部');
     await expect(tabs.nth(1)).toContainText('唱片');
     await expect(tabs.nth(2)).toContainText('照片');
-    await expect(tabs.nth(3)).toContainText('小玩意');
-    await expect(tabs.nth(4)).toContainText('笔记');
-    await expect(tabs.nth(5)).toContainText('服装');
+    await expect(tabs.nth(3)).toContainText('笔记');
+    await expect(tabs.nth(4)).toContainText('服装');
+    await expect(tabs.nth(5)).toContainText('家居');
     await expect(tabs.nth(6)).toContainText('垃圾桶');
 
     // 唱片页里是那两张。
