@@ -168,6 +168,8 @@ const modeVideoBtn = el('mode-video');
 const petToggleEl = el('pet-toggle');
 const consoleBarEl = el('console-bar');
 const consoleFoldEl = el('console-fold');
+const identityEl = el('identity');
+const identityFoldEl = el('identity-fold');
 const sheetEl = el('sheet');
 const sheetTitleEl = el('sheet-title');
 const sheetCloseEl = el('sheet-close');
@@ -1364,42 +1366,59 @@ function renderPetToggle() {
   setIcon(petToggleEl, petInside ? 'exit' : 'enter');
 }
 
+/**
+ * 屋里那只 Miya 在 3D 场景里。
+ *
+ * 场景是另一个文档（iframe），两边靠消息说话：
+ * 这里把动作片与她出没的状态递过去，场景里的东西要开插件也从那边递回来。
+ */
+async function syncSceneMiya(inside) {
+  const win = room3dEl?.contentWindow;
+  if (!win) return;
+  const clips = await window.pet?.nestClips?.();
+  win.postMessage({ type: 'miya-clips', clips }, '*');
+  win.postMessage({ type: 'miya-visible', on: Boolean(inside) }, '*');
+}
+
 petToggleEl?.addEventListener('click', async () => {
   petInside = Boolean(await window.pet?.nestPetToggle?.());
   renderPetToggle();
+  void syncSceneMiya(petInside);
 });
 
 window.pet?.onNestPetState?.((state) => {
   petInside = Boolean(state?.inside);
   renderPetToggle();
+  void syncSceneMiya(petInside);
 });
 
 void window.pet?.nestPetState?.().then((inside) => {
   petInside = Boolean(inside);
   renderPetToggle();
+  void syncSceneMiya(petInside);
 });
 renderPetToggle();
 
-/**
- * 场景在窗口里的位置：主进程据此把 Miya 摆进屋里。
- */
-function reportSceneRect() {
-  const rect = sceneEl.getBoundingClientRect();
-  void window.pet?.reportNestScene?.({
-    x: Math.round(rect.x),
-    y: Math.round(rect.y),
-    width: Math.round(rect.width),
-    height: Math.round(rect.height),
-  });
-}
+// 场景那一页加载好了，再把状态递一遍。
+room3dEl?.addEventListener('load', () => { void syncSceneMiya(petInside); });
 
-window.addEventListener('resize', reportSceneRect);
-reportSceneRect();
+// 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。
+window.addEventListener('message', (e) => {
+  const data = e.data;
+  if (!data || typeof data !== 'object') return;
+  if (data.type === 'open-plugin') void window.pet?.openPluginWindow?.(data.id);
+});
 
 /* ---- 控制台收起 ---- */
 
 consoleFoldEl?.addEventListener('click', () => {
   consoleBarEl.classList.toggle('collapsed');
+});
+
+/* ---- 身份卡：收起来只剩右边那块按钮 ---- */
+
+identityFoldEl?.addEventListener('click', () => {
+  identityEl?.classList.toggle('collapsed');
 });
 
 /* ---- 更换形象：身份卡下面那块小板 ---- */
@@ -2752,7 +2771,10 @@ function render(view) {
 
   const canCheckin = Boolean(view.checkin?.canCheckin);
   checkinBtn.disabled = !canCheckin;
-  checkinBtn.textContent = canCheckin ? '打卡' : '已打卡';
+  // 打卡是一枚图标按钮：状态写在提示里。
+  const checkinLabel = canCheckin ? '打卡' : '已打卡';
+  checkinBtn.title = checkinLabel;
+  checkinBtn.setAttribute('aria-label', checkinLabel);
   preloadTodayCardImage();
 
   const now = new Date();

@@ -199,11 +199,11 @@ test.describe('成长系统', () => {
       expect(String(avatarSrc || '')).toContain('avatar');
       // 名字跟人设名，18 岁，等级从 1 起。
       expect((await growth.locator('#name').innerText()).trim()).toBe('Miya');
-      // 年龄与陪伴时长在名字右边；等级是文字，在它们前面。
+      // 等级是文字，在名字右边；年龄与陪伴时长在卡片的第二行。
       expect(await growth.locator('#title-row #level').count()).toBe(1);
       expect((await growth.locator('#level').innerText()).trim()).toBe('Lv.1');
-      expect(await growth.locator('#title-row #age').count()).toBe(1);
-      expect(await growth.locator('#title-row #runtime').count()).toBe(1);
+      expect(await growth.locator('.identity-meta #age').count()).toBe(1);
+      expect(await growth.locator('.identity-meta #runtime').count()).toBe(1);
       expect(await growth.locator('#level-icons').count()).toBe(0);
       expect(await growth.locator('.lv-icon').count()).toBe(0);
       expect((await growth.locator('#age').innerText()).trim()).toBe('18 岁');
@@ -553,13 +553,13 @@ test.describe('成长系统', () => {
     try {
       const growth = await openGrowth(app, pet);
 
-      // 控制台上四块：背包、成就、藏品、出行。
-      expect(await growth.locator('.tab').allInnerTexts()).toEqual([
-        '背包',
-        '成就',
-        '藏品',
-        '出行',
-      ]);
+      // 控制台上四块：背包、成就、藏品、出行。都是图标按钮。
+      expect(
+        await growth.locator('.tab').evaluateAll((els) => els.map((e) => e.dataset.tab)),
+      ).toEqual(['backpack', 'badges', 'collection', 'travel']);
+      expect(
+        await growth.locator('.tab .dp-icon').evaluateAll((els) => els.map((e) => e.dataset.icon)),
+      ).toEqual(['bag', 'pin', 'folder', 'globe']);
 
       // 身份卡里的头像真的加载出来了。
       await growth.waitForFunction(
@@ -1082,24 +1082,24 @@ test.describe('成长系统', () => {
       await growth.click('#mode-3d');
       await expect(growth.locator('#pet-toggle')).toBeVisible();
 
-      const before = await app.evaluate(() => globalThis.__e2ePetBounds());
       await growth.click('#pet-toggle');
       await expect.poll(() => app.evaluate(() => globalThis.__e2ePetInside?.())).toBe(true);
 
-      // 她站进屋里了：本体落在场景那块地方。
-      const scene = await app.evaluate(() => globalThis.__e2eNestScene());
-      const rect = await app.evaluate(() => globalThis.__e2ePetRect());
-      expect(rect.x).toBeGreaterThanOrEqual(scene.x);
-      expect(rect.x + rect.width).toBeLessThanOrEqual(scene.x + scene.width);
-      expect(rect.y).toBeGreaterThanOrEqual(scene.y);
-      expect(rect.y + rect.height).toBeLessThanOrEqual(scene.y + scene.height);
+      // 屋里那只就是场景里的一个角色：她在场景里出现了。
+      await expect.poll(() => growth.evaluate(() =>
+        document.getElementById('room3d')?.contentWindow?.LivingRoom?.miya?.visible,
+      )).toBe(true);
 
-      // 再点一下：她回桌面了，位置还是原来那块。
+      // 桌面那只先藏起来：屋里只有一只 Miya。
+      await expect.poll(() => app.evaluate(() => globalThis.__e2ePetVisible?.())).toBe(false);
+
+      // 再点一下：她回桌面了。
       await growth.click('#pet-toggle');
       await expect.poll(() => app.evaluate(() => globalThis.__e2ePetInside?.())).toBe(false);
-      const after = await app.evaluate(() => globalThis.__e2ePetBounds());
-      expect(after.x).toBe(before.x);
-      expect(after.y).toBe(before.y);
+      await expect.poll(() => growth.evaluate(() =>
+        document.getElementById('room3d')?.contentWindow?.LivingRoom?.miya?.visible,
+      )).toBe(false);
+      await expect.poll(() => app.evaluate(() => globalThis.__e2ePetVisible?.())).toBe(true);
     } finally {
       await app.close();
     }

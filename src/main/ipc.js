@@ -23,7 +23,8 @@ export function registerIpc({
   onNestPetToggle,
   onNestPetState,
   onNestSceneMode,
-  onReportNestScene,
+  onNestClips,
+  onOpenPluginWindow,
   onOpenGrowth,
   onOpenDebugConsole,
   onTap,
@@ -116,8 +117,10 @@ export function registerIpc({
   ipcMain.handle('pet:nestPetState', () => onNestPetState?.());
   // 小窝的场景换成了哪一种（视频场景里 Miya 不出现）。
   ipcMain.handle('pet:nestSceneMode', (_e, mode) => onNestSceneMode?.(mode));
-  // 小窝场景在窗口里的位置：主进程据此把 Miya 摆进屋里。
-  ipcMain.on('pet:reportNestScene', (_e, rect) => onReportNestScene?.(rect));
+  // 屋里那只 Miya 要用的动作片。
+  ipcMain.handle('pet:nestClips', () => onNestClips?.());
+  // 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。
+  ipcMain.handle('pet:openPluginWindow', (_e, pluginId) => onOpenPluginWindow?.(String(pluginId || '')));
   // 打开「{人设名} 的小窝」窗口（成长页）。
   ipcMain.handle('pet:openGrowth', () => onOpenGrowth?.());
   // 打开调试控制台（调试模式开着时才有这个窗口）。

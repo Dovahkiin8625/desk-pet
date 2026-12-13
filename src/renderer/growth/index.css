@@ -75,28 +75,84 @@ body {
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  max-width: 320px;
+  width: 300px;
 }
 
 /* 玻璃卡片：压在场景上面，底下透出屋里的光。 */
 #identity-card {
+  position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  max-width: 320px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--dp-border-soft) 70%, transparent);
-  background: color-mix(in srgb, var(--dp-surface) 82%, transparent);
-  backdrop-filter: blur(16px) saturate(1.1);
-  box-shadow: 0 10px 24px -16px var(--dp-shadow-strong), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05));
+  gap: 10px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--dp-border-soft) 55%, transparent);
+  background: color-mix(in srgb, var(--dp-surface) 76%, transparent);
+  backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: 0 12px 26px -18px var(--dp-shadow-strong), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.05));
+}
+
+/* 收起时整张卡缩成右边那一枚按钮。 */
+#identity.collapsed #identity-card {
+  pointer-events: none;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+#identity.collapsed #identity-card > *:not(#identity-fold) {
+  opacity: 0;
+}
+
+#identity.collapsed #unlocked-badges {
+  display: none;
+}
+
+/* 收起按钮：贴在卡片右边的一块竖牌子。 */
+#identity-fold {
+  position: absolute;
+  right: -13px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--dp-text-soft);
+  background: color-mix(in srgb, var(--dp-surface) 76%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dp-border-soft) 55%, transparent);
+  border-radius: 10px;
+  backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: 0 10px 22px -16px var(--dp-shadow-strong);
+}
+
+#identity-fold:hover {
+  color: var(--dp-text);
+}
+
+#identity-fold .dp-icon {
+  width: 15px;
+  height: 15px;
+  transition: transform 0.18s ease;
+}
+
+#identity.collapsed #identity-fold {
+  pointer-events: auto;
+}
+
+#identity.collapsed #identity-fold .dp-icon {
+  transform: rotate(180deg);
 }
 
 /* 头像是一只嵌在墙上的小窗，外面罩着一圈暖光。 */
 #avatar-wrap {
   position: relative;
-  width: 58px;
-  height: 58px;
+  width: 46px;
+  height: 46px;
   flex: none;
   cursor: zoom-in;
 }
@@ -162,10 +218,10 @@ body {
 
 /* 名字是一块挂在墙上的小木牌。 */
 #name {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
-  padding: 3px 12px;
-  border-radius: 10px;
+  padding: 2px 10px;
+  border-radius: 9px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--dp-accent) 26%, var(--dp-surface)), color-mix(in srgb, var(--dp-accent) 12%, var(--dp-surface)));
   border: 1px solid var(--dp-border-soft);
   box-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06)), 0 2px 5px var(--dp-shadow);
@@ -185,8 +241,24 @@ body {
 #age,
 #runtime {
   color: var(--dp-text-soft);
-  font-size: 12px;
+  font-size: 11px;
   white-space: nowrap;
+}
+
+/* 一行放左边的时长与右边的小按钮。 */
+.identity-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.identity-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .sep {
@@ -217,19 +289,35 @@ body {
   margin-left: auto;
 }
 
+/* 身份卡里那排小东西：打卡、日历。 */
+.identity-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+}
+
 #checkin {
   flex: none;
-  padding: 7px 18px;
-  border: none;
-  border-radius: 999px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--dp-accent-strong) 42%, transparent);
+  border-radius: 9px;
   background: var(--dp-accent);
   color: var(--dp-accent-ink);
   cursor: pointer;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 6px 14px -6px var(--dp-shadow-strong), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.14));
+  box-shadow: 0 6px 14px -8px var(--dp-shadow-strong), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.14));
   transition: transform 0.12s ease;
+}
+
+#checkin .dp-icon {
+  width: 15px;
+  height: 15px;
 }
 
 #checkin:hover {
@@ -241,13 +329,14 @@ body {
   transform: none;
   color: var(--dp-text-faint);
   background: var(--dp-surface-2);
+  border-color: var(--dp-border-soft);
   box-shadow: none;
 }
 
 /* 换形象那个按钮：就在打卡左边。 */
 #appearance-toggle {
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
   flex: none;
   display: flex;
   align-items: center;
@@ -266,8 +355,8 @@ body {
 }
 
 #appearance-toggle .dp-icon {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 /* ---- 徽章带（头图右上角，两个按钮下面那行） ---- */
@@ -299,8 +388,8 @@ body {
   margin: 0;
   padding: 4px 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--dp-surface) 45%, transparent);
-  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--dp-surface) 30%, transparent);
+  backdrop-filter: blur(12px);
 }
 
 /* ---- 顶部控制台 ---- */
@@ -310,8 +399,9 @@ body {
   top: 16px;
   z-index: 6;
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
   transform: translateX(-50%);
 }
 
@@ -321,22 +411,35 @@ body {
   flex: none;
   padding: 4px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--dp-border-soft) 70%, transparent);
-  background: color-mix(in srgb, var(--dp-surface) 82%, transparent);
-  backdrop-filter: blur(16px) saturate(1.1);
-  box-shadow: 0 10px 24px -16px var(--dp-shadow-strong);
+  border: 1px solid rgba(255, 240, 220, 0.22);
+  background: rgba(38, 27, 18, 0.34);
+  backdrop-filter: blur(14px) saturate(1.1);
+  box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.5);
   transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
 .tab {
-  font: inherit;
-  padding: 5px 14px;
+  width: 34px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   background: none;
   border: none;
   border-radius: 999px;
-  color: var(--dp-text-soft);
+  color: rgba(255, 250, 240, 0.85);
   transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tab:hover {
+  color: rgba(255, 252, 245, 1);
+  background: rgba(255, 240, 220, 0.12);
+}
+
+.tab .dp-icon {
+  width: 16px;
+  height: 16px;
 }
 
 .tab:hover {
@@ -350,7 +453,7 @@ body {
   box-shadow: 0 2px 6px var(--dp-shadow), inset 0 0 0 1px color-mix(in srgb, var(--dp-accent) 28%, transparent);
 }
 
-/* 收起时整条控制台藏起来，只剩那颗 V 按钮。 */
+/* 收起时整条控制台藏起来，只剩下面那块按钮。 */
 #console-bar.collapsed .tabs {
   max-width: 0;
   padding: 0;
@@ -360,20 +463,26 @@ body {
   pointer-events: none;
 }
 
+/* 收起按钮：挂在控制台下面的一块横牌子。 */
 #console-fold {
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 62px;
+  height: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: var(--dp-text-soft);
-  background: color-mix(in srgb, var(--dp-surface) 82%, transparent);
-  border: 1px solid color-mix(in srgb, var(--dp-border-soft) 70%, transparent);
-  border-radius: 50%;
-  backdrop-filter: blur(16px) saturate(1.1);
-  box-shadow: 0 10px 24px -16px var(--dp-shadow-strong);
+  color: rgba(255, 250, 240, 0.85);
+  background: rgba(38, 27, 18, 0.34);
+  border: 1px solid rgba(255, 240, 220, 0.22);
+  border-radius: 0 0 10px 10px;
+  backdrop-filter: blur(14px) saturate(1.1);
+  box-shadow: 0 10px 22px -16px rgba(0, 0, 0, 0.5);
+}
+
+#console-fold:hover {
+  color: rgba(255, 252, 245, 1);
+  background: rgba(38, 27, 18, 0.52);
 }
 
 #console-fold:hover {
@@ -381,8 +490,8 @@ body {
 }
 
 #console-fold .dp-icon {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   transition: transform 0.18s ease;
 }
 
@@ -402,10 +511,10 @@ body {
   flex-direction: column;
   transform: translateX(-50%);
   border-radius: 18px 18px 0 0;
-  border: 1px solid color-mix(in srgb, var(--dp-border-soft) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dp-border-soft) 55%, transparent);
   border-bottom: none;
-  background: color-mix(in srgb, var(--dp-surface) 82%, transparent);
-  backdrop-filter: blur(20px) saturate(1.1);
+  background: color-mix(in srgb, var(--dp-surface) 62%, transparent);
+  backdrop-filter: blur(22px) saturate(1.15);
   box-shadow: 0 -14px 40px -18px var(--dp-shadow-strong);
 }
 
@@ -1019,15 +1128,15 @@ body {
   justify-content: center;
   cursor: pointer;
   color: rgba(255, 250, 240, 0.9);
-  background: rgba(38, 27, 18, 0.45);
-  border: 1px solid rgba(255, 240, 220, 0.3);
+  background: rgba(38, 27, 18, 0.3);
+  border: 1px solid rgba(255, 240, 220, 0.22);
   border-radius: 50%;
-  backdrop-filter: blur(4px);
-  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.4);
 }
 
 .house-chip:hover {
-  background: rgba(38, 27, 18, 0.68);
+  background: rgba(38, 27, 18, 0.55);
 }
 
 .house-chip .dp-icon {
@@ -3039,22 +3148,13 @@ body {
 }
 
 
-/* ---- 身份卡里的两枚小按钮：打卡与日历 ---- */
-.identity-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 2px;
-}
-
 #cal-open {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 12px;
+  gap: 4px;
+  padding: 3px 9px;
   font: inherit;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--dp-text-soft);
   background: color-mix(in srgb, var(--dp-surface-2) 70%, transparent);
   border: 1px solid var(--dp-border-soft);
@@ -3083,22 +3183,22 @@ body {
 }
 
 #modes button {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   color: rgba(255, 250, 240, 0.9);
-  background: rgba(38, 27, 18, 0.45);
-  border: 1px solid rgba(255, 240, 220, 0.3);
+  background: rgba(38, 27, 18, 0.3);
+  border: 1px solid rgba(255, 240, 220, 0.22);
   border-radius: 50%;
-  backdrop-filter: blur(6px);
-  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.4);
 }
 
 #modes button:hover {
-  background: rgba(38, 27, 18, 0.68);
+  background: rgba(38, 27, 18, 0.55);
 }
 
 #modes button.on {

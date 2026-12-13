@@ -51,10 +51,6 @@
                 </span>
               </span>
               <span id="level"></span>
-              <span class="sep">·</span>
-              <span id="age"></span>
-              <span class="sep">·</span>
-              <span id="runtime"></span>
             </div>
             <div class="head-actions">
               <button id="appearance-toggle" type="button" title="更换形象">
@@ -63,14 +59,26 @@
             </div>
           </div>
           <div id="quote"></div>
-          <div class="identity-actions">
-            <button id="checkin" type="button">打卡</button>
-            <button id="cal-open" type="button" title="打卡日历">
-              <span class="icon" data-icon="clipboard"></span>
-              <span id="cal-open-text">今天</span>
-            </button>
+          <div class="identity-sub">
+            <div class="identity-meta">
+              <span id="age"></span>
+              <span class="sep">·</span>
+              <span id="runtime"></span>
+            </div>
+            <div class="identity-tools">
+              <button id="checkin" type="button" title="打卡" aria-label="打卡">
+                <span class="icon" data-icon="check-square"></span>
+              </button>
+              <button id="cal-open" type="button" title="打卡日历">
+                <span class="icon" data-icon="clipboard"></span>
+                <span id="cal-open-text">今天</span>
+              </button>
+            </div>
           </div>
         </div>
+        <button id="identity-fold" type="button" title="收起身份卡" aria-label="收起身份卡">
+          <span class="icon" data-icon="chevron-left"></span>
+        </button>
         </div>
         <div id="unlocked-badges" class="icon-row"></div>
 
@@ -88,12 +96,20 @@
       <!-- 顶部：控制台 -->
       <div id="console-bar">
         <nav class="tabs" id="console" role="tablist">
-          <button type="button" class="tab" role="tab" data-tab="backpack" aria-selected="false" aria-controls="panel-backpack">背包</button>
-          <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false" aria-controls="panel-badges">成就</button>
-          <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false" aria-controls="panel-collection">藏品</button>
-          <button type="button" class="tab" role="tab" data-tab="travel" aria-selected="false" aria-controls="panel-travel">出行</button>
+          <button type="button" class="tab" role="tab" data-tab="backpack" aria-selected="false" aria-controls="panel-backpack" title="背包" aria-label="背包">
+            <span class="icon" data-icon="bag"></span>
+          </button>
+          <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false" aria-controls="panel-badges" title="成就" aria-label="成就">
+            <span class="icon" data-icon="pin"></span>
+          </button>
+          <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false" aria-controls="panel-collection" title="藏品" aria-label="藏品">
+            <span class="icon" data-icon="folder"></span>
+          </button>
+          <button type="button" class="tab" role="tab" data-tab="travel" aria-selected="false" aria-controls="panel-travel" title="出行" aria-label="出行">
+            <span class="icon" data-icon="globe"></span>
+          </button>
         </nav>
-        <button id="console-fold" type="button" title="收起控制台">
+        <button id="console-fold" type="button" title="收起控制台" aria-label="收起控制台">
           <span class="icon" data-icon="chevron-up"></span>
         </button>
       </div>

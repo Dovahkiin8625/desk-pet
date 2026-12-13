@@ -164,10 +164,8 @@ let growth = null;
 let travel = null;
 // 「{人设名} 的小窝」窗口的控制器（窗口本身由它管着）。
 let growthWindow = null;
-// Miya 在小窝里进出：把那块宠物窗口挪进屋里，或挪回桌面。
+// Miya 在小窝里进出：屋里那只是场景里的角色，桌面那只先藏着。
 let nestPet = null;
-// 小窝场景在窗口里的位置（渲染层报来的）。
-let nestScene = null;
 // 调试控制台：宿主自己的模块（不是插件），右键菜单里进。
 let debugConsole = null;
 let debugWindow = null;
@@ -239,8 +237,7 @@ if (IS_E2E) {
     return nest && !nest.isDestroyed() ? nest.getBounds() : null;
   };
   globalThis.__e2ePetInside = () => Boolean(nestPet?.isInside?.());
-  globalThis.__e2ePetRect = () => petVisibleRect();
-  globalThis.__e2eNestScene = () => nestSceneRect();
+  globalThis.__e2ePetVisible = () => Boolean(win && !win.isDestroyed() && win.isVisible());
 }
 
 // —— 系统键 ——
@@ -937,24 +934,6 @@ function petVisibleRect() {
   const [x, y] = win.getPosition();
   const [w, h] = win.getSize();
   return visibleRectOnScreen({ x, y, width: w, height: h }, visibleRect);
-}
-
-/**
- * 小窝场景在屏幕上的矩形。
- *
- * 位置由渲染层报来（窗口坐标），这里加上窗口自己的位置换成屏幕坐标——
- * 主进程要把 Miya 摆进屋里，得知道屋里在屏幕的哪儿。
- */
-function nestSceneRect() {
-  const nest = growthWindow?.window;
-  if (!nest || nest.isDestroyed() || !nestScene) return null;
-  const bounds = nest.getContentBounds();
-  return {
-    x: bounds.x + nestScene.x,
-    y: bounds.y + nestScene.y,
-    width: nestScene.width,
-    height: nestScene.height,
-  };
 }
 
 /**
@@ -1931,6 +1910,38 @@ function travelClipList() {
     .map((c) => ({ id: c.id, label: c.label, url: `${base}/${c.file}` }));
 }
 
+/**
+ * 屋里那只 Miya 要用的动作片。
+ *
+ * 按身上这套服装取：家里的那几段（呼吸、横向走动、挥手），
+ * 加上平时的待机——屋里不能空着，她得像是自己待在那儿。
+ */
+function nestClipSet() {
+  const empty = { idle: [], walk: '', react: '' };
+  const outfit = equippedOutfit();
+  if (!outfit) return empty;
+  const list = Array.isArray(modelRegistry) ? modelRegistry : [];
+  const entry = list.find((m) => m.id === settings?.modelId) || list[0];
+  if (!entry) return empty;
+  const byId = new Map(currentOutfitClips.map((c) => [c.id, c]));
+  const dir = outfit.dir || outfit.id;
+  const base = outfit.source === 'mod'
+    ? MOD_OUTFITS_URL_PREFIX
+    : (typeof entry.base === 'string' && entry.base ? entry.base : '/assets/models');
+  const url = (id) => {
+    const c = byId.get(id);
+    return c ? `${base}/${entry.id}/${dir}/${c.file}` : '';
+  };
+  const idle = ['home-idle', 'idle-1', 'idle-2', 'idle-tilt', 'idle-nod']
+    .map(url)
+    .filter(Boolean);
+  return {
+    idle,
+    walk: url('home-walk-side') || url('home-walk'),
+    react: url('home-greet') || url('happy-beam') || url('playful-ok'),
+  };
+}
+
 /** 把已解锁的动作集合推给宠物渲染层（播放层的门禁）。 */
 function broadcastUnlockedActions() {
   if (!win || win.isDestroyed()) return;
@@ -2275,10 +2286,10 @@ app.whenReady().then(async () => {
     onNestPetState: () => nestPet?.isInside?.() ?? false,
     // 小窝的场景换成了哪一种：视频场景里 Miya 不出现。
     onNestSceneMode: (mode) => nestPet?.setSceneMode?.(mode),
-    // 小窝场景在窗口里的位置。
-    onReportNestScene: (rect) => {
-      nestScene = rect || null;
-    },
+    // 屋里那只 Miya 要用的动作片：按身上这套服装取。
+    onNestClips: () => nestClipSet(),
+    // 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。
+    onOpenPluginWindow: (pluginId) => plugins?.openWindow?.(pluginId, 'window') ?? null,
     // Miya 被点了：主进程据此念一句台词（读的是预先生成好的缓存）。
     onTap: () => {
       assistant?.tapTalk?.();
@@ -2293,7 +2304,6 @@ app.whenReady().then(async () => {
     // 新一次拖拽开始：期望位置重新对齐当前窗口位置。
     onDragStart: () => {
       system?.dragStart?.();
-      nestPet?.snapshotDesktop?.();
     },
     // 拖拽结束：判定要不要停靠。
     //
@@ -2301,7 +2311,6 @@ app.whenReady().then(async () => {
     // 因为下一次 dragStart 会重新对齐。
     onDragEnd: () => {
       system?.dragEnd?.();
-      nestPet?.afterDrag?.();
     },
     // 渲染层量出的可见矩形（Miya 本体在窗口里的哪一块）。
     onVisibleRect: (rect) => {
@@ -2726,19 +2735,11 @@ app.whenReady().then(async () => {
     getPersonaName: () => currentPersonaName(),
     getBackgroundColor: () => themeBackgroundColor(),
     onClosed: () => nestPet?.leave?.(),
-    onMove: () => nestPet?.place?.(),
   });
 
-  // Miya 在小窝里进出：她还是那只 Miya，只是窗口挪进了屋里。
+  // Miya 在小窝里进出：屋里那只是场景里的角色，桌面那只先藏着。
   nestPet = createNestPetController({
     getPetWindow: () => win,
-    getPetRect: () => petVisibleRect(),
-    getVisibleRect: () => visibleRect,
-    getSceneRect: () => nestSceneRect(),
-    persistPosition: (pos) => {
-      if (!pos) return;
-      persist({ position: { x: Math.round(pos.x), y: Math.round(pos.y) } });
-    },
     onChanged: (inside) => growthWindow?.sendPetState?.({ inside }),
   });
 

@@ -9,7 +9,7 @@ function onResize() {
   composer.setSize(w, h);
   camera.aspect = w / h;
   // 画面变窄时加大视角，保持横向视野
-  camera.fov = clamp(2 * Math.atan(Math.tan(20 * DEG) * 1.5 / camera.aspect) / DEG, 40, 78);
+  camera.fov = clamp(2 * Math.atan(Math.tan(20 * DEG) * 1.6 / camera.aspect) / DEG, 34, 78);
   camera.updateProjectionMatrix();
 }
 
@@ -22,6 +22,7 @@ function frame(dt) {
   updateGrass(time);
   updateTrees(dt, time);
   updateExtras(dt, time);
+  updateMiya(dt);
   controls.update();
   clampCamera();
   updateHover(dt, time);
@@ -72,6 +73,7 @@ function init() {
   buildOutdoor();
   buildSky();
   buildWeather();
+  buildMiya();
   initLights();
   parseHash();
 
@@ -86,8 +88,10 @@ function init() {
   onResize();
 
   initInteraction();
+  setFloorPicker((p) => miyaWalkTo(p));
   initUI();
   window.addEventListener('resize', onResize);
+  window.addEventListener('message', (e) => miyaOnMessage(e.data));
 
   settle();
   frame(0);
@@ -102,7 +106,7 @@ function advance(sec, step = 1 / 60) {
   for (let t = 0; t < sec; t += step) {
     time += step;
     updateTweens(step); updateEnv(step, time); updateItems(step, time);
-    updateFallers(step, time, cur.w); updateRiver(time); updateGrass(time); updateTrees(step, time); updateExtras(step, time); updateHover(step, time);
+    updateFallers(step, time, cur.w); updateRiver(time); updateGrass(time); updateTrees(step, time); updateExtras(step, time); updateMiya(step); updateHover(step, time);
   }
   scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);      // 拾取用的是世界矩阵，不渲染时也要跟上
 }
@@ -110,6 +114,7 @@ function advance(sec, step = 1 / 60) {
 // 对外接口：调试与自动化验证用
 window.LivingRoom = {
   ready: false, state, cur, settle, advance, resetView, clickAt, timePreset, scene, interactables, ITEMS,
+  miya: Miya, miyaShow, miyaHide, miyaWalkTo, miyaSetClips, miyaSetVisible,
   names: () => interactables.map((i) => i.name),
   setSeason: (s) => { state.season = s; syncUI(); },
   setWeather: (w) => { state.weather = w; syncUI(); },

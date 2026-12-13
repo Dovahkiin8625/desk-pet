@@ -16,6 +16,7 @@ const ORDER = [
   '40-furniture.js',
   '45-furniture2.js',
   '47-props.js',
+  '48-miya.js',
   '50-outdoor.js',
   '60-sky.js',
   '70-weather.js',

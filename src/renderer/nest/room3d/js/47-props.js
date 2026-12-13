@@ -169,7 +169,10 @@ function buildGramophone(G) {
     g.add(sp); notes.push(sp);
   }
   ITEMS.gram = { on: true, k: 1, rec, arm, notes, bell: new THREE.Vector3(-0.154, 0.275, -0.1) };
-  interactive(g, '唱片机', '点击播放 / 停止', () => { ITEMS.gram.on = !ITEMS.gram.on; });
+  interactive(g, '唱片机', '点击打开音乐播放器', () => {
+    ITEMS.gram.on = true;
+    postToParent({ type: 'open-plugin', id: 'music-player' });
+  });
   G.add(g);
 }
 
@@ -248,7 +251,10 @@ function buildTableItems(G) {
   const prop = mesh(new THREE.BoxGeometry(0.15, 0.012, 0.19), wmat); prop.position.set(0, 0.085, -0.128); prop.rotation.x = -1.1; bk.add(prop);
   G.add(bk);
   let open = false;
-  interactive(bk, '手账', '点击翻开 / 合上', () => { open = !open; tween(hinge.rotation, { z: open ? 1.85 : 0 }, 0.5); });
+  interactive(bk, '手账', '点击翻开待办', () => {
+    open = !open; tween(hinge.rotation, { z: open ? 1.85 : 0 }, 0.5);
+    postToParent({ type: 'open-plugin', id: 'todos' });
+  });
 }
 
 // 杂物：藤篮与毛毯、拖鞋、茶几上的书和多肉、矮书架顶上的小瓶子、吊盆

@@ -1,5 +1,5 @@
 // ---------- 相机控制、拾取与悬停提示 ----------
-const VIEW0 = { pos: new THREE.Vector3(0, 0.98, 5.7), target: new THREE.Vector3(0.45, 1.0, 0.6) };
+const VIEW0 = { pos: new THREE.Vector3(0, 1.72, 6.25), target: new THREE.Vector3(0.4, 0.8, 1.3) };
 const pickList = [], raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
 const pointer = { x: 0, y: 0, inside: false, t: 1 };
 const HI_COLOR = new THREE.Color(0xffb45a);
@@ -33,7 +33,7 @@ function resetView() {
 
 function isShown(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
 
-// 拾取：可互动的网格与挡住它们的家具一起参与，取最近的一个
+// 拾取：可互动的网格与挡住它们的家具一起参与，取最近的一个可互动的
 function pickAt(cx, cy) {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
@@ -42,9 +42,26 @@ function pickAt(cx, cy) {
   for (const h of hits) {
     if (!isShown(h.object)) continue;
     const info = h.object.userData.ix;
-    return info ? { info, hit: h } : null;
+    if (info) return { info, hit: h };
   }
   return null;
+}
+
+// 地板：没点着任何可互动的东西时，往地上算一个点
+const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let floorPicker = null;
+
+function setFloorPicker(fn) { floorPicker = fn; }
+
+function pickFloor(cx, cy) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  if (raycaster.ray.direction.y >= -0.02) return null;
+  const p = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(FLOOR_PLANE, p)) return null;
+  if (p.x < ROOM.x0 || p.x > ROOM.x1 || p.z < ROOM.z0 || p.z > ROOM.z1) return null;
+  return p;
 }
 
 function highlight(info, on) {
@@ -108,7 +125,11 @@ function initInteraction() {
     // 拖动旋转不算点击。只看位移：机器卡顿时按下与抬起之间可能隔着一帧慢渲染，不能按时长吞掉点击
     if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
     const r = pickAt(e.clientX, e.clientY);
-    if (r) r.info.onClick(r.hit);
+    if (r) { r.info.onClick(r.hit); return; }
+    if (floorPicker) {
+      const p = pickFloor(e.clientX, e.clientY);
+      if (p) floorPicker(p);
+    }
   });
 }
 
