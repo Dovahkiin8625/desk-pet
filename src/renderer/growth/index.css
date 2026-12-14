@@ -91,10 +91,12 @@ body {
   background: color-mix(in srgb, var(--dp-surface) 76%, transparent);
   backdrop-filter: blur(18px) saturate(1.15);
   box-shadow: 0 12px 26px -18px var(--dp-shadow-strong), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.05));
+  transition: transform 0.26s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
-/* 收起时整张卡缩成右边那一枚按钮。 */
+/* 收起：整张卡滑出左边，只留下那枚按钮贴在窗口边上。 */
 #identity.collapsed #identity-card {
+  transform: translateX(calc(-100% - 5px));
   pointer-events: none;
   background: transparent;
   border-color: transparent;
@@ -102,7 +104,7 @@ body {
   backdrop-filter: none;
 }
 
-#identity.collapsed #identity-card > *:not(#identity-fold) {
+#identity.collapsed #identity-card>*:not(#identity-fold) {
   opacity: 0;
 }
 
@@ -218,13 +220,8 @@ body {
 
 /* 名字是一块挂在墙上的小木牌。 */
 #name {
-  font-size: 14px;
   font-weight: 700;
   padding: 2px 10px;
-  border-radius: 9px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--dp-accent) 26%, var(--dp-surface)), color-mix(in srgb, var(--dp-accent) 12%, var(--dp-surface)));
-  border: 1px solid var(--dp-border-soft);
-  box-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06)), 0 2px 5px var(--dp-shadow);
 }
 
 #level {
@@ -232,10 +229,6 @@ body {
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-  padding: 2px 9px;
-  border-radius: 9px;
-  background: var(--dp-accent-soft);
-  border: 1px solid color-mix(in srgb, var(--dp-accent-strong) 45%, transparent);
 }
 
 #age,
@@ -396,12 +389,12 @@ body {
 #console-bar {
   position: absolute;
   left: 50%;
-  top: 16px;
+  top: 0;
   z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   transform: translateX(-50%);
 }
 
@@ -415,7 +408,9 @@ body {
   background: rgba(38, 27, 18, 0.34);
   backdrop-filter: blur(14px) saturate(1.1);
   box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.5);
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity 0.18s ease, transform 0.24s ease, max-height 0.24s ease;
+  max-height: 60px;
+  overflow: hidden;
 }
 
 .tab {
@@ -453,12 +448,16 @@ body {
   box-shadow: 0 2px 6px var(--dp-shadow), inset 0 0 0 1px color-mix(in srgb, var(--dp-accent) 28%, transparent);
 }
 
-/* 收起时整条控制台藏起来，只剩下面那块按钮。 */
+/* 收起时整条控制台缩回顶边，只剩下面那块按钮。 */
+#console-bar.collapsed {
+  gap: 0;
+}
+
 #console-bar.collapsed .tabs {
-  max-width: 0;
+  max-height: 0;
   padding: 0;
+  border-width: 0;
   opacity: 0;
-  overflow: hidden;
   transform: translateY(-14px);
   pointer-events: none;
 }
@@ -2374,7 +2373,7 @@ body {
   position: relative;
 }
 
-.wallpaper-item > .wallpaper-cell {
+.wallpaper-item>.wallpaper-cell {
   width: 100%;
 }
 
@@ -2592,8 +2591,14 @@ body {
 }
 
 /* 成功绿色，失败红色 */
-.toast-success .toast-message { color: var(--dp-ok); }
-.toast-error .toast-message { color: var(--dp-danger); }
+.toast-success .toast-message {
+  color: var(--dp-ok);
+}
+
+.toast-error .toast-message {
+  color: var(--dp-danger);
+}
+
 /* —— 旅游 —— */
 /* 浮层里高度不定，地图就没了高度 */
 #panel-travel {

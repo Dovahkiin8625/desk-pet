@@ -533,7 +533,11 @@ test.describe('成长系统', () => {
       await expect(rooms).toHaveCount(1);
       await expect(rooms.first()).toHaveAttribute('aria-label', '客厅');
 
-      // 片子真的在播：两段画面叠着，哪一段在前都算。
+      // 她还没进屋：屋里只有这间房的底图，片子不播。
+      await expect(growth.locator('#house-video')).not.toHaveClass(/on/);
+
+      // 叫她进屋：片子淡进来。
+      await growth.click('#pet-toggle');
       await growth.waitForFunction(
         () => {
           const vs = [...document.querySelectorAll('#house-video, #house-video-next')];
@@ -1077,8 +1081,8 @@ test.describe('成长系统', () => {
     try {
       const growth = await openGrowth(app, pet);
 
-      // 视频场景里 Miya 不出现，进屋的按钮也就没有。
-      await expect(growth.locator('#pet-toggle')).toBeHidden();
+      // 两种场景下都能叫她进屋。
+      await expect(growth.locator('#pet-toggle')).toBeVisible();
       await growth.click('#mode-3d');
       await expect(growth.locator('#pet-toggle')).toBeVisible();
 
@@ -1105,21 +1109,36 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('小窝：切到视频场景，Miya 就得出屋', async () => {
-    const { app, pet } = await launch();
+  test('小窝：视频场景里也能叫她进屋，屋里没人时只剩底图', async () => {
+    const dir = join(ROOT, '.tmp-e2e-growth-video');
+    await seedProfile(dir, 1);
+    const { app, pet } = await launch(dir);
     try {
+      await setUnlocked(app, ['house:living/day/day--tea', 'house:living/night/night--tea']);
       const growth = await openGrowth(app, pet);
 
-      await growth.click('#mode-3d');
+      // 视频场景：她不在屋里，画面上只有这间房的底图。
+      await expect(growth.locator('#house-scene')).not.toBeHidden();
+      await expect(growth.locator('#house-video')).not.toHaveClass(/on/);
+
+      // 叫她进屋：底图上淡进带她的画面。
       await growth.click('#pet-toggle');
       await expect.poll(() => app.evaluate(() => globalThis.__e2ePetInside?.())).toBe(true);
+      await expect(growth.locator('#house-video')).toHaveClass(/on/);
 
-      // 视频里已经有一只 Miya 了，屋里这只就得出屋。
+      // 换到 3D 再换回来：她一直在屋里。
+      await growth.click('#mode-3d');
       await growth.click('#mode-video');
+      await expect.poll(() => app.evaluate(() => globalThis.__e2ePetInside?.())).toBe(true);
+      await expect(growth.locator('#house-video')).toHaveClass(/on/);
+
+      // 她回桌面了：屋里又只剩底图。
+      await growth.click('#pet-toggle');
       await expect.poll(() => app.evaluate(() => globalThis.__e2ePetInside?.())).toBe(false);
-      await expect(growth.locator('#pet-toggle')).toBeHidden();
+      await expect(growth.locator('#house-video')).not.toHaveClass(/on/);
     } finally {
       await app.close();
+      await rm(dir, { recursive: true, force: true });
     }
   });
 

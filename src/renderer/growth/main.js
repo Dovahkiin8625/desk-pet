@@ -1337,15 +1337,7 @@ function setSceneMode(mode) {
   sceneEl.classList.toggle('mode-3d', mode === '3d');
   mode3dBtn.classList.toggle('on', mode === '3d');
   modeVideoBtn.classList.toggle('on', mode === 'video');
-  // 视频里已经有一只 Miya 了，屋里就不该再站一只。
-  petToggleEl.hidden = mode === 'video';
-  if (mode === '3d') {
-    houseVideoEl.pause();
-    houseVideoNextEl.pause();
-  } else if (!houseAway) {
-    resumeHouse();
-  }
-  void window.pet?.nestSceneMode?.(mode);
+  applyHousePresence();
 }
 
 mode3dBtn?.addEventListener('click', () => setSceneMode('3d'));
@@ -1359,8 +1351,6 @@ let petInside = false;
 /** 按钮的样子跟着她进进出出换。 */
 function renderPetToggle() {
   if (!petToggleEl) return;
-  // 视频场景里 Miya 不出现，这个按钮也就没用了。
-  petToggleEl.hidden = sceneMode === 'video';
   petToggleEl.classList.toggle('on', petInside);
   petToggleEl.title = petInside ? '让 Miya 回桌面' : '叫 Miya 进小窝';
   setIcon(petToggleEl, petInside ? 'exit' : 'enter');
@@ -1383,18 +1373,21 @@ async function syncSceneMiya(inside) {
 petToggleEl?.addEventListener('click', async () => {
   petInside = Boolean(await window.pet?.nestPetToggle?.());
   renderPetToggle();
+  applyHousePresence();
   void syncSceneMiya(petInside);
 });
 
 window.pet?.onNestPetState?.((state) => {
   petInside = Boolean(state?.inside);
   renderPetToggle();
+  applyHousePresence();
   void syncSceneMiya(petInside);
 });
 
 void window.pet?.nestPetState?.().then((inside) => {
   petInside = Boolean(inside);
   renderPetToggle();
+  applyHousePresence();
   void syncSceneMiya(petInside);
 });
 renderPetToggle();
@@ -2561,19 +2554,15 @@ function renderHouse(view) {
   const away = !!trip;
   if (away !== houseAway) {
     houseAway = away;
-    if (away) {
-      houseVideoEl?.pause();
-      houseVideoNextEl?.pause();
-    } else if (sceneMode === 'video') {
-      resumeHouse();
-    }
+    applyHousePresence();
   }
   houseStageEl?.classList.toggle('away', away);
 
   // 手选的房间还在就用它，否则回到第一间能进的房。
   const room = rooms.find((r) => r.id === houseRoomId) || rooms[0];
 
-  const scene = away ? room?.baseImage || '' : '';
+  // 屋里没人时挂这间房的底图：她在屋里时，片子盖在上面淡入。
+  const scene = room?.baseImage || '';
   if (houseSceneEl) {
     houseSceneEl.hidden = !scene;
     houseSceneEl.style.backgroundImage = scene ? `url("${scene}")` : '';
@@ -2637,6 +2626,28 @@ function houseFrontEl() {
   return houseFrontIsNext ? houseVideoNextEl : houseVideoEl;
 }
 
+/** 屋里现在放不放片子：她在屋里才放，她不在就只剩这间房的底图。 */
+function houseVideoOn() {
+  return sceneMode === 'video' && !houseAway && petInside;
+}
+
+/**
+ * 她进屋出屋、场景换了一层，都走这里。
+ *
+ * 她不在屋里：画面淡回底图。
+ * 她在屋里：把片子接着放起来，从底图淡进带她的画面。
+ */
+function applyHousePresence() {
+  if (!houseVideoOn()) {
+    houseVideoEl.classList.remove('on');
+    houseVideoNextEl.classList.remove('on');
+    houseVideoEl.pause();
+    houseVideoNextEl.pause();
+    return;
+  }
+  resumeHouse();
+}
+
 /**
  * 放一段片子。
  *
@@ -2653,8 +2664,8 @@ function showHouseClip(clip, fade) {
     back.removeAttribute('src');
     front.src = clip.url;
     front.poster = clip.thumbUrl || clip.posterUrl || '';
-    front.classList.add('on');
-    if (sceneMode === 'video' && !houseAway) void front.play().catch(() => {});
+    front.classList.toggle('on', houseVideoOn());
+    if (houseVideoOn()) void front.play().catch(() => {});
     return;
   }
 
@@ -2665,9 +2676,9 @@ function showHouseClip(clip, fade) {
     // 已经有更新的换片了：这一段作废，不然会把没内容的画面换到前面。
     if (started || seq !== houseSwapSeq) return;
     started = true;
-    back.classList.add('on');
+    back.classList.toggle('on', houseVideoOn());
     front.classList.remove('on');
-    if (sceneMode === 'video' && !houseAway) void back.play().catch(() => {});
+    if (houseVideoOn()) void back.play().catch(() => {});
     houseFrontIsNext = !houseFrontIsNext;
     setTimeout(() => {
       if (seq !== houseSwapSeq) return;
@@ -2729,6 +2740,7 @@ function resumeHouse() {
     advanceHouseClip();
     return;
   }
+  front.classList.add('on');
   void front.play().catch(() => {});
 }
 

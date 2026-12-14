@@ -60,10 +60,5 @@ export function createNestPetController({
     return inside;
   }
 
-  /** 场景换成视频了：视频里已经有一只 Miya，她就不该再出现。 */
-  function setSceneMode(mode) {
-    if (mode === 'video') leave();
-  }
-
-  return { enter, leave, toggle, isInside, setSceneMode };
+  return { enter, leave, toggle, isInside };
 }

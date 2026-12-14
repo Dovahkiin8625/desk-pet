@@ -10,12 +10,16 @@ const MIYA_SPEED = 1.15;                               // 走路速度（米/秒
 const MIYA_HOME = { x: -0.55, z: 3.05 };               // 进屋时站的地方
 const MIYA_IDLE_SWITCH = 7;                            // 待机片轮换的间隔（秒）
 
+// 侧身走那条片子，前后两截是转身，只有中间这一段是真正侧着走的。
+// 走路只放这一段：放整条的话她会走着走着转过来对着镜头。
+const MIYA_WALK_LOOP = [1.25, 3.75];
+
 const Miya = {
   group: null,
   plane: null,
   shadow: null,
   clips: { idle: [], walk: '', react: '' },
-  loaded: new Map(),          // url → { video, texture, bbox }
+  loaded: new Map(),          // url → { video, texture }
   visible: false,
   state: 'hidden',            // hidden | idle | walk | react
   target: null,
@@ -24,6 +28,9 @@ const Miya = {
   reactUntil: 0,
   idleAt: 0,
   lastClip: '',
+  item: null,                // 现在贴在她身上的那一条
+  // 她在画面里的位置（每帧量，量出来的是像素，慢慢跟过去免得抖）。
+  track: { cx: 0.5, feet: 1, h: 1, ready: false },
 };
 
 /* ---------- 与宿主（成长页）对话 ---------- */
@@ -51,18 +58,26 @@ function miyaStage() {
   return box;
 }
 
+/** 量片子用的那块小画布：每帧都要画一次，不能每帧新建。 */
+let measureCanvas = null;
+
 /**
- * 量一条片子里她占的那一块。
+ * 量一条片子里她占的那一块（视频像素）。
  *
  * 片子里人是抠好的透明背景，可四周还留着当年的绿幕余量。
  * 不量一下，贴到场景里就是一个人形的小人飘在一块方形色块里。
+ *
+ * 每帧都要量：她在画面里会走动、会转身，量一次定死的位置会把她切掉一半。
  */
-function measureSubject(video) {
-  const w = 160;
+function measureSubject(video, w = 96) {
   const h = Math.max(1, Math.round((video.videoHeight / video.videoWidth) * w));
-  const cv = document.createElement('canvas');
-  cv.width = w; cv.height = h;
-  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  if (!measureCanvas) measureCanvas = document.createElement('canvas');
+  if (measureCanvas.width !== w || measureCanvas.height !== h) {
+    measureCanvas.width = w;
+    measureCanvas.height = h;
+  }
+  const ctx = measureCanvas.getContext('2d', { willReadFrequently: true });
+  ctx.clearRect(0, 0, w, h);
   ctx.drawImage(video, 0, 0, w, h);
   let data;
   try {
@@ -110,15 +125,14 @@ async function loadMiyaClip(url) {
   });
   const texture = new THREE.VideoTexture(video);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const item = { video, texture, bbox: null, ready: false };
+  const item = { video, texture, ready: false };
   Miya.loaded.set(url, item);
-  const measure = () => {
-    item.bbox = measureSubject(video);
+  const ready = () => {
     item.ready = true;
     applyMiyaClip();
   };
-  if (video.readyState >= 2) measure();
-  else video.addEventListener('loadeddata', measure, { once: true });
+  if (video.readyState >= 2) ready();
+  else video.addEventListener('loadeddata', ready, { once: true });
   return item;
 }
 
@@ -138,23 +152,58 @@ function applyMiyaClip() {
   const item = Miya.loaded.get(url);
   if (!item || !item.ready) return;
   Miya.lastClip = url;
+  Miya.item = item;
   const mat = Miya.plane.material;
   mat.map = item.texture;
   mat.needsUpdate = true;
-  const bbox = item.bbox;
-  if (bbox) {
-    // 贴图只取她那一块：四周的余量不算。
-    const vw = item.video.videoWidth, vh = item.video.videoHeight;
-    item.texture.repeat.set(bbox.w / vw, bbox.h / vh);
-    item.texture.offset.set(bbox.x / vw, 1 - (bbox.y + bbox.h) / vh);
-    // 她就是那么高：片子里她占的那一块按比例贴出来。
-    const h = MIYA_HEIGHT;
-    const w = h * (bbox.w / bbox.h);
-    Miya.plane.scale.set(w * Miya.facingFlip, h, 1);
-    Miya.plane.position.y = h / 2;
-  }
-  item.video.currentTime = 0;
+  // 整帧都贴上去：她在画面里会走动，裁一刀反而会把她切掉。
+  item.texture.repeat.set(1, 1);
+  item.texture.offset.set(0, 0);
+  // 走路只放侧身那一段，所以这一段不能自己从头循环。
+  const loop = Miya.state === 'walk' ? miyaWalkLoop(item) : null;
+  item.video.loop = !loop;
+  item.video.currentTime = loop ? loop[0] : 0;
+  Miya.track.ready = false;
   void item.video.play().catch(() => {});
+}
+
+/** 走路要放的那一段：片子太短就整条放。 */
+function miyaWalkLoop(item) {
+  const dur = item?.video?.duration;
+  if (!Number.isFinite(dur) || dur < MIYA_WALK_LOOP[1] + 0.5) return null;
+  return MIYA_WALK_LOOP;
+}
+
+/**
+ * 把量出来的她摆到世界里：脚踩在地板上，人就那么高。
+ *
+ * 她在画面里会走动、会转身，每帧量一次才知道她在哪。
+ * 量一次定死的话，她会一边走一边从画面里滑出去，腿还会被裁掉一半。
+ */
+function placeMiya() {
+  const item = Miya.item;
+  if (!item || !item.ready || !Miya.plane) return;
+  const box = measureSubject(item.video);
+  if (!box) return;
+  const vw = item.video.videoWidth;
+  const vh = item.video.videoHeight;
+  const cx = (box.x + box.w / 2) / vw;
+  const feet = (box.y + box.h) / vh;
+  const h = box.h / vh;
+  const t = Miya.track;
+  if (!t.ready) {
+    t.cx = cx; t.feet = feet; t.h = h; t.ready = true;
+  } else {
+    // 量出来的是像素级的，抖一下就看得出来：慢慢跟过去。
+    t.cx += (cx - t.cx) * 0.45;
+    t.feet += (feet - t.feet) * 0.45;
+    t.h += (h - t.h) * 0.45;
+  }
+  const worldH = MIYA_HEIGHT / t.h;
+  const planeW = worldH * (vw / vh);
+  const sx = Miya.facingFlip * planeW;
+  Miya.plane.scale.set(sx, worldH, 1);
+  Miya.plane.position.set(-sx * (t.cx - 0.5), worldH * (t.feet - 0.5), 0);
 }
 
 /* ---------- 她的行为 ---------- */
@@ -236,16 +285,20 @@ function updateMiya(dt) {
       Miya.group.position.z += (dz / dist) * step;
       // 片子是侧着往右走的：往左走就把她翻过来。
       const flip = dx < 0 ? -1 : 1;
-      if (flip !== Miya.facingFlip) {
-        Miya.facingFlip = flip;
-        Miya.plane.scale.x = Math.abs(Miya.plane.scale.x) * flip;
-      }
+      if (flip !== Miya.facingFlip) Miya.facingFlip = flip;
     }
   }
 
-  // 走路时上下微微起伏，像有重心。
-  const bob = Miya.state === 'walk' ? Math.sin(now / 95) * 0.02 : 0;
-  Miya.plane.position.y = Math.abs(Miya.plane.scale.y) / 2 + bob;
+  // 走路只放侧身那一段：放到头就从头再放。
+  if (Miya.state === 'walk') {
+    const item = Miya.loaded.get(Miya.clips.walk);
+    const loop = item ? miyaWalkLoop(item) : null;
+    if (loop && item.video.currentTime >= loop[1]) {
+      item.video.currentTime = loop[0];
+    }
+  }
+
+  placeMiya();
 
   // 影子跟着她：贴在地上，跟着地面的光走。
   if (Miya.shadow) {

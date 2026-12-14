@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
+
 <head>
   <meta charset="utf-8">
   <title>{name} 的小窝</title>
@@ -7,13 +8,15 @@
   <link rel="stylesheet" href="/src/renderer/ui/window.css">
   <link rel="stylesheet" href="index.css">
 </head>
+
 <body>
   <div id="page" class="dp-window">
     <header class="dp-window-head">
       <span class="icon home-mark" data-icon="home"></span>
       <span class="dp-window-title">{name} 的小窝</span>
       <span class="dp-window-spacer"></span>
-      <button id="win-close" class="dp-window-btn" type="button" title="关闭"><span class="icon" data-icon="close"></span></button>
+      <button id="win-close" class="dp-window-btn" type="button" title="关闭"><span class="icon"
+          data-icon="close"></span></button>
     </header>
 
     <div id="scene" class="mode-video">
@@ -34,51 +37,51 @@
       <!-- 左上：她是谁 -->
       <div id="identity">
         <div id="identity-card">
-        <div id="avatar-wrap">
-          <img id="avatar" alt="">
-          <img id="avatar-frame" alt="" hidden>
-        </div>
-        <div id="who">
-          <div class="head-line">
-            <div id="title-row">
-              <span id="name">{name}</span>
-              <span id="affection-chip" class="affection-chip" tabindex="0">
-                <span class="icon" data-icon="heart"></span>
-                <span class="affection-tip">
-                  <b id="affection-tip-stage">陌生</b>
-                  <span id="affection-tip-detail"></span>
-                  <span id="affection-tip-count"></span>
+          <div id="avatar-wrap">
+            <img id="avatar" alt="">
+            <img id="avatar-frame" alt="" hidden>
+          </div>
+          <div id="who">
+            <div class="head-line">
+              <div id="title-row">
+                <span id="name">{name}</span>
+                <span id="level"></span>
+                <span id="affection-chip" class="affection-chip" tabindex="0">
+                  <span class="icon" data-icon="heart"></span>
+                  <span class="affection-tip">
+                    <b id="affection-tip-stage">陌生</b>
+                    <span id="affection-tip-detail"></span>
+                    <span id="affection-tip-count"></span>
+                  </span>
                 </span>
-              </span>
-              <span id="level"></span>
+              </div>
+              <div class="head-actions">
+                <button id="appearance-toggle" type="button" title="更换形象">
+                  <span class="icon" data-icon="image"></span>
+                </button>
+              </div>
             </div>
-            <div class="head-actions">
-              <button id="appearance-toggle" type="button" title="更换形象">
-                <span class="icon" data-icon="image"></span>
-              </button>
+            <div id="quote"></div>
+            <div class="identity-sub">
+              <div class="identity-meta">
+                <span id="age"></span>
+                <span class="sep">·</span>
+                <span id="runtime"></span>
+              </div>
+              <div class="identity-tools">
+                <button id="checkin" type="button" title="打卡" aria-label="打卡">
+                  <span class="icon" data-icon="check-square"></span>
+                </button>
+                <button id="cal-open" type="button" title="打卡日历">
+                  <span class="icon" data-icon="clipboard"></span>
+                  <span id="cal-open-text">今天</span>
+                </button>
+              </div>
             </div>
           </div>
-          <div id="quote"></div>
-          <div class="identity-sub">
-            <div class="identity-meta">
-              <span id="age"></span>
-              <span class="sep">·</span>
-              <span id="runtime"></span>
-            </div>
-            <div class="identity-tools">
-              <button id="checkin" type="button" title="打卡" aria-label="打卡">
-                <span class="icon" data-icon="check-square"></span>
-              </button>
-              <button id="cal-open" type="button" title="打卡日历">
-                <span class="icon" data-icon="clipboard"></span>
-                <span id="cal-open-text">今天</span>
-              </button>
-            </div>
-          </div>
-        </div>
-        <button id="identity-fold" type="button" title="收起身份卡" aria-label="收起身份卡">
-          <span class="icon" data-icon="chevron-left"></span>
-        </button>
+          <button id="identity-fold" type="button" title="收起身份卡" aria-label="收起身份卡">
+            <span class="icon" data-icon="chevron-left"></span>
+          </button>
         </div>
         <div id="unlocked-badges" class="icon-row"></div>
 
@@ -96,16 +99,20 @@
       <!-- 顶部：控制台 -->
       <div id="console-bar">
         <nav class="tabs" id="console" role="tablist">
-          <button type="button" class="tab" role="tab" data-tab="backpack" aria-selected="false" aria-controls="panel-backpack" title="背包" aria-label="背包">
+          <button type="button" class="tab" role="tab" data-tab="backpack" aria-selected="false"
+            aria-controls="panel-backpack" title="背包" aria-label="背包">
             <span class="icon" data-icon="bag"></span>
           </button>
-          <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false" aria-controls="panel-badges" title="成就" aria-label="成就">
+          <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false"
+            aria-controls="panel-badges" title="成就" aria-label="成就">
             <span class="icon" data-icon="pin"></span>
           </button>
-          <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false" aria-controls="panel-collection" title="藏品" aria-label="藏品">
+          <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false"
+            aria-controls="panel-collection" title="藏品" aria-label="藏品">
             <span class="icon" data-icon="folder"></span>
           </button>
-          <button type="button" class="tab" role="tab" data-tab="travel" aria-selected="false" aria-controls="panel-travel" title="出行" aria-label="出行">
+          <button type="button" class="tab" role="tab" data-tab="travel" aria-selected="false"
+            aria-controls="panel-travel" title="出行" aria-label="出行">
             <span class="icon" data-icon="globe"></span>
           </button>
         </nav>
@@ -122,7 +129,7 @@
         <button type="button" id="mode-video" class="on" title="视频场景">
           <span class="icon" data-icon="video"></span>
         </button>
-        <button type="button" id="pet-toggle" title="叫 Miya 进小窝" hidden>
+        <button type="button" id="pet-toggle" title="叫 Miya 进小窝">
           <span class="icon" data-icon="enter"></span>
         </button>
       </div>
@@ -161,7 +168,8 @@
             <div class="subtabs" id="collection-tabs" role="tablist">
               <button type="button" class="subtab" role="tab" data-collect="avatars" aria-selected="false">头像</button>
               <button type="button" class="subtab" role="tab" data-collect="frames" aria-selected="false">头像框</button>
-              <button type="button" class="subtab" role="tab" data-collect="wallpapers" aria-selected="false">壁纸</button>
+              <button type="button" class="subtab" role="tab" data-collect="wallpapers"
+                aria-selected="false">壁纸</button>
               <button type="button" class="subtab" role="tab" data-collect="themes" aria-selected="false">主题</button>
               <button type="button" class="subtab" role="tab" data-collect="house" aria-selected="false">家</button>
               <button type="button" class="subtab" role="tab" data-collect="motions" aria-selected="true">动作</button>
@@ -328,7 +336,9 @@
         </div>
         <div class="item-player" id="item-player" hidden>
           <button type="button" id="item-player-toggle" class="item-player-btn" title="播放 / 暂停"></button>
-          <div class="item-player-track" id="item-player-track"><div class="item-player-fill" id="item-player-fill"></div></div>
+          <div class="item-player-track" id="item-player-track">
+            <div class="item-player-fill" id="item-player-fill"></div>
+          </div>
           <div class="item-player-time" id="item-player-time">0:00</div>
         </div>
         <button type="button" id="item-wear" class="item-wear" hidden>穿上</button>
@@ -350,4 +360,5 @@
   </div>
   <script type="module" src="/src/renderer/growth/main.js"></script>
 </body>
+
 </html>

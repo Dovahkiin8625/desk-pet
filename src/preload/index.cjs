@@ -55,8 +55,6 @@ contextBridge.exposeInMainWorld('pet', {
   nestPetToggle: () => ipcRenderer.invoke('pet:nestPetToggle'),
   // 她现在在不在屋里。
   nestPetState: () => ipcRenderer.invoke('pet:nestPetState'),
-  // 小窝的场景换成了哪一种（视频场景里 Miya 不出现）。
-  nestSceneMode: (mode) => ipcRenderer.invoke('pet:nestSceneMode', mode),
   // 屋里那只 Miya 要用的动作片。
   nestClips: () => ipcRenderer.invoke('pet:nestClips'),
   // 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。

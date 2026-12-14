@@ -2285,7 +2285,6 @@ app.whenReady().then(async () => {
     // 她现在在不在屋里。
     onNestPetState: () => nestPet?.isInside?.() ?? false,
     // 小窝的场景换成了哪一种：视频场景里 Miya 不出现。
-    onNestSceneMode: (mode) => nestPet?.setSceneMode?.(mode),
     // 屋里那只 Miya 要用的动作片：按身上这套服装取。
     onNestClips: () => nestClipSet(),
     // 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。

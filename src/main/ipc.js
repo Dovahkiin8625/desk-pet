@@ -22,7 +22,6 @@ export function registerIpc({
   onClosePanel,
   onNestPetToggle,
   onNestPetState,
-  onNestSceneMode,
   onNestClips,
   onOpenPluginWindow,
   onOpenGrowth,
@@ -115,8 +114,6 @@ export function registerIpc({
   ipcMain.handle('pet:nestPetToggle', () => onNestPetToggle?.());
   // 她现在在不在屋里。
   ipcMain.handle('pet:nestPetState', () => onNestPetState?.());
-  // 小窝的场景换成了哪一种（视频场景里 Miya 不出现）。
-  ipcMain.handle('pet:nestSceneMode', (_e, mode) => onNestSceneMode?.(mode));
   // 屋里那只 Miya 要用的动作片。
   ipcMain.handle('pet:nestClips', () => onNestClips?.());
   // 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。
