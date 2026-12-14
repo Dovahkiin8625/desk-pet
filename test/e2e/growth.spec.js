@@ -774,8 +774,9 @@ test.describe('成长系统', () => {
       const settings = await findWindow(app, '/settings/index.html');
       expect(settings).not.toBeNull();
       await settings.waitForLoadState('domcontentloaded');
-      await settings.click('#tab-appearance');
-      await settings.waitForSelector('#panel-appearance:not([hidden])', { timeout: 10000 });
+      // 成长开关在「系统」那一节里。
+      await settings.click('#tab-system');
+      await settings.waitForSelector('#panel-system:not([hidden])', { timeout: 10000 });
       await settings.uncheck('#growthEnabled');
 
       // 托盘菜单里那一项没了。
