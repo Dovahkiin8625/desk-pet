@@ -4,58 +4,30 @@ import { hydrateIcons, iconSvg, setIcon } from '../ui/icons.js';
 import { BADGE_TIERS, monthGrid, dateKey } from '../../shared/growth.js';
 import { cardImageUrl } from '../../shared/cardImage.js';
 import { preloadCardImage } from './cardImageCache.js';
-import { nextHouseClip } from '../../shared/house.js';
 import { BADGE_IMG, BADGE_GROUPS } from './badges.js';
 import { BACKPACK_CATEGORIES, sortBackpackKeys } from '../../shared/backpack.js';
+import { isRainCode, isSnowCode, seasonForMonth } from '../../shared/weatherEffect.js';
 
 const el = (id) => document.getElementById(id);
 
 /** 右下角壁纸提示 */
 function showToast(message, isSuccess = true) {
   // 移除旧的 toast（如果存在）
-  const oldToast = document.querySelector('.miya-toast');
-  if (oldToast) oldToast.remove();
+  document.querySelector('.miya-toast')?.remove();
 
-  // 创建新的 toast
   const toast = document.createElement('div');
-  toast.className = 'miya-toast';
-  toast.role = 'alert';
-  toast.style.cssText = `
-    position: fixed;
-    right: 14px;
-    bottom: 14px;
-    z-index: 1000;
-    padding: 8px 12px;
-    border-radius: 20px;
-    background: var(--dp-surface-2);
-    border: 1px solid var(--dp-border);
-    color: var(--dp-text);
-    font-size: 13px;
-    min-width: 200px;
-    box-shadow: 0 4px 12px -4px var(--dp-shadow-strong);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    transform: translateY(100px);
-    opacity: 0;
-    transition: transform 0.3s ease, opacity 0.3s ease;
-  `;
-
-  const symbol = isSuccess ? '✅' : '❌';
-  toast.innerHTML = `${symbol}<span class="toast-message" style="flex: 1;">${message}</span>`;
-
-  document.body.appendChild(toast);
+  toast.className = `miya-toast${isSuccess ? '' : ' error'}`;
+  toast.setAttribute('role', 'alert');
+  toast.innerHTML = `${isSuccess ? '✅' : '❌'}<span class="toast-message">${message}</span>`;
+  // 挂在 #page 里：面板的玻璃色来自那一层的变量。
+  (document.getElementById('page') || document.body).appendChild(toast);
 
   // 显示动画
-  requestAnimationFrame(() => {
-    toast.style.transform = 'translateY(0)';
-    toast.style.opacity = '1';
-  });
+  requestAnimationFrame(() => toast.classList.add('visible'));
 
   // 自动隐藏
-  const timer = setTimeout(() => {
-    toast.style.transform = 'translateY(100px)';
-    toast.style.opacity = '0';
+  setTimeout(() => {
+    toast.classList.remove('visible');
     // 完成动画后移除元素
     setTimeout(() => toast.remove(), 300);
   }, 3000);
@@ -73,11 +45,10 @@ const avatarLargeEl = el('avatar-large');
 const avatarLargeFrameEl = el('avatar-large-frame');
 const nameEl = el('name');
 const levelEl = el('level');
-const ageEl = el('age');
-const runtimeEl = el('runtime');
 const quoteEl = el('quote');
 const unlockedEl = el('unlocked-badges');
 const checkinBtn = el('checkin');
+const checkinIconEl = checkinBtn?.querySelector('.icon');
 const badgeDetailEl = el('badge-detail');
 const badgeGroupsEl = el('badge-groups');
 const collectionEl = el('collection-body');
@@ -89,13 +60,7 @@ const modalEl = el('card-modal');
 const cardImageEl = el('card-image');
 const cardTextEl = el('card-text');
 const cardSourceEl = el('card-source');
-const houseVideoEl = el('house-video');
-const houseVideoNextEl = el('house-video-next');
-const houseEmptyEl = el('house-empty');
-const houseRoomsEl = el('house-rooms');
-const houseAwayEl = el('house-away');
-const houseSceneEl = el('house-scene');
-const houseStageEl = document.querySelector('.house-stage');
+const houseMiyaEl = el('house-miya');
 const houseClipImageEl = el('house-clip-image');
 const houseClipModeImageEl = el('house-clip-mode-image');
 const houseClipModeVideoEl = el('house-clip-mode-video');
@@ -112,6 +77,7 @@ const houseClipLabelEl = el('house-clip-label');
 const affectionTipStageEl = el('affection-tip-stage');
 const affectionTipDetailEl = el('affection-tip-detail');
 const affectionTipCountEl = el('affection-tip-count');
+const affectionTipRuntimeEl = el('affection-tip-runtime');
 const backpackStageEl = el('backpack-stage');
 const backpackCountEl = el('backpack-count');
 const backpackEmptyEl = el('backpack-empty');
@@ -164,17 +130,12 @@ const itemPlayerTimeEl = el('item-player-time');
 const sceneEl = el('scene');
 const room3dEl = el('room3d');
 const mode3dBtn = el('mode-3d');
-const modeVideoBtn = el('mode-video');
 const petToggleEl = el('pet-toggle');
-const consoleBarEl = el('console-bar');
-const consoleFoldEl = el('console-fold');
 const identityEl = el('identity');
 const identityFoldEl = el('identity-fold');
 const sheetEl = el('sheet');
 const sheetTitleEl = el('sheet-title');
 const sheetCloseEl = el('sheet-close');
-const calOpenEl = el('cal-open');
-const calOpenTextEl = el('cal-open-text');
 const appearancePopEl = el('appearance-pop');
 
 /** 现在开着的是哪一件东西（加歌单、切换背景都要用它）。 */
@@ -231,6 +192,9 @@ let pickedIds = [];
 /** 现在开着哪块浮层（空串是都没开）。 */
 let currentSheet = '';
 
+/** 打卡请求正在路上：按钮先按下去，回来再放开。 */
+let checkinBusy = false;
+
 /** 卡片图依次试哪几张。 */
 let cardImages = [];
 /** 现在试到第几张。 */
@@ -278,12 +242,6 @@ tabsEl.addEventListener('click', (e) => {
 });
 
 sheetCloseEl?.addEventListener('click', closeSheet);
-
-/** 打卡日历：点身份卡上那个日期。 */
-calOpenEl?.addEventListener('click', () => {
-  if (currentSheet === 'calendar') closeSheet();
-  else openSheet('calendar');
-});
 
 /** 陪伴时长：「3 天 2 小时」。 */
 function formatDuration(ms) {
@@ -1296,52 +1254,205 @@ el('cal-next')?.addEventListener('click', () => {
 /** 最近一次拿到的成长数据（翻月时要用）。 */
 let lastView = null;
 
-/** 每间房一个图标。 */
-const HOUSE_ROOM_ICON = {
-  living: 'sofa',
-  bedroom: 'bed',
-  study: 'book',
-  kitchen: 'pot',
-  garden: 'leaf',
-  studio: 'brush',
-  balcony: 'balcony',
-};
-
-/** 现在看的是哪一层场景：视频还是 3D。 */
-let sceneMode = 'video';
-
-/** 「家」页：当前看着哪间房、哪档画面、哪个动作（用户手选则压过自动挑的）。 */
-let houseRoomId = '';
-let houseClipId = '';
-let houseSig = '';
-/** 现在放着的画面是哪一间房、哪一档。 */
-let houseShowing = '';
-/** 当前这档画面下的动作片。 */
-let houseClips = [];
-/** 现在放在前面的是哪一段画面。 */
-let houseFrontIsNext = false;
-/** 换片的序号：换了片，上一次还没落地的淡入就作废。 */
-let houseSwapSeq = 0;
-/** 窗口里正在预览的那一段（独立于家页自动播放的当前片）。 */
+/** 窗口里正在预览的那一段（藏品里的家）。 */
 let housePreviewClip = null;
-/** 她是不是在路上：在路上屋里就只剩那边的景。 */
-let houseAway = false;
 
-/* ---- 场景：视频 / 3D ---- */
+/** 现在开的是不是 3D 场景。 */
+let scene3d = false;
 
-/** 切场景层：视频画面停下来，3D 那层露出来。 */
-function setSceneMode(mode) {
-  if (mode === sceneMode) return;
-  sceneMode = mode;
-  sceneEl.classList.toggle('mode-video', mode === 'video');
-  sceneEl.classList.toggle('mode-3d', mode === '3d');
-  mode3dBtn.classList.toggle('on', mode === '3d');
-  modeVideoBtn.classList.toggle('on', mode === 'video');
-  applyHousePresence();
+/* ---- 场景：静态客厅 / 3D ---- */
+
+/** 开关 3D 场景：开着就露 3D 那层，关着就回到静态客厅。 */
+function setScene3d(on) {
+  if (on === scene3d) return;
+  scene3d = on;
+  sceneEl.classList.toggle('mode-3d', on);
+  mode3dBtn.classList.toggle('on', on);
+  mode3dBtn.setAttribute('aria-pressed', String(on));
+  mode3dBtn.title = on ? '关闭 3D 场景' : '开启 3D 场景';
 }
 
-mode3dBtn?.addEventListener('click', () => setSceneMode('3d'));
-modeVideoBtn?.addEventListener('click', () => setSceneMode('video'));
+mode3dBtn?.addEventListener('click', () => {
+  setScene3d(!scene3d);
+  if (scene3d) pushNestEnv();
+});
+
+/* ---- 3D 场景的环境：按现实切换，也能手动点 ---- */
+
+/** 现实 → 场景的三档名字（面板上显示用）。 */
+const ENV_SEASON_NAME = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
+const ENV_WEATHER_NAME = { clear: '晴', cloudy: '多云', rain: '雨', snow: '雪', fog: '雾' };
+/** 各季的昼长（小时）：算「清晨 / 黄昏」对应几点用，与 3D 场景同一套数。 */
+const ENV_DAY_LEN = { spring: 12.2, summer: 14.2, autumn: 11.6, winter: 9.6 };
+
+/** 手动模式下面板选的那一套。 */
+const envPick = { season: 'summer', weather: 'clear', hour: 22.5 };
+/** 手动还是跟着现实走。 */
+let envManual = false;
+/** 最近一次查到的现实天气代码（查不到就是 null，当作晴）。 */
+let realWeatherCode = null;
+
+const nestEnvBtn = el('nest-env');
+const envPopEl = el('env-pop');
+const envStatusEl = el('env-status');
+const envHourEl = el('env-hour');
+const envClockEl = el('env-clock');
+
+/** 现实里的季节：按月份。 */
+function realSeason() {
+  return seasonForMonth(new Date().getMonth());
+}
+
+/** 现实里的钟点（带分钟的小数）。 */
+function realHour() {
+  const now = new Date();
+  return now.getHours() + now.getMinutes() / 60;
+}
+
+/** WMO 天气代码 → 3D 场景的天气。 */
+function sceneWeatherFromCode(code) {
+  const c = Number(code);
+  if (!Number.isFinite(c)) return 'clear';
+  if (isSnowCode(c)) return 'snow';
+  if (isRainCode(c)) return 'rain';
+  if (c === 45 || c === 48) return 'fog';
+  if (c === 1 || c === 2 || c === 3) return 'cloudy';
+  return 'clear';
+}
+
+/** 这一刻该显示的环境。 */
+function currentEnv() {
+  if (envManual) return { ...envPick };
+  return { season: realSeason(), weather: sceneWeatherFromCode(realWeatherCode), hour: realHour() };
+}
+
+/** 递给 3D 场景：iframe 是另一个文档，只能靠消息。 */
+function pushNestEnv() {
+  room3dEl?.contentWindow?.postMessage({ type: 'nest-env', ...currentEnv() }, '*');
+  renderEnvPanel();
+}
+
+/** 问一次现实天气：天气插件有缓存就读它。 */
+async function refreshRealWeather() {
+  try {
+    const state = await window.pet?.getAssistantState?.();
+    const last = state?.weather?.last;
+    const fresh = last && Number.isFinite(last.code) && Date.now() - Number(last.at || 0) < 3 * 60 * 60 * 1000;
+    realWeatherCode = fresh ? last.code : null;
+  } catch {
+    realWeatherCode = null;
+  }
+  if (!envManual) pushNestEnv();
+}
+
+function fmtEnvHour(h) {
+  const m = Math.round(h * 60) % 1440;
+  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+}
+
+function envPeriodName(hour) {
+  if (hour < 5 || hour >= 21) return '夜晚';
+  if (hour < 8) return '清晨';
+  if (hour < 17) return '白天';
+  if (hour < 19) return '黄昏';
+  return '夜晚';
+}
+
+/** 清晨 / 黄昏取当季日出后、日落前的时刻（与 3D 场景里一致）。 */
+function envPresetHour(name, season = envPick.season) {
+  const dayLen = ENV_DAY_LEN[season] ?? 12, rise = 12 - dayLen / 2;
+  if (name === 'dawn') return rise + 0.9;
+  if (name === 'dusk') return rise + dayLen - 0.5;
+  if (name === 'day') return 13;
+  return 22.5;
+}
+
+function matchEnvPreset(hour, season = envPick.season) {
+  for (const name of ['dawn', 'day', 'dusk', 'night']) {
+    if (Math.abs(envPresetHour(name, season) - hour) < 0.25) return name;
+  }
+  return '';
+}
+
+/** 面板上的选中态、状态行与滑块。 */
+function renderEnvPanel() {
+  const env = currentEnv();
+  for (const [id, value] of [['env-season', env.season], ['env-weather', env.weather], ['env-time', matchEnvPreset(env.hour, env.season)]]) {
+    const box = el(id);
+    if (!box) continue;
+    for (const button of box.children) button.classList.toggle('on', button.dataset.v === value);
+  }
+  if (envHourEl && document.activeElement !== envHourEl) envHourEl.value = env.hour.toFixed(2);
+  if (envClockEl) envClockEl.textContent = fmtEnvHour(env.hour);
+  if (envStatusEl) {
+    envStatusEl.textContent = `${ENV_SEASON_NAME[env.season]} · ${ENV_WEATHER_NAME[env.weather]} · ${envPeriodName(env.hour)} · ${envManual ? '手动' : '自动'}`;
+  }
+  nestEnvBtn?.classList.toggle('on', envManual);
+}
+
+/** 在面板上动了哪一项：从自动切到手动，并让 3D 场景开着（不然改了也看不见）。 */
+function setEnvManual(patch) {
+  if (!envManual) {
+    Object.assign(envPick, currentEnv());
+    envManual = true;
+  }
+  Object.assign(envPick, typeof patch === 'function' ? patch() : patch);
+  if (!scene3d) setScene3d(true);
+  pushNestEnv();
+}
+
+function bindEnvSeg(id, fn) {
+  const box = el(id);
+  if (!box) return;
+  for (const button of box.children) {
+    button.addEventListener('click', () => fn(button.dataset.v));
+  }
+}
+
+bindEnvSeg('env-season', (value) => setEnvManual({ season: value }));
+bindEnvSeg('env-weather', (value) => setEnvManual({ weather: value }));
+bindEnvSeg('env-time', (value) => setEnvManual(() => ({ hour: envPresetHour(value) })));
+envHourEl?.addEventListener('input', () => setEnvManual({ hour: Number(envHourEl.value) }));
+
+el('env-auto')?.addEventListener('click', () => {
+  envManual = false;
+  pushNestEnv();
+});
+el('env-reset-view')?.addEventListener('click', () => {
+  room3dEl?.contentWindow?.postMessage({ type: 'nest-reset-view' }, '*');
+});
+el('env-help')?.addEventListener('click', () => {
+  room3dEl?.contentWindow?.postMessage({ type: 'nest-help' }, '*');
+});
+el('env-fold')?.addEventListener('click', () => envPopEl?.classList.toggle('collapsed'));
+
+nestEnvBtn?.addEventListener('click', (event) => {
+  event.stopPropagation();
+  if (!envPopEl) return;
+  const open = envPopEl.hidden;
+  envPopEl.hidden = !open;
+  nestEnvBtn.setAttribute('aria-pressed', String(open));
+  if (open) {
+    void refreshRealWeather();
+    renderEnvPanel();
+  }
+});
+
+document.addEventListener('click', (event) => {
+  if (!envPopEl || envPopEl.hidden) return;
+  if (event.target.closest('#env-pop, #nest-env')) return;
+  envPopEl.hidden = true;
+  nestEnvBtn?.setAttribute('aria-pressed', 'false');
+});
+
+// 时间自己走：每分钟把自动的那一套再递一遍。
+setInterval(() => {
+  if (!envManual) pushNestEnv();
+}, 60000);
+// 天气插件半小时刷一次；这里十分钟问一次就够。
+setInterval(() => { void refreshRealWeather(); }, 10 * 60 * 1000);
+void refreshRealWeather();
+renderEnvPanel();
 
 /* ---- Miya 进出小窝 ---- */
 
@@ -1354,6 +1465,14 @@ function renderPetToggle() {
   petToggleEl.classList.toggle('on', petInside);
   petToggleEl.title = petInside ? '让 Miya 回桌面' : '叫 Miya 进小窝';
   setIcon(petToggleEl, petInside ? 'exit' : 'enter');
+}
+
+/** 静态客厅里的她：进屋就把她的形象叠在画面中间，出屋就收起来。 */
+function syncHouseMiya() {
+  if (!houseMiyaEl) return;
+  const portrait = lastView?.portrait || '';
+  houseMiyaEl.hidden = !(petInside && portrait);
+  if (portrait) houseMiyaEl.src = portrait;
 }
 
 /**
@@ -1373,39 +1492,36 @@ async function syncSceneMiya(inside) {
 petToggleEl?.addEventListener('click', async () => {
   petInside = Boolean(await window.pet?.nestPetToggle?.());
   renderPetToggle();
-  applyHousePresence();
+  syncHouseMiya();
   void syncSceneMiya(petInside);
 });
 
 window.pet?.onNestPetState?.((state) => {
   petInside = Boolean(state?.inside);
   renderPetToggle();
-  applyHousePresence();
+  syncHouseMiya();
   void syncSceneMiya(petInside);
 });
 
 void window.pet?.nestPetState?.().then((inside) => {
   petInside = Boolean(inside);
   renderPetToggle();
-  applyHousePresence();
+  syncHouseMiya();
   void syncSceneMiya(petInside);
 });
 renderPetToggle();
 
 // 场景那一页加载好了，再把状态递一遍。
-room3dEl?.addEventListener('load', () => { void syncSceneMiya(petInside); });
+room3dEl?.addEventListener('load', () => {
+  void syncSceneMiya(petInside);
+  pushNestEnv();
+});
 
 // 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。
 window.addEventListener('message', (e) => {
   const data = e.data;
   if (!data || typeof data !== 'object') return;
   if (data.type === 'open-plugin') void window.pet?.openPluginWindow?.(data.id);
-});
-
-/* ---- 控制台收起 ---- */
-
-consoleFoldEl?.addEventListener('click', () => {
-  consoleBarEl.classList.toggle('collapsed');
 });
 
 /* ---- 身份卡：收起来只剩右边那块按钮 ---- */
@@ -1433,9 +1549,9 @@ document.addEventListener('click', (e) => {
 /** 单击空白处是「收面板」，双击才是「叫输入框」——单击得等一等，看是不是双击的前一下。 */
 let sceneClickTimer = null;
 
-/** 点在空白处吗？（面板、身份卡、控制台这些不算。） */
+/** 点在空白处吗？（面板、身份卡这些不算。） */
 function isSceneBlank(target) {
-  return !target.closest('#identity, #console-bar, #modes, #house-rooms, #sheet, #appearance-pop');
+  return !target.closest('#identity, #modes, #sheet, #appearance-pop');
 }
 
 sceneEl.addEventListener('click', (e) => {
@@ -1477,6 +1593,9 @@ function renderAffection(view) {
   }
   if (affectionTipCountEl) {
     affectionTipCountEl.textContent = `小玩意 ${aff.foundCount || 0} / ${aff.total || 0}`;
+  }
+  if (affectionTipRuntimeEl) {
+    affectionTipRuntimeEl.textContent = `陪伴 ${formatDuration(view.runtimeMs)}`;
   }
 
   if (backpackStageEl) backpackStageEl.textContent = aff.stageName || '';
@@ -2534,233 +2653,6 @@ function onItemVideoEnded(e) {
 itemVideoEl?.addEventListener('ended', onItemVideoEnded);
 itemVideoRevEl?.addEventListener('ended', onItemVideoEnded);
 
-/**
- * 画「家」页。
- *
- * 房间里只有房间按钮：白天还是夜晚由时间说了算，播哪个动作是随机的，
- * 一个动作放完就淡出换下一个，不突兀。
- */
-function renderHouse(view) {
-  const rooms = Array.isArray(view.house?.rooms) ? view.house.rooms : [];
-
-  // 在路上的时候，家就是空的：屋里没人，只剩这间房的底图。
-  const trip = view.travel?.trip || null;
-  if (houseAwayEl) {
-    houseAwayEl.hidden = !trip;
-    if (trip) {
-      houseAwayEl.textContent = `${trip.province} · ${trip.name}　还有 ${travelRemainingText(trip.remaining)}`;
-    }
-  }
-  const away = !!trip;
-  if (away !== houseAway) {
-    houseAway = away;
-    applyHousePresence();
-  }
-  houseStageEl?.classList.toggle('away', away);
-
-  // 手选的房间还在就用它，否则回到第一间能进的房。
-  const room = rooms.find((r) => r.id === houseRoomId) || rooms[0];
-
-  // 屋里没人时挂这间房的底图：她在屋里时，片子盖在上面淡入。
-  const scene = room?.baseImage || '';
-  if (houseSceneEl) {
-    houseSceneEl.hidden = !scene;
-    houseSceneEl.style.backgroundImage = scene ? `url("${scene}")` : '';
-  }
-
-  const sig = `${rooms.map((r) => `${r.id}:${r.current?.lookId || ''}`).join(',')}#${houseRoomId}`;
-  if (sig === houseSig) return;
-  houseSig = sig;
-
-  houseEmptyEl.hidden = rooms.length > 0;
-
-  if (!room) {
-    houseRoomsEl.replaceChildren();
-    clearHouseVideo();
-    return;
-  }
-  houseRoomId = room.id;
-
-  houseRoomsEl.replaceChildren();
-  for (const r of rooms) {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'house-chip';
-    chip.title = r.label;
-    chip.setAttribute('aria-pressed', String(r.id === room.id));
-    chip.setAttribute('aria-label', chip.title);
-    const icon = document.createElement('span');
-    icon.className = 'icon';
-    icon.dataset.icon = HOUSE_ROOM_ICON[r.id] || 'plugin';
-    chip.append(icon);
-    chip.addEventListener('click', () => {
-      houseRoomId = r.id;
-      houseSig = '';
-      renderHouse(lastView);
-    });
-    houseRoomsEl.appendChild(chip);
-  }
-  hydrateIcons(houseRoomsEl);
-
-  // 白天还是夜晚，跟着当前时间走。
-  const looks = Array.isArray(room.looks) ? room.looks : [];
-  const look = looks.find((l) => l.id === room.current?.lookId) || looks[0];
-  houseClips = (look?.clips || []).filter((c) => c.url);
-  if (!houseClips.length) {
-    clearHouseVideo();
-    return;
-  }
-
-  // 换了房间或换了时段：立刻换成那一档里的片子，不接着放上一间房的。
-  const showing = `${room.id}:${look?.id || ''}`;
-  if (showing !== houseShowing) {
-    houseShowing = showing;
-    const first = nextHouseClip(houseClips, '');
-    houseClipId = first.id;
-    showHouseClip(first, false);
-  }
-}
-
-/** 现在正在前面放的是哪一段。 */
-function houseFrontEl() {
-  return houseFrontIsNext ? houseVideoNextEl : houseVideoEl;
-}
-
-/** 屋里现在放不放片子：她在屋里才放，她不在就只剩这间房的底图。 */
-function houseVideoOn() {
-  return sceneMode === 'video' && !houseAway && petInside;
-}
-
-/**
- * 她进屋出屋、场景换了一层，都走这里。
- *
- * 她不在屋里：画面淡回底图。
- * 她在屋里：把片子接着放起来，从底图淡进带她的画面。
- */
-function applyHousePresence() {
-  if (!houseVideoOn()) {
-    houseVideoEl.classList.remove('on');
-    houseVideoNextEl.classList.remove('on');
-    houseVideoEl.pause();
-    houseVideoNextEl.pause();
-    return;
-  }
-  resumeHouse();
-}
-
-/**
- * 放一段片子。
- *
- * 淡入时新片子先在底下起播，起来之后再浮上来、把旧的淡下去，
- * 两段画面交叠着换，中间不会有黑屏。
- */
-function showHouseClip(clip, fade) {
-  const seq = ++houseSwapSeq;
-  const front = houseFrontEl();
-  const back = houseFrontIsNext ? houseVideoEl : houseVideoNextEl;
-  if (!fade) {
-    back.pause();
-    back.classList.remove('on');
-    back.removeAttribute('src');
-    front.src = clip.url;
-    front.poster = clip.thumbUrl || clip.posterUrl || '';
-    front.classList.toggle('on', houseVideoOn());
-    if (houseVideoOn()) void front.play().catch(() => {});
-    return;
-  }
-
-  back.src = clip.url;
-  back.classList.remove('on');
-  let started = false;
-  const go = () => {
-    // 已经有更新的换片了：这一段作废，不然会把没内容的画面换到前面。
-    if (started || seq !== houseSwapSeq) return;
-    started = true;
-    back.classList.toggle('on', houseVideoOn());
-    front.classList.remove('on');
-    if (houseVideoOn()) void back.play().catch(() => {});
-    houseFrontIsNext = !houseFrontIsNext;
-    setTimeout(() => {
-      if (seq !== houseSwapSeq) return;
-      front.pause();
-      front.removeAttribute('src');
-      front.classList.remove('on');
-    }, 1400);
-  };
-  if (back.readyState >= 2) {
-    go();
-  } else {
-    back.addEventListener('loadeddata', go, { once: true });
-    // 片子实在起不来，也要换下一段。
-    setTimeout(go, 5000);
-  }
-}
-
-/** 换下一段放。 */
-function advanceHouseClip() {
-  const next = nextHouseClip(houseClips, houseClipId);
-  if (!next) return;
-  houseClipId = next.id;
-  showHouseClip(next, true);
-}
-
-/** 一个动作放完，换下一个。 */
-function onHouseClipEnded(e) {
-  if (e.currentTarget !== houseFrontEl()) return;
-  advanceHouseClip();
-}
-
-/**
- * 片子坏了：从候选里去掉，换下一段。
- *
- * 不去掉的话，坏片会被一遍遍挑中，画面就定在坏掉的那一帧上不动了。
- */
-function onHouseClipError() {
-  houseClips = houseClips.filter((c) => c.id !== houseClipId);
-  advanceHouseClip();
-}
-
-/**
- * 回到「家」页：把画面接着放起来。
- *
- * 离开这页时画面是停的，回来时如果那一段正好放完了，
- * 直接播会停在最后一帧——所以放完的重新挑一段接着放。
- */
-function resumeHouse() {
-  if (!houseClips.length) return;
-  const front = houseFrontEl();
-  if (!front.getAttribute('src')) {
-    const next = nextHouseClip(houseClips, houseClipId);
-    if (!next) return;
-    houseClipId = next.id;
-    showHouseClip(next, false);
-    return;
-  }
-  if (front.ended) {
-    advanceHouseClip();
-    return;
-  }
-  front.classList.add('on');
-  void front.play().catch(() => {});
-}
-
-/** 什么片子都没有时把画面清空。 */
-function clearHouseVideo() {
-  houseSwapSeq++;
-  houseClips = [];
-  houseClipId = '';
-  houseShowing = '';
-  houseVideoEl.classList.remove('on');
-  houseVideoNextEl.classList.remove('on');
-  houseVideoEl.removeAttribute('src');
-  houseVideoNextEl.removeAttribute('src');
-}
-
-houseVideoEl.addEventListener('ended', onHouseClipEnded);
-houseVideoNextEl.addEventListener('ended', onHouseClipEnded);
-houseVideoEl.addEventListener('error', onHouseClipError);
-houseVideoNextEl.addEventListener('error', onHouseClipError);
-
 /** 把一份成长数据画到页面上。 */
 function render(view) {
   if (!view) return;
@@ -2772,8 +2664,6 @@ function render(view) {
   avatarFrameEl.src = frame;
   avatarFrameEl.hidden = !frame;
   levelEl.textContent = `Lv.${view.level || 1}`;
-  ageEl.textContent = `${view.age || 18} 岁`;
-  runtimeEl.textContent = `陪伴 ${formatDuration(view.runtimeMs)}`;
 
   // 最近一次打卡抽到的那句话。
   const records = Array.isArray(view.checkin?.records) ? view.checkin.records : [];
@@ -2781,16 +2671,9 @@ function render(view) {
   quoteEl.textContent = latest ? latest.text : '';
   quoteEl.title = latest ? `${latest.text}${latest.source ? ` —— ${latest.source}` : ''}` : '';
 
-  const canCheckin = Boolean(view.checkin?.canCheckin);
-  checkinBtn.disabled = !canCheckin;
-  // 打卡是一枚图标按钮：状态写在提示里。
-  const checkinLabel = canCheckin ? '打卡' : '已打卡';
-  checkinBtn.title = checkinLabel;
-  checkinBtn.setAttribute('aria-label', checkinLabel);
+  // 打卡按钮兼两种用途：今天还没打卡时点它打卡；打过了点它翻打卡日历。
+  syncCheckinButton();
   preloadTodayCardImage();
-
-  const now = new Date();
-  calOpenTextEl.textContent = `${now.getMonth() + 1} 月 ${now.getDate()} 日`;
 
   pickedIds = Array.isArray(view.badgePicks) ? [...view.badgePicks] : [];
   renderUnlockedBadges(view);
@@ -2798,10 +2681,10 @@ function render(view) {
   renderAppearance(view);
   renderCollection(view);
   renderCalendar(view);
-  renderHouse(view);
   renderTravel(view);
   renderAffection(view);
   renderBackpack(view);
+  syncHouseMiya();
 }
 
 async function load() {
@@ -2817,8 +2700,30 @@ window.pet?.onGrowthData?.((view) => render(view));
 
 checkinBtn.addEventListener('mouseenter', preloadTodayCardImage);
 
+/** 打卡按钮的样子：忙着、今天还能打卡、还是打开打卡日历。 */
+function syncCheckinButton() {
+  const canCheckin = Boolean(lastView?.checkin?.canCheckin);
+  checkinBtn.disabled = checkinBusy;
+  const label = checkinBusy ? '打卡中' : canCheckin ? '打卡' : '打卡日历';
+  checkinBtn.title = label;
+  checkinBtn.setAttribute('aria-label', label);
+  // 打过卡之后图标换成日历：这一下点开的是打卡日历。
+  const icon = canCheckin ? 'check-square' : 'clipboard';
+  if (checkinIconEl && checkinIconEl.dataset.iconName !== icon) {
+    checkinIconEl.dataset.iconName = icon;
+    setIcon(checkinIconEl, icon);
+  }
+}
+
 checkinBtn.addEventListener('click', async () => {
-  checkinBtn.disabled = true;
+  // 今天已经打过卡：这一下是打开打卡日历（再点一下收起来）。
+  if (!lastView?.checkin?.canCheckin) {
+    if (currentSheet === 'calendar') closeSheet();
+    else openSheet('calendar');
+    return;
+  }
+  checkinBusy = true;
+  syncCheckinButton();
   try {
     const res = await window.pet?.growthCheckin?.();
     if (res?.view) render(res.view);
@@ -2828,5 +2733,8 @@ checkinBtn.addEventListener('click', async () => {
     if (record) openCard(record);
   } catch (err) {
     console.warn('[miya] 打卡失败：', err?.message);
+  } finally {
+    checkinBusy = false;
+    syncCheckinButton();
   }
 });

@@ -10,83 +10,175 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--dp-bg);
+  background: transparent;
   color: var(--dp-text);
   font: var(--dp-font);
 }
 
 /* 标题栏前面那枚小房子。 */
 .home-mark {
-  color: var(--dp-accent-strong);
+  color: #f0cf8f;
   font-size: 16px;
 }
 
 #page {
   height: 100%;
   overflow: hidden;
+  position: relative;
+  /* 窗口是透明的：娃娃屋外面露出桌面。 */
+  background: transparent;
+
+  /* 娃娃屋的几何：贴图里量出来的（出图脚本会打印这几个数）。
+     l/r 是两根柱子的内侧，top 是屋脊下沿，floor 是地板沿的上沿。 */
+  --dh-l: 14.9%;
+  --dh-r: 85.3%;
+  --dh-top: 19.7%;
+  --dh-floor: 86%;
+
   /* 小窝的材质：木头、灯光——都从主题色里推出来，换主题也跟着变。 */
   --home-wood: color-mix(in srgb, var(--dp-accent) 34%, var(--dp-border-strong));
   --home-frame: color-mix(in srgb, var(--dp-accent-strong) 85%, var(--dp-accent));
   --home-glow: color-mix(in srgb, var(--dp-accent) 30%, transparent);
+
+  /* 面板的质感：一层暖色玻璃，与 3D 客厅里的控制面板同一套。 */
+  --nest-glass: color-mix(in srgb, var(--dp-surface) 78%, transparent);
+  --nest-glass-strong: color-mix(in srgb, var(--dp-surface) 92%, transparent);
+  --nest-inset: color-mix(in srgb, var(--dp-surface-sunken) 68%, transparent);
+  --nest-line: color-mix(in srgb, var(--dp-border-soft) 60%, transparent);
+  --nest-line-warm: color-mix(in srgb, var(--dp-accent-strong) 28%, transparent);
+  --nest-amber: var(--dp-accent-strong);
+  --nest-amber-ink: var(--dp-accent-ink);
+  --nest-shadow: 0 16px 40px -22px var(--dp-shadow-strong), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.05));
+  --nest-shadow-soft: 0 8px 18px -12px var(--dp-shadow-strong);
+  --nest-blur: blur(16px) saturate(1.22);
+  --nest-radius: 16px;
+  --nest-radius-sm: 10px;
 }
 
-/* 标题栏下面就是场景：整块铺满，浮层都压在它上面。 */
+/* ---- 娃娃屋：屋顶、墙垛、地板沿 ---- */
+/* 整张贴在窗口上，中间是透明的洞，屋里的场景从洞里透出来。 */
+#dollhouse {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 标题是一块挂在顶上的小木牌：整块都能拖。 */
+#frame-title {
+  position: absolute;
+  top: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 38px;
+  padding: 0 12px;
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 0 0 14px 14px;
+  border: 1px solid rgba(255, 226, 178, 0.22);
+  border-top: none;
+  background: linear-gradient(180deg, #6b4526, #472c17);
+  box-shadow: 0 8px 18px -10px rgba(24, 12, 4, 0.9), inset 0 1px 0 rgba(255, 226, 178, 0.18);
+  /* 标题栏可以拖：整个窗口跟着走。 */
+  -webkit-app-region: drag;
+  color: #f7e7cd;
+  text-shadow: 0 1px 3px rgba(38, 20, 8, 0.9);
+}
+
+#frame-title .dp-window-title {
+  font-weight: 600;
+}
+
+#frame-title .frame-btn {
+  -webkit-app-region: no-drag;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  color: #f7e7cd;
+  background: rgba(40, 24, 12, 0.35);
+  border: 1px solid rgba(255, 232, 196, 0.28);
+  border-radius: 50%;
+  transition: background-color .12s ease, transform .12s ease;
+}
+
+#frame-title .frame-btn:hover {
+  background: rgba(40, 24, 12, 0.6);
+  transform: translateY(-1px);
+}
+
+/* 场景：铺满窗口，浮层都压在它上面。 */
 #scene {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  background: var(--dp-bg);
+  background: transparent;
 }
 
-/* 视频场景与 3D 场景叠在一起：同一时刻只露一个。 */
+
+/* 静态场景与 3D 场景叠在一起：同一时刻只露一个。 */
 .scene-layer {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   border: none;
-  background: var(--dp-surface-2);
+  background: transparent;
 }
 
-#scene-video {
+#scene.mode-3d #scene-static {
   display: none;
 }
 
-#scene.mode-video #scene-video {
-  display: block;
-}
-
-#scene.mode-3d #room3d {
-  display: block;
+/* 场景只画在娃娃屋那个洞里：洞外是透明的桌面。 */
+#room3d {
+  inset: auto;
+  left: var(--dh-l);
+  top: var(--dh-top);
+  width: calc(var(--dh-r) - var(--dh-l));
+  height: calc(var(--dh-floor) - var(--dh-top));
 }
 
 #room3d {
   display: none;
 }
 
+#scene.mode-3d #room3d {
+  display: block;
+}
+
 /* ---- 左上：身份卡（她是谁） ---- */
 #identity {
   position: absolute;
-  left: 16px;
-  top: 16px;
+  left: calc(var(--dh-l) + 14px);
+  top: 30%;
   z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  width: 300px;
+  width: 260px;
 }
 
 /* 玻璃卡片：压在场景上面，底下透出屋里的光。 */
 #identity-card {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 10px;
   width: 100%;
   padding: 9px 11px;
-  border-radius: 14px;
+  border-radius: 0 14px 14px 0;
   border: 1px solid color-mix(in srgb, var(--dp-border-soft) 55%, transparent);
   background: color-mix(in srgb, var(--dp-surface) 76%, transparent);
   backdrop-filter: blur(18px) saturate(1.15);
@@ -96,7 +188,7 @@ body {
 
 /* 收起：整张卡滑出左边，只留下那枚按钮贴在窗口边上。 */
 #identity.collapsed #identity-card {
-  transform: translateX(calc(-100% - 5px));
+  transform: translateX(calc(-100% + 28px));
   pointer-events: none;
   background: transparent;
   border-color: transparent;
@@ -115,7 +207,7 @@ body {
 /* 收起按钮：贴在卡片右边的一块竖牌子。 */
 #identity-fold {
   position: absolute;
-  right: -13px;
+  right: -24px;
   top: 50%;
   transform: translateY(-50%);
   width: 24px;
@@ -127,7 +219,7 @@ body {
   color: var(--dp-text-soft);
   background: color-mix(in srgb, var(--dp-surface) 76%, transparent);
   border: 1px solid color-mix(in srgb, var(--dp-border-soft) 55%, transparent);
-  border-radius: 10px;
+  border-radius: 0 10px 10px 0;
   backdrop-filter: blur(18px) saturate(1.15);
   box-shadow: 0 10px 22px -16px var(--dp-shadow-strong);
 }
@@ -175,7 +267,6 @@ body {
   object-fit: cover;
   object-position: center 30%;
   background: var(--dp-surface-2);
-  border: 2px solid var(--dp-surface);
   box-shadow:
     0 0 0 2px var(--home-wood),
     0 8px 18px var(--dp-shadow-strong);
@@ -198,7 +289,6 @@ body {
   gap: 4px;
   min-width: 0;
   flex: 1;
-  overflow: hidden;
 }
 
 /* 名字与两个按钮同处一行。 */
@@ -231,34 +321,6 @@ body {
   white-space: nowrap;
 }
 
-#age,
-#runtime {
-  color: var(--dp-text-soft);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-/* 一行放左边的时长与右边的小按钮。 */
-.identity-sub {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.identity-meta {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.sep {
-  color: var(--dp-text-faint);
-  font-size: 12px;
-}
-
 /* 再下面一行：最近一次打卡抽到的那句话。 */
 #quote {
   color: var(--dp-text-soft);
@@ -273,7 +335,7 @@ body {
   display: none;
 }
 
-/* 打卡按钮：墙上挂着的一枚小木牌。 */
+/* 名字右边那排小按钮：打卡、换形象。 */
 .head-actions {
   display: flex;
   align-items: center;
@@ -282,15 +344,7 @@ body {
   margin-left: auto;
 }
 
-/* 身份卡里那排小东西：打卡、日历。 */
-.identity-tools {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  margin-left: auto;
-}
-
+/* 打卡按钮：挂在名字右边、换形象按钮前面。 */
 #checkin {
   flex: none;
   width: 28px;
@@ -326,7 +380,7 @@ body {
   box-shadow: none;
 }
 
-/* 换形象那个按钮：就在打卡左边。 */
+/* 换形象那个按钮：就在打卡右边。 */
 #appearance-toggle {
   width: 26px;
   height: 26px;
@@ -385,51 +439,30 @@ body {
   backdrop-filter: blur(12px);
 }
 
-/* ---- 顶部控制台 ---- */
-#console-bar {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  transform: translateX(-50%);
-}
-
+/* ---- 控制台：身份卡最底下那排 ---- */
 .tabs {
-  display: flex;
-  gap: 3px;
   flex: none;
-  padding: 4px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 240, 220, 0.22);
-  background: rgba(38, 27, 18, 0.34);
-  backdrop-filter: blur(14px) saturate(1.1);
-  box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.5);
-  transition: opacity 0.18s ease, transform 0.24s ease, max-height 0.24s ease;
-  max-height: 60px;
-  overflow: hidden;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
 }
 
 .tab {
-  width: 34px;
-  height: 30px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   background: none;
   border: none;
-  border-radius: 999px;
-  color: rgba(255, 250, 240, 0.85);
+  border-radius: 8px;
+  color: var(--dp-text-soft);
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .tab:hover {
-  color: rgba(255, 252, 245, 1);
-  background: rgba(255, 240, 220, 0.12);
+  color: var(--dp-text);
+  background: var(--dp-surface-hover);
 }
 
 .tab .dp-icon {
@@ -437,84 +470,32 @@ body {
   height: 16px;
 }
 
-.tab:hover {
-  color: var(--dp-text);
-}
-
 .tab[aria-selected='true'] {
   color: var(--dp-text);
-  font-weight: 600;
   background: var(--dp-surface);
   box-shadow: 0 2px 6px var(--dp-shadow), inset 0 0 0 1px color-mix(in srgb, var(--dp-accent) 28%, transparent);
 }
 
-/* 收起时整条控制台缩回顶边，只剩下面那块按钮。 */
-#console-bar.collapsed {
-  gap: 0;
-}
-
-#console-bar.collapsed .tabs {
-  max-height: 0;
-  padding: 0;
-  border-width: 0;
-  opacity: 0;
-  transform: translateY(-14px);
-  pointer-events: none;
-}
-
-/* 收起按钮：挂在控制台下面的一块横牌子。 */
-#console-fold {
-  flex: none;
-  width: 62px;
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: rgba(255, 250, 240, 0.85);
-  background: rgba(38, 27, 18, 0.34);
-  border: 1px solid rgba(255, 240, 220, 0.22);
-  border-radius: 0 0 10px 10px;
-  backdrop-filter: blur(14px) saturate(1.1);
-  box-shadow: 0 10px 22px -16px rgba(0, 0, 0, 0.5);
-}
-
-#console-fold:hover {
-  color: rgba(255, 252, 245, 1);
-  background: rgba(38, 27, 18, 0.52);
-}
-
-#console-fold:hover {
-  color: var(--dp-text);
-}
-
-#console-fold .dp-icon {
-  width: 14px;
-  height: 14px;
-  transition: transform 0.18s ease;
-}
-
-#console-bar.collapsed #console-fold .dp-icon {
-  transform: rotate(180deg);
-}
-
 /* ---- 浮层面板 ---- */
+/* 四块面板（背包 / 成就 / 藏品 / 出行）和打卡日历：固定大小，居中浮在场景上。 */
 #sheet {
   position: absolute;
-  left: 50%;
-  bottom: 0;
+  left: 16px;
+  right: 16px;
+  top: calc(30% + 118px);
+  bottom: 16px;
   z-index: 20;
   width: min(720px, calc(100% - 32px));
-  max-height: 78%;
+  height: auto;
+  max-height: 440px;
+  margin: auto;
   display: flex;
   flex-direction: column;
-  transform: translateX(-50%);
-  border-radius: 18px 18px 0 0;
+  border-radius: 18px;
   border: 1px solid color-mix(in srgb, var(--dp-border-soft) 55%, transparent);
-  border-bottom: none;
   background: color-mix(in srgb, var(--dp-surface) 62%, transparent);
   backdrop-filter: blur(22px) saturate(1.15);
-  box-shadow: 0 -14px 40px -18px var(--dp-shadow-strong);
+  box-shadow: 0 24px 60px -24px var(--dp-shadow-strong);
 }
 
 #sheet[hidden] {
@@ -1022,12 +1003,15 @@ body {
   color: var(--dp-accent-strong);
 }
 
-/* ---- 场景：视频画面 ---- */
+/* ---- 场景：客厅的静态画面 ---- */
 .house-stage {
   box-sizing: border-box;
   position: absolute;
-  inset: 0;
-  background: var(--dp-surface-2);
+  left: var(--dh-l);
+  top: var(--dh-top);
+  width: calc(var(--dh-r) - var(--dh-l));
+  height: calc(var(--dh-floor) - var(--dh-top));
+  background: transparent;
   overflow: hidden;
 }
 
@@ -1041,117 +1025,31 @@ body {
   background: radial-gradient(120% 95% at 50% 45%, transparent 52%, rgba(0, 0, 0, 0.32));
 }
 
-/* 她在路上时，屋里放的是这间房的底图。 */
 .house-scene {
   position: absolute;
   inset: 0;
-  background-color: var(--dp-surface-2);
+  background-color: transparent;
+  background-image: url('/assets/house/living/_base2.jpg');
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
 }
 
-.house-scene[hidden] {
-  display: none;
-}
-
-.house-stage.away #house-video,
-.house-stage.away #house-video-next {
-  visibility: hidden;
-}
-
-/* 两段画面叠着，切换时淡入淡出。 */
-#house-video,
-#house-video-next {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  background: var(--dp-surface-2);
-  opacity: 0;
-  transition: opacity 1.2s ease;
-}
-
-#house-video.on,
-#house-video-next.on {
-  opacity: 1;
-}
-
-#house-empty {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 40px 16px;
-  text-align: center;
-}
-
-#house-empty[hidden] {
-  display: none;
-}
-
-/* 她在路上：屋里没人，只挂一条提示。 */
-.house-away {
+/* 她在屋里时叠在客厅中间：脚踩地板，大小跟着窗口走。 */
+.house-miya {
   position: absolute;
   left: 50%;
-  top: 14px;
-  z-index: 3;
+  bottom: 2%;
+  z-index: 2;
+  height: 76%;
   transform: translateX(-50%);
-  padding: 4px 14px;
-  border-radius: 999px;
-  font-size: 12px;
-  color: rgba(255, 250, 240, 0.92);
-  background: rgba(38, 27, 18, 0.55);
-  backdrop-filter: blur(6px);
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 12px rgba(255, 214, 150, 0.35));
 }
 
-/* 房间按钮：浮在场景底部中间。 */
-#house-rooms {
-  position: absolute;
-  left: 50%;
-  bottom: 16px;
-  z-index: 6;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  transform: translateX(-50%);
-}
-
-.house-chip {
-  width: 34px;
-  height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: rgba(255, 250, 240, 0.9);
-  background: rgba(38, 27, 18, 0.3);
-  border: 1px solid rgba(255, 240, 220, 0.22);
-  border-radius: 50%;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.4);
-}
-
-.house-chip:hover {
-  background: rgba(38, 27, 18, 0.55);
-}
-
-.house-chip .dp-icon {
-  width: 18px;
-  height: 18px;
-}
-
-.house-chip[aria-pressed='true'] {
-  color: #2b2118;
-  background: rgba(255, 246, 232, 0.92);
-  border-color: transparent;
-}
-
-.house-chip.locked {
-  opacity: 0.35;
-  cursor: default;
+.house-miya[hidden] {
+  display: none;
 }
 
 /* ---- 好感度：顶部信息行里的一颗心 ---- */
@@ -1197,6 +1095,10 @@ body {
 
 .affection-tip b {
   font-size: 13px;
+}
+
+#affection-tip-runtime {
+  color: var(--dp-text-soft);
 }
 
 /* ---- 背包 ---- */
@@ -1805,8 +1707,8 @@ body {
 }
 
 .appearance-item .thumb {
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -2544,8 +2446,8 @@ body {
 /* 右下角提示 toast */
 #toast-container {
   position: fixed;
-  right: 14px;
-  bottom: 14px;
+  right: 16px;
+  bottom: calc((100% - var(--dh-floor)) + 12px);
   z-index: 1000;
   display: flex;
   flex-direction: column;
@@ -3152,36 +3054,11 @@ body {
   color: var(--dp-text-soft);
 }
 
-
-#cal-open {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
-  font: inherit;
-  font-size: 11px;
-  color: var(--dp-text-soft);
-  background: color-mix(in srgb, var(--dp-surface-2) 70%, transparent);
-  border: 1px solid var(--dp-border-soft);
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-#cal-open:hover {
-  color: var(--dp-text);
-  border-color: var(--dp-border);
-}
-
-#cal-open .dp-icon {
-  width: 13px;
-  height: 13px;
-}
-
-/* ---- 右上：3D 还是视频 ---- */
+/* ---- 右上：3D 场景开关 ---- */
 #modes {
   position: absolute;
-  right: 16px;
-  top: 16px;
+  right: calc((100% - var(--dh-r)) + 14px);
+  top: 30%;
   z-index: 6;
   display: flex;
   gap: 8px;
@@ -3226,12 +3103,210 @@ body {
   display: none;
 }
 
+/* ---- 3D 场景的环境面板：3D 客厅里那块控制面板 ---- */
+#env-pop {
+  position: absolute;
+  top: 56px;
+  right: 16px;
+  z-index: 7;
+  width: min(276px, calc(100% - 32px));
+  padding: 12px 14px 14px;
+  border-radius: var(--nest-radius);
+  background: var(--nest-glass);
+  border: 1px solid var(--nest-line);
+  box-shadow: var(--nest-shadow);
+  backdrop-filter: var(--nest-blur);
+  -webkit-backdrop-filter: var(--nest-blur);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#env-pop[hidden] {
+  display: none;
+}
+
+#env-pop header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#env-pop .title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+#env-status {
+  flex: 1;
+  font-size: 12px;
+  color: var(--dp-text-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#env-pop #env-fold {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid var(--nest-line);
+  background: color-mix(in srgb, var(--dp-text) 5%, transparent);
+  color: var(--dp-text);
+  font-size: 13px;
+  line-height: 1;
+  transition: background 0.2s, transform 0.25s;
+}
+
+#env-pop #env-fold:hover {
+  background: color-mix(in srgb, var(--dp-text) 12%, transparent);
+}
+
+#env-pop.collapsed .body {
+  display: none;
+}
+
+#env-pop.collapsed #env-fold {
+  transform: rotate(-90deg);
+}
+
+#env-pop .body {
+  margin-top: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+#env-pop .row {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+#env-pop .lab {
+  font-size: 12px;
+  color: var(--dp-text-soft);
+}
+
+#env-pop .seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--nest-radius-sm);
+  background: var(--nest-inset);
+  grid-column: 2 / 4;
+}
+
+#env-pop .seg button {
+  appearance: none;
+  border: 0;
+  padding: 6px 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dp-text-soft);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+#env-pop .seg button:hover {
+  color: var(--dp-text);
+  background: color-mix(in srgb, var(--dp-text) 7%, transparent);
+}
+
+#env-pop .seg button.on {
+  background: var(--nest-amber);
+  color: var(--nest-amber-ink);
+  font-weight: 600;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--nest-amber) 35%, transparent);
+}
+
+#env-pop input[type=range] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+#env-pop input[type=range]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #1b2140 0%, #33406e 18%, #f0a05a 26%, #9fc6ee 45%, #bcd9f5 60%, #f0a05a 76%, #33406e 86%, #1b2140 100%);
+}
+
+#env-pop input[type=range]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #1b2140 0%, #33406e 18%, #f0a05a 26%, #9fc6ee 45%, #bcd9f5 60%, #f0a05a 76%, #33406e 86%, #1b2140 100%);
+}
+
+#env-pop input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff4dc;
+  border: 2px solid var(--nest-amber);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+
+#env-pop input[type=range]::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff4dc;
+  border: 2px solid var(--nest-amber);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+
+#env-clock {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  min-width: 40px;
+  text-align: right;
+}
+
+#env-pop .btns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 2px;
+}
+
+#env-pop .btns button {
+  appearance: none;
+  border: 1px solid var(--nest-line);
+  background: color-mix(in srgb, var(--dp-text) 5%, transparent);
+  color: var(--dp-text);
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 0;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+#env-pop .btns button:hover {
+  background: color-mix(in srgb, var(--dp-text) 12%, transparent);
+  border-color: var(--nest-line-warm);
+}
+
 /* ---- 更换形象：身份卡下面弹出来的小板 ---- */
 #appearance-pop {
   position: relative;
   z-index: 12;
-  width: 288px;
-  max-height: 60%;
+  width: 258px;
+  max-height: 360px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -3245,4 +3320,221 @@ body {
 
 #appearance-pop[hidden] {
   display: none;
+}
+
+/* ---- 统一的面板质感：暖色玻璃、细边、深影（与 3D 客厅的控制面板同一套） ---- */
+#identity-card,
+#appearance-pop,
+#badge-detail,
+.affection-tip,
+#sheet,
+.card,
+.item-card:not(.item-card--record),
+.note-book,
+.travel-hover,
+.toast {
+  background: var(--nest-glass);
+  border: 1px solid var(--nest-line);
+  box-shadow: var(--nest-shadow);
+  backdrop-filter: var(--nest-blur);
+  -webkit-backdrop-filter: var(--nest-blur);
+}
+
+#identity-card {
+  border-radius: var(--nest-radius);
+}
+
+#identity-fold,
+#unlocked-badges {
+  background: var(--nest-glass);
+  border-color: var(--nest-line);
+  backdrop-filter: var(--nest-blur);
+}
+
+#unlocked-badges {
+  border: 1px solid var(--nest-line);
+}
+
+#sheet {
+  border-radius: 18px;
+}
+
+#sheet-head {
+  border-bottom: 1px solid var(--nest-line);
+  letter-spacing: 0.06em;
+}
+
+#sheet-head #sheet-title {
+  font-size: 14px;
+  color: var(--dp-text);
+}
+
+#sheet-close {
+  border: 1px solid transparent;
+}
+
+#sheet-close:hover {
+  border-color: var(--nest-line);
+}
+
+#appearance-pop,
+.note-book,
+.travel-hover {
+  border-radius: var(--nest-radius);
+}
+
+#badge-detail,
+.affection-tip {
+  border-radius: 12px;
+}
+
+.toast {
+  border-radius: 999px;
+}
+
+/* 小卡片：同一层玻璃，圆角小一号。 */
+.theme-item,
+.action-card,
+.house-card,
+.wallpaper-cell,
+.trinket-slot,
+.trash-row {
+  background: var(--nest-glass-strong);
+  border: 1px solid var(--nest-line);
+  border-radius: 14px;
+  box-shadow: var(--nest-shadow-soft);
+}
+
+.trinket-slot {
+  border-radius: 12px;
+}
+
+.travel-stage,
+.travel-map-wrap {
+  border-color: var(--nest-line);
+  border-radius: var(--nest-radius);
+  box-shadow: var(--nest-shadow-soft);
+}
+
+.badge-grid {
+  background: var(--nest-inset);
+  border: 1px solid var(--nest-line);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 4px var(--dp-shadow);
+}
+
+.appearance-item .thumb {
+  background: var(--nest-inset);
+  border: 1px solid var(--nest-line);
+}
+
+.appearance-item.selected .thumb {
+  border-color: var(--nest-amber);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--nest-amber) 55%, transparent);
+}
+
+.action-item,
+.backpack-tidy {
+  border-color: var(--nest-line);
+  background: var(--nest-glass-strong);
+}
+
+/* 弹窗右上角那枚 ✕：压在画面上的一小片暖色玻璃。 */
+#card-close,
+#avatar-modal-close,
+#preview-close,
+#house-clip-close,
+#note-close {
+  background: rgba(20, 15, 11, 0.55);
+  border: 1px solid rgba(255, 232, 196, 0.18);
+  color: #f4ecdc;
+  backdrop-filter: blur(8px);
+}
+
+/* 页签：与 3D 面板的分段控件一样，选中项是一块琥珀色。 */
+.subtabs {
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--nest-line);
+  border-radius: var(--nest-radius-sm);
+  background: var(--nest-inset);
+}
+
+.subtab {
+  border: 0;
+  border-radius: 7px;
+  padding: 5px 10px;
+}
+
+.subtab[aria-selected='true'] {
+  color: var(--nest-amber-ink);
+  background: var(--nest-amber);
+  border-bottom-color: transparent;
+  font-weight: 600;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--nest-amber) 35%, transparent);
+}
+
+.backpack-tab[aria-selected='true'] {
+  color: var(--nest-amber-ink);
+  background: var(--nest-amber);
+  border-color: transparent;
+}
+
+.tab[aria-selected='true'] {
+  color: var(--nest-amber-ink);
+  background: var(--nest-amber);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--nest-amber) 30%, transparent);
+}
+
+#modes button.on {
+  color: var(--nest-amber-ink);
+  background: var(--nest-amber);
+  border-color: transparent;
+}
+
+/* 弹窗的遮罩统一成一层暗幕。 */
+#item-modal,
+#card-modal,
+#avatar-modal,
+#preview-modal,
+#house-clip-modal {
+  background: var(--dp-scrim);
+}
+
+/* 右下角飘出来的那句提示：跟面板同一层玻璃。 */
+.miya-toast {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 200px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: var(--nest-glass);
+  border: 1px solid var(--nest-line);
+  box-shadow: var(--nest-shadow-soft);
+  backdrop-filter: var(--nest-blur);
+  -webkit-backdrop-filter: var(--nest-blur);
+  color: var(--dp-text);
+  font-size: 13px;
+  transform: translateY(100px);
+  opacity: 0;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.miya-toast.visible {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.miya-toast.error {
+  border-color: var(--dp-danger-border, var(--dp-danger));
+}
+
+.miya-toast .toast-message {
+  flex: 1;
 }

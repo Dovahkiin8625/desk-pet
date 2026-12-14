@@ -91,7 +91,7 @@ function init() {
   setFloorPicker((p) => miyaWalkTo(p));
   initUI();
   window.addEventListener('resize', onResize);
-  window.addEventListener('message', (e) => miyaOnMessage(e.data));
+  window.addEventListener('message', (e) => { miyaOnMessage(e.data); nestOnMessage(e.data); });
 
   settle();
   frame(0);

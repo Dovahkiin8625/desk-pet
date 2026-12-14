@@ -532,7 +532,6 @@ export function createGrowth(opts = {}) {
     return {
       rooms: rooms.map((room) => ({
         ...room,
-        baseImage: `/assets/house/${room.id}/_base.webp`,
         looks: room.looks.map((look) => ({
           ...look,
           clips: look.clips.map((clip) => ({

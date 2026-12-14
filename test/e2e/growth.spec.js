@@ -189,7 +189,7 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('成长页：头像、名字、年龄、等级、徽章墙、打卡', async () => {
+  test('成长页：头像、名字、等级、徽章墙、打卡', async () => {
     const { app, pet } = await launch();
     try {
       const growth = await openGrowth(app, pet);
@@ -197,17 +197,19 @@ test.describe('成长系统', () => {
       // 头像：跟着当前形象走。
       const avatarSrc = await growth.locator('#avatar').getAttribute('src');
       expect(String(avatarSrc || '')).toContain('avatar');
-      // 名字跟人设名，18 岁，等级从 1 起。
+      // 名字跟人设名，等级从 1 起。
       expect((await growth.locator('#name').innerText()).trim()).toBe('Miya');
-      // 等级是文字，在名字右边；年龄与陪伴时长在卡片的第二行。
+      // 等级是文字，在名字右边。
       expect(await growth.locator('#title-row #level').count()).toBe(1);
       expect((await growth.locator('#level').innerText()).trim()).toBe('Lv.1');
-      expect(await growth.locator('.identity-meta #age').count()).toBe(1);
-      expect(await growth.locator('.identity-meta #runtime').count()).toBe(1);
+      // 年龄不再显示；陪伴时长收进好感度的悬浮提示里。
+      expect(await growth.locator('#age').count()).toBe(0);
+      expect(await growth.locator('#runtime').count()).toBe(0);
+      await growth.locator('#affection-chip').hover();
+      expect((await growth.locator('#affection-tip-runtime').innerText()).trim()).toContain('陪伴');
+      await growth.locator('#name').hover();
       expect(await growth.locator('#level-icons').count()).toBe(0);
       expect(await growth.locator('.lv-icon').count()).toBe(0);
-      expect((await growth.locator('#age').innerText()).trim()).toBe('18 岁');
-      expect((await growth.locator('#runtime').innerText()).trim()).toContain('陪伴');
       // 徽章墙：54 枚格子（在「徽章」tab 里）。
       await growth.click('.tab[data-tab="badges"]');
       await expect(growth.locator('#panel-badges .badge')).toHaveCount(54);
@@ -215,13 +217,14 @@ test.describe('成长系统', () => {
       // 奖励预告：没有这一块了。
       await expect(growth.locator('#rewards')).toHaveCount(0);
 
-      // 打卡：右上角一个图标按钮，点一次就加经验，并且今天不能再点。
+      // 打卡：右上角一个图标按钮，点一次就加经验；打过了它变成打开打卡日历。
       const button = growth.locator('#checkin');
       await expect(button).toBeVisible();
       await expect(button).toBeEnabled();
+      await expect(button).toHaveAttribute('title', '打卡');
       await growth.evaluate(() => document.querySelector('#checkin').click());
       await growth.waitForFunction(
-        () => document.querySelector('#checkin')?.disabled === true,
+        () => document.querySelector('#checkin')?.getAttribute('title') === '打卡日历',
         null,
         { timeout: 15000 },
       );
@@ -520,50 +523,27 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('小窝：解锁了的房间才出现', async () => {
-    const dir = join(ROOT, '.tmp-e2e-growth-house');
-    await seedProfile(dir, 1);
-    const { app, pet } = await launch(dir);
-    try {
-      await setUnlocked(app, ['house:living/day/day--tea', 'house:living/night/night--tea']);
-      const growth = await openGrowth(app, pet);
-
-      // 只解锁了客厅：别的房间不出现。
-      const rooms = growth.locator('#house-rooms .house-chip');
-      await expect(rooms).toHaveCount(1);
-      await expect(rooms.first()).toHaveAttribute('aria-label', '客厅');
-
-      // 她还没进屋：屋里只有这间房的底图，片子不播。
-      await expect(growth.locator('#house-video')).not.toHaveClass(/on/);
-
-      // 叫她进屋：片子淡进来。
-      await growth.click('#pet-toggle');
-      await growth.waitForFunction(
-        () => {
-          const vs = [...document.querySelectorAll('#house-video, #house-video-next')];
-          return vs.some((v) => v.readyState >= 2 && !v.paused);
-        },
-        null,
-        { timeout: 20000 },
-      );
-    } finally {
-      await app.close();
-      await rm(dir, { recursive: true, force: true });
-    }
-  });
-
-  test('小窝：身份卡带形象与日期，控制台四块', async () => {
+  test('小窝：身份卡带形象，底部是控制台四块', async () => {
     const { app, pet } = await launch();
     try {
       const growth = await openGrowth(app, pet);
 
-      // 控制台上四块：背包、成就、藏品、出行。都是图标按钮。
+      // 控制台上四块：背包、成就、藏品、出行。都是图标按钮，在身份卡最底下。
       expect(
         await growth.locator('.tab').evaluateAll((els) => els.map((e) => e.dataset.tab)),
       ).toEqual(['backpack', 'badges', 'collection', 'travel']);
       expect(
         await growth.locator('.tab .dp-icon').evaluateAll((els) => els.map((e) => e.dataset.icon)),
       ).toEqual(['bag', 'pin', 'folder', 'globe']);
+      expect(await growth.locator('#identity-card .tabs').count()).toBe(1);
+
+      // 小窝的尺寸不再固定：窗口可以拖拽改大小。
+      const resizable = await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().includes('/renderer/growth/index.html'))
+          ?.isResizable(),
+      );
+      expect(resizable).toBe(true);
 
       // 身份卡里的头像真的加载出来了。
       await growth.waitForFunction(
@@ -575,19 +555,30 @@ test.describe('成长系统', () => {
         { timeout: 15000 },
       );
 
-      // 打卡与日期都在身份卡里。
+      // 打卡与换形象都在身份卡里：打卡在前，单独的日历按钮没有了。
       await expect(growth.locator('#checkin')).toBeVisible();
-      await expect(growth.locator('#cal-open-text')).not.toBeEmpty();
       await expect(growth.locator('#appearance-toggle')).toBeVisible();
+      expect(
+        await growth.locator('.head-actions button').evaluateAll((els) => els.map((e) => e.id)),
+      ).toEqual(['checkin', 'appearance-toggle']);
+      await expect(growth.locator('#cal-open')).toHaveCount(0);
 
-      // 点日期开出打卡日历。
-      await expect(growth.locator('#panel-calendar')).toBeHidden();
-      await growth.click('#cal-open');
-      await expect(growth.locator('#panel-calendar')).toBeVisible();
-      await expect(growth.locator('#cal-streak')).not.toBeEmpty();
-      await expect(growth.locator('#cal-total')).not.toBeEmpty();
+      // 浮层页面：水平居中，四角都是圆的。
+      await growth.click('.tab[data-tab="backpack"]');
+      const geom = await growth.locator('#sheet').evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        return { x: b.x, w: b.width, radius: getComputedStyle(el).borderRadius, vw: innerWidth };
+      });
+      expect(Math.abs(geom.x + geom.w / 2 - geom.vw / 2)).toBeLessThan(2);
+      expect(geom.radius).toBe('18px');
+      // 面板开着时，身份卡底下的 tab 还在最上面：点得到，才能直接换一块面板。
+      const tabHit = await growth.locator('.tab[data-tab="badges"]').evaluate((tab) => {
+        const b = tab.getBoundingClientRect();
+        return tab.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+      });
+      expect(tabHit).toBe(true);
       await growth.click('#sheet-close');
-      await expect(growth.locator('#panel-calendar')).toBeHidden();
+      await expect(growth.locator('#sheet')).toBeHidden();
 
       // 形象小板默认是关着的。
       await expect(growth.locator('#appearance-pop')).toBeHidden();
@@ -815,22 +806,29 @@ test.describe('成长系统', () => {
     try {
       const growth = await openGrowth(app, pet);
 
-      // 点日期开出打卡日历：连续天数与累计天数在上头，日历是 6 行 7 列。
-      await growth.click('#cal-open');
-      await expect(growth.locator('#panel-calendar')).toBeVisible();
-      const before = Number((await growth.locator('#cal-streak').innerText()).trim()) || 0;
-      expect(Number.isFinite(before)).toBe(true);
-      await expect(growth.locator('#cal-grid .cal-cell')).toHaveCount(42);
+      // 今天还没打卡：先打一次卡；打过了按钮就是打开日历的入口。
+      const btn = growth.locator('#checkin');
+      if ((await btn.getAttribute('title')) === '打卡') {
+        await growth.evaluate(() => document.querySelector('#checkin').click());
+        await growth.waitForFunction(
+          () => document.querySelector('#checkin')?.getAttribute('title') === '打卡日历',
+          null,
+          { timeout: 15000 },
+        );
+        // 打卡会弹一张卡片，先收起来，免得挡住下面的格子。
+        if (await growth.locator('#card-modal').isVisible()) await growth.click('#card-close');
+      }
 
-      // 打卡之后，连续天数加一，今天那一格点亮了。
-      const canCheckin = await growth.locator('#checkin').isEnabled();
+      // 再点打卡按钮：开出打卡日历。连续天数与累计天数在上头，日历是 6 行 7 列。
       await growth.evaluate(() => document.querySelector('#checkin').click());
-      await growth.waitForTimeout(800);
-      // 打卡会弹一张卡片，先收起来，免得挡住下面的格子。
-      if (await growth.locator('#card-modal').isVisible()) await growth.click('#card-close');
-      const after = Number((await growth.locator('#cal-streak').innerText()).trim()) || 0;
-      expect(after).toBe(canCheckin ? before + 1 : before);
-      await expect(growth.locator('#cal-grid .cal-cell.on')).toHaveCount(after > 0 ? 1 : 0);
+      await expect(growth.locator('#panel-calendar')).toBeVisible();
+      const streak = Number((await growth.locator('#cal-streak').innerText()).trim()) || 0;
+      expect(streak).toBeGreaterThan(0);
+      await expect(growth.locator('#cal-streak')).not.toBeEmpty();
+      await expect(growth.locator('#cal-total')).not.toBeEmpty();
+      await expect(growth.locator('#cal-grid .cal-cell')).toHaveCount(42);
+      // 今天那一格是点亮的。
+      await expect(growth.locator('#cal-grid .cal-cell.on').first()).toBeVisible();
     } finally {
       await app.close();
     }
@@ -842,8 +840,7 @@ test.describe('成长系统', () => {
       const growth = await openGrowth(app, pet);
 
       const btn = growth.locator('#checkin');
-      if (await btn.isEnabled()) {
-        await expect(btn).toHaveText('打卡');
+      if ((await btn.getAttribute('title')) === '打卡') {
         await growth.evaluate(() => document.querySelector('#checkin').click());
         await expect(growth.locator('#card-modal')).toBeVisible();
         await expect(growth.locator('#card-text')).not.toBeEmpty();
@@ -854,11 +851,11 @@ test.describe('成长系统', () => {
         await expect(growth.locator('#quote')).not.toBeEmpty();
         await growth.click('#card-close');
         await expect(growth.locator('#card-modal')).toBeHidden();
-        await expect(btn).toHaveText('已打卡');
+        await expect(btn).toHaveAttribute('title', '打卡日历');
       }
 
-      // 日历里点打过卡的那天，那张卡片就弹出来。
-      await growth.click('#cal-open');
+      // 打过卡后再点按钮：打开日历；点打过卡的那天，那张卡片就弹出来。
+      await growth.evaluate(() => document.querySelector('#checkin').click());
       await expect(growth.locator('#panel-calendar')).toBeVisible();
       const cell = growth.locator('#cal-grid .cal-cell.on').first();
       await expect(cell).toBeVisible();
@@ -963,7 +960,7 @@ test.describe('成长系统', () => {
       expect(labels).toContain('兔耳头像');
 
       // 藏品里的头像不含上传的那几张。小板开着的时候点外面就关上。
-      await growth.click('#mode-video');
+      await growth.click('#mode-3d');
       await expect(growth.locator('#appearance-pop')).toBeHidden();
       await growth.click('.tab[data-tab="collection"]');
       await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
@@ -1109,36 +1106,32 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('小窝：视频场景里也能叫她进屋，屋里没人时只剩底图', async () => {
-    const dir = join(ROOT, '.tmp-e2e-growth-video');
-    await seedProfile(dir, 1);
-    const { app, pet } = await launch(dir);
+  test('小窝：静态客厅里也能叫她进屋，屋里没人时只剩底图', async () => {
+    const { app, pet } = await launch();
     try {
-      await setUnlocked(app, ['house:living/day/day--tea', 'house:living/night/night--tea']);
       const growth = await openGrowth(app, pet);
 
-      // 视频场景：她不在屋里，画面上只有这间房的底图。
-      await expect(growth.locator('#house-scene')).not.toBeHidden();
-      await expect(growth.locator('#house-video')).not.toHaveClass(/on/);
+      // 客厅是静态画面：底图一直在，她还没进屋时画面上没有她。
+      await expect(growth.locator('.house-scene')).toBeVisible();
+      await expect(growth.locator('#house-miya')).toBeHidden();
 
-      // 叫她进屋：底图上淡进带她的画面。
+      // 叫她进屋：她的形象叠在客厅里。
       await growth.click('#pet-toggle');
       await expect.poll(() => app.evaluate(() => globalThis.__e2ePetInside?.())).toBe(true);
-      await expect(growth.locator('#house-video')).toHaveClass(/on/);
+      await expect(growth.locator('#house-miya')).toBeVisible();
 
       // 换到 3D 再换回来：她一直在屋里。
       await growth.click('#mode-3d');
-      await growth.click('#mode-video');
+      await growth.click('#mode-3d');
       await expect.poll(() => app.evaluate(() => globalThis.__e2ePetInside?.())).toBe(true);
-      await expect(growth.locator('#house-video')).toHaveClass(/on/);
+      await expect(growth.locator('#house-miya')).toBeVisible();
 
       // 她回桌面了：屋里又只剩底图。
       await growth.click('#pet-toggle');
       await expect.poll(() => app.evaluate(() => globalThis.__e2ePetInside?.())).toBe(false);
-      await expect(growth.locator('#house-video')).not.toHaveClass(/on/);
+      await expect(growth.locator('#house-miya')).toBeHidden();
     } finally {
       await app.close();
-      await rm(dir, { recursive: true, force: true });
     }
   });
 

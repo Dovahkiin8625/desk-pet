@@ -62,3 +62,36 @@ function initUI() {
   $('btn-collapse').addEventListener('click', () => $('panel').classList.toggle('collapsed'));
   syncUI();
 }
+
+// ---------- 宿主（成长页）推来的环境 ----------
+// 现实里的季节、天气与时刻由宿主算好；这里只负责套进场景。
+// 差得多就直接跳过去（刚打开窗口时不该从旧时刻慢慢扫一遍），
+// 差得少就交给原有的时刻动画，天色是走过去的。
+function applyHostEnv(env) {
+  if (!env || typeof env !== 'object') return;
+  if (SEASON_T[env.season]) state.season = env.season;
+  if (WEATHER_T[env.weather]) state.weather = env.weather;
+  const h = Number(env.hour);
+  if (Number.isFinite(h)) {
+    const hour = ((h % 24) + 24) % 24;
+    const diff = Math.abs(hour - cur.hour), wrapped = Math.min(diff, 24 - diff);
+    if (wrapped > 0.02) {
+      if (wrapped > 3) {
+        state.hour = hour;
+        state.hourTarget = null;
+        cur.hour = hour;
+        shadowsDirty = Math.max(shadowsDirty, 2);
+      } else {
+        state.hourTarget = hour;
+      }
+    }
+  }
+  syncUI();
+}
+
+function nestOnMessage(data) {
+  if (!data || typeof data !== 'object') return;
+  if (data.type === 'nest-env') applyHostEnv(data);
+  else if (data.type === 'nest-reset-view') resetView();
+  else if (data.type === 'nest-help') $('help').classList.toggle('show');
+}
