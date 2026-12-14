@@ -1910,38 +1910,6 @@ function travelClipList() {
     .map((c) => ({ id: c.id, label: c.label, url: `${base}/${c.file}` }));
 }
 
-/**
- * 屋里那只 Miya 要用的动作片。
- *
- * 按身上这套服装取：家里的那几段（呼吸、横向走动、挥手），
- * 加上平时的待机——屋里不能空着，她得像是自己待在那儿。
- */
-function nestClipSet() {
-  const empty = { idle: [], walk: '', react: '' };
-  const outfit = equippedOutfit();
-  if (!outfit) return empty;
-  const list = Array.isArray(modelRegistry) ? modelRegistry : [];
-  const entry = list.find((m) => m.id === settings?.modelId) || list[0];
-  if (!entry) return empty;
-  const byId = new Map(currentOutfitClips.map((c) => [c.id, c]));
-  const dir = outfit.dir || outfit.id;
-  const base = outfit.source === 'mod'
-    ? MOD_OUTFITS_URL_PREFIX
-    : (typeof entry.base === 'string' && entry.base ? entry.base : '/assets/models');
-  const url = (id) => {
-    const c = byId.get(id);
-    return c ? `${base}/${entry.id}/${dir}/${c.file}` : '';
-  };
-  const idle = ['home-idle', 'idle-1', 'idle-2', 'idle-tilt', 'idle-nod']
-    .map(url)
-    .filter(Boolean);
-  return {
-    idle,
-    walk: url('home-walk-side') || url('home-walk'),
-    react: url('home-greet') || url('happy-beam') || url('playful-ok'),
-  };
-}
-
 /** 把已解锁的动作集合推给宠物渲染层（播放层的门禁）。 */
 function broadcastUnlockedActions() {
   if (!win || win.isDestroyed()) return;
@@ -2284,9 +2252,8 @@ app.whenReady().then(async () => {
     onNestPetToggle: () => nestPet?.toggle?.() ?? false,
     // 她现在在不在屋里。
     onNestPetState: () => nestPet?.isInside?.() ?? false,
-    // 小窝的场景换成了哪一种：视频场景里 Miya 不出现。
-    // 屋里那只 Miya 要用的动作片：按身上这套服装取。
-    onNestClips: () => nestClipSet(),
+    // 屋里点了她：把这一下转给真正的宠物窗口。
+    onNestInput: (payload) => nestPet?.input?.(payload) ?? false,
     // 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。
     onOpenPluginWindow: (pluginId) => plugins?.openWindow?.(pluginId, 'window') ?? null,
     // Miya 被点了：主进程据此念一句台词（读的是预先生成好的缓存）。
@@ -2735,9 +2702,11 @@ app.whenReady().then(async () => {
     onClosed: () => nestPet?.leave?.(),
   });
 
-  // Miya 在小窝里进出：屋里那只是场景里的角色，桌面那只先藏着。
+  // Miya 在小窝里进出：屋里那只就是桌面这只，画面投过去、桌面窗口藏起来。
   nestPet = createNestPetController({
     getPetWindow: () => win,
+    getNestWindow: () => growthWindow?.window,
+    getVisibleRect: () => visibleRect,
     onChanged: (inside) => growthWindow?.sendPetState?.({ inside }),
   });
 

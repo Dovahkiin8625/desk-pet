@@ -1459,6 +1459,12 @@ renderEnvPanel();
 /** 她现在在屋里吗？ */
 let petInside = false;
 
+/** 桌宠窗口的画面有多大、她本体在窗口里的哪一块（主进程报来的）。 */
+let petFrameInfo = null;
+
+/** 画静态客厅时复用的那帧像素：每帧新建一块 672KB 只会喂饱 GC。 */
+let houseFrame = null;
+
 /** 按钮的样子跟着她进进出出换。 */
 function renderPetToggle() {
   if (!petToggleEl) return;
@@ -1467,53 +1473,122 @@ function renderPetToggle() {
   setIcon(petToggleEl, petInside ? 'exit' : 'enter');
 }
 
-/** 静态客厅里的她：进屋就把她的形象叠在画面中间，出屋就收起来。 */
+/** 静态客厅里的她：进屋就把桌宠的真实画面叠上去，出屋就收起来。 */
 function syncHouseMiya() {
   if (!houseMiyaEl) return;
-  const portrait = lastView?.portrait || '';
-  houseMiyaEl.hidden = !(petInside && portrait);
-  if (portrait) houseMiyaEl.src = portrait;
+  houseMiyaEl.hidden = !petInside;
+}
+
+/**
+ * 在静态客厅的画布上画一帧。
+ *
+ * 画布就是桌宠窗口本身（连透明留白一起），CSS 按窗口比例摆放：
+ * 她在客厅里的样子与桌面上是同一张画。
+ */
+function drawHouseMiya(frame) {
+  if (!houseMiyaEl || houseMiyaEl.hidden || !frame?.bitmap) return;
+  const w = Number(frame.width) || 0;
+  const h = Number(frame.height) || 0;
+  if (!w || !h) return;
+  if (houseMiyaEl.width !== w) houseMiyaEl.width = w;
+  if (houseMiyaEl.height !== h) houseMiyaEl.height = h;
+  houseMiyaEl.style.setProperty('--house-miya-aspect', String(w / h));
+  const ctx = houseMiyaEl.getContext('2d');
+  if (!ctx) return;
+  const key = `${w}x${h}`;
+  if (!houseFrame || houseFrame.key !== key) {
+    houseFrame = { key, image: ctx.createImageData(w, h) };
+  }
+  const out = houseFrame.image.data;
+  const bmp = frame.bitmap;
+  // 原始位图是 BGRA；画布要 RGBA。
+  for (let i = 0, n = w * h * 4; i < n; i += 4) {
+    out[i] = bmp[i + 2];
+    out[i + 1] = bmp[i + 1];
+    out[i + 2] = bmp[i];
+    out[i + 3] = bmp[i + 3];
+  }
+  ctx.putImageData(houseFrame.image, 0, 0);
 }
 
 /**
  * 屋里那只 Miya 在 3D 场景里。
  *
  * 场景是另一个文档（iframe），两边靠消息说话：
- * 这里把动作片与她出没的状态递过去，场景里的东西要开插件也从那边递回来。
+ * 这里把她出没的状态与真实画面递过去，场景里的东西要开插件也从那边递回来。
  */
-async function syncSceneMiya(inside) {
+function syncSceneMiya(inside) {
   const win = room3dEl?.contentWindow;
   if (!win) return;
-  const clips = await window.pet?.nestClips?.();
-  win.postMessage({ type: 'miya-clips', clips }, '*');
   win.postMessage({ type: 'miya-visible', on: Boolean(inside) }, '*');
+  if (inside && petFrameInfo) {
+    win.postMessage({ type: 'miya-stream-info', ...petFrameInfo }, '*');
+  }
 }
+
+/** 点了她一下：坐标换成归一化位置，交给主进程转给真正的宠物窗口。 */
+function sendMiyaInput(kind, nx, ny) {
+  if (!petInside) return;
+  window.pet?.nestInput?.({ type: kind, nx: Number(nx) || 0, ny: Number(ny) || 0 });
+}
+
+// 桌宠窗口的真实画面：静态客厅自己画，3D 场景把同一份数据递过去。
+window.pet?.onNestFrame?.((frame) => {
+  if (!frame?.bitmap) return;
+  const data = frame.bitmap instanceof Uint8Array ? frame.bitmap : new Uint8Array(frame.bitmap);
+  drawHouseMiya({ bitmap: data, width: frame.width, height: frame.height });
+  if (!scene3d) return;
+  const win = room3dEl?.contentWindow;
+  if (!win) return;
+  // 整块缓冲直接搬过去，不再复制一份。
+  const buf = data.byteOffset === 0 && data.byteLength === data.buffer.byteLength
+    ? data.buffer
+    : data.slice().buffer;
+  win.postMessage(
+    { type: 'miya-frame', bitmap: new Uint8Array(buf), width: frame.width, height: frame.height },
+    '*',
+    [buf],
+  );
+});
+
+window.pet?.onNestStreamInfo?.((info) => {
+  if (!info) return;
+  petFrameInfo = info;
+  room3dEl?.contentWindow?.postMessage({ type: 'miya-stream-info', ...info }, '*');
+});
 
 petToggleEl?.addEventListener('click', async () => {
   petInside = Boolean(await window.pet?.nestPetToggle?.());
   renderPetToggle();
   syncHouseMiya();
-  void syncSceneMiya(petInside);
+  syncSceneMiya(petInside);
 });
 
 window.pet?.onNestPetState?.((state) => {
   petInside = Boolean(state?.inside);
   renderPetToggle();
   syncHouseMiya();
-  void syncSceneMiya(petInside);
+  syncSceneMiya(petInside);
 });
 
 void window.pet?.nestPetState?.().then((inside) => {
   petInside = Boolean(inside);
   renderPetToggle();
   syncHouseMiya();
-  void syncSceneMiya(petInside);
+  syncSceneMiya(petInside);
 });
 renderPetToggle();
 
+// 点客厅里画着的她：跟点桌面上那只一样。
+houseMiyaEl?.addEventListener('click', (event) => {
+  const rect = houseMiyaEl.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  sendMiyaInput('click', (event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
+});
+
 // 场景那一页加载好了，再把状态递一遍。
 room3dEl?.addEventListener('load', () => {
-  void syncSceneMiya(petInside);
+  syncSceneMiya(petInside);
   pushNestEnv();
 });
 
@@ -1522,6 +1597,7 @@ window.addEventListener('message', (e) => {
   const data = e.data;
   if (!data || typeof data !== 'object') return;
   if (data.type === 'open-plugin') void window.pet?.openPluginWindow?.(data.id);
+  else if (data.type === 'miya-input') sendMiyaInput(data.kind, data.nx, data.ny);
 });
 
 /* ---- 身份卡：收起来只剩右边那块按钮 ---- */

@@ -7,6 +7,7 @@ function onResize() {
   renderer.setSize(w, h, false);
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(w, h);
+  miyaResizeDepth();
   camera.aspect = w / h;
   // 画面变窄时加大视角，保持横向视野
   camera.fov = clamp(2 * Math.atan(Math.tan(20 * DEG) * 1.6 / camera.aspect) / DEG, 34, 78);
@@ -27,6 +28,10 @@ function frame(dt) {
   clampCamera();
   updateHover(dt, time);
   if (shadowsDirty > 0) { renderer.shadowMap.needsUpdate = true; shadowsDirty--; }
+  // 这一帧的场景画进哪块缓冲，就取哪块的深度：最后贴她的时候要用。
+  if (miyaComposite.uniforms && composer.readBuffer?.depthTexture) {
+    miyaComposite.uniforms.tDepth.value = composer.readBuffer.depthTexture;
+  }
   composer.render(dt);
   syncClock();
 }
@@ -83,8 +88,22 @@ function init() {
   composer = new THREE.EffectComposer(renderer);
   composer.addPass(new THREE.RenderPass(scene, camera));
   composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.3, 0.5, 1.25));
-  composer.addPass(new THREE.ShaderPass(GRADE));
-  composer.addPass(new THREE.OutputPass());
+  const gradePass = new THREE.ShaderPass(GRADE);
+  // 调色只写字，不碰深度：深度要留给最后一遍判断她有没有被家具挡住。
+  gradePass.material.depthTest = false;
+  gradePass.material.depthWrite = false;
+  composer.addPass(gradePass);
+  const outputPass = new THREE.OutputPass();
+  outputPass.material.depthTest = false;
+  outputPass.material.depthWrite = false;
+  composer.addPass(outputPass);
+  // 她最后上屏：不进屋里的调色与色调映射，像素与桌面上一致。
+  miyaComposite.pass = new THREE.ShaderPass(miyaComposite.shader);
+  miyaComposite.pass.material.depthTest = false;
+  miyaComposite.pass.material.depthWrite = false;
+  miyaComposite.uniforms = miyaComposite.pass.uniforms;
+  if (Miya.texture) miyaComposite.uniforms.tMiya.value = Miya.texture;
+  composer.addPass(miyaComposite.pass);
   onResize();
 
   initInteraction();
@@ -114,7 +133,7 @@ function advance(sec, step = 1 / 60) {
 // 对外接口：调试与自动化验证用
 window.LivingRoom = {
   ready: false, state, cur, settle, advance, resetView, clickAt, timePreset, scene, interactables, ITEMS,
-  miya: Miya, miyaShow, miyaHide, miyaWalkTo, miyaSetClips, miyaSetVisible,
+  miya: Miya, miyaShow, miyaHide, miyaWalkTo, miyaSetVisible,
   names: () => interactables.map((i) => i.name),
   setSeason: (s) => { state.season = s; syncUI(); },
   setWeather: (w) => { state.weather = w; syncUI(); },

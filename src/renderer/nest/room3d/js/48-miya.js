@@ -1,39 +1,80 @@
 // ---------- 屋里的 Miya ----------
 //
-// 她是场景里的一个角色：动作片当贴图，贴在地板上。
-// 家具能挡住她，脚下有影子，点地板她会走过去。
+// 她就是桌面那只：画面由宿主从桌宠窗口逐帧投过来，原样贴进场景，
+// 不是另做的形象。
 //
-// 素材是宿主发过来的：待机若干条、走路一条、打招呼一条。
+// 她贴在地板上，家具能挡住她，脚下有影子，点地板她会走过去。
+// 点她 = 点桌面那只：这一下会转给真正的宠物窗口。
 
-const MIYA_HEIGHT = 1.55;                              // 她的身高（米）
+const MIYA_HEIGHT = 1.55;                              // 她本体的身高（米）
 const MIYA_SPEED = 1.15;                               // 走路速度（米/秒）
 const MIYA_HOME = { x: -0.55, z: 3.05 };               // 进屋时站的地方
-const MIYA_IDLE_SWITCH = 7;                            // 待机片轮换的间隔（秒）
-
-// 侧身走那条片子，前后两截是转身，只有中间这一段是真正侧着走的。
-// 走路只放这一段：放整条的话她会走着走着转过来对着镜头。
-const MIYA_WALK_LOOP = [1.25, 3.75];
 
 const Miya = {
   group: null,
   plane: null,
   shadow: null,
-  clips: { idle: [], walk: '', react: '' },
-  loaded: new Map(),          // url → { video, texture }
   visible: false,
-  state: 'hidden',            // hidden | idle | walk | react
+  state: 'hidden',            // hidden | idle | walk
   target: null,
-  facing: 1,
-  facingFlip: 1,
-  reactUntil: 0,
-  idleAt: 0,
-  lastClip: '',
-  item: null,                // 现在贴在她身上的那一条
-  // 她在画面里的位置（每帧量，量出来的是像素，慢慢跟过去免得抖）。
-  track: { cx: 0.5, feet: 1, h: 1, ready: false },
+  // 画面布局：窗口宽高比，以及她本体在画面里的比例（左上角原点）。
+  layout: null,
+  canvas: null,
+  ctx: null,
+  texture: null,
+  frame: null,                // 复用的 ImageData
+  hasFrame: false,
 };
 
-/* ---------- 与宿主（成长页）对话 ---------- */
+/**
+ * 画面合成的出口。
+ *
+ * 她不在主场景里画：最后一遍再贴回屏幕，跳过屋里的调色与色调映射，
+ * 像素才与桌面上完全一致。深度用的是屋里那一遍的深度缓冲，
+ * 所以家具照样挡得住她。
+ */
+const miyaComposite = {
+  pass: null,
+  // 合成那一遍真正生效的 uniform 表：ShaderPass 建好后指过去
+  //（它会把传进去的 uniform 克隆一份，写原来那份不会生效）。
+  uniforms: null,
+  shader: {
+    uniforms: {
+      tDiffuse: { value: null },
+      tMiya: { value: null },
+      tDepth: { value: null },
+      uRect: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uDepth: { value: 1 },
+      uOn: { value: 0 },
+    },
+    vertexShader:
+      'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform sampler2D tDiffuse;',
+      'uniform sampler2D tMiya;',
+      'uniform sampler2D tDepth;',
+      'uniform vec4 uRect;',
+      'uniform float uDepth;',
+      'uniform float uOn;',
+      'varying vec2 vUv;',
+      'void main() {',
+      '  vec4 base = texture2D(tDiffuse, vUv);',
+      '  if (uOn > 0.5) {',
+      '    vec2 p = vUv;',
+      '    if (p.x >= uRect.x && p.x <= uRect.z && p.y >= uRect.y && p.y <= uRect.w) {',
+      '      vec2 uv = vec2((p.x - uRect.x) / max(1e-5, uRect.z - uRect.x), (p.y - uRect.y) / max(1e-5, uRect.w - uRect.y));',
+      '      vec4 c = texture2D(tMiya, uv);',
+      '      float d = texture2D(tDepth, p).r;',
+      '      if (c.a > 0.004 && d > uDepth - 0.0006) base.rgb = mix(base.rgb, c.rgb, c.a);',
+      '    }',
+      '  }',
+      '  gl_FragColor = base;',
+      '}',
+    ].join('\n'),
+  },
+};
+
+/* ---------- 与宿主（小窝页）对话 ---------- */
 
 /** 场景里要宿主做点什么：打开一个插件之类的。 */
 function postToParent(payload) {
@@ -44,172 +85,115 @@ function postToParent(payload) {
   }
 }
 
-/* ---------- 动作片 ---------- */
+/* ---------- 她身上的画面 ---------- */
 
-/** 放片子的角落：得在文档里，Chromium 才肯解码。 */
-function miyaStage() {
-  let box = document.getElementById('miya-stage');
-  if (!box) {
-    box = document.createElement('div');
-    box.id = 'miya-stage';
-    box.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;';
-    document.body.appendChild(box);
-  }
-  return box;
-}
-
-/** 量片子用的那块小画布：每帧都要画一次，不能每帧新建。 */
-let measureCanvas = null;
-
-/**
- * 量一条片子里她占的那一块（视频像素）。
- *
- * 片子里人是抠好的透明背景，可四周还留着当年的绿幕余量。
- * 不量一下，贴到场景里就是一个人形的小人飘在一块方形色块里。
- *
- * 每帧都要量：她在画面里会走动、会转身，量一次定死的位置会把她切掉一半。
- */
-function measureSubject(video, w = 96) {
-  const h = Math.max(1, Math.round((video.videoHeight / video.videoWidth) * w));
-  if (!measureCanvas) measureCanvas = document.createElement('canvas');
-  if (measureCanvas.width !== w || measureCanvas.height !== h) {
-    measureCanvas.width = w;
-    measureCanvas.height = h;
-  }
-  const ctx = measureCanvas.getContext('2d', { willReadFrequently: true });
-  ctx.clearRect(0, 0, w, h);
-  ctx.drawImage(video, 0, 0, w, h);
-  let data;
-  try {
-    data = ctx.getImageData(0, 0, w, h).data;
-  } catch {
-    return null;
-  }
-  let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      const a = data[i + 3];
-      if (a <= 40) continue;
-      // 绿幕余量：绿得很明显的地方也不算她。
-      const r = data[i], g = data[i + 1], b = data[i + 2];
-      if (g > 90 && g > r * 1.3 && g > b * 1.3) continue;
-      if (x < x0) x0 = x;
-      if (x > x1) x1 = x;
-      if (y < y0) y0 = y;
-      if (y > y1) y1 = y;
-    }
-  }
-  if (x1 < 0 || y1 < 0) return null;
-  const sx = video.videoWidth / w, sy = video.videoHeight / h;
-  return { x: x0 * sx, y: y0 * sy, w: (x1 - x0 + 1) * sx, h: (y1 - y0 + 1) * sy };
-}
-
-/** 载入一条片子：拉下来、播起来、量好她有多高。 */
-async function loadMiyaClip(url) {
-  if (!url) return null;
-  if (Miya.loaded.has(url)) return Miya.loaded.get(url);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('动作片加载失败：' + url);
-  const blob = await res.blob();
-  const video = document.createElement('video');
-  video.muted = true;
-  video.loop = true;
-  video.playsInline = true;
-  video.preload = 'auto';
-  video.src = URL.createObjectURL(blob);
-  miyaStage().appendChild(video);
-  await new Promise((resolve, reject) => {
-    video.addEventListener('canplay', resolve, { once: true });
-    video.addEventListener('error', () => reject(new Error('动作片解不开：' + url)), { once: true });
-  });
-  const texture = new THREE.VideoTexture(video);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const item = { video, texture, ready: false };
-  Miya.loaded.set(url, item);
-  const ready = () => {
-    item.ready = true;
-    applyMiyaClip();
+/** 画面尺寸或本体位置到了：记下比例，把她摆到该在的大小和落点。 */
+function miyaSetStreamInfo(info) {
+  const width = Number(info?.width) || 0;
+  const height = Number(info?.height) || 0;
+  if (!width || !height) return;
+  const rect = info.visibleRect;
+  const hasRect = rect && rect.width > 0 && rect.height > 0;
+  const layout = {
+    aspect: width / height,
+    // 没有量到本体就按整块画面算：她至少不会被摆成一个点。
+    vx: hasRect ? rect.x / width : 0,
+    vy: hasRect ? rect.y / height : 0,
+    vw: hasRect ? rect.width / width : 1,
+    vh: hasRect ? rect.height / height : 1,
   };
-  if (video.readyState >= 2) ready();
-  else video.addEventListener('loadeddata', ready, { once: true });
-  return item;
-}
-
-/** 当前该播哪条片子。 */
-function miyaCurrentUrl() {
-  if (Miya.state === 'walk') return Miya.clips.walk;
-  if (Miya.state === 'react') return Miya.clips.react;
-  const idle = Miya.clips.idle;
-  return idle.length ? idle[Math.floor(Math.random() * idle.length)] : '';
-}
-
-/** 把当前这条片子贴到她身上。 */
-function applyMiyaClip() {
-  if (!Miya.plane) return;
-  const url = miyaCurrentUrl();
-  if (!url || url === Miya.lastClip) return;
-  const item = Miya.loaded.get(url);
-  if (!item || !item.ready) return;
-  Miya.lastClip = url;
-  Miya.item = item;
-  const mat = Miya.plane.material;
-  mat.map = item.texture;
-  mat.needsUpdate = true;
-  // 整帧都贴上去：她在画面里会走动，裁一刀反而会把她切掉。
-  item.texture.repeat.set(1, 1);
-  item.texture.offset.set(0, 0);
-  // 走路只放侧身那一段，所以这一段不能自己从头循环。
-  const loop = Miya.state === 'walk' ? miyaWalkLoop(item) : null;
-  item.video.loop = !loop;
-  item.video.currentTime = loop ? loop[0] : 0;
-  Miya.track.ready = false;
-  void item.video.play().catch(() => {});
-}
-
-/** 走路要放的那一段：片子太短就整条放。 */
-function miyaWalkLoop(item) {
-  const dur = item?.video?.duration;
-  if (!Number.isFinite(dur) || dur < MIYA_WALK_LOOP[1] + 0.5) return null;
-  return MIYA_WALK_LOOP;
+  Miya.layout = layout;
+  miyaResizeCanvas(width, height);
+  miyaPlace();
 }
 
 /**
- * 把量出来的她摆到世界里：脚踩在地板上，人就那么高。
+ * 给两块 ping-pong 缓冲各挂一张深度纹理。
  *
- * 她在画面里会走动、会转身，每帧量一次才知道她在哪。
- * 量一次定死的话，她会一边走一边从画面里滑出去，腿还会被裁掉一半。
+ * 场景每帧画进哪一块由帧数奇偶决定，最后一遍要读的正是那块的深度：
+ * 两块都备着，读的时候取当前 readBuffer 的那张。
  */
-function placeMiya() {
-  const item = Miya.item;
-  if (!item || !item.ready || !Miya.plane) return;
-  const box = measureSubject(item.video);
-  if (!box) return;
-  const vw = item.video.videoWidth;
-  const vh = item.video.videoHeight;
-  const cx = (box.x + box.w / 2) / vw;
-  const feet = (box.y + box.h) / vh;
-  const h = box.h / vh;
-  const t = Miya.track;
-  if (!t.ready) {
-    t.cx = cx; t.feet = feet; t.h = h; t.ready = true;
-  } else {
-    // 量出来的是像素级的，抖一下就看得出来：慢慢跟过去。
-    t.cx += (cx - t.cx) * 0.45;
-    t.feet += (feet - t.feet) * 0.45;
-    t.h += (h - t.h) * 0.45;
+function miyaResizeDepth() {
+  if (!composer) return;
+  const pr = renderer.getPixelRatio();
+  const width = Math.max(1, Math.round(window.innerWidth * pr));
+  const height = Math.max(1, Math.round(window.innerHeight * pr));
+  for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
+    const old = rt.depthTexture;
+    if (old && old.image.width === width && old.image.height === height) continue;
+    rt.depthTexture = new THREE.DepthTexture(width, height);
+    old?.dispose();
   }
-  const worldH = MIYA_HEIGHT / t.h;
-  const planeW = worldH * (vw / vh);
-  const sx = Miya.facingFlip * planeW;
-  Miya.plane.scale.set(sx, worldH, 1);
-  Miya.plane.position.set(-sx * (t.cx - 0.5), worldH * (t.feet - 0.5), 0);
+}
+
+/** 画布按画面的真实像素尺寸建：一像素对一像素，缩放交给 3D。 */
+function miyaResizeCanvas(width, height) {
+  if (Miya.canvas && Miya.canvas.width === width && Miya.canvas.height === height) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  Miya.canvas = canvas;
+  Miya.ctx = canvas.getContext('2d');
+  Miya.frame = null;
+  if (Miya.texture) Miya.texture.dispose();
+  const texture = new THREE.CanvasTexture(canvas);
+  // 画面本来就是屏幕上看到的颜色（sRGB 字节）：最后一遍原样贴回去，
+  // 不能再让 GPU 解码一次，否则她会整体变暗。
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  Miya.texture = texture;
+  if (miyaComposite.uniforms) miyaComposite.uniforms.tMiya.value = texture;
+}
+
+/** 一帧到了：把 BGRA 位图画进画布，再让纹理重上一遍。 */
+function miyaDrawFrame(frame) {
+  if (!frame?.bitmap) return;
+  const width = Number(frame.width) || 0;
+  const height = Number(frame.height) || 0;
+  if (!width || !height) return;
+  if (!Miya.canvas || Miya.canvas.width !== width || Miya.canvas.height !== height) {
+    // 窗口尺寸变了（缩放之类）：按旧的比例重新摆一次。
+    miyaResizeCanvas(width, height);
+    if (Miya.layout) Miya.layout.aspect = width / height;
+    miyaPlace();
+  }
+  const bmp = frame.bitmap;
+  if (!Miya.frame || Miya.frame.width !== width || Miya.frame.height !== height) {
+    Miya.frame = Miya.ctx.createImageData(width, height);
+  }
+  const out = Miya.frame.data;
+  // 原始位图是 BGRA；画布要 RGBA。
+  for (let i = 0, n = width * height * 4; i < n; i += 4) {
+    out[i] = bmp[i + 2];
+    out[i + 1] = bmp[i + 1];
+    out[i + 2] = bmp[i];
+    out[i + 3] = bmp[i + 3];
+  }
+  Miya.ctx.putImageData(Miya.frame, 0, 0);
+  Miya.texture.needsUpdate = true;
+  Miya.hasFrame = true;
+}
+
+/** 把她摆到世界里：她本体多高，画面就按比例多大。 */
+function miyaPlace() {
+  const L = Miya.layout;
+  if (!L || !Miya.plane) return;
+  const planeH = MIYA_HEIGHT / L.vh;
+  const planeW = planeH * L.aspect;
+  Miya.plane.scale.set(planeW, planeH, 1);
+  Miya.plane.position.set(
+    -planeW * (L.vx + L.vw / 2 - 0.5),
+    planeH * (L.vy + L.vh - 0.5),
+    0,
+  );
 }
 
 /* ---------- 她的行为 ---------- */
 
 /** 她出场：站在门口那块地板上。 */
-async function miyaShow(at) {
+function miyaShow(at) {
   if (!Miya.group) return;
   Miya.visible = true;
   Miya.group.visible = true;
@@ -217,9 +201,7 @@ async function miyaShow(at) {
   const p = at || MIYA_HOME;
   Miya.group.position.set(p.x, 0, p.z);
   Miya.target = null;
-  await miyaLoadClips();
-  Miya.lastClip = '';
-  applyMiyaClip();
+  miyaPlace();
 }
 
 /** 她回桌面：场景里就别留人了。 */
@@ -228,6 +210,7 @@ function miyaHide() {
   Miya.state = 'hidden';
   Miya.target = null;
   if (Miya.group) Miya.group.visible = false;
+  if (miyaComposite.uniforms) miyaComposite.uniforms.uOn.value = 0;
 }
 
 /** 点地板：她走过去。 */
@@ -237,35 +220,17 @@ function miyaWalkTo(point) {
   const z = clamp(point.z, ROOM.z0 + 0.45, ROOM.z1 - 0.45);
   Miya.target = { x, z };
   Miya.state = 'walk';
-  Miya.lastClip = '';
-  applyMiyaClip();
 }
 
-/** 点她：打个招呼。 */
-function miyaReact() {
-  if (!Miya.visible || !Miya.clips.react) return;
-  Miya.state = 'react';
-  Miya.lastClip = '';
-  applyMiyaClip();
-  Miya.reactUntil = performance.now() + 4000;
+/** 点了她：把这一下转给桌面那只。 */
+function miyaTap(uv) {
+  if (!Miya.visible || !uv) return;
+  postToParent({ type: 'miya-input', kind: 'click', nx: uv.x, ny: 1 - uv.y });
 }
 
 /** 每帧推进。 */
 function updateMiya(dt) {
   if (!Miya.visible || !Miya.group) return;
-  const now = performance.now();
-
-  if (Miya.state === 'react' && now > Miya.reactUntil) {
-    Miya.state = Miya.target ? 'walk' : 'idle';
-    Miya.lastClip = '';
-    applyMiyaClip();
-  }
-
-  if (Miya.state === 'idle' && now - Miya.idleAt > MIYA_IDLE_SWITCH * 1000) {
-    Miya.idleAt = now;
-    Miya.lastClip = '';
-    applyMiyaClip();
-  }
 
   if (Miya.state === 'walk' && Miya.target) {
     const dx = Miya.target.x - Miya.group.position.x;
@@ -276,29 +241,18 @@ function updateMiya(dt) {
       Miya.group.position.z = Miya.target.z;
       Miya.target = null;
       Miya.state = 'idle';
-      Miya.idleAt = now;
-      Miya.lastClip = '';
-      applyMiyaClip();
     } else {
       const step = Math.min(dist, MIYA_SPEED * dt);
       Miya.group.position.x += (dx / dist) * step;
       Miya.group.position.z += (dz / dist) * step;
-      // 片子是侧着往右走的：往左走就把她翻过来。
-      const flip = dx < 0 ? -1 : 1;
-      if (flip !== Miya.facingFlip) Miya.facingFlip = flip;
     }
   }
 
-  // 走路只放侧身那一段：放到头就从头再放。
-  if (Miya.state === 'walk') {
-    const item = Miya.loaded.get(Miya.clips.walk);
-    const loop = item ? miyaWalkLoop(item) : null;
-    if (loop && item.video.currentTime >= loop[1]) {
-      item.video.currentTime = loop[0];
-    }
-  }
-
-  placeMiya();
+  // 她是平面的：永远正对镜头，绕自己的脚转，走动时也不会变成侧片。
+  Miya.group.rotation.y = Math.atan2(
+    camera.position.x - Miya.group.position.x,
+    camera.position.z - Miya.group.position.z,
+  );
 
   // 影子跟着她：贴在地上，跟着地面的光走。
   if (Miya.shadow) {
@@ -306,6 +260,40 @@ function updateMiya(dt) {
     const s = Miya.state === 'walk' ? 1 : 0.94;
     Miya.shadow.scale.set(s, s, 1);
   }
+
+  miyaUpdateComposite();
+}
+
+/** 把她在屏幕上的矩形与深度交给最后一遍合成。 */
+function miyaUpdateComposite() {
+  const u = miyaComposite.uniforms;
+  if (!u) return;
+  if (!Miya.hasFrame || !Miya.plane) {
+    u.uOn.value = 0;
+    return;
+  }
+  const corners = [
+    [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5],
+  ];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const p = new THREE.Vector3();
+  for (const [cx, cy] of corners) {
+    p.set(cx, cy, 0);
+    Miya.plane.localToWorld(p);
+    p.project(camera);
+    const sx = p.x * 0.5 + 0.5;
+    const sy = p.y * 0.5 + 0.5;
+    if (sx < x0) x0 = sx;
+    if (sx > x1) x1 = sx;
+    if (sy < y0) y0 = sy;
+    if (sy > y1) y1 = sy;
+  }
+  p.set(0, 0, 0);
+  Miya.plane.localToWorld(p);
+  p.project(camera);
+  u.uRect.value.set(x0, y0, x1, y1);
+  u.uDepth.value = p.z * 0.5 + 0.5;
+  u.uOn.value = 1;
 }
 
 /* ---------- 建她 ---------- */
@@ -315,15 +303,11 @@ function buildMiya() {
   g.name = 'miya';
   g.visible = false;
 
+  // 这一块只用来拾取（点她），不参与画面：她的像素在最后一遍合成里贴。
   const plane = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({
-      transparent: true, depthWrite: false, alphaTest: 0.03,
-      side: THREE.DoubleSide, toneMapped: false,
-    }),
+    new THREE.MeshBasicMaterial({ visible: false }),
   );
-  plane.position.y = 0.5;
-  plane.renderOrder = 3;
   g.add(plane);
 
   // 影子：一块软软的黑椭圆。
@@ -350,39 +334,22 @@ function buildMiya() {
   Miya.shadow = shadow;
   scene.add(g);
 
-  // 点她：打个招呼。
-  interactive(plane, 'Miya', '点点她', () => miyaReact(), { highlight: false });
+  // 点她：这一下转给桌面那只。
+  interactive(plane, 'Miya', '点点她', (hit) => miyaTap(hit?.uv), { highlight: false });
 }
 
 /* ---------- 宿主给的东西 ---------- */
 
-/** 把手上这几条片子都拉下来。 */
-async function miyaLoadClips() {
-  const urls = [...Miya.clips.idle, Miya.clips.walk, Miya.clips.react].filter(Boolean);
-  await Promise.all(urls.map((u) => loadMiyaClip(u).catch(() => null)));
-}
-
-/** 动作片清单。 */
-function miyaSetClips(clips) {
-  Miya.clips = {
-    idle: Array.isArray(clips?.idle) ? clips.idle.filter(Boolean) : [],
-    walk: String(clips?.walk || ''),
-    react: String(clips?.react || ''),
-  };
-  Miya.lastClip = '';
-  if (!Miya.visible) return;
-  void miyaLoadClips().then(() => applyMiyaClip());
-}
-
 /** 她在不在屋里。 */
 function miyaSetVisible(on, at) {
-  if (on) void miyaShow(at);
+  if (on) miyaShow(at);
   else miyaHide();
 }
 
 /** 宿主把消息递进来。 */
 function miyaOnMessage(data) {
   if (!data || typeof data !== 'object') return;
-  if (data.type === 'miya-clips') miyaSetClips(data.clips);
+  if (data.type === 'miya-stream-info') miyaSetStreamInfo(data);
+  else if (data.type === 'miya-frame') miyaDrawFrame(data);
   else if (data.type === 'miya-visible') miyaSetVisible(Boolean(data.on), data.at);
 }

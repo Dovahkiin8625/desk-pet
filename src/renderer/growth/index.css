@@ -1042,10 +1042,10 @@ body {
   bottom: 2%;
   z-index: 2;
   height: 76%;
+  width: auto;
+  aspect-ratio: var(--house-miya-aspect, 0.536);
   transform: translateX(-50%);
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 12px rgba(255, 214, 150, 0.35));
+  cursor: pointer;
 }
 
 .house-miya[hidden] {

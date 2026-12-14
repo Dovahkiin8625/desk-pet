@@ -22,7 +22,7 @@ export function registerIpc({
   onClosePanel,
   onNestPetToggle,
   onNestPetState,
-  onNestClips,
+  onNestInput,
   onOpenPluginWindow,
   onOpenGrowth,
   onOpenDebugConsole,
@@ -114,8 +114,8 @@ export function registerIpc({
   ipcMain.handle('pet:nestPetToggle', () => onNestPetToggle?.());
   // 她现在在不在屋里。
   ipcMain.handle('pet:nestPetState', () => onNestPetState?.());
-  // 屋里那只 Miya 要用的动作片。
-  ipcMain.handle('pet:nestClips', () => onNestClips?.());
+  // 屋里点了她：把这一下转给真正的宠物窗口。
+  ipcMain.on('pet:nestInput', (_e, payload) => onNestInput?.(payload));
   // 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。
   ipcMain.handle('pet:openPluginWindow', (_e, pluginId) => onOpenPluginWindow?.(String(pluginId || '')));
   // 打开「{人设名} 的小窝」窗口（成长页）。
