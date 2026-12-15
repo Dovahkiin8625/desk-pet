@@ -10,13 +10,16 @@
 </head>
 
 <body>
-  <div id="page">
-    <div id="frame-title">
-      <span class="icon home-mark" data-icon="home"></span>
+  <div id="page" class="dp-window">
+
+    <!-- 统一的窗口标题栏：跟设置、插件独立窗口同一套样式。 -->
+    <header class="dp-window-head">
       <span class="dp-window-title">{name} 的小窝</span>
-      <button id="win-close" class="frame-btn" type="button" title="关闭"><span class="icon"
-          data-icon="close"></span></button>
-    </div>
+      <span class="dp-window-spacer"></span>
+      <button id="win-close" class="dp-window-btn" type="button" title="关闭" aria-label="关闭">
+        <span class="icon" data-icon="close"></span>
+      </button>
+    </header>
 
     <div id="scene">
       <!-- 静态场景：客厅的底图，Miya 进屋时把她的形象叠上去 -->
@@ -39,67 +42,52 @@
           </div>
           <div id="who">
             <div class="head-line">
-              <div id="title-row">
-                <span id="name">{name}</span>
-                <span id="level"></span>
-                <span id="affection-chip" class="affection-chip" tabindex="0">
-                  <span class="icon" data-icon="heart"></span>
-                  <span class="affection-tip">
-                    <b id="affection-tip-stage">陌生</b>
-                    <span id="affection-tip-detail"></span>
-                    <span id="affection-tip-count"></span>
-                    <span id="affection-tip-runtime"></span>
-                  </span>
+              <span id="name">{name}</span>
+              <span id="level"></span>
+              <span id="affection-chip" class="affection-chip" tabindex="0">
+                <span class="icon" data-icon="heart"></span>
+                <span class="affection-tip">
+                  <b id="affection-tip-stage">陌生</b>
+                  <span id="affection-tip-detail"></span>
+                  <span id="affection-tip-count"></span>
+                  <span id="affection-tip-runtime"></span>
                 </span>
-              </div>
-              <div class="head-actions">
-                <button id="checkin" type="button" title="打卡" aria-label="打卡">
-                  <span class="icon" data-icon="check-square"></span>
-                </button>
-                <button id="appearance-toggle" type="button" title="更换形象">
-                  <span class="icon" data-icon="image"></span>
-                </button>
-              </div>
+              </span>
             </div>
             <div id="quote"></div>
           </div>
-          <nav class="tabs" id="console" role="tablist">
-            <button type="button" class="tab" role="tab" data-tab="backpack" aria-selected="false"
-              aria-controls="panel-backpack" title="背包" aria-label="背包">
-              <span class="icon" data-icon="bag"></span>
-            </button>
-            <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false"
-              aria-controls="panel-badges" title="成就" aria-label="成就">
-              <span class="icon" data-icon="pin"></span>
-            </button>
-            <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false"
-              aria-controls="panel-collection" title="藏品" aria-label="藏品">
-              <span class="icon" data-icon="folder"></span>
-            </button>
-            <button type="button" class="tab" role="tab" data-tab="travel" aria-selected="false"
-              aria-controls="panel-travel" title="出行" aria-label="出行">
-              <span class="icon" data-icon="globe"></span>
-            </button>
-          </nav>
-          <button id="identity-fold" type="button" title="收起身份卡" aria-label="收起身份卡">
-            <span class="icon" data-icon="chevron-left"></span>
+          <!-- 展开时贴在卡片右上角：点一下把整张卡收起来（收起后只剩头像，再点展开）。 -->
+          <button id="identity-fold" type="button" title="收起身份卡" aria-label="收起身份卡" aria-expanded="true">
+            <span class="icon" data-icon="close"></span>
           </button>
         </div>
         <div id="unlocked-badges" class="icon-row"></div>
-
-        <!-- 更换形象 -->
-        <div id="appearance-pop" hidden>
-          <div class="subtabs" id="appearance-tabs" role="tablist">
-            <button type="button" class="subtab" role="tab" data-appear="avatar" aria-selected="true">头像</button>
-            <button type="button" class="subtab" role="tab" data-appear="frame" aria-selected="false">头像框</button>
-          </div>
-          <div class="appearance-grid" id="appearance-avatars"></div>
-          <div class="appearance-grid" id="appearance-frames" hidden></div>
-        </div>
       </div>
 
-      <!-- 右上：3D 场景开关，Miya 在不在屋里 -->
-      <div id="modes">
+      <!-- 底部：控制台（点最右边的箭头可以收起） -->
+      <nav class="tabs" id="console" role="tablist" aria-label="小窝控制台">
+        <button id="checkin" type="button" title="打卡" aria-label="打卡">
+          <span class="icon" data-icon="check-square"></span>
+        </button>
+        <span class="console-sep" aria-hidden="true"></span>
+        <button type="button" class="tab" role="tab" data-tab="backpack" aria-selected="false"
+          aria-controls="panel-backpack" title="背包" aria-label="背包">
+          <span class="icon" data-icon="bag"></span>
+        </button>
+        <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false"
+          aria-controls="panel-badges" title="成就" aria-label="成就">
+          <span class="icon" data-icon="pin"></span>
+        </button>
+        <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false"
+          aria-controls="panel-collection" title="藏品" aria-label="藏品">
+          <span class="icon" data-icon="folder"></span>
+        </button>
+        <button type="button" class="tab" role="tab" data-tab="travel" aria-selected="false"
+          aria-controls="panel-travel" title="出行" aria-label="出行">
+          <span class="icon" data-icon="globe"></span>
+        </button>
+        <span class="console-sep" aria-hidden="true"></span>
+        <!-- 场景开关：环境、3D、Miya 进不进屋 -->
         <button type="button" id="nest-env" title="切换场景环境" aria-pressed="false">
           <span class="icon" data-icon="cloud-sun"></span>
         </button>
@@ -109,7 +97,12 @@
         <button type="button" id="pet-toggle" title="叫 Miya 进小窝">
           <span class="icon" data-icon="enter"></span>
         </button>
-      </div>
+        <span class="console-sep" aria-hidden="true"></span>
+        <!-- 把手：点一下只留这一枚箭头 -->
+        <button id="console-fold" type="button" title="收起控制台" aria-label="收起控制台" aria-expanded="true">
+          <span class="icon" data-icon="chevron-down"></span>
+        </button>
+      </nav>
 
       <!-- 3D 场景的环境：季节、天气、时刻 -->
       <div id="env-pop" hidden>
@@ -121,17 +114,21 @@
         <div class="body" id="env-body">
           <div class="row"><span class="lab">季节</span>
             <div class="seg" id="env-season">
-              <button type="button" data-v="spring">春</button><button type="button" data-v="summer">夏</button><button type="button" data-v="autumn">秋</button><button type="button" data-v="winter">冬</button>
+              <button type="button" data-v="spring">春</button><button type="button" data-v="summer">夏</button><button
+                type="button" data-v="autumn">秋</button><button type="button" data-v="winter">冬</button>
             </div>
           </div>
           <div class="row"><span class="lab">天气</span>
             <div class="seg" id="env-weather">
-              <button type="button" data-v="clear">晴</button><button type="button" data-v="cloudy">多云</button><button type="button" data-v="rain">雨</button><button type="button" data-v="snow">雪</button><button type="button" data-v="fog">雾</button>
+              <button type="button" data-v="clear">晴</button><button type="button" data-v="cloudy">多云</button><button
+                type="button" data-v="rain">雨</button><button type="button" data-v="snow">雪</button><button
+                type="button" data-v="fog">雾</button>
             </div>
           </div>
           <div class="row"><span class="lab">时间</span>
             <div class="seg" id="env-time">
-              <button type="button" data-v="dawn">清晨</button><button type="button" data-v="day">白天</button><button type="button" data-v="dusk">黄昏</button><button type="button" data-v="night">夜晚</button>
+              <button type="button" data-v="dawn">清晨</button><button type="button" data-v="day">白天</button><button
+                type="button" data-v="dusk">黄昏</button><button type="button" data-v="night">夜晚</button>
             </div>
           </div>
           <div class="row"><span class="lab">时刻</span>
@@ -235,11 +232,22 @@
     </div>
 
     <div id="avatar-modal" hidden>
-      <div id="avatar-large-wrap">
-        <img id="avatar-large" alt="">
-        <img id="avatar-large-frame" alt="" hidden>
+      <div id="avatar-dialog">
+        <div id="avatar-large-wrap">
+          <img id="avatar-large" alt="">
+          <img id="avatar-large-frame" alt="" hidden>
+        </div>
+        <div id="avatar-side">
+          <div class="avatar-side-head">更换形象</div>
+          <div class="subtabs" id="appearance-tabs" role="tablist">
+            <button type="button" class="subtab" role="tab" data-appear="avatar" aria-selected="true">头像</button>
+            <button type="button" class="subtab" role="tab" data-appear="frame" aria-selected="false">头像框</button>
+          </div>
+          <div class="appearance-grid" id="appearance-avatars"></div>
+          <div class="appearance-grid" id="appearance-frames" hidden></div>
+        </div>
+        <button id="avatar-modal-close" type="button" title="关闭">×</button>
       </div>
-      <button id="avatar-modal-close" type="button" title="关闭">×</button>
     </div>
 
     <div id="card-modal" hidden>
@@ -354,21 +362,6 @@
         <button id="item-close" type="button" title="关闭">×</button>
       </div>
     </div>
-
-    <!-- 右下角提示 toast -->
-    <div id="toast-container">
-      <div id="toast-success" class="toast hidden" role="alert">
-        <span class="toast-icon"><span class="icon" data-icon="check"></span></span>
-        <span class="toast-message">设为壁纸成功</span>
-      </div>
-      <div id="toast-error" class="toast hidden" role="alert">
-        <span class="toast-icon"><span class="icon" data-icon="close"></span></span>
-        <span class="toast-message">设为壁纸失败</span>
-      </div>
-    </div>
-
-    <!-- 娃娃屋：屋顶、墙垛、地板沿，中间那个洞就是屋里的场景。 -->
-    <img id="dollhouse" src="/assets/house/dollhouse.webp" alt="" draggable="false">
   </div>
   <script type="module" src="/src/renderer/growth/main.js"></script>
 </body>

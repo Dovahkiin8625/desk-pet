@@ -133,10 +133,12 @@ const mode3dBtn = el('mode-3d');
 const petToggleEl = el('pet-toggle');
 const identityEl = el('identity');
 const identityFoldEl = el('identity-fold');
+const identityFoldIconEl = identityFoldEl?.querySelector('.icon');
+const consoleEl = el('console');
+const consoleFoldEl = el('console-fold');
 const sheetEl = el('sheet');
 const sheetTitleEl = el('sheet-title');
 const sheetCloseEl = el('sheet-close');
-const appearancePopEl = el('appearance-pop');
 
 /** 现在开着的是哪一件东西（加歌单、切换背景都要用它）。 */
 let openedItem = null;
@@ -1048,11 +1050,11 @@ modalEl?.addEventListener('click', (e) => {
   if (e.target === modalEl) closeCard();
 });
 
-/** 头像大图：点顶栏头像放大看。 */
+/** 头像大图 + 换形象：点左上角头像打开。 */
 function openAvatarLarge() {
   const src = avatarEl.getAttribute('src') || '';
-  if (!src) return;
   avatarLargeEl.src = src;
+  avatarLargeEl.hidden = !src;
   const frame = avatarFrameEl.getAttribute('src') || '';
   avatarLargeFrameEl.src = frame;
   avatarLargeFrameEl.hidden = !frame;
@@ -1229,7 +1231,6 @@ document.addEventListener('keydown', (e) => {
   else if (!previewModalEl.hidden) closePreview();
   else if (!houseClipModalEl.hidden) closeHouseClip();
   else if (!itemModalEl.hidden) closeItem();
-  else if (!appearancePopEl.hidden) appearancePopEl.hidden = true;
   else if (!sheetEl.hidden) closeSheet();
 });
 
@@ -1600,24 +1601,25 @@ window.addEventListener('message', (e) => {
   else if (data.type === 'miya-input') sendMiyaInput(data.kind, data.nx, data.ny);
 });
 
-/* ---- 身份卡：收起来只剩右边那块按钮 ---- */
+/* ---- 身份卡：展开时右上角的小叉，收起后只剩头像与一枚展开箭头 ---- */
 
 identityFoldEl?.addEventListener('click', () => {
-  identityEl?.classList.toggle('collapsed');
+  const collapsed = Boolean(identityEl?.classList.toggle('collapsed'));
+  const label = collapsed ? '展开身份卡' : '收起身份卡';
+  identityFoldEl.title = label;
+  identityFoldEl.setAttribute('aria-label', label);
+  identityFoldEl.setAttribute('aria-expanded', String(!collapsed));
+  if (identityFoldIconEl) setIcon(identityFoldIconEl, collapsed ? 'chevron-right' : 'close');
 });
 
-/* ---- 更换形象：身份卡下面那块小板 ---- */
+/* ---- 控制台：收起来只剩底部那枚箭头 ---- */
 
-el('appearance-toggle')?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  appearancePopEl.hidden = !appearancePopEl.hidden;
-});
-
-/** 小板开着的时候点别处就收起来。 */
-document.addEventListener('click', (e) => {
-  if (appearancePopEl.hidden) return;
-  if (e.target.closest('#appearance-pop, #appearance-toggle')) return;
-  appearancePopEl.hidden = true;
+consoleFoldEl?.addEventListener('click', () => {
+  const collapsed = Boolean(consoleEl?.classList.toggle('collapsed'));
+  const label = collapsed ? '展开控制台' : '收起控制台';
+  consoleFoldEl.title = label;
+  consoleFoldEl.setAttribute('aria-label', label);
+  consoleFoldEl.setAttribute('aria-expanded', String(!collapsed));
 });
 
 /* ---- 点空白处：叫出/收起 Miya 的输入框 ---- */
@@ -1627,12 +1629,11 @@ let sceneClickTimer = null;
 
 /** 点在空白处吗？（面板、身份卡这些不算。） */
 function isSceneBlank(target) {
-  return !target.closest('#identity, #modes, #sheet, #appearance-pop');
+  return !target.closest('#identity, #console, #env-pop, #sheet');
 }
 
 sceneEl.addEventListener('click', (e) => {
   if (!isSceneBlank(e.target)) return;
-  appearancePopEl.hidden = true;
   if (sceneClickTimer) clearTimeout(sceneClickTimer);
   sceneClickTimer = setTimeout(() => {
     sceneClickTimer = null;

@@ -2699,6 +2699,7 @@ app.whenReady().then(async () => {
     getPetRect: () => petVisibleRect(),
     getDisplays: () => currentDisplays(),
     getPersonaName: () => currentPersonaName(),
+    getBackgroundColor: () => themeBackgroundColor(),
     onClosed: () => nestPet?.leave?.(),
   });
 

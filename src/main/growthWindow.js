@@ -24,6 +24,7 @@ export function createGrowthWindowController({
   getPetRect,
   getDisplays,
   getPersonaName,
+  getBackgroundColor,
   /** 窗口关了：Miya 得回桌上去。 */
   onClosed,
   /** 窗口挪了：屋里的人也该挪。 */
@@ -63,16 +64,13 @@ export function createGrowthWindowController({
       title: `${getPersonaName?.() || 'Miya'} 的小窝`,
       autoHideMenuBar: true,
       icon: appIconPath(rootDir),
-      // 无边框：标题栏由页面自己画（与插件的独立窗口同一套）。
+      // 无边框：标题栏由页面自己画（与设置、插件的独立窗口同一套）。
       frame: false,
-      hasShadow: false,
-      // 娃娃屋的轮廓是不规则的，窗口本身透明，
-      // 屋外的部分透出桌面。
-      transparent: true,
-      // 先藏着，等页面画好再显示：窗口自己的底色跟主题一致，
-      // 免得深色主题下先亮一下再变暗，很扎眼。
+      hasShadow: true,
+      // 跟设置、插件窗口一样是实心窗口：
+      // 圆角那一圈露出的是窗口自己的底色，得跟主题的 --dp-bg 对上。
       show: false,
-      backgroundColor: '#00000000',
+      backgroundColor: getBackgroundColor?.() || '#ffffff',
       webPreferences: {
         preload: join(rootDir, 'src', 'preload', 'index.cjs'),
         contextIsolation: true,
@@ -116,10 +114,10 @@ export function createGrowthWindowController({
     return Boolean(win && !win.isDestroyed());
   }
 
-  /** 换主题：窗口是透明的，底色一直是不透明的黑。 */
+  /** 换主题：实心窗口的底色跟着换（圆角那一圈露着它）。 */
   function refreshBackground() {
     if (!win || win.isDestroyed()) return;
-    win.setBackgroundColor('#00000000');
+    win.setBackgroundColor(getBackgroundColor?.() || '#ffffff');
   }
 
   return {
