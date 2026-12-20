@@ -1,4 +1,5 @@
 // 背包：分类页签、拖拽排序、一键整理。
+import { openIslandActivity } from './helpers/island.js';
 import { test, expect, _electron as electron } from '@playwright/test';
 import { rm, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -53,7 +54,7 @@ test('背包：分类页签、唱片能放、整理能存住', async () => {
     await app.evaluate(() => globalThis.__e2eGrowth.apply({ level: 3 }));
     const growth = await openGrowth(app, pet);
 
-    await growth.click('.tab[data-tab="backpack"]');
+    await openIslandActivity(growth, 'backpack');
     await growth.waitForSelector('#trinket-shelf .trinket-slot');
 
     // 页签齐了。
@@ -107,7 +108,7 @@ test('背包：垃圾桶能丢能拿，内置的丢不干净', async () => {
     await app.evaluate(() => globalThis.__e2eGrowth.apply({ level: 3 }));
     const growth = await openGrowth(app, pet);
 
-    await growth.click('.tab[data-tab="backpack"]');
+    await openIslandActivity(growth, 'backpack');
     await growth.waitForSelector('#trinket-shelf .trinket-slot');
     await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
     const slots = growth.locator('#trinket-shelf .trinket-slot');
@@ -143,7 +144,7 @@ test('唱片：自己就放、能换背景、能加进音乐播放器的歌单',
   try {
     await app.evaluate(() => globalThis.__e2eGrowth.apply({ level: 3 }));
     const growth = await openGrowth(app, pet);
-    await growth.click('.tab[data-tab="backpack"]');
+    await openIslandActivity(growth, 'backpack');
     await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
     await growth.locator('#trinket-shelf .trinket-slot').first().click();
 
@@ -192,7 +193,7 @@ test('唱片：声音能拖进度，背景片正放完倒放', async () => {
   try {
     await app.evaluate(() => globalThis.__e2eGrowth.apply({ level: 3 }));
     const growth = await openGrowth(app, pet);
-    await growth.click('.tab[data-tab="backpack"]');
+    await openIslandActivity(growth, 'backpack');
     await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
     await growth.locator('#trinket-shelf .trinket-slot').first().click();
 

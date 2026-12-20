@@ -17,10 +17,18 @@ async function miyaEntry() {
 
 test('服装：模型目录下每个服装目录就是一套服装', async () => {
   const outfits = await readOutfits(await miyaEntry(), CTX);
-  assert.ok(outfits.length >= 2);
-  // 第一套是基础那套：没穿衣服时穿它。
-  assert.equal(outfits[0].id, 'default');
-  assert.equal(outfits[0].name, '米白毛衣');
+  const entry = await miyaEntry();
+  const manifest = JSON.parse(await readFile(join(ROOT,'assets/models/miya/avatar.json'),'utf8'));
+  const dirs = await (await import('../../src/shared/outfits.js')).listOutfitDirs(join(ROOT,'assets/models/miya'));
+  const playable = [];
+  for(const item of dirs) {
+    const available = await readOutfitClips(entry,item,CTX);
+    if(available.length)playable.push(item.id);
+  }
+  assert.deepEqual(outfits.map(o=>o.id), playable);
+  assert.equal(outfits[0].isDefault, true);
+  assert.ok(outfits[0].name);
+  assert.ok(manifest.clips.some(c=>c.id==='move-front'));
   // 每套服装都有自己的解锁等级：第一套永远能穿。
   assert.equal(outfits[0].unlockLevel, 1);
   for (const o of outfits) {

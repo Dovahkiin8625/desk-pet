@@ -3,6 +3,7 @@
 // 覆盖两件事：
 //   1. 家页的架子上摆着十二件小玩意，没找到的压成剪影；
 //   2. 好感度到了哪一档，架子上能点开哪几件。
+import { openIslandActivity } from './helpers/island.js';
 import { test, expect, _electron as electron } from '@playwright/test';
 import { rm, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -69,7 +70,7 @@ test('背包页：只摆已经翻出来的小玩意', async () => {
     await expect(growth.locator('#affection-tip-stage')).toHaveText('依赖');
     await expect(growth.locator('#affection-tip-count')).toHaveText('小玩意 1 / 32');
 
-    await growth.click('.tab[data-tab="backpack"]');
+    await openIslandActivity(growth, 'backpack');
     await growth.locator('#backpack-tabs .backpack-tab').nth(3).click();
     await growth.waitForSelector('#trinket-shelf .trinket-slot');
 

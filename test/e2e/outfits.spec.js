@@ -1,4 +1,5 @@
 // 服装：背包里的服装页签、格子跟别的东西一样大、穿上就换。
+import { openIslandActivity } from './helpers/island.js';
 import { test, expect, _electron as electron } from '@playwright/test';
 import { rm, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -39,7 +40,7 @@ async function openGrowth(app, pet) {
   const growth = await findWindow(app, '/renderer/growth/index.html');
   if (!growth) throw new Error('成长窗口没有出现');
   await growth.waitForFunction(() => document.body.innerText.includes('Lv.'), null, { timeout: 15000 });
-  await growth.click('.tab[data-tab="backpack"]');
+  await openIslandActivity(growth, 'backpack');
   await growth.waitForSelector('#backpack-tabs .backpack-tab');
   return growth;
 }

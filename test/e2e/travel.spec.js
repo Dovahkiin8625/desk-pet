@@ -1,4 +1,5 @@
 // 旅游页：地图、悬停卡片、点省出发。
+import { openIslandActivity } from './helpers/island.js';
 import { test, expect, _electron as electron } from '@playwright/test';
 import { rm, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -51,7 +52,7 @@ test('旅游页：全页地图、悬停卡片与点省出发', async () => {
   try {
     const growth = await openGrowth(app, pet);
 
-    await growth.click('.tab[data-tab="travel"]');
+    await openIslandActivity(growth, 'mail');
     await growth.waitForSelector('#travel-map .travel-prov', { timeout: 15000 });
 
     // 三十四个省级单位都在地图上，初始全灰（未去过）。
@@ -201,7 +202,7 @@ test('背包的「笔记」页里有旅行笔记', async () => {
       }),
     );
 
-    await growth.click('.tab[data-tab="backpack"]');
+    await openIslandActivity(growth, 'backpack');
     await growth.click('.backpack-tab:has-text("笔记")');
     await growth.waitForSelector('.trinket-slot');
     const labels = await growth.$$eval('.trinket-slot .name', (els) => els.map((e) => e.textContent));

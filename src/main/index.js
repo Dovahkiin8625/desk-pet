@@ -35,7 +35,6 @@ import { createAssistant } from './assistant/index.js';
 import { createGrowth, unlockedMotionList, themeList, canPlayMotion } from './growth.js';
 import { createTravel } from './travel.js';
 import { createGrowthWindowController } from './growthWindow.js';
-import { createNestPetController } from './nestPet.js';
 import { createDesktopWallpaper } from './wallpaper.js';
 import { resolveStaticFile } from './staticFiles.js';
 import {
@@ -59,7 +58,7 @@ import { DEFAULT_LLM, LLM_BASE_URLS } from '../shared/assistant.js';
 import { SUGGESTED_VOICES } from './assistant/tts/voices.js';
 import { buildTapVoicePayload } from '../shared/tapVoice.js';
 import { sanitizeMotions } from '../shared/motions.js';
-import { readOutfits, readOutfitClips, outfitAssetUrl } from './outfits.js';
+import { readOutfits, readOutfitClips, outfitAssetUrl, hasIslandGait } from './outfits.js';
 import { isSystemAction, sanitizeReportedClips } from '../shared/video.js';
 import { GIFT_CLIP_ID, giftLine } from '../shared/gifts.js';
 import { SYSTEM_ACCELS, inputFromAccelerator } from '../shared/hotkeys.js';
@@ -162,10 +161,9 @@ let bubble = null;
 let growth = null;
 // 旅游系统：出发、路上讲两句、回来写笔记。
 let travel = null;
-// 「{人设名} 的小窝」窗口的控制器（窗口本身由它管着）。
+// 「{人设名} 的小岛」窗口的控制器（窗口本身由它管着）。
 let growthWindow = null;
-// Miya 在小窝里进出：屋里那只是场景里的角色，桌面那只先藏着。
-let nestPet = null;
+
 // 调试控制台：宿主自己的模块（不是插件），右键菜单里进。
 let debugConsole = null;
 let debugWindow = null;
@@ -236,7 +234,7 @@ if (IS_E2E) {
     const nest = growthWindow?.window;
     return nest && !nest.isDestroyed() ? nest.getBounds() : null;
   };
-  globalThis.__e2ePetInside = () => Boolean(nestPet?.isInside?.());
+  globalThis.__e2ePetInside = () => Boolean(growthWindow?.isInside?.());
   globalThis.__e2ePetVisible = () => Boolean(win && !win.isDestroyed() && win.isVisible());
 }
 
@@ -775,6 +773,7 @@ function persist(patch) {
  */
 function broadcastSettings(next) {
   const targets = [];
+  if (growthWindow?.isOpen()) targets.push(growthWindow.window);
   if (win && !win.isDestroyed()) targets.push(win);
   if (settingsWin && !settingsWin.isDestroyed()) targets.push(settingsWin);
   for (const w of targets) {
@@ -789,6 +788,7 @@ function broadcastSettings(next) {
  * 换名之后页面上的「它」立刻换字，不用重启。
  */
 function broadcastPersonaName(name) {
+  if (growthWindow?.isOpen()) growthWindow.window.webContents.send('pet:personaName', {name});
   const payload = { name: String(name || '') };
   setCurrentPersonaName(payload.name);
   const targets = [];
@@ -1889,7 +1889,7 @@ function actionPreviewUrl(id) {
   const base = entry?.source === 'bundled' ? `/assets/models/${entry.id}` : '/assets/models/miya';
   // 预览图跟着身上那套服装走：每套服装都有自己的一套动作片。
   const outfit = equippedOutfit();
-  const dir = outfit?.dir ? `${base}/${outfit.dir}/preview` : `${base}/preview`;
+  const dir = outfit?.source === 'mod' ? MOD_OUTFITS_URL_PREFIX+'/'+entry.id+'/'+outfit.dir+'/preview' : outfit?.dir ? `${base}/${outfit.dir}/preview` : `${base}/preview`;
   return `${dir}/${id}.gif`;
 }
 
@@ -1904,7 +1904,7 @@ function travelClipList() {
   const list = Array.isArray(modelRegistry) ? modelRegistry : [];
   const entry = list.find((m) => m.id === settings?.modelId) || list[0];
   if (!entry || entry.source !== 'bundled') return [];
-  const base = `/assets/models/${entry.id}/${outfit.dir}`;
+  const base = (outfit.source === 'mod' ? MOD_OUTFITS_URL_PREFIX : '/assets/models')+'/'+entry.id+'/'+outfit.dir;
   return currentOutfitClips
     .filter((c) => isSystemAction(c) && c.id.startsWith('travel-'))
     .map((c) => ({ id: c.id, label: c.label, url: `${base}/${c.file}` }));
@@ -2248,12 +2248,6 @@ app.whenReady().then(async () => {
     onOpenPanel: openPanel,
     // 小窝里点空白处：把插件面板收起来。
     onClosePanel: () => panel?.hide(),
-    // Miya 进小窝 / 回桌面。回执是她现在在不在屋里。
-    onNestPetToggle: () => nestPet?.toggle?.() ?? false,
-    // 她现在在不在屋里。
-    onNestPetState: () => nestPet?.isInside?.() ?? false,
-    // 屋里点了她：把这一下转给真正的宠物窗口。
-    onNestInput: (payload) => nestPet?.input?.(payload) ?? false,
     // 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。
     onOpenPluginWindow: (pluginId) => plugins?.openWindow?.(pluginId, 'window') ?? null,
     // Miya 被点了：主进程据此念一句台词（读的是预先生成好的缓存）。
@@ -2696,19 +2690,24 @@ app.whenReady().then(async () => {
   growthWindow = createGrowthWindowController({
     rootDir: ROOT,
     getPetWindow: () => win,
-    getPetRect: () => petVisibleRect(),
-    getDisplays: () => currentDisplays(),
     getPersonaName: () => currentPersonaName(),
     getBackgroundColor: () => themeBackgroundColor(),
-    onClosed: () => nestPet?.leave?.(),
-  });
-
-  // Miya 在小窝里进出：屋里那只就是桌面这只，画面投过去、桌面窗口藏起来。
-  nestPet = createNestPetController({
-    getPetWindow: () => win,
-    getNestWindow: () => growthWindow?.window,
-    getVisibleRect: () => visibleRect,
-    onChanged: (inside) => growthWindow?.sendPetState?.({ inside }),
+    wardrobe: async () => {
+      const list = await listOutfits();
+      const info = await outfitInfosOf();
+      const entry = modelRegistry.find(m => m.id === settings.modelId) || modelRegistry[0];
+      if (!entry) return [];
+      return Promise.all(list.map(async item => {
+        const outfit = currentOutfits.find(o => o.id === item.id);
+        const ref = info.find(o => o.id === item.id);
+        if (!outfit || !ref) return { ...item, ready: false };
+        const clips = await readOutfitClips(entry, outfit, outfitCtx());
+        const root = ref.clipBase + '/' + ref.dir;
+        return { ...item, root, avatar:outfitAssetUrl(entry,outfit,'avatar'),
+          ready:await hasIslandGait(entry,outfit,outfitCtx()), clips };
+      }));
+    },
+    onReady: () => panel?.hide(),
   });
 
   // 桌面助理：提醒、番茄钟、待办、天气、报时都在这边。

@@ -20,9 +20,6 @@ export function registerIpc({
   onShowContextMenu,
   onOpenPanel,
   onClosePanel,
-  onNestPetToggle,
-  onNestPetState,
-  onNestInput,
   onOpenPluginWindow,
   onOpenGrowth,
   onOpenDebugConsole,
@@ -110,15 +107,9 @@ export function registerIpc({
   ipcMain.handle('pet:openPanel', () => onOpenPanel());
   // 收起插件面板（小窝里点空白处就用它）。
   ipcMain.handle('pet:closePanel', () => onClosePanel?.());
-  // Miya 进小窝 / 回桌面。
-  ipcMain.handle('pet:nestPetToggle', () => onNestPetToggle?.());
-  // 她现在在不在屋里。
-  ipcMain.handle('pet:nestPetState', () => onNestPetState?.());
-  // 屋里点了她：把这一下转给真正的宠物窗口。
-  ipcMain.on('pet:nestInput', (_e, payload) => onNestInput?.(payload));
   // 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。
   ipcMain.handle('pet:openPluginWindow', (_e, pluginId) => onOpenPluginWindow?.(String(pluginId || '')));
-  // 打开「{人设名} 的小窝」窗口（成长页）。
+  // 打开「{人设名} 的小岛」窗口（成长页）。
   ipcMain.handle('pet:openGrowth', () => onOpenGrowth?.());
   // 打开调试控制台（调试模式开着时才有这个窗口）。
   ipcMain.handle('pet:openDebugConsole', () => onOpenDebugConsole?.());

@@ -7,6 +7,7 @@
 //
 // 藏品开出来的是哪几样取决于存档里的种子，所以这里的断言都拿
 // 「主进程里那份已解锁名单」当基准，不写死具体开了哪几样。
+import { openIslandActivity } from './helpers/island.js';
 import { test, expect, _electron as electron } from '@playwright/test';
 import { rm, mkdir, copyFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -564,7 +565,7 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#cal-open')).toHaveCount(0);
 
       // 浮层页面：水平居中，四角都是圆的。
-      await growth.click('.tab[data-tab="backpack"]');
+      await openIslandActivity(growth, 'backpack');
       const geom = await growth.locator('#sheet').evaluate((el) => {
         const b = el.getBoundingClientRect();
         return { x: b.x, w: b.width, radius: getComputedStyle(el).borderRadius, vw: innerWidth };

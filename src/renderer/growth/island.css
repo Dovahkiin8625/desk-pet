@@ -1,0 +1,55 @@
+#page{border:none;background:var(--dp-bg)}
+#island-head{min-height:52px;box-sizing:border-box;position:relative;z-index:10;gap:7px;padding:7px 12px 7px 16px;background:var(--dp-surface);border-bottom:1px solid var(--dp-border-soft)}
+#island-head :is(button,#avatar-wrap,#affection-chip,#unlocked-badges){-webkit-app-region:no-drag}
+#island-head #avatar-wrap{height:34px;width:34px;box-shadow:0 0 0 1px #77ad9b66}
+#title-row{white-space:nowrap;font-size:15px;font-weight:650;letter-spacing:.4px}
+#island-head #level{color:var(--dp-text-soft);border:0;background:var(--dp-surface-active)}
+#island-head #unlocked-badges{padding:0;border:none}
+#console{display:flex;align-items:center;gap:3px}
+#console button,#closet button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
+#console button{height:33px;padding:0 11px;display:flex;gap:6px;align-items:center;border-radius:18px;font-size:13px}
+#console button:hover,#console .tab[aria-selected=true]{background:var(--dp-surface-active)}
+#console :is(svg,.dp-icon){height:17px;width:17px;display:block}
+#console button:disabled{opacity:.5;cursor:wait}
+.console-sep{height:16px;width:1px;background:var(--dp-border);margin:0 4px}
+#island-head #maximize,#island-head #minimize{font-size:18px;line-height:1}
+#island-head #win-close:hover{background:#c85552;color:white}
+#island{position:absolute;inset:0;border:none;width:100%;height:100%}
+#scene{background:linear-gradient(#cce9f3 5%,#89d2df 60%,#459fa6)}
+#landing{position:absolute;inset:44% 0 auto;text-align:center;color:#245357;letter-spacing:2px}
+#sheet{top:18px;bottom:18px;width:min(940px,calc(100% - 42px))}
+#closet{box-sizing:border-box;position:absolute;right:18px;top:16px;bottom:16px;width:min(324px,36%);padding:18px;z-index:8;display:flex;flex-direction:column;gap:16px;color:#224f4b;background:#fffaf0f5;border:1px solid #fffcf4;border-radius:23px;box-shadow:0 12px 44px #0d465738;backdrop-filter:blur(20px)}
+#closet[hidden],#landing[hidden]{display:none}
+.closet-head{display:flex;gap:9px;align-items:center}
+.closet-head strong{font-size:18px}
+#fit-count,#fit-detail{color:#66847c;font-size:12px}
+#closet #closet-close{margin-left:auto;font-size:22px;background:#edece0;width:30px;height:30px;border-radius:50%}
+#closet-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:9px;overflow:auto;flex:1;min-height:0}
+#closet-rail button{position:relative;min-width:0;border-radius:15px;border:2px solid transparent;background:linear-gradient(145deg,#f0e3cb,#f7f4e8);padding:6px}
+#closet-rail button:only-child{grid-column:1/-1}
+#closet-rail button[aria-pressed=true]{border-color:#358376;background:linear-gradient(150deg,#bde6dc,#f4efce)}
+#closet-rail button:hover{border-color:#64ac9e}
+#closet-rail img{display:block;width:100%;height:clamp(125px,24vh,240px);object-fit:contain;filter:drop-shadow(0 5px 5px #55472d22)}
+#closet-rail button:only-child img{height:clamp(165px,42vh,430px)}
+#closet-rail span:not(:empty){position:absolute;top:8px;left:7px;display:block;border-radius:12px;padding:3px 8px;background:#25695f;color:white;font-size:11px}
+#closet-rail b{font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 0}
+#closet footer{padding-top:14px;border-top:1px solid #e6e4d7;display:grid;gap:6px}
+#closet #wear{border-radius:18px;margin-top:6px;background:#196559;color:#fff8e8;font-weight:600;height:38px}
+#closet #wear:disabled{background:#e3eadd;color:#69857b;cursor:default}
+@media(max-width:980px){#console button{padding:0 8px}}
+@media(max-width:785px){#console .navtext{display:none}}
+@media(max-height:610px){#closet{gap:8px;padding:12px}#closet-rail button:only-child img{height:175px}}
+
+
+#fit-controls:not([hidden]),#fit-controls div{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#fit-controls div,#closet #fit-walk{background:#ecece1;border-radius:24px;font-size:13px}
+#fit-controls div{min-width:49%}
+#closet #fit-controls button{height:34px;font-weight:600;padding:0 12px}
+#closet #fit-controls div button{font-size:21px}
+#closet #fit-controls button:hover{color:#26957d}
+#closet #fit-walk[aria-pressed=true]{background:#ccede0}
+#fit-info{font-size:11px;letter-spacing:1px;color:#36806e}
+#closet-rail button:not(:only-child) img{padding-top:21px;box-sizing:border-box}
+#closet-rail button:only-child img{height:clamp(150px,36vh,370px)}
+#closet-rail span:not(:empty){top:5px;left:5px}
+@media(max-height:620px){#closet-rail button:not(:only-child) img{height:115px}#closet-rail button:only-child img{height:130px}}

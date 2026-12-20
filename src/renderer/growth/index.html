@@ -3,48 +3,29 @@
 
 <head>
   <meta charset="utf-8">
-  <title>{name} 的小窝</title>
+  <title>{name} 的小岛</title>
   <link rel="stylesheet" href="/src/renderer/ui/theme.css">
   <link rel="stylesheet" href="/src/renderer/ui/window.css">
   <link rel="stylesheet" href="index.css">
+  <link rel="stylesheet" href="island.css">
+  <link rel="stylesheet" href="journal.css">
 </head>
 
 <body>
   <div id="page" class="dp-window">
 
-    <!-- 统一的窗口标题栏：跟设置、插件独立窗口同一套样式。 -->
-    <header class="dp-window-head">
-      <span class="dp-window-title">{name} 的小窝</span>
-      <span class="dp-window-spacer"></span>
-      <button id="win-close" class="dp-window-btn" type="button" title="关闭" aria-label="关闭">
-        <span class="icon" data-icon="close"></span>
-      </button>
-    </header>
-
-    <div id="scene">
-      <!-- 静态场景：客厅的底图，Miya 进屋时把她的形象叠上去 -->
-      <div id="scene-static" class="scene-layer">
-        <div class="house-stage">
-          <div class="house-scene"></div>
-          <canvas id="house-miya" class="house-miya" hidden></canvas>
-        </div>
+    <header class="dp-window-head" id="island-head">
+      <div id="resident-controls">
+        <button id="avatar-wrap" aria-label="个人资料与形象" aria-haspopup="dialog" aria-controls="avatar-modal" title="个人资料 · 头像和头像框">
+          <img id="avatar" alt=""><img id="avatar-frame" alt="" hidden>
+        </button>
+        <div id="title-row"><span id="name">{name}</span><span class="home-suffix"> 的小岛</span></div>
+        <button id="mEnter" aria-pressed="false" aria-keyshortcuts="M" title="进入跟拍，控制 Miya (M)" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M7 17c1-4 9-4 10 0"/><circle cx="12" cy="9" r="3"/></svg>
+          <span>跟拍</span><kbd>M</kbd>
+        </button>
       </div>
-
-      <!-- 3D 场景 -->
-      <iframe id="room3d" class="scene-layer" src="/src/renderer/nest/room3d.html#noui" title="3D 客厅"></iframe>
-
-      <!-- 左上：她是谁 -->
-      <div id="identity">
-        <div id="identity-card">
-          <div id="avatar-wrap">
-            <img id="avatar" alt="">
-            <img id="avatar-frame" alt="" hidden>
-          </div>
-          <div id="who">
-            <div class="head-line">
-              <span id="name">{name}</span>
-              <span id="level"></span>
-              <span id="affection-chip" class="affection-chip" tabindex="0">
+      <span id="level"></span><span id="affection-chip" class="affection-chip" tabindex="0">
                 <span class="icon" data-icon="heart"></span>
                 <span class="affection-tip">
                   <b id="affection-tip-stage">陌生</b>
@@ -53,112 +34,85 @@
                   <span id="affection-tip-runtime"></span>
                 </span>
               </span>
-            </div>
-            <div id="quote"></div>
-          </div>
-          <!-- 展开时贴在卡片右上角：点一下把整张卡收起来（收起后只剩头像，再点展开）。 -->
-          <button id="identity-fold" type="button" title="收起身份卡" aria-label="收起身份卡" aria-expanded="true">
-            <span class="icon" data-icon="close"></span>
-          </button>
-        </div>
-        <div id="unlocked-badges" class="icon-row"></div>
-      </div>
 
-      <!-- 底部：控制台（点最右边的箭头可以收起） -->
-      <nav class="tabs" id="console" role="tablist" aria-label="小窝控制台">
-        <button id="checkin" type="button" title="打卡" aria-label="打卡">
-          <span class="icon" data-icon="check-square"></span>
+      <div id="unlocked-badges" class="icon-row"></div>
+      <span class="dp-window-spacer"></span>
+      <nav id="console" class="tabs" aria-label="成长与交流">
+        <button id="checkin" type="button" title="打卡" aria-label="打卡"><span class="icon" data-icon="check-square"></span><span class="navtext">打卡</span>
         </button>
         <span class="console-sep" aria-hidden="true"></span>
-        <button type="button" class="tab" role="tab" data-tab="backpack" aria-selected="false"
-          aria-controls="panel-backpack" title="背包" aria-label="背包">
-          <span class="icon" data-icon="bag"></span>
-        </button>
         <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false"
-          aria-controls="panel-badges" title="成就" aria-label="成就">
-          <span class="icon" data-icon="pin"></span>
+          aria-controls="panel-badges" title="成就" aria-label="成就"><span class="icon" data-icon="pin"></span><span class="navtext">成就</span>
         </button>
         <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false"
-          aria-controls="panel-collection" title="藏品" aria-label="藏品">
-          <span class="icon" data-icon="folder"></span>
-        </button>
-        <button type="button" class="tab" role="tab" data-tab="travel" aria-selected="false"
-          aria-controls="panel-travel" title="出行" aria-label="出行">
-          <span class="icon" data-icon="globe"></span>
+          aria-controls="panel-collection" title="藏品" aria-label="藏品"><span class="icon" data-icon="folder"></span><span class="navtext">藏品</span>
         </button>
         <span class="console-sep" aria-hidden="true"></span>
-        <!-- 场景开关：环境、3D、Miya 进不进屋 -->
-        <button type="button" id="nest-env" title="切换场景环境" aria-pressed="false">
-          <span class="icon" data-icon="cloud-sun"></span>
-        </button>
-        <button type="button" id="mode-3d" title="开启 3D 场景" aria-pressed="false">
-          <span class="icon" data-icon="cube"></span>
-        </button>
-        <button type="button" id="pet-toggle" title="叫 Miya 进小窝">
-          <span class="icon" data-icon="enter"></span>
-        </button>
-        <span class="console-sep" aria-hidden="true"></span>
-        <!-- 把手：点一下只留这一枚箭头 -->
-        <button id="console-fold" type="button" title="收起控制台" aria-label="收起控制台" aria-expanded="true">
-          <span class="icon" data-icon="chevron-down"></span>
-        </button>
+
+        <button id="chat" title="和 Miya 聊天" aria-label="聊天"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 11a9 8 0 0 1-10 8l-6 2 1-4a9 8 0 1 1 15-6Z"/><path d="M8 11h2m2 0h2m2 0h1"/></svg></button>
       </nav>
-
-      <!-- 3D 场景的环境：季节、天气、时刻 -->
-      <div id="env-pop" hidden>
-        <header>
-          <div class="title">小屋客厅</div>
-          <div id="env-status">夏 · 晴 · 夜晚 · 自动</div>
-          <button id="env-fold" class="icon" type="button" aria-label="收起或展开面板">▾</button>
-        </header>
-        <div class="body" id="env-body">
-          <div class="row"><span class="lab">季节</span>
-            <div class="seg" id="env-season">
-              <button type="button" data-v="spring">春</button><button type="button" data-v="summer">夏</button><button
-                type="button" data-v="autumn">秋</button><button type="button" data-v="winter">冬</button>
-            </div>
-          </div>
-          <div class="row"><span class="lab">天气</span>
-            <div class="seg" id="env-weather">
-              <button type="button" data-v="clear">晴</button><button type="button" data-v="cloudy">多云</button><button
-                type="button" data-v="rain">雨</button><button type="button" data-v="snow">雪</button><button
-                type="button" data-v="fog">雾</button>
-            </div>
-          </div>
-          <div class="row"><span class="lab">时间</span>
-            <div class="seg" id="env-time">
-              <button type="button" data-v="dawn">清晨</button><button type="button" data-v="day">白天</button><button
-                type="button" data-v="dusk">黄昏</button><button type="button" data-v="night">夜晚</button>
-            </div>
-          </div>
-          <div class="row"><span class="lab">时刻</span>
-            <input id="env-hour" type="range" min="0" max="24" step="0.05" value="22.5" aria-label="时刻">
-            <span id="env-clock">22:30</span>
-          </div>
-          <div class="btns">
-            <button id="env-auto" type="button">跟随现实</button>
-            <button id="env-reset-view" type="button">复位视角</button>
-            <button id="env-help" type="button">玩法说明</button>
-          </div>
+      <button id="minimize" class="dp-window-btn" title="最小化">−</button>
+      <button id="maximize" class="dp-window-btn" title="最大化 / 还原">□</button>
+      <button id="win-close" class="dp-window-btn" title="关闭并回到桌面" aria-label="关闭"><span class="icon" data-icon="close"></span></button>
+    </header>
+    <div id="scene">
+      <div id="landing" role="status">栖风岛 · 正在靠岸</div>
+      <iframe id="island" title="栖风岛" allow="autoplay; fullscreen"></iframe>
+      <aside id="closet" hidden aria-label="岛上衣橱">
+        <div class="closet-head"><strong>我的衣橱</strong><span id="fit-count"></span><button id="closet-close" aria-label="收起衣橱">×</button></div>
+        <div id="closet-rail"></div>
+        <div id="fit-controls">
+          <div><button id="fit-prev" aria-label="上一个方向">‹</button><span id="fit-facing">正面</span><button id="fit-next" aria-label="下一个方向">›</button></div>
+          <button id="fit-walk" aria-pressed="false">看走姿</button>
         </div>
-      </div>
-
+        <footer><small id="fit-info"></small><b id="fit-name"></b><span id="fit-detail"></span>
+          <button id="wear" disabled>穿上</button>
+        </footer>
+      </aside>
       <!-- 浮层面板 -->
+      <div id="sheet-shade"></div>
       <div id="sheet" hidden>
         <header id="sheet-head">
+          <span id="sheet-stamp" aria-hidden="true"></span>
           <span id="sheet-title">背包</span>
+          <span id="sheet-caption"></span>
           <span class="dp-window-spacer"></span>
           <button id="sheet-close" type="button" title="关闭"><span class="icon" data-icon="close"></span></button>
         </header>
         <div id="sheet-body">
+          <section id="panel-music" class="panel" role="tabpanel" hidden>
+            <div class="record-info">
+              <div class="sleeve"><div class="vinyl"></div><img id="album-cover" alt=""></div>
+              <div><small id="track-state" aria-live="polite"></small><strong id="track-title"></strong><span id="track-quote"></span></div>
+            </div>
+            <audio id="deck" preload="metadata"></audio>
+            <div class="music-time"><span id="elapsed"></span><input type="range" id="seek" aria-label="播放进度" min="0" max="1000" value="0"><span id="duration"></span></div>
+            <div class="transport">
+              <button id="repeat-track" aria-pressed="false" title="单曲循环" aria-label="单曲循环">
+                <svg viewBox="0 0 24 24"><path d="M3 11V9a3 3 0 0 1 3-3h14m-3-3 3 3-3 3M21 13v2a3 3 0 0 1-3 3H4m3 3-3-3 3-3"/></svg>
+              </button>
+              <button id="previous-track" title="上一首" aria-label="上一首"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7Z"/></svg></button>
+              <button id="play-track" aria-label="播放"></button>
+              <button id="next-track" title="下一首" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7Z"/></svg></button>
+              <label title="音量"><svg viewBox="0 0 24 24"><path d="M4 9h4l6-5v16l-6-5H4zM18 8q4 4 0 8"/></svg><input type="range" id="loudness" min="0" max="100" value="44" aria-label="唱片音量"></label>
+            </div>
+            <button id="dance" type="button">邀请 Miya 跳舞</button>
+            <div class="track-head">唱片架 <span id="record-count"></span></div>
+            <div id="tracks"></div>
+          </section>
+
           <section id="panel-backpack" class="panel" role="tabpanel" hidden>
             <div class="backpack-head">
-              <span class="backpack-stage" id="backpack-stage">陌生</span>
-              <span class="backpack-count" id="backpack-count">0 / 0</span>
+
               <div class="backpack-tabs" id="backpack-tabs" role="tablist"></div>
               <button type="button" id="backpack-tidy" class="backpack-tidy" title="一键整理">
                 <span class="icon" data-icon="sort"></span>
               </button>
+            </div>
+            <div class="pack-summary">
+              <span class="backpack-stage" id="backpack-stage">陌生</span>
+              <span>已收集 <b class="backpack-count" id="backpack-count">0 / 0</b></span>
+              <span id="pack-hint">按住拖动可整理物品</span>
             </div>
             <div class="trinket-shelf" id="trinket-shelf"></div>
             <div class="trash-list" id="trash-list" hidden></div>
@@ -166,6 +120,7 @@
           </section>
 
           <section id="panel-badges" class="panel" role="tabpanel" hidden>
+            <div id="quote"></div>
             <div id="badge-detail"></div>
             <div id="badge-groups"></div>
           </section>
@@ -195,7 +150,7 @@
               </aside>
 
               <div class="travel-map-wrap">
-                <svg id="travel-map" preserveAspectRatio="xMidMid meet"></svg>
+                <svg id="travel-map" preserveAspectRatio="xMidYMid meet"></svg>
                 <div id="travel-map-empty" class="muted" hidden>地图还没加载出来</div>
                 <div id="travel-hover" class="travel-hover" hidden></div>
 
@@ -232,11 +187,13 @@
     </div>
 
     <div id="avatar-modal" hidden>
-      <div id="avatar-dialog">
-        <div id="avatar-large-wrap">
+      <div id="avatar-dialog" role="dialog" aria-modal="true" aria-label="个人资料与形象">
+        <div id="islander"><div id="avatar-large-wrap">
           <img id="avatar-large" alt="">
           <img id="avatar-large-frame" alt="" hidden>
         </div>
+        <strong id="resident-name"></strong><span id="resident-stage"></span>
+          <span id="resident-time"></span></div>
         <div id="avatar-side">
           <div class="avatar-side-head">更换形象</div>
           <div class="subtabs" id="appearance-tabs" role="tablist">
@@ -349,6 +306,7 @@
         <audio id="item-audio" preload="none"></audio>
         <div class="item-tools" id="item-tools" hidden>
           <button type="button" id="item-cover-toggle" class="item-tool" title="用封面当背景"></button>
+          <button type="button" id="take-record">带去岛上听</button>
           <button type="button" id="item-playlist" class="item-tool" title="加到音乐播放器的「Miya的唱片」"></button>
         </div>
         <div class="item-player" id="item-player" hidden>

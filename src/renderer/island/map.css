@@ -1,0 +1,32 @@
+#map{right:var(--m);bottom:calc(var(--m) + 61px);padding:5px;border-radius:21px;background:#fff9eafa;border:1px solid #fff9e8;box-shadow:0 4px 18px #082e4133;color:#1c5651;transform-origin:right bottom;z-index:1}
+#map [hidden],#hud:has(.menu.shown,.menu.active) #map,body.is-fitting #map{display:none}
+body.withMiya #map{bottom:calc(var(--m) + 115px)}
+body.fps #map{bottom:var(--m);pointer-events:none}
+.chartBar{display:flex;align-items:center;gap:4px;font-size:13px}
+#foldMap{width:34px;height:34px;border-radius:50%}
+#map:has(.compact){border-radius:50%}
+#foldMap:hover,#mapLayer:hover{background:#c1e7d7}
+#mapLayer{margin:0 4px 0 auto;background:#e0eee4;padding:4px 10px;gap:4px;border-radius:15px;font-size:12px}
+#mapLayer:after{content:"⇄";font-size:15px;line-height:1}
+#mapBody{position:relative;border-radius:16px;overflow:hidden;margin-top:4px}
+.chart{position:relative;background:radial-gradient(ellipse at 56% 44%,#c6f1d8 25%,#99dcd7 58%,#79becf)}
+.chart>svg{width:252px;height:auto}
+#houseChart{background:linear-gradient(135deg,#e3efcf,#c8dfbf)}
+.chart button{position:absolute;translate:-50% -50%;height:24px;padding:0 10px;font-size:12px;white-space:nowrap;border-radius:14px;font-weight:600;gap:4px;background:#fffbeeec;box-shadow:0 1px 4px #396b6444}
+.chart button svg{width:16px;height:16px}
+.chart .here{background:#1e6056;color:#fff8dc}
+.chart button:disabled{opacity:.6;cursor:default}
+.chart button.destination,.chart button:hover:enabled{background:#ffda8e;color:#623521;z-index:2}
+.north{position:absolute;right:12px;top:5px;font:bold 10px Georgia;text-align:center;color:#205952}
+.north:after{content:"";display:block;width:10px;height:12px;clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%);background:linear-gradient(to right,#205952 50%,#fff7da 50%)}
+#mapArrow,#mapMiya{position:absolute;left:-8px;top:-8px;width:16px;height:16px;pointer-events:none;filter:drop-shadow(0 1px 2px #664834aa)}
+#mapArrow:before,#mapArrow:after{content:"";position:absolute;inset:-3px;clip-path:polygon(50% 0,93% 98%,50% 78%,7% 98%);background:white}
+#mapArrow:after{inset:0;background:#e76838}
+#mapMiya{background:#d65282;border:2px solid #fff6db;border-radius:50%;color:#fff;font:bold 9px/12px Arial;text-align:center}
+#mapMiya:after{content:"M"}
+@media(max-width:1060px),(max-height:680px){#map:not(:has(.compact)){transform:scale(.86)}}
+@media(max-height:510px){
+ #hud #quickPlay{left:50%;bottom:112px}
+ body.withMiya #map{bottom:calc(var(--m) + 72px)}
+}
+@media(max-width:790px){#map:not(:has(.compact)){transform:scale(.78)}#quickPlay button{padding:8px 11px}}

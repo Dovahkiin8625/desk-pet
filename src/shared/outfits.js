@@ -35,6 +35,8 @@ export function normalizeOutfit(raw, { id, dir }) {
     dir: dir || id,
     style: typeof cfg.style === 'string' ? cfg.style : '',
     unlockLevel: Math.max(1, Math.floor(Number(cfg.unlockLevel)) || 1),
+    // 「设为默认」的那一套：默认服装只有一套，标记写在它自己的配置里。
+    isDefault: cfg.isDefault === true,
     clothes: {
       zh: typeof clothes.zh === 'string' ? clothes.zh : '',
       en: typeof clothes.en === 'string' ? clothes.en : '',
@@ -73,8 +75,8 @@ export async function readOutfitDir(dir, id) {
  *
  * 只看子目录，文件（avatar.json 之类）不算。
  *
- * 顺序：基础那一套（default）在最前，其余按解锁等级、id 排——
- * 「没穿衣服时穿哪套」看的就是第一个。
+ * 顺序：被「设为默认」的那一套在最前，其次是基础那一套（default），
+ * 其余按解锁等级、id 排——「没穿衣服时穿哪套」看的就是第一个。
  */
 export async function listOutfitDirs(modelDir) {
   let items = [];
@@ -90,6 +92,7 @@ export async function listOutfitDirs(modelDir) {
     if (outfit) out.push(outfit);
   }
   return out.sort((a, b) => {
+    if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1;
     if (a.id === BASE_OUTFIT_ID) return -1;
     if (b.id === BASE_OUTFIT_ID) return 1;
     if (a.unlockLevel !== b.unlockLevel) return a.unlockLevel - b.unlockLevel;

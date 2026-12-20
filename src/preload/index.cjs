@@ -51,26 +51,10 @@ contextBridge.exposeInMainWorld('pet', {
   openPanel: () => ipcRenderer.invoke('pet:openPanel'),
   // 收起插件面板。
   closePanel: () => ipcRenderer.invoke('pet:closePanel'),
-  // Miya 进小窝 / 回桌面。回执是「她现在在不在屋里」。
-  nestPetToggle: () => ipcRenderer.invoke('pet:nestPetToggle'),
-  // 她现在在不在屋里。
-  nestPetState: () => ipcRenderer.invoke('pet:nestPetState'),
-  // 屋里那只 Miya 的真实画面：桌宠窗口逐帧投过来。
-  onNestFrame: (cb) => {
-    ipcRenderer.on('pet:nestFrame', (_e, payload) => cb(payload));
-  },
-  // 画面的尺寸与她本体的位置：屋里据此把她摆到正确的大小和落点。
-  onNestStreamInfo: (cb) => {
-    ipcRenderer.on('pet:nestStreamInfo', (_e, payload) => cb(payload));
-  },
-  // 屋里点了她：把这一下转给真正的宠物窗口。
-  nestInput: (payload) => ipcRenderer.send('pet:nestInput', payload),
+  islandWardrobe: () => ipcRenderer.invoke('island:wardrobe'),
+  islandWindow: (action) => ipcRenderer.invoke('island:window', action),
   // 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。
   openPluginWindow: (pluginId) => ipcRenderer.invoke('pet:openPluginWindow', String(pluginId || '')),
-  // Miya 进屋/出屋了。
-  onNestPetState: (cb) => {
-    ipcRenderer.on('pet:nestPetState', (_e, payload) => cb(payload));
-  },
   // 打开调试控制台：右键菜单里那一项走的也是这条路。
   // 调试模式没开时主进程会拒开。
   openDebugConsole: () => ipcRenderer.invoke('pet:openDebugConsole'),

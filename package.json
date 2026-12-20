@@ -12,6 +12,7 @@
   "scripts": {
     "start": "electron .",
     "plugin:new": "node scripts/project/new-plugin.mjs",
+    "build:island": "node scripts/build-island.mjs",
     "build:room3d": "node scripts/build-room3d.mjs",
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "node --test \"test/unit/**/*.test.js\"",
@@ -40,6 +41,8 @@
       "assets/models/miya/avatar.json",
       "assets/models/miya/unlock.json",
       "assets/models/miya/default/**/*",
+      "assets/models/miya/ivory_sweater_2/**/*",
+      "!src/renderer/nest/**/*",
       "assets/themes/**/*",
       "assets/travel/**/*",
       "assets/wallpapers/**/*"

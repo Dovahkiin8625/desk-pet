@@ -148,3 +148,7 @@ export function outfitAssetUrl(entry, outfit, field) {
   const base = typeof entry?.base === 'string' && entry.base ? entry.base : BUNDLED_MODELS_URL_PREFIX;
   return `${base}/${entry.id}/${dir}/${rel}`;
 }
+
+export function hasIslandGait(entry, outfit, ctx) {
+  return fileExists(join(outfitDirOf(entry, outfit, ctx), 'island.gait'));
+}

@@ -46,21 +46,9 @@
       "semantic": "idle"
     },
     {
-      "id": "idle-nod",
-      "file": "webm/1. 平静/1. 待机与呼吸/06_微微点头.webm",
-      "label": "微微点头",
-      "semantic": "idle"
-    },
-    {
       "id": "idle-think",
       "file": "webm/1. 平静/1. 待机与呼吸/07_托腮沉思.webm",
       "label": "托腮沉思",
-      "semantic": "idle"
-    },
-    {
-      "id": "idle-toe-tap",
-      "file": "webm/1. 平静/1. 待机与呼吸/08_脚尖点地.webm",
-      "label": "脚尖点地",
       "semantic": "idle"
     },
     {
@@ -122,12 +110,6 @@
       "id": "happy-clap-hop",
       "file": "webm/7. 情绪/1. 欢快/03_开心拍手小跳.webm",
       "label": "开心拍手小跳",
-      "sound": true
-    },
-    {
-      "id": "happy-fist-pump",
-      "file": "webm/7. 情绪/1. 欢快/04_握拳高举.webm",
-      "label": "握拳高举",
       "sound": true
     },
     {
@@ -198,11 +180,6 @@
       "id": "sad-wipe-tear",
       "file": "webm/7. 情绪/2. 阴郁/03_擦眼泪.webm",
       "label": "擦眼泪"
-    },
-    {
-      "id": "sad-sob",
-      "file": "webm/7. 情绪/2. 阴郁/05_抽泣.webm",
-      "label": "抽泣"
     },
     {
       "id": "look-around",
@@ -326,18 +303,6 @@
       "sound": true
     },
     {
-      "id": "dance-glitch",
-      "file": "webm/6. 舞蹈/1. 舞蹈律动/03_卡顿手势舞.webm",
-      "label": "卡顿手势舞",
-      "sound": true
-    },
-    {
-      "id": "dance-wave",
-      "file": "webm/6. 舞蹈/1. 舞蹈律动/04_手臂波浪.webm",
-      "label": "手臂波浪",
-      "sound": true
-    },
-    {
       "id": "dance-spin",
       "file": "webm/6. 舞蹈/1. 舞蹈律动/05_原地旋转.webm",
       "label": "原地旋转",
@@ -361,18 +326,6 @@
       "seedMode": "random"
     },
     {
-      "id": "dance-tap",
-      "file": "webm/6. 舞蹈/1. 舞蹈律动/08_踢踏踏步.webm",
-      "label": "踢踏踏步",
-      "sound": true
-    },
-    {
-      "id": "dance-disco",
-      "file": "webm/6. 舞蹈/1. 舞蹈律动/10_迪斯科指天指地.webm",
-      "label": "迪斯科指天指地",
-      "sound": true
-    },
-    {
       "id": "dance-twist",
       "file": "webm/6. 舞蹈/1. 舞蹈律动/12_扭腰Twist.webm",
       "label": "扭腰 Twist",
@@ -393,12 +346,6 @@
       "sound": true
     },
     {
-      "id": "sing-air-guitar",
-      "file": "webm/6. 舞蹈/2. 唱歌演奏/02_空气吉他.webm",
-      "label": "空气吉他",
-      "sound": true
-    },
-    {
       "id": "sing-aria",
       "file": "webm/6. 舞蹈/2. 唱歌演奏/03_闭眼深情演唱.webm",
       "label": "闭眼深情演唱",
@@ -415,31 +362,6 @@
       "file": "webm/6. 舞蹈/2. 唱歌演奏/05_空气钢琴.webm",
       "label": "空气钢琴",
       "sound": true
-    },
-    {
-      "id": "daily-neck-roll",
-      "file": "webm/1. 平静/3. 生活小动作/01_活动脖子.webm",
-      "label": "活动脖子"
-    },
-    {
-      "id": "daily-arm-swing",
-      "file": "webm/1. 平静/3. 生活小动作/02_甩手画圈.webm",
-      "label": "甩手画圈"
-    },
-    {
-      "id": "daily-shoulder-pat",
-      "file": "webm/1. 平静/3. 生活小动作/03_捶肩膀.webm",
-      "label": "捶肩膀"
-    },
-    {
-      "id": "daily-rub-hands",
-      "file": "webm/1. 平静/3. 生活小动作/05_搓手.webm",
-      "label": "搓手"
-    },
-    {
-      "id": "daily-nose-rub",
-      "file": "webm/1. 平静/3. 生活小动作/06_揉鼻子.webm",
-      "label": "揉鼻子"
     },
     {
       "id": "gift",
@@ -471,47 +393,66 @@
       "label": "指引"
     },
     {
-      "id": "home-idle",
-      "file": "webm/0. 系统动作/3. 家中动作/01_呼吸起伏.webm",
-      "label": "家中待机",
-      "loop": true
+      "id": "move-front",
+      "file": "webm/0. 系统动作/4. 移动/01_正面.webm",
+      "label": "移动（正面）",
+      "semantic": "",
+      "seed": 23277,
+      "seedMode": "random"
     },
     {
-      "id": "home-walk",
-      "file": "webm/0. 系统动作/3. 家中动作/02_原地走动.webm",
-      "label": "家中走动",
-      "loop": true
+      "id": "move-back",
+      "file": "webm/0. 系统动作/4. 移动/02_背面.webm",
+      "label": "移动（背面）",
+      "semantic": "",
+      "seed": 355,
+      "seedMode": "random"
     },
     {
-      "id": "home-walk-side",
-      "file": "webm/0. 系统动作/3. 家中动作/03_横向走动.webm",
-      "label": "横向走动",
-      "loop": true
+      "id": "move-left",
+      "file": "webm/0. 系统动作/4. 移动/03_左侧.webm",
+      "label": "移动（左侧）",
+      "semantic": "",
+      "seed": 2211,
+      "seedMode": "random"
     },
     {
-      "id": "home-look",
-      "file": "webm/0. 系统动作/3. 家中动作/04_左顾右盼.webm",
-      "label": "家中张望"
+      "id": "move-right",
+      "file": "webm/0. 系统动作/4. 移动/04_右侧.webm",
+      "label": "移动（右侧）",
+      "semantic": "",
+      "seed": 29536,
+      "seedMode": "random"
     },
     {
-      "id": "home-give",
-      "file": "webm/0. 系统动作/3. 家中动作/05_双手奉上.webm",
-      "label": "家中奉上"
+      "id": "move-front-left",
+      "file": "webm/0. 系统动作/4. 移动/05_左前.webm",
+      "label": "移动（左前）",
+      "semantic": ""
     },
     {
-      "id": "home-stretch",
-      "file": "webm/0. 系统动作/3. 家中动作/06_伸懒腰.webm",
-      "label": "家中伸懒腰"
+      "id": "move-front-right",
+      "file": "webm/0. 系统动作/4. 移动/06_右前.webm",
+      "label": "移动（右前）",
+      "semantic": "",
+      "seed": 6204,
+      "seedMode": "random"
     },
     {
-      "id": "home-shy",
-      "file": "webm/0. 系统动作/3. 家中动作/07_捂脸害羞笑.webm",
-      "label": "家中害羞"
+      "id": "move-back-left",
+      "file": "webm/0. 系统动作/4. 移动/07_左后.webm",
+      "label": "移动（左后）",
+      "semantic": "",
+      "seed": 24817,
+      "seedMode": "random"
     },
     {
-      "id": "home-greet",
-      "file": "webm/0. 系统动作/3. 家中动作/08_挥手打招呼.webm",
-      "label": "家中招呼"
+      "id": "move-back-right",
+      "file": "webm/0. 系统动作/4. 移动/08_右后.webm",
+      "label": "移动（右后）",
+      "semantic": "",
+      "seed": 30322,
+      "seedMode": "random"
     }
   ]
 }

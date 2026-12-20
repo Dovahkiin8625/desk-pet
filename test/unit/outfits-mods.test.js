@@ -39,7 +39,7 @@ test('服装包：装上就出现在服装列表里', async () => {
     assert.equal(mod.source, 'mod');
     assert.equal(mod.unlockLevel, 3);
     // 内置的那几套照旧在列表里（开发态素材都在）。
-    assert.ok(outfits.some((o) => o.id === 'default'));
+    assert.ok(outfits.some((o) => o.isDefault && o.source === 'bundled'));
   } finally {
     await rm(modRoot, { recursive: true, force: true });
   }
@@ -68,10 +68,10 @@ test('服装包：素材 URL 走自己的虚拟根', async () => {
     const outfits = await readOutfits(ENTRY, ctx);
     const mod = outfits.find((o) => o.id === 'bunny_hoodie');
     assert.equal(outfitAssetUrl(ENTRY, mod, 'avatar'), '/__outfits__/miya/bunny_hoodie/avatar-head.png');
-    const bundled = outfits.find((o) => o.id === 'default');
+    const bundled = outfits.find((o) => o.isDefault && o.source === 'bundled');
     assert.equal(
       outfitAssetUrl(ENTRY, bundled, 'avatar'),
-      '/assets/models/miya/default/avatar-head.png',
+      '/assets/models/miya/' + bundled.dir + '/avatar-head.png',
     );
   } finally {
     await rm(modRoot, { recursive: true, force: true });
