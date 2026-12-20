@@ -302,7 +302,7 @@ export function sanitizeGrowthState(raw, now, extraBackpackKeys = []) {
     src.unlocked && typeof src.unlocked === 'object'
       ? Object.fromEntries(
           Object.entries(src.unlocked)
-            .filter(([key, lv]) => typeof key === 'string' && key && Number.isFinite(Number(lv)))
+            .filter(([key, lv]) => typeof key === 'string' && key && !key.startsWith('house:') && Number.isFinite(Number(lv)))
             .map(([key, lv]) => [key, Math.max(1, Math.floor(Number(lv))) || 1]),
         )
       : {};
@@ -474,8 +474,13 @@ function unlockedThemeCount(state) {
  *
  * 「全徽章收集」的目标是目录总数减自己——目录一改，它自己跟着改。
  */
+export function retiredBadge(a) {
+  return a.metric === 'themeDays' || a.metric === 'nightCount';
+}
+
+const activeGoals = ACHIEVEMENTS.filter(a=>!retiredBadge(a) && a.metric!=='allBadges');
 export function achievementGoal(a) {
-  if (a?.metric === 'allBadges') return ACHIEVEMENTS.length - 1;
+  if (a?.metric === 'allBadges') return activeGoals.length;
   return Number(a?.goal) || 0;
 }
 
@@ -516,7 +521,7 @@ export function achievementProgress(state, now) {
         out[a.id] = unlockedThemeCount(s);
         break;
       case 'allBadges':
-        out[a.id] = Object.keys(s.achievements || {}).length;
+        out[a.id] = activeGoals.filter(item=>s.achievements?.[item.id]).length;
         break;
       case 'nightCount':
         out[a.id] = Math.max(0, s.night?.count || 0);
@@ -546,7 +551,7 @@ export function evaluateAchievements(state, now) {
   const achievements = { ...(s.achievements || {}) };
   const unlocked = [];
   for (const a of ACHIEVEMENTS) {
-    if (achievements[a.id]) continue;
+    if (retiredBadge(a) || achievements[a.id]) continue;
     if ((progress[a.id] || 0) >= achievementGoal(a)) {
       achievements[a.id] = Number(now) || 0;
       unlocked.push(a.id);

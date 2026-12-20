@@ -41,15 +41,10 @@
         <button id="checkin" type="button" title="打卡" aria-label="打卡"><span class="icon" data-icon="check-square"></span><span class="navtext">打卡</span>
         </button>
         <span class="console-sep" aria-hidden="true"></span>
-        <button type="button" class="tab" role="tab" data-tab="badges" aria-selected="false"
-          aria-controls="panel-badges" title="成就" aria-label="成就"><span class="icon" data-icon="pin"></span><span class="navtext">成就</span>
-        </button>
-        <button type="button" class="tab" role="tab" data-tab="collection" aria-selected="false"
-          aria-controls="panel-collection" title="藏品" aria-label="藏品"><span class="icon" data-icon="folder"></span><span class="navtext">藏品</span>
-        </button>
-        <span class="console-sep" aria-hidden="true"></span>
-
-        <button id="chat" title="和 Miya 聊天" aria-label="聊天"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 11a9 8 0 0 1-10 8l-6 2 1-4a9 8 0 1 1 15-6Z"/><path d="M8 11h2m2 0h2m2 0h1"/></svg></button>
+        <div id="book-nav" aria-label="小岛手账">
+          <button data-book="calendar">日记</button><button data-book="backpack">收藏</button>
+          <button data-book="collection">装扮</button><button data-book="badges">成就</button>
+        </div>
       </nav>
       <button id="minimize" class="dp-window-btn" title="最小化">−</button>
       <button id="maximize" class="dp-window-btn" title="最大化 / 还原">□</button>
@@ -58,6 +53,11 @@
     <div id="scene">
       <div id="landing" role="status">栖风岛 · 正在靠岸</div>
       <iframe id="island" title="栖风岛" allow="autoplay; fullscreen"></iframe>
+      <aside id="conversation" hidden aria-label="和 Miya 聊天">
+        <header><strong>Miya</strong><small id="chat-place"></small><button id="chat-close" aria-label="收起聊天">×</button></header>
+        <div id="dialogue" role="log" aria-live="polite"></div>
+        <form id="compose"><input id="say" placeholder="和 Miya 说点什么…" autocomplete="off" aria-label="消息"><button type="submit">发送</button></form>
+      </aside>
       <aside id="closet" hidden aria-label="岛上衣橱">
         <div class="closet-head"><strong>我的衣橱</strong><span id="fit-count"></span><button id="closet-close" aria-label="收起衣橱">×</button></div>
         <div id="closet-rail"></div>
@@ -79,7 +79,9 @@
           <span class="dp-window-spacer"></span>
           <button id="sheet-close" type="button" title="关闭"><span class="icon" data-icon="close"></span></button>
         </header>
+
         <div id="sheet-body">
+          <section id="panel-guide" class="panel" hidden></section>
           <section id="panel-music" class="panel" role="tabpanel" hidden>
             <div class="record-info">
               <div class="sleeve"><div class="vinyl"></div><img id="album-cover" alt=""></div>
@@ -114,26 +116,30 @@
               <span>已收集 <b class="backpack-count" id="backpack-count">0 / 0</b></span>
               <span id="pack-hint">按住拖动可整理物品</span>
             </div>
+            <div id="snapshots" hidden></div>
             <div class="trinket-shelf" id="trinket-shelf"></div>
             <div class="trash-list" id="trash-list" hidden></div>
             <div id="backpack-empty" class="muted" hidden>背包里还什么都没有</div>
           </section>
 
           <section id="panel-badges" class="panel" role="tabpanel" hidden>
-            <div id="quote"></div>
+            <div id="island-goals"></div><div id="quote"></div>
             <div id="badge-detail"></div>
             <div id="badge-groups"></div>
           </section>
 
           <section id="panel-collection" class="panel" role="tabpanel" hidden>
+            <div class="backpack-head motions-head" id="motions-head" hidden>
+              <div class="backpack-tabs" id="motions-tabs" role="tablist"></div>
+            </div>
+            <div id="dress-tools"><button id="dress-outfit">衣橱 <small>试穿与换装</small></button><button id="dress-home">室内风格 <small id="decor-name"></small></button></div>
             <div class="subtabs" id="collection-tabs" role="tablist">
               <button type="button" class="subtab" role="tab" data-collect="avatars" aria-selected="false">头像</button>
               <button type="button" class="subtab" role="tab" data-collect="frames" aria-selected="false">头像框</button>
               <button type="button" class="subtab" role="tab" data-collect="wallpapers"
                 aria-selected="false">壁纸</button>
               <button type="button" class="subtab" role="tab" data-collect="themes" aria-selected="false">主题</button>
-              <button type="button" class="subtab" role="tab" data-collect="house" aria-selected="false">家</button>
-              <button type="button" class="subtab" role="tab" data-collect="motions" aria-selected="true">动作</button>
+
             </div>
             <div id="collection-body"></div>
           </section>
@@ -164,6 +170,10 @@
           </section>
 
           <section id="panel-calendar" class="panel" role="tabpanel" hidden>
+            <div id="daily-entry">
+              <div id="today-card"></div>
+              <div id="daily-log"></div>
+            </div>
             <div class="card calendar-card">
               <div class="cal-top">
                 <div class="cal-stats">
@@ -232,30 +242,6 @@
       <button id="preview-close" type="button" title="关闭">×</button>
     </div>
 
-    <div id="house-clip-modal" hidden>
-      <div id="house-clip-stage">
-        <div id="house-clip-media">
-          <img id="house-clip-image" alt="" hidden>
-          <video id="house-clip-video" muted playsinline controls loop hidden></video>
-        </div>
-        <div id="house-clip-foot">
-          <span id="house-clip-label"></span>
-          <div id="house-clip-actions">
-            <button type="button" id="house-clip-mode-image" class="clip-mode-btn" title="查看图片">
-              <span class="icon" data-icon="image"></span>
-            </button>
-            <button type="button" id="house-clip-mode-video" class="clip-mode-btn" title="播放视频">
-              <span class="icon" data-icon="video"></span>
-            </button>
-            <button type="button" id="house-clip-set-wallpaper" class="clip-set-wallpaper" title="设为壁纸">
-              <span class="icon" data-icon="monitor"></span>
-            </button>
-          </div>
-        </div>
-      </div>
-      <button id="house-clip-close" type="button" title="关闭">×</button>
-    </div>
-
     <div id="note-modal" hidden>
       <div class="note-book">
         <button id="note-close" type="button" title="关闭">×</button>
@@ -315,6 +301,11 @@
             <div class="item-player-fill" id="item-player-fill"></div>
           </div>
           <div class="item-player-time" id="item-player-time">0:00</div>
+        </div>
+        <div class="placement-actions">
+        <button type="button" id="hang-item" class="item-wear" hidden>替换壁画</button>
+        <button type="button" id="remove-item" class="item-wear" hidden>收回</button>
+        <button type="button" id="display-item" class="item-wear" hidden>放置</button>
         </div>
         <button type="button" id="item-wear" class="item-wear" hidden>穿上</button>
         <button id="item-close" type="button" title="关闭">×</button>

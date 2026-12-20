@@ -1,7 +1,7 @@
 import { bindTheme } from '../ui/theme.js';
 import { initPersonaName, personaText } from '../ui/persona.js';
 import { hydrateIcons, iconSvg, setIcon } from '../ui/icons.js';
-import { BADGE_TIERS, monthGrid, dateKey } from '../../shared/growth.js';
+import { retiredBadge, BADGE_TIERS, monthGrid, dateKey } from '../../shared/growth.js';
 import { cardImageUrl } from '../../shared/cardImage.js';
 import { preloadCardImage } from './cardImageCache.js';
 import { BADGE_IMG, BADGE_GROUPS } from './badges.js';
@@ -9,6 +9,175 @@ import { BACKPACK_CATEGORIES, sortBackpackKeys } from '../../shared/backpack.js'
 import { setupTurntable } from './turntable.js';
 import { setupIsland } from './island.js';
 
+const photosKey='miya.island.photos';
+let photos=[];
+try{photos=JSON.parse(localStorage.getItem(photosKey)||'[]').filter(p=>typeof p.image==='string')}catch{}
+window.addEventListener('island-photo',({detail:image})=>{
+  const at=Date.now();
+  photos=[{image,at},...photos].slice(0,20);
+  try{localStorage.setItem(photosKey,JSON.stringify(photos))}catch{showToast('相册空间不足，原图仍会下载',false)}
+});
+function showPhotos(node,items){
+  for(const {image,at} of items){
+    const button=document.createElement('button'),thumb=document.createElement('img');
+    thumb.src=image;
+    thumb.alt=dateKey(at)+' · 岛上留影';
+    button.append(thumb);
+    button.onclick=()=>openItem({category:'photo',image,label:'岛上留影',unlockedAt:at});
+    node.append(button);
+  }
+}
+const journalKey='miya.island.days.v1';
+let journalDays={};
+try{
+  const data=JSON.parse(localStorage.getItem(journalKey));
+  if(data && typeof data==='object'&&!Array.isArray(data))journalDays=data;
+}catch{}
+window.addEventListener('island-memory',({detail})=>{
+  const day=dateKey(Date.now());
+  const list=journalDays[day]??=[];
+  if(list.includes(detail))return;
+  list.push(detail);
+  if(detail==='一起用餐')window.pet.islandMeal().then(n=>{if(n)showToast('一起用餐 · 亲密度 +1')}).catch(()=>showToast('亲密度暂未保存',false));
+  try{localStorage.setItem(journalKey,JSON.stringify(journalDays));}catch{showToast('日记暂时只能保存在本次小岛里',false)}
+});
+function journalRow(parent,label,hint='',click){
+  const row=document.createElement(click?'button':'div');
+  row.className='journal-row';
+  row.textContent=label;
+  const sub=document.createElement('small');
+  sub.textContent=hint;
+  row.append(sub);
+  if(click)row.onclick=click;
+  parent.append(row);
+  return row;
+}
+function showDay(day){
+  const node=el('daily-log');
+  node.replaceChildren();
+  journalRow(node,day===dateKey(Date.now())?'今天':day,'旅行笔记  ›',()=>showShelf('note'));
+  const notes=backpackItems.filter(i=>i.category==='note'&&i.unlocked&&!i.trashed&&dateKey(i.unlockedAt)===day);
+  const entries=[...(journalDays[day]||[]),...notes.map(i=>'旅行归来 · '+i.label)];
+  const text=document.createElement('p');
+  text.className='daily-note';
+  text.textContent=entries.join('　·　')||'去海钓、采摘或听一首歌，留下今天的回忆。';
+  node.append(text);
+  const gallery=document.createElement('div');
+  gallery.className='day-photos';
+  showPhotos(gallery,photos.filter(p=>dateKey(p.at)===day));
+  node.append(gallery);
+}
+
+/** 今天的打卡卡片：左栏里摆出来，点一下放大看。 */
+let todayCardSig='';
+function renderTodayCard(view){
+  const node=el('today-card');
+  if(!node)return;
+  const today=dateKey(Date.now());
+  const record=(view?.checkin?.records||[]).find(r=>r.date===today);
+  const wallpapers=Array.isArray(view?.wallpapers)?view.wallpapers:[];
+  const sig=`${today}#${record?`${record.image||''}|${record.text||''}|${record.source||''}`:'none'}#${wallpapers.length}`;
+  if(sig===todayCardSig)return;
+  todayCardSig=sig;
+  node.replaceChildren();
+  if(!record){
+    const empty=document.createElement('button');
+    empty.type='button';
+    empty.className='checkin-card empty';
+    const title=document.createElement('strong');
+    title.textContent='今天还没有打卡';
+    const hint=document.createElement('small');
+    hint.textContent='点这里打卡，收下今天的卡片与一句话 ›';
+    empty.append(title,hint);
+    empty.addEventListener('click',()=>checkinBtn.click());
+    node.appendChild(empty);
+    return;
+  }
+  const card=document.createElement('button');
+  card.type='button';
+  card.className='checkin-card';
+  card.title='查看今天的打卡卡片';
+  const media=document.createElement('div');
+  media.className='checkin-card-media';
+  const images=[...new Set([record.image,cardImageUrl(record.date),randomWallpaperImage(view)].filter(Boolean))];
+  let imageIndex=0;
+  if(images.length){
+    const img=document.createElement('img');
+    img.alt='';
+    img.src=images[0];
+    img.addEventListener('error',()=>{
+      imageIndex+=1;
+      if(imageIndex<images.length)img.src=images[imageIndex];
+      else media.remove();
+    });
+    media.appendChild(img);
+  }else{
+    media.hidden=true;
+  }
+  const body=document.createElement('div');
+  body.className='checkin-card-body';
+  const label=document.createElement('span');
+  label.className='checkin-card-label';
+  label.textContent='今日打卡 · '+today;
+  const text=document.createElement('p');
+  text.className='checkin-card-text';
+  text.textContent=record.text||'';
+  body.append(label,text);
+  if(record.source){
+    const source=document.createElement('cite');
+    source.className='checkin-card-source';
+    source.textContent='—— '+record.source;
+    body.appendChild(source);
+  }
+  card.append(media,body);
+  card.addEventListener('click',()=>openCard(record));
+  node.appendChild(card);
+}
+function refreshJournal(name){
+  const guide=islandHome.scene()?.guide;
+  if(name==='calendar'){
+    showDay(dateKey(Date.now()));
+    if(lastView)renderCalendar(lastView);
+  }
+  if(!guide)return;
+  el('decor-name').textContent=guide.style+'  ›';
+  const {fish,recipes,food}=guide;
+  if(name==='guide'){
+    const node=el('panel-guide');
+    node.replaceChildren();
+    journalRow(node,'生活图鉴','返回收藏  ›',()=>showShelf('all'));
+    journalRow(node,'食篮',food.map(([n,c])=>n+' '+c).join('　'));
+    for(const [title,rows] of [['南湾鱼类',fish],['海风食谱',recipes]]){
+      const group=document.createElement('section');
+      group.className='journal-list';
+      journalRow(group,title,rows.filter(r=>r[1]).length+' / '+rows.length);
+      for(const [n,c,hint] of rows)journalRow(group,n+(hint?'　'+hint:''),c?c+' 次':'待发现');
+      node.append(group);
+    }
+  }
+  if(name==='badges'){
+    const node=el('island-goals');
+    node.replaceChildren();
+    const memories=new Set(Object.values(journalDays).flat());
+    const goals=[['南湾钓手',fish.filter(r=>r[1]).length,fish.length],
+      ['海风大厨',recipes.filter(r=>r[1]).length,recipes.length],
+      ['听泉八音',Number(localStorage.getItem('island.echo.best'))||0,8],
+      ['四季同行',['春日','盛夏','金秋','冬雪'].filter(n=>memories.has('岛上 · '+n)).length,4],
+      ['山海之间',['登上望海山顶','驾驶小船','看见蓝眼泪'].filter(n=>memories.has(n)).length,3],
+      ['一起生活',['和小猫散步','一起听歌','一起用餐'].filter(n=>memories.has(n)).length,3]];
+    for(const [index,[title,count,total]] of goals.entries()){
+      const row=journalRow(node,title,count>=total?'已达成':count+' / '+total);
+      const badge=document.createElement('img');
+      badge.src='/assets/badges/island-'+index+'.png';
+      badge.alt=title;
+      row.classList.toggle('locked',count<total);
+      row.prepend(badge);
+      const meter=document.createElement('progress');
+      meter.max=total;meter.value=count;
+      row.append(meter);
+    }
+  }
+}
 const el = (id) => document.getElementById(id);
 
 /** 右下角壁纸提示 */
@@ -62,19 +231,12 @@ const cardImageEl = el('card-image');
 const cardTextEl = el('card-text');
 const cardSourceEl = el('card-source');
 
-const houseClipImageEl = el('house-clip-image');
-const houseClipModeImageEl = el('house-clip-mode-image');
-const houseClipModeVideoEl = el('house-clip-mode-video');
-const houseClipSetWallpaperEl = el('house-clip-set-wallpaper');
 const previewModalEl = el('preview-modal');
 const previewWrapEl = el('preview-wrap');
 const previewImageEl = el('preview-image');
 const previewOverlayEl = el('preview-overlay');
 const previewLabelEl = el('preview-label');
 const previewActionsEl = el('preview-actions');
-const houseClipModalEl = el('house-clip-modal');
-const houseClipVideoEl = el('house-clip-video');
-const houseClipLabelEl = el('house-clip-label');
 const affectionTipStageEl = el('affection-tip-stage');
 const affectionTipDetailEl = el('affection-tip-detail');
 const affectionTipCountEl = el('affection-tip-count');
@@ -146,6 +308,7 @@ el('win-close')?.addEventListener('click', () => {
 
 const tabsEl = document.querySelector('.tabs');
 const panels = {
+  guide: el('panel-guide'),
   badges: el('panel-badges'),
   collection: el('panel-collection'),
   music: el('panel-music'),
@@ -158,10 +321,10 @@ const panels = {
 const SHEET_TITLE = {
   music: '海风唱片机',
   badges: '成就',
-  collection: '藏品',
+  collection: '装扮',
   travel: '出行',
-  backpack: '背包',
-  calendar: '打卡日历',
+  backpack: '收藏',
+  calendar: '日记',
 };
 
 /** 最近一次数据里的成就，按 id 查。 */
@@ -206,18 +369,28 @@ function openSheet(name) {
   islandHome.closeActivity();
   islandHome.closeCloset();
   currentSheet = name;
+  const section = name==='guide'||(name==='collection'&&collectTab==='motions')?'backpack'
+    :name==='backpack'&&backpackCategory==='note'?'calendar':name;
+  const book=!['music','travel'].includes(name);
+  sheetEl.dataset.bookPage=String(book);
+  for(const b of el('book-nav').children)b.setAttribute('aria-pressed',String(b.dataset.book===section));
+  const motions=name==='collection'&&collectTab==='motions';
+  el('motions-head').hidden=!motions;
+  el('dress-tools').hidden=el('collection-tabs').hidden=motions;
+  if(motions)renderBackpackTabs();
+  if(book)refreshJournal(name);
   for (const btn of tabsEl.querySelectorAll('.tab')) {
     btn.setAttribute('aria-selected', String(btn.dataset.tab === name));
   }
   for (const [key, node] of Object.entries(panels)) {
     node.hidden = key !== name;
   }
-  sheetTitleEl.textContent = SHEET_TITLE[name] || '';
+  sheetTitleEl.textContent = book?SHEET_TITLE[section]:SHEET_TITLE[name];
   sheetEl.dataset.sheet = name;
   const tabIcon = tabsEl.querySelector('[data-tab="' + name + '"] :is(.icon,svg)');
   const symbol = { music: 'music', travel: 'globe', backpack: 'bag' }[name];
   el('sheet-stamp').replaceChildren(symbol ? iconSvg(symbol) : (tabIcon || checkinIconEl).cloneNode(true));
-  el('sheet-caption').textContent = {
+  el('sheet-caption').textContent = book ? '小岛手账' : {
     backpack: '随身收藏', badges: '成长足迹', travel: '南湾邮局', calendar: '', collection: '岛上图鉴',
   }[name] || '';
   sheetEl.hidden = false;
@@ -231,6 +404,7 @@ function openSheet(name) {
 }
 
 function closeSheet() {
+  for(const b of el('book-nav').children)b.setAttribute('aria-pressed','false');
   currentSheet = '';
   for (const btn of tabsEl.querySelectorAll('.tab')) {
     btn.setAttribute('aria-selected', 'false');
@@ -241,13 +415,28 @@ function closeSheet() {
   islandHome.focus();
 }
 
-tabsEl.addEventListener('click', (e) => {
-  const btn = e.target.closest('.tab');
-  if (!btn) return;
-  const name = btn.dataset.tab;
-  if (currentSheet === name) closeSheet();
-  else openSheet(name);
-});
+
+el('book-nav').onclick=e=>{
+  const next=e.target.dataset.book;
+  if(next===currentSheet&&!(next==='collection'&&collectTab==='motions')&&!(next==='backpack'&&backpackCategory==='note'))return closeSheet();
+  if(next==='collection')return showCollection('avatars');
+  if(next==='backpack')return showShelf('all');
+  if(next)openSheet(next);
+};
+function showCollection(tab){
+  collectTab=tab;
+  collectionSig='';
+  if(lastView)renderCollection(lastView);
+  openSheet('collection');
+}
+function showShelf(category){
+  backpackCategory=category;
+  renderBackpackTabs();
+  renderBackpackShelf();
+  openSheet('backpack');
+}
+el('dress-outfit').onclick=()=>islandHome.openCloset();
+el('dress-home').onclick=()=>{closeSheet();islandHome.scene()?.openDecor()};
 
 sheetCloseEl?.addEventListener('click', closeSheet);
 el('sheet-shade').addEventListener('click', closeSheet);
@@ -374,31 +563,43 @@ function badgeGroupsOf(list) {
 
 /** 徽章 tab：按组分区，未解锁的灰章。 */
 function renderBadges(view) {
-  const list = Array.isArray(view?.achievements) ? view.achievements : [];
+  const list = (view?.achievements||[]).filter(a=>!retiredBadge(a)||a.unlocked)
+    .map(a=>retiredBadge(a)?{...a,group:'往日纪念'}:a);
   const sig = `${badgeGroupsOf(list).join('|')}#${list.map((a) => `${a.id}:${a.unlocked ? 1 : 0}`).join(',')}#${pickedIds.join(',')}`;
   if (sig === badgesSig) return;
   badgesSig = sig;
 
   achievementById.clear();
   for (const a of list) achievementById.set(a.id, a);
+  const expanded=new Set([...badgeGroupsEl.querySelectorAll('details[open]')].map(box=>box.dataset.group));
   badgeGroupsEl.replaceChildren();
 
   for (const group of badgeGroupsOf(list)) {
     const items = list.filter((a) => a.group === group);
     if (!items.length) continue;
 
-    const box = document.createElement('div');
+    const box = document.createElement('details');
     box.className = 'badge-group';
+    box.dataset.group=group;
+    box.open=expanded.has(group);
 
     const unlocked = items.filter((a) => a.unlocked).length;
-    const title = document.createElement('div');
+    const title = document.createElement('summary');
     title.className = 'badge-group-title';
-    title.textContent = `${group}　${unlocked} / ${items.length}`;
+    title.textContent = `${group==="答题"?"小游戏 · 答题":group}　${unlocked} / ${items.length}`;
     box.appendChild(title);
 
     const grid = document.createElement('div');
     grid.className = 'badge-grid';
-    for (const a of items) grid.appendChild(badgeCell(a, pickedIds.includes(a.id)));
+    for(const metric of new Set(items.map(a=>a.metric))){
+      const steps=items.filter(a=>a.metric===metric);
+      const next=steps.find(a=>!a.unlocked)||steps.at(-1);
+      if(steps.length>1){
+        const line=journalRow(box,next.name,steps.filter(a=>a.unlocked).length+' / '+steps.length,()=>showBadgeDetail(next));
+        line.title=next.hint;
+      }
+      for(const a of steps)grid.appendChild(badgeCell(a,pickedIds.includes(a.id)));
+    }
     box.appendChild(grid);
     badgeGroupsEl.appendChild(box);
   }
@@ -459,11 +660,9 @@ let collectTab = 'motions';
 
 /** 藏品里的动作：按分类折叠，每个动作带一张预览图。 */
 
-/** 展开了哪些分类——重渲染后要还原用户自己撑开的那些。 */
-const expandedMotionGroups = new Set();
+/** 二级分类默认展开；这里只记用户亲手收起来的那些，重渲染后照样收着。 */
+const collapsedMotionGroups = new Set();
 
-/** 展开了哪些房间——重渲染后要还原用户自己撑开的那些。 */
-const expandedHouseRooms = new Set();
 
 function collectMotions(view) {
   const motions = Array.isArray(view.motions) ? view.motions : [];
@@ -493,25 +692,35 @@ function collectMotions(view) {
   return box;
 }
 
-/** 一层目录：子目录先摆，本层的动作随后。 */
-function appendMotionNodes(box, node, path) {
+/**
+ * 一层目录：子目录先摆，本层的动作随后。
+ *
+ * 一级目录只作标题、不折叠；从二级开始才用 details 折叠，且默认展开。
+ */
+function appendMotionNodes(box, node, path, depth = 0) {
   for (const child of node.children.values()) {
     const key = path ? `${path} · ${child.name}` : child.name;
+    const body = document.createElement('div');
+    body.className = 'collection-body';
+    appendMotionNodes(body, child, key, depth + 1);
+    if (depth !== 1) {
+      const heading = document.createElement('div');
+      heading.className = depth === 0 ? 'collection-heading' : 'collection-subheading';
+      heading.textContent = child.name;
+      box.append(heading, body);
+      continue;
+    }
     const details = document.createElement('details');
     details.className = 'collection-group';
-    details.open = expandedMotionGroups.has(key);
+    details.open = !collapsedMotionGroups.has(key);
     details.addEventListener('toggle', () => {
-      if (details.open) expandedMotionGroups.add(key);
-      else expandedMotionGroups.delete(key);
+      if (details.open) collapsedMotionGroups.delete(key);
+      else collapsedMotionGroups.add(key);
     });
     const title = document.createElement('summary');
     title.className = 'card-title';
     title.textContent = child.name;
-    const body = document.createElement('div');
-    body.className = 'collection-body';
-    appendMotionNodes(body, child, key);
-    details.appendChild(title);
-    details.appendChild(body);
+    details.append(title, body);
     box.appendChild(details);
   }
   if (!node.items.length) return;
@@ -737,71 +946,17 @@ function collectAppearance(view, key) {
   return grid;
 }
 
-/** 藏品里的家：按房间折叠，每间房里的场景画面一张卡片，点一下看那段视频。 */
-function collectHouse(view) {
-  const rooms = Array.isArray(view.house?.rooms) ? view.house.rooms : [];
-  const box = document.createElement('div');
-  box.className = 'collection-list';
-  if (!rooms.length) {
-    const empty = document.createElement('div');
-    empty.className = 'muted';
-    empty.textContent = '还没有解锁的房间';
-    box.appendChild(empty);
-    return box;
-  }
-  for (const room of rooms) {
-    const details = document.createElement('details');
-    details.className = 'collection-group house-group';
-    details.open = expandedHouseRooms.has(room.id);
-    details.addEventListener('toggle', () => {
-      if (details.open) expandedHouseRooms.add(room.id);
-      else expandedHouseRooms.delete(room.id);
-    });
-
-    const title = document.createElement('summary');
-    title.className = 'card-title';
-    title.textContent = room.label;
-
-    const row = document.createElement('div');
-    row.className = 'house-cards';
-    for (const look of room.looks || []) {
-      for (const clip of look.clips || []) {
-        if (!clip.url) continue;
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'house-card';
-        const img = document.createElement('img');
-        img.src = clip.thumbUrl || clip.posterUrl || '';
-        img.alt = '';
-        card.appendChild(img);
-        const name = document.createElement('span');
-        name.className = 'name';
-        name.textContent = `${look.label} · ${clip.label || ''}`;
-        card.appendChild(name);
-        const clipTitle = `${room.label} · ${look.label} · ${clip.label || ''}`;
-        card.title = clipTitle;
-        card.addEventListener('click', () => openHouseClip(clip, clipTitle));
-        row.appendChild(card);
-      }
-    }
-    details.append(title, row);
-    box.appendChild(details);
-  }
-  return box;
-}
-
 /** 藏品 tab：按小 tab 看解锁了的东西。 */
 function renderCollection(view) {
   const motions = Array.isArray(view.motions) ? view.motions : [];
   const themes = Array.isArray(view.themes) ? view.themes : [];
   const appear = view.appearance || {};
-  const rooms = Array.isArray(view.house?.rooms) ? view.house.rooms : [];
   const wallpapers = Array.isArray(appear.wallpapers) ? appear.wallpapers : [];
   const sig = `${collectTab}#${motions.map((m) => `${m.group}:${m.index}:${m.preview}`).join(',')}#${themes
     .map((t) => t.id)
     .join(',')}#${['avatars', 'frames']
     .map((k) => (appear[k] || []).map((i) => i.id).join(','))
-    .join('|')}#${rooms.map((r) => r.id).join(',')}#${view.wallpaper?.id || ''}#${wallpapers
+    .join('|')}#${view.wallpaper?.id || ''}#${wallpapers
     .map((w) => w.id)
     .join(',')}`;
   if (sig === collectionSig) return;
@@ -814,7 +969,6 @@ function renderCollection(view) {
   collectionEl.replaceChildren();
   if (collectTab === 'motions') collectionEl.appendChild(collectMotions(view));
   else if (collectTab === 'themes') collectionEl.appendChild(collectThemes(view));
-  else if (collectTab === 'house') collectionEl.appendChild(collectHouse(view));
   else if (collectTab === 'avatars') collectionEl.appendChild(collectAppearance(view, 'avatars'));
   else if (collectTab === 'wallpapers') collectionEl.appendChild(collectWallpapers(view));
   else collectionEl.appendChild(collectAppearance(view, 'frames'));
@@ -971,6 +1125,7 @@ function renderCalendar(view) {
   const records = Array.isArray(c.records) ? c.records : [];
   calStreakEl.textContent = String(c.streak || 0);
   calTotalEl.textContent = String(c.total || 0);
+  renderTodayCard(view);
   calTitleEl.textContent = `${calYear} 年 ${calMonth + 1} 月`;
 
   const byDate = new Map(records.map((r) => [r.date, r]));
@@ -988,6 +1143,9 @@ function renderCalendar(view) {
     mark.className = 'mark';
     box.append(num, mark);
 
+    const events=journalDays[cell.date];
+    if(events?.length||photos.some(p=>dateKey(p.at)===cell.date))box.classList.add('has-memory');
+    box.addEventListener('click',()=>showDay(cell.date));
     const record = byDate.get(cell.date);
     if (record) {
       box.title = record.text;
@@ -1146,7 +1304,16 @@ function openWallpaperPreview(item) {
     closePreview();
   });
 
-  previewActionsEl.append(desktopBtn);
+  const study=document.createElement('button');
+  study.className='preview-btn study-wallpaper';
+  study.textContent='设为书房电脑壁纸';
+  study.onclick=async()=>{
+    try{
+      await islandHome.scene().studyWallpaper(item.image);
+      closePreview();showToast('已更新书房电脑壁纸');
+    }catch{showToast('书房电脑壁纸设置失败',false)}
+  };
+  previewActionsEl.append(study,desktopBtn);
   previewModalEl.hidden = false;
 }
 
@@ -1159,74 +1326,6 @@ previewModalEl?.addEventListener('click', (e) => {
   if (e.target === previewModalEl) closePreview();
 });
 
-/** 藏品里的家：点一张卡片，放那段画面。图片与视频可切换，也能设为壁纸。 */
-function openHouseClip(clip, label) {
-  if (!clip) return;
-  housePreviewClip = clip;
-  houseClipImageEl.src = clip.previewUrl || clip.posterUrl || '';
-  houseClipImageEl.hidden = true;
-  houseClipVideoEl.src = clip.url;
-  houseClipVideoEl.poster = clip.thumbUrl || clip.posterUrl || '';
-  houseClipVideoEl.hidden = false;
-  houseClipLabelEl.textContent = label || '';
-  houseClipModalEl.hidden = false;
-  houseClipModeImageEl.classList.remove('active');
-  houseClipModeVideoEl.classList.add('active');
-  void houseClipVideoEl.play().catch(() => {});
-}
-
-function closeHouseClip() {
-  houseClipModalEl.hidden = true;
-  houseClipVideoEl.pause();
-  houseClipVideoEl.removeAttribute('src');
-  houseClipImageEl.removeAttribute('src');
-  houseClipImageEl.hidden = true;
-  houseClipVideoEl.hidden = false;
-  houseClipModeImageEl.classList.remove('active');
-  houseClipModeVideoEl.classList.add('active');
-}
-
-el('house-clip-close')?.addEventListener('click', closeHouseClip);
-houseClipModalEl?.addEventListener('click', (e) => {
-  if (e.target === houseClipModalEl) closeHouseClip();
-});
-
-/* 场景预览：图片与视频切换。 */
-houseClipModeImageEl?.addEventListener('click', () => {
-  houseClipVideoEl.pause();
-  houseClipVideoEl.hidden = true;
-  houseClipImageEl.hidden = !houseClipImageEl.src;
-  if (!houseClipImageEl.hidden) {
-    houseClipModeImageEl.classList.add('active');
-    houseClipModeVideoEl.classList.remove('active');
-  } else {
-    houseClipVideoEl.hidden = false;
-    houseClipModeVideoEl.classList.add('active');
-    houseClipModeImageEl.classList.remove('active');
-  }
-});
-
-houseClipModeVideoEl?.addEventListener('click', () => {
-  houseClipImageEl.hidden = true;
-  houseClipVideoEl.hidden = false;
-  void houseClipVideoEl.play().catch(() => {});
-  houseClipModeVideoEl.classList.add('active');
-  houseClipModeImageEl.classList.remove('active');
-});
-
-/* 把当前场景设为桌面壁纸。 */
-houseClipSetWallpaperEl?.addEventListener('click', async () => {
-  if (!housePreviewClip?.posterUrl) return;
-  try {
-    await window.pet?.setDesktopWallpaper?.(housePreviewClip.posterUrl);
-    showToast('设为壁纸成功', true);
-  } catch (err) {
-    console.warn('[miya] 设为桌面壁纸失败：', err?.message || err);
-    showToast('设为壁纸失败', false);
-  }
-  closeHouseClip();
-});
-
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   else if (document.querySelector('.miya-confirm')) document.querySelector('.miya-confirm button')?.click();
@@ -1234,7 +1333,6 @@ document.addEventListener('keydown', (e) => {
   else if (!noteModalEl.hidden) closeNote();
   else if (!avatarModalEl.hidden) closeAvatarLarge();
   else if (!previewModalEl.hidden) closePreview();
-  else if (!houseClipModalEl.hidden) closeHouseClip();
   else if (!itemModalEl.hidden) closeItem();
   else if (!sheetEl.hidden) closeSheet();
 });
@@ -1260,13 +1358,13 @@ el('cal-next')?.addEventListener('click', () => {
 /** 最近一次拿到的成长数据（翻月时要用）。 */
 let lastView = null;
 
-/** 窗口里正在预览的那一段（藏品里的家）。 */
-let housePreviewClip = null;
 
-const islandHome = setupIsland({closeSheet, showToast});
+const islandHome = setupIsland({closeSheet, showToast, recent:()=> (journalDays[dateKey(Date.now())]||[]).slice(-3).join('、')});
 window.addEventListener('island-activity', ({detail}) => {
   if (detail === 'wardrobe') void islandHome.openCloset();
-  else if (['backpack','music','travel'].includes(detail)) openSheet(detail);
+  else if(detail==='backpack')showShelf('all');
+  else if(detail==='guide')openSheet('guide');
+  else if (['music','travel'].includes(detail)) openSheet(detail);
 });
 const turntable = setupTurntable({openSheet, closeSheet, closeItem, showToast, formatSeconds});
 
@@ -1825,9 +1923,10 @@ function renderBackpack(view) {
   backpackOrder = Array.isArray(bp.order) ? [...bp.order] : [];
   syncBackpackOrder();
   if (backpackCountEl) {
-    const got = backpackItems.filter((it) => it.unlocked && !it.trashed).length;
+    const available=backpackItems.filter(it=>!['note','outfit'].includes(it.category));
+    const got = available.filter((it) => it.unlocked && !it.trashed).length;
     sheetEl.classList.toggle('small-pack', got <= 6);
-    backpackCountEl.textContent = `${got} / ${backpackItems.length}`;
+    backpackCountEl.textContent = `${got} / ${available.length}`;
   }
   turntable.update(backpackItems);
   renderBackpackTabs();
@@ -1857,25 +1956,35 @@ function syncBackpackOrder() {
 /** 分类页签：六种东西，外加一个垃圾桶。 */
 function renderBackpackTabs() {
   if (!backpackTabsEl) return;
-  backpackTabsEl.replaceChildren();
   const trashCount = backpackItems.filter((it) => it.trashed).length;
   const cats = [
-    ...BACKPACK_CATEGORIES,
-    { id: TRASH_CATEGORY, label: trashCount ? `垃圾桶 ${trashCount}` : '垃圾桶' },
+    ...BACKPACK_CATEGORIES.filter(c=>!['note','outfit'].includes(c.id)),
+    {id:'motions',label:'动作'}, {id:'guide',label:'生活图鉴'},
+    ...(trashCount?[{id:TRASH_CATEGORY,label:'恢复旧藏品'}]:[]),
   ];
-  for (const cat of cats) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'backpack-tab';
-    btn.setAttribute('role', 'tab');
-    btn.setAttribute('aria-selected', String(cat.id === backpackCategory));
-    btn.textContent = cat.label;
-    btn.addEventListener('click', () => {
-      backpackCategory = cat.id;
-      renderBackpackTabs();
-      renderBackpackShelf();
-    });
-    backpackTabsEl.appendChild(btn);
+  if(backpackCategory==='note')cats.splice(0,cats.length,{id:'calendar',label:'返回日记'},{id:'note',label:'旅行笔记'});
+  const activeId=currentSheet==='collection'&&collectTab==='motions'?'motions'
+    :currentSheet==='guide'?'guide':backpackCategory;
+  for(const bar of [backpackTabsEl,el('motions-tabs')]){
+    if(!bar)continue;
+    bar.replaceChildren();
+    for (const cat of cats) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'backpack-tab';
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', String(cat.id === activeId));
+      btn.textContent = cat.label;
+      btn.addEventListener('click', () => {
+        if(cat.id==='motions')return showCollection('motions');
+        if(['guide','calendar'].includes(cat.id))return openSheet(cat.id);
+        backpackCategory = cat.id;
+        renderBackpackTabs();
+        renderBackpackShelf();
+        if(currentSheet!=='backpack')openSheet('backpack');
+      });
+      bar.appendChild(btn);
+    }
   }
 }
 
@@ -1886,7 +1995,7 @@ function backpackVisibleItems() {
     backpackCategory === TRASH_CATEGORY
       ? backpackItems.filter((it) => it.trashed)
       : backpackItems.filter(
-          (it) => it.unlocked && !it.trashed && (backpackCategory === 'all' || it.category === backpackCategory),
+          (it) => it.unlocked && !it.trashed && (backpackCategory === 'all' ? !['note','outfit'].includes(it.category) : it.category === backpackCategory),
         );
   return list.sort((a, b) => {
     const pa = pos.has(a.key) ? pos.get(a.key) : Infinity;
@@ -1900,6 +2009,10 @@ function backpackVisibleItems() {
 function renderBackpackShelf() {
   const list = backpackVisibleItems();
   backpackSig = backpackSignature();
+  const gallery=el('snapshots');
+  gallery.hidden=backpackCategory!=='photo'||!photos.length;
+  gallery.replaceChildren();
+  if(!gallery.hidden)showPhotos(gallery,photos);
   const inTrash = backpackCategory === TRASH_CATEGORY;
   el('pack-hint').textContent = inTrash ? '可还原到背包' : backpackCategory === 'record' ? '点击试听，可带去岛上听' : '按住拖动可整理物品';
   if (backpackEmptyEl) {
@@ -1986,13 +2099,7 @@ function renderBackpackShelf() {
     });
     cell.appendChild(slot);
 
-    const trash = document.createElement('button');
-    trash.type = 'button';
-    trash.className = 'trinket-trash';
-    trash.title = '丢进垃圾桶';
-    trash.appendChild(iconSvg('trash'));
-    trash.addEventListener('click', () => void throwToTrash(it));
-    cell.appendChild(trash);
+
 
     trinketShelfEl.appendChild(cell);
   }
@@ -2038,12 +2145,6 @@ function renderTrashList(list) {
 
     trashListEl.appendChild(row);
   }
-}
-
-/** 把一件东西丢进垃圾桶。 */
-async function throwToTrash(it) {
-  const res = await window.pet?.growthTrashItem?.(it.key);
-  showToast(res?.ok ? '丢进垃圾桶了' : '丢不进去', Boolean(res?.ok));
 }
 
 /** 从垃圾桶里拿回来。 */
@@ -2103,6 +2204,18 @@ function openItem(it) {
     return;
   }
   openedItem = it;
+  const display=el('display-item');
+  display.hidden=!it.image||!['trinket','photo','record'].includes(it.category);
+  const scene=islandHome.scene();
+  const start=wall=>{
+    if(!scene?.beginPlacement(it.image,wall,it.category)){showToast('请先结束当前活动或拍摄',false);return}
+    closeItem();closeSheet();
+  };
+  display.onclick=()=>start(false);
+  el('hang-item').hidden=it.category!=='photo';
+  el('hang-item').onclick=()=>start(true);
+  el('remove-item').hidden=!scene?.isPlaced(it.image);
+  el('remove-item').onclick=()=>{scene.removePlacement(it.image);closeItem();showToast('已收回收藏')};
   const isRecord = it.category === 'record';
   itemCardEl?.classList.toggle('item-card--wide', it.category === 'photo');
   itemCardEl?.classList.toggle('item-card--record', isRecord);
@@ -2110,10 +2223,7 @@ function openItem(it) {
   itemCardEl?.style.setProperty('--item-cover', it.cover ? `url("${it.cover}")` : 'none');
   itemImageEl.src = isRecord ? (it.cover || it.image) : it.image;
   itemImageEl.hidden = false;
-  itemVideoEl?.pause();
-  itemVideoEl?.removeAttribute('src');
-  itemVideoRevEl?.pause();
-  itemVideoRevEl?.removeAttribute('src');
+  clearItemVideo();
   if (isRecord && it.video) {
     itemVideoEl.src = it.video;
     itemVideoEl.poster = it.poster || '';
@@ -2153,12 +2263,21 @@ function openItem(it) {
   itemModalEl.hidden = false;
 }
 
+function clearItemVideo(){
+  for(const video of [itemVideoEl,itemVideoRevEl]){
+    if(!video)continue;
+    video.hidden=true;
+    video.pause();
+    video.removeAttribute('poster');
+    video.removeAttribute('src');
+    video.load();
+  }
+}
 function closeItem() {
   if (!itemModalEl) return;
   openedItem = null;
   itemAudioEl.pause();
-  itemVideoEl?.pause();
-  itemVideoRevEl?.pause();
+  clearItemVideo();
   itemModalEl.hidden = true;
 }
 
@@ -2353,11 +2472,14 @@ backpackTidyEl?.addEventListener('click', () => void tidyBackpack());
  * 接起来没有那个断点。
  */
 function showItemVideo(active) {
+  itemVideoEl.hidden=active!==itemVideoEl;
+  itemVideoRevEl.hidden=active!==itemVideoRevEl;
   if (itemVideoEl) itemVideoEl.style.zIndex = active === itemVideoEl ? '1' : '0';
   if (itemVideoRevEl) itemVideoRevEl.style.zIndex = active === itemVideoRevEl ? '1' : '0';
 }
 
 function onItemVideoEnded(e) {
+  if(openedItem?.category!=='record'||e.currentTarget.hidden)return;
   const v = e.currentTarget;
   if (v === itemVideoEl) {
     // 正放完了：接倒放片。
@@ -2442,7 +2564,7 @@ function syncCheckinButton() {
   checkinBtn.disabled = checkinBusy;
   const label = checkinBusy ? '打卡中' : canCheckin ? '打卡' : '打卡日历';
   checkinBtn.title = label;
-  checkinBtn.querySelector('.navtext').textContent = canCheckin ? '打卡' : '日历';
+  checkinBtn.querySelector('.navtext').textContent = canCheckin ? '打卡' : '已打卡';
   checkinBtn.setAttribute('aria-label', label);
   // 打过卡之后图标换成日历：这一下点开的是打卡日历。
   const icon = canCheckin ? 'check-square' : 'clipboard';

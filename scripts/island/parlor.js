@@ -181,4 +181,3 @@ function visitPlayer(){
  block(x,z,.603,.995,F+2.17)
  hit('卧室衣橱 · 试穿与换装',x,F+1.086,z,.672,2.17,1.013,()=>hostActivity('wardrobe')).host=true
 }
-

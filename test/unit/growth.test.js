@@ -161,9 +161,9 @@ test('成就：每枚有名字、指标与档位；达成才解锁', () => {
   assert.ok(r.unlocked.includes('streak7'));
 });
 
-test('成就：全徽章收集的目标是目录总数减自己', () => {
+test('成就：全徽章收集只统计在用徽章', () => {
   const all = ACHIEVEMENTS.find((a) => a.metric === 'allBadges');
-  assert.equal(achievementGoal(all), ACHIEVEMENTS.length - 1);
+  assert.equal(achievementGoal(all), ACHIEVEMENTS.filter(a=>!['themeDays','nightCount','allBadges'].includes(a.metric)).length);
 });
 
 test('待机片段：一律免解锁', () => {

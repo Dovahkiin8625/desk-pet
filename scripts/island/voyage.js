@@ -15,6 +15,7 @@ function dockWalk(){
  eyes.set(6.233,0,21.269);standing=jetY;yaw=PI;pitch=.292;pristine=false;aim()
 }
 function boardSkiff(){
+ memory('驾驶小船')
  if(voyage.active)return
  dockWalk();activityStart()
  Object.assign(voyage,{active:true,x:portX,z:portZ,angle:0,speed:0,stroke:0,yaw:0,tilt:0,lift:0,side:0})
@@ -140,7 +141,7 @@ function fishFrame(dt){
  if(mode==='bite'&&s>2.48)next('miss')
  if(mode==='reel'&&s>1.15){
   pantry.fish++;pantry.species[c.species]++
-  savePantry();next('land');chime(988)
+  savePantry();memory('钓到了'+catchNames[c.species]);next('land');chime(988)
  }
  let reel=mode==='land'?1:mode==='reel'?smooth(0,1,s/1.15):0
  let cast=mode==='cast'?smooth(0,1,s/.76):1

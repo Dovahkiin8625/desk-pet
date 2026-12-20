@@ -51,6 +51,9 @@ contextBridge.exposeInMainWorld('pet', {
   openPanel: () => ipcRenderer.invoke('pet:openPanel'),
   // 收起插件面板。
   closePanel: () => ipcRenderer.invoke('pet:closePanel'),
+  islandMeal: () => ipcRenderer.invoke('island:meal'),
+  islandChat: (text, context) => ipcRenderer.invoke('island:chat', text, context),
+  islandEnvironment: () => ipcRenderer.invoke('island:environment'),
   islandWardrobe: () => ipcRenderer.invoke('island:wardrobe'),
   islandWindow: (action) => ipcRenderer.invoke('island:window', action),
   // 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。

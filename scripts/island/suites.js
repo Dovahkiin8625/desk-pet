@@ -131,6 +131,7 @@ function makeSuite(pop){
   ball(-4.25,2.296,-4.05,.412,.182,.41,0xffedd5,9)
   for(let j=-4;j<=4;j++)ring(-4.25,F+2.296+j*.034,-4.05,.413*sqrt(1-(j*.187)**2),.006,oakLight)
  }
+ finish(g)
  // Bedroom with upholstered arch or a ribbed headboard and striped quilt.
  rugModern(1.09,-2.104,3.68,1.944)
  puff(2.085,.224,-1.91,2.147,.321,1.533,frame)
@@ -159,6 +160,7 @@ function makeSuite(pop){
  artPanel(2.146,1.536,-3.768,.922,1.158)
  artPanel(1.232,1.392,-3.773,.628,.782,false,1)
  artPanel(-1.295,1.374,-1.785,.542,.761,true)
+ finish(g)
  // Study. A desktop cinema display, keyboard, speakers and a swivel chair.
  const deskX=1.35
  cub(deskX,.757,-6.144,1.706,.086,.809,top)
@@ -167,15 +169,6 @@ function makeSuite(pop){
   cub(deskX+s*.669,.97,-6.244,.189,.334,.175,frame)
   for(let i=0;i<2;i++)ball(deskX+s*.669,.91+i*.138,-6.151,i?.039:.056,i?.039:.056,.011,coal)
  }
- cub(deskX,.832,-6.341,.336,.043,.201,frame)
- cub(deskX,1.128,-6.376,.073,.581,.042,frame)
- cub(deskX,1.341,-6.345,1.064,.632,.066,coal)
- cub(deskX,1.349,-6.306,1.004,.561,.018,pop?0x4c4285:0x7eccc4)
- ball(deskX+.211,1.44,-6.284,.122,.12,.011,0xffce6f,29)
- for(let j=0;j<4;j++)ball(deskX+(j%2?.169:-.17),1.191-j*.025,-6.281+.006*j,.325,.107,.005,(pop?[0xf06658,0xae4787,0x473a7a,0x252854]:[0xb7dfa1,0x82b693,0x539681,0x285f62])[j],29)
- cub(deskX,1.069,-6.262,1.054,.036,.051,coal)
- cub(1.758,.821,-5.913,.408,.023,.151,coal)
- for(let i=0;i<10;i++)for(let j=0;j<4;j++)cub(1.576+.04*i,.839,-5.965+.037*j,.034,.014,.031,j?ivory:warm)
  cabinet(-.464,-6.132,1.208,.78,.716,2)
  cabinet(2.692,-6.373,1.241,1.141,.499,3)
  for(let d=0;d<2;d++){
@@ -195,6 +188,7 @@ function makeSuite(pop){
  }
  puff(1.61,.491,-5.292,.618,.177,.571,soft)
  puff(1.61,.794,-5.063,.64,.626,.146,soft)
+ finish(g)
  // Galley with terrazzo counter, coffee station and a tall pastel fridge.
  cabinet(-8.233,-4.45,1.428,.81,.763,3)
  cub(-9.677,.779,-3.296,.876,.067,1.308,top)
@@ -215,7 +209,7 @@ function makeSuite(pop){
    ball(-8.23+s*.143,1.27,-4.278,.035,.035,.018,s>0?warm:accent)
  }
  finish(g)
- g.visible=false
+ g.children.forEach((m,i)=>m.userData.zone=[2,4,3,5][i])
 }
 makeSuite(false);makeSuite(true)
 seed=decorSeed
@@ -231,18 +225,41 @@ function setupThemes(){
   setStudio(false);pane.classList.add('shown')
   $('decorButton').setAttribute('aria-expanded','true')
  })
- $('tools').prepend($('decorButton'))
+ $('decorButton').style.display='none'
+ const scope=document.createElement('select')
+ scope.setAttribute('aria-label','布置范围')
+ scope.innerHTML='<option value="">全屋</option>'+[2,3,4,5].map(z=>'<option value="'+z+'">'+names[z]+'</option>').join('')
+ pane.querySelector('header').after(scope)
+ scope.onchange=()=>{
+   decorate(islandPrefs.decor??1)
+   if(scope.value&&!miya.active)switchPlace(+scope.value)
+ }
  function decorate(i){
-  oldStyle.forEach(m=>m.visible=i===0)
-  decorGroups.forEach((g,j)=>g.visible=j===i-1)
+  const values=[2,3,4,5].map(z=>islandPrefs['room'+z]??i)
+  U.roomSchemes.value.set(...values)
+  updateWallPhotos(values)
+  oldStyle.forEach(m=>{
+    if(!m.userData.zone){
+      const p=new T.Box3().setFromObject(m).getCenter(new T.Vector3())
+      m.userData.zone=p.x< -7.04?5:p.x< -1.38?2:p.z< -3.9?3:4
+    }
+    m.visible=values[m.userData.zone-2]===0
+  })
+  decorGroups.forEach((g,j)=>g.children.forEach(m=>m.visible=values[m.userData.zone-2]===j+1))
   U.scheme.value=i;renderer.shadowMap.needsUpdate=true
   for(let b of pane.querySelectorAll('[data-suite]')){
-   b.setAttribute('aria-pressed',+b.dataset.suite===i)
-   b.classList.toggle('selected',+b.dataset.suite===i)
+   const selected=scope.value?values[+scope.value-2]:values.every(v=>v===values[0])?values[0]:-1
+   b.setAttribute('aria-pressed',+b.dataset.suite===selected)
+   b.classList.toggle('selected',+b.dataset.suite===selected)
   }
  }
  for(let b of pane.querySelectorAll('[data-suite]'))b.onclick=()=>{
-   rememberIsland('decor',+b.dataset.suite);decorate(+b.dataset.suite);chime(587)
+   if(scope.value)rememberIsland('room'+scope.value,+b.dataset.suite)
+   else{
+     for(const z of [2,3,4,5])delete islandPrefs['room'+z]
+     rememberIsland('decor',+b.dataset.suite)
+   }
+   decorate(islandPrefs.decor??1);chime(587)
    canvas.animate([{opacity:.61},{opacity:1}],{duration:225})
  }
  $('loungeView').onclick=()=>{

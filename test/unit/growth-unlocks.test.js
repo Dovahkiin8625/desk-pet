@@ -9,7 +9,6 @@ const POOL = [
   ...Array.from({ length: 4 }, (_, i) => collectible('wallpaper', `w${i}`, `壁纸${i}`)),
   ...Array.from({ length: 4 }, (_, i) => collectible('theme', `t${i}`, `主题${i}`)),
   ...Array.from({ length: 4 }, (_, i) => collectible('action', `c${i}`, `动作${i}`)),
-  ...Array.from({ length: 4 }, (_, i) => collectible('house', `h${i}`, `场景${i}`)),
 ];
 
 const SEED = 12345;
@@ -34,7 +33,7 @@ test('解锁：等级越高开得越多', () => {
   assert.ok(r.granted.length <= 18, `十级最多开十八件，实际 ${r.granted.length}`);
 });
 
-test('解锁：六类轮着来，不会全开在同一种上', () => {
+test('解锁：五类轮着来，不会全开在同一种上', () => {
   const r = grantUnlocks(state(), POOL, 6);
   const kinds = new Set(r.granted.map((g) => g.kind));
   assert.ok(kinds.size >= 5, `六级至少该碰到五类，实际 ${[...kinds].join(',')}`);

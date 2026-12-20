@@ -66,3 +66,16 @@ test('打开家页有冷却，不会一直加', async () => {
   const second = await g.visitHouse();
   assert.equal(second.gained, 0);
 });
+
+test('小岛用餐每天只增加一次亲密度，重启也保留',async()=>{
+  const dir=await tempDir();
+  const {g}=makeGrowth(dir);
+  await g.init();
+  assert.equal(await g.shareMeal(),1);
+  assert.equal(await g.shareMeal(),0);
+  const next=makeGrowth(dir);
+  await next.g.init();
+  assert.equal(await next.g.shareMeal(),0);
+  next.advance(86400000);
+  assert.equal(await next.g.shareMeal(),1);
+});

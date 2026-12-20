@@ -53,7 +53,7 @@ const echoGame=(()=>{
   }
   pos++
   if(pos<phrase.length){$('echoHelp').textContent='已弹对 '+pos+' / '+phrase.length+' 音';return}
-  best=max(best,pos);score()
+  best=max(best,pos);score();memory('听泉 · 弹对了'+pos+'个音')
   try{localStorage.setItem('island.echo.best',String(best))}catch{}
   feedUntil=now+9;feedX=0;feedZ=.75
   status(pos===8?'done':'win',pos===8?'八音全对，听泉通关':'锦鲤听到了，游过来啦',pos===8?'可以继续自由演奏':'已弹对 '+pos+' 音，下一段会多一个音',pos===8?'再来一局':'下一段')

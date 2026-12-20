@@ -7,7 +7,7 @@
 //
 // 藏品开出来的是哪几样取决于存档里的种子，所以这里的断言都拿
 // 「主进程里那份已解锁名单」当基准，不写死具体开了哪几样。
-import { openIslandActivity } from './helpers/island.js';
+import { openJournal, openIslandActivity } from './helpers/island.js';
 import { test, expect, _electron as electron } from '@playwright/test';
 import { rm, mkdir, copyFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -140,9 +140,6 @@ const SAMPLE_UNLOCKS = [
   'theme:ink',
   'action:sleepy',
   'action:wave',
-  'house:living/day/day--tea',
-  'house:living/night/night--tea',
-  'house:bedroom/day/day--lie',
 ];
 
 test.describe('成长系统', () => {
@@ -211,9 +208,9 @@ test.describe('成长系统', () => {
       await growth.locator('#name').hover();
       expect(await growth.locator('#level-icons').count()).toBe(0);
       expect(await growth.locator('.lv-icon').count()).toBe(0);
-      // 徽章墙：54 枚格子（在「徽章」tab 里）。
-      await growth.click('.tab[data-tab="badges"]');
-      await expect(growth.locator('#panel-badges .badge')).toHaveCount(54);
+      // 徽章墙：48 枚格子（在「徽章」tab 里）。
+      await openJournal(growth,'badges');
+      await expect(growth.locator('#panel-badges .badge')).toHaveCount(48);
 
       // 奖励预告：没有这一块了。
       await expect(growth.locator('#rewards')).toHaveCount(0);
@@ -245,9 +242,9 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#unlocked-badges img')).toHaveCount(0);
 
       // 徽章 tab：五组分区，54 枚格子，未解锁的是灰章。
-      await growth.click('.tab[data-tab="badges"]');
+      await openJournal(growth,'badges');
       await expect(growth.locator('#panel-badges .badge-group')).toHaveCount(5);
-      await expect(growth.locator('#panel-badges .badge')).toHaveCount(54);
+      await expect(growth.locator('#panel-badges .badge')).toHaveCount(48);
       await expect(growth.locator('#panel-badges .badge.locked').first()).toBeVisible();
 
       // 54 枚图都得真的加载出来（素材缺失时要看得见，不能一片空白）。
@@ -261,7 +258,8 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#badge-detail .detail-name')).not.toBeEmpty();
 
       // 收藏 tab：主题清单在「主题」那一页，只列解锁了的那几个。
-      await growth.click('.tab[data-tab="collection"]');
+      await openJournal(growth,'collection');
+      await openJournal(growth,'collection');
       await growth.click('#collection-tabs .subtab[data-collect="themes"]');
       const themeNames = await growth.locator('#panel-collection .theme-item .theme-name').allInnerTexts();
       expect(themeNames.length).toBeGreaterThan(0);
@@ -300,7 +298,7 @@ test.describe('成长系统', () => {
       // 没挑的时候，头图那条徽章带是空的。
       await expect(growth.locator('#unlocked-badges img')).toHaveCount(0);
 
-      await growth.click('.tab[data-tab="badges"]');
+      await openJournal(growth,'badges');
 
       // 点的顺序就是展示的顺序。
       await growth.locator('#panel-badges .badge[data-badge="hour1"]').click();
@@ -396,7 +394,7 @@ test.describe('成长系统', () => {
       const growth = await openGrowth(app, pet);
       const unlocked = await unlockedByKind(app);
 
-      await growth.click('.tab[data-tab="collection"]');
+      await openJournal(growth,'collection');
 
       // 头像：只列解锁了的那两张。
       await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
@@ -423,15 +421,11 @@ test.describe('成长系统', () => {
       expect(themeNames.length).toBe(unlocked.theme.length + 1);
 
       // 动作：三个免费待机加上解锁的那几个。
-      await growth.click('#collection-tabs .subtab[data-collect="motions"]');
+      await openJournal(growth,'motions');
       await expect(growth.locator('#panel-collection .action-card')).toHaveCount(
         unlocked.action.length + 3,
       );
 
-      // 家：解锁了场景片的房间才出现。
-      await growth.click('#collection-tabs .subtab[data-collect="house"]');
-      const roomTitles = await growth.locator('#collection-body .house-group > summary').allInnerTexts();
-      expect(roomTitles.sort()).toEqual(['卧室', '客厅']);
     } finally {
       await app.close();
       await rm(dir, { recursive: true, force: true });
@@ -573,7 +567,7 @@ test.describe('成长系统', () => {
       expect(Math.abs(geom.x + geom.w / 2 - geom.vw / 2)).toBeLessThan(2);
       expect(geom.radius).toBe('18px');
       // 面板开着时，身份卡底下的 tab 还在最上面：点得到，才能直接换一块面板。
-      const tabHit = await growth.locator('.tab[data-tab="badges"]').evaluate((tab) => {
+      const tabHit = await growth.locator('[data-book="badges"]').evaluate((tab) => {
         const b = tab.getBoundingClientRect();
         return tab.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
       });
@@ -585,15 +579,15 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#appearance-pop')).toBeHidden();
 
       // 经验条与奖励预告都没有了。
-      await growth.click('.tab[data-tab="collection"]');
+      await openJournal(growth,'collection');
       await expect(growth.locator('#panel-collection #exp-bar')).toHaveCount(0);
       await expect(growth.locator('#panel-collection #rewards')).toHaveCount(0);
 
-      // 藏品页：解锁的东西按小 tab 分开——动作、主题、家、头像、头像框、壁纸。
-      await expect(growth.locator('#collection-tabs .subtab')).toHaveCount(6);
+      // 藏品页：装扮分为主题、头像、头像框、壁纸。
+      await expect(growth.locator('#collection-tabs .subtab')).toHaveCount(4);
 
       // 已解锁的动作按类别折叠：默认是折起来的，点一下类别标题才展开。
-      await growth.click('#collection-tabs .subtab[data-collect="motions"]');
+      await openJournal(growth,'motions');
       const group = growth.locator('#panel-collection details.collection-group').first();
       await expect(group).not.toHaveAttribute('open', '');
       await growth.locator('#panel-collection details.collection-group > summary').first().click();
@@ -603,36 +597,17 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('藏品页：家页放画面，头像点开是大图', async () => {
+  test('藏品页：移除家，头像点开是大图', async () => {
     const dir = join(ROOT, '.tmp-e2e-growth-preview');
     await seedProfile(dir, 1);
     const { app, pet } = await launch(dir);
     try {
       await setUnlocked(app, SAMPLE_UNLOCKS);
       const growth = await openGrowth(app, pet);
-      await growth.click('.tab[data-tab="collection"]');
+      await openJournal(growth,'collection');
 
-      // 家：每段画面一张卡片，点一下放那段视频。
-      await growth.click('#collection-tabs .subtab[data-collect="house"]');
-      // 房间是收着的，展开第一间才有卡片。
-      await growth.evaluate(() => {
-        document.querySelector('#collection-body details.collection-group')?.setAttribute('open', '');
-      });
-      const playable = growth.locator('#collection-body .house-card:not(.locked)');
-      expect(await playable.count()).toBeGreaterThan(0);
-      await playable.first().click();
-      await expect(growth.locator('#house-clip-modal')).toBeVisible();
-      await growth.waitForFunction(
-        () => {
-          const v = document.querySelector('#house-clip-video');
-          return v && v.readyState >= 2;
-        },
-        null,
-        { timeout: 20000 },
-      );
-      await growth.click('#house-clip-close');
-      await expect(growth.locator('#house-clip-modal')).toBeHidden();
 
+      await expect(growth.locator('[data-collect="house"], #house-clip-modal')).toHaveCount(0);
       // 头像：点开看大图。
       await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
       const cell = growth.locator('#collection-body .collect-grid .appearance-item').first();
@@ -658,8 +633,8 @@ test.describe('成长系统', () => {
       const growth = await openGrowth(app, pet);
 
       // 动作：每张卡都有一张 GIF 预览。
-      await growth.click('.tab[data-tab="collection"]');
-      await growth.click('#collection-tabs .subtab[data-collect="motions"]');
+      await openJournal(growth,'collection');
+      await openJournal(growth,'motions');
       const cards = growth.locator('#panel-collection .action-card');
       expect(await cards.count()).toBeGreaterThan(0);
       const first = cards.first();
@@ -677,6 +652,7 @@ test.describe('成长系统', () => {
         .toBe(true);
 
       // 主题：每个都带一张明暗两色的色板。
+      await openJournal(growth,'collection');
       await growth.click('#collection-tabs .subtab[data-collect="themes"]');
       const items = growth.locator('#panel-collection .theme-item');
       expect(await items.count()).toBeGreaterThan(0);
@@ -726,8 +702,8 @@ test.describe('成长系统', () => {
 
       // 藏品里也没有它。
       const growth = await openGrowth(app, pet);
-      await growth.click('.tab[data-tab="collection"]');
-      await growth.click('#collection-tabs .subtab[data-collect="motions"]');
+      await openJournal(growth,'collection');
+      await openJournal(growth,'motions');
       await expect(growth.locator('#panel-collection .action-card[title="送礼"]')).toHaveCount(0);
     } finally {
       await app.close();
@@ -964,7 +940,7 @@ test.describe('成长系统', () => {
       // 藏品里的头像不含上传的那几张。小板开着的时候点外面就关上。
       await growth.click('#mode-3d');
       await expect(growth.locator('#appearance-pop')).toBeHidden();
-      await growth.click('.tab[data-tab="collection"]');
+      await openJournal(growth,'collection');
       await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
       await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(1);
       await growth.click('#sheet-close');
@@ -1016,7 +992,7 @@ test.describe('成长系统', () => {
       const growth = await openGrowth(app, pet);
 
       // 藏品里的壁纸：上传的那张 + 那个上传按钮。
-      await growth.click('.tab[data-tab="collection"]');
+      await openJournal(growth,'collection');
       await growth.click('#collection-tabs .subtab[data-collect="wallpapers"]');
       await expect(growth.locator('#collection-body .wallpaper-item')).toHaveCount(2);
       await expect(

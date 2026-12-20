@@ -1,7 +1,4 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { readJson, writeJson } from './store.js';
-import { houseClipKey, houseImageVariant, houseRoomsFor } from '../shared/house.js';
 import {
   ACHIEVEMENTS,
   achievementGoal,
@@ -82,18 +79,16 @@ export function createGrowth(opts = {}) {
   const onUnlock = typeof opts.onUnlock === 'function' ? opts.onUnlock : () => {};
   const onGift = typeof opts.onGift === 'function' ? opts.onGift : () => {};
   const now = typeof opts.now === 'function' ? opts.now : () => Date.now();
-  const rootDir = opts.rootDir || '';
 
   let state = defaultGrowthState(now());
   let timer = null;
-  let houseManifest = { rooms: [] };
 
   async function persist() {
     await writeJson(userDataDir, FILE, state);
   }
 
   /**
-   * 藏品池：六类全放进来，抽到哪件算哪件。
+   * 藏品池：五类全放进来，抽到哪件算哪件。
    *
    * 动作取内置 Miya 的清单，不看当前形象——换形象不该换掉已经开出来的东西。
    */
@@ -107,19 +102,6 @@ export function createGrowth(opts = {}) {
     for (const clip of MIYA_CLIPS) {
       if (free.has(clip.id) || isSystemAction(clip)) continue;
       pool.push(collectible('action', clip.id, clip.label));
-    }
-    for (const room of houseManifest.rooms || []) {
-      for (const look of room.looks || []) {
-        for (const clip of look.clips || []) {
-          pool.push(
-            collectible(
-              'house',
-              houseClipKey(room.id, look.id, clip.id),
-              `${room.label} · ${look.label} · ${clip.label}`,
-            ),
-          );
-        }
-      }
     }
     return pool;
   }
@@ -234,6 +216,14 @@ export function createGrowth(opts = {}) {
   }
 
   /** 打开一次家页：好感度加一点，冷却期内不加。 */
+  async function shareMeal() {
+    const today = dateKey(now());
+    if (!isEnabled() || state.affection?.mealDay === today) return 0;
+    const result = grantAffection(state, 1, now());
+    await commit({...result.state, affection:{...result.state.affection, mealDay:today}});
+    return 1;
+  }
+
   async function visitHouse() {
     if (!isEnabled()) return { gained: 0, cooled: true };
     const r = visitHouseAffection(state, now());
@@ -318,7 +308,6 @@ export function createGrowth(opts = {}) {
       })),
       unlockedActionCount: Object.keys(s.unlocked || {}).filter((k) => k.startsWith('action:')).length,
       unlockedCount: Object.keys(s.unlocked || {}).length,
-      house: houseView(),
       affection: affectionView(),
       backpack: backpackView(),
     };
@@ -516,32 +505,6 @@ export function createGrowth(opts = {}) {
         found: foundMap.has(t.id),
         foundAt: foundMap.get(t.id)?.at || 0,
         place: foundMap.get(t.id)?.place || t.place,
-      })),
-    };
-  }
-
-  /**
-   * 「家」的场景表：只留解锁了的，并按当前时间给每间房选好该播的那条。
-   */
-  function houseView() {
-    const d = new Date(now());
-    const rooms = houseRoomsFor(houseManifest, {
-      hour: d.getHours(),
-      isUnlocked: (key) => isUnlocked(state, collectibleKey('house', key)),
-    });
-    return {
-      rooms: rooms.map((room) => ({
-        ...room,
-        looks: room.looks.map((look) => ({
-          ...look,
-          clips: look.clips.map((clip) => ({
-            ...clip,
-            url: `/assets/${clip.video}`,
-            posterUrl: `/assets/${clip.image}`,
-            thumbUrl: `/assets/${houseImageVariant(clip.image, 'thumbs')}`,
-            previewUrl: `/assets/${houseImageVariant(clip.image, 'preview')}`,
-          })),
-        })),
       })),
     };
   }
@@ -763,21 +726,8 @@ export function createGrowth(opts = {}) {
   async function init() {
     const raw = await readJson(userDataDir, FILE, null, FILE);
     state = sanitizeGrowthState(raw, now(), outfitKeys());
-    await loadHouse();
     await settle({ offline: true });
     return state;
-  }
-
-  /** 读「家」的场景清单：素材是离线生成的，运行时只读文件。 */
-  async function loadHouse() {
-    if (!rootDir) return;
-    try {
-      const raw = await readFile(join(rootDir, 'assets', 'house', 'manifest.json'), 'utf8');
-      const parsed = JSON.parse(raw);
-      houseManifest = { rooms: Array.isArray(parsed?.rooms) ? parsed.rooms : [] };
-    } catch {
-      houseManifest = { rooms: [] };
-    }
   }
 
   return {
@@ -789,6 +739,7 @@ export function createGrowth(opts = {}) {
     update,
     checkin,
     recordQuiz,
+    shareMeal,
     visitHouse,
     recordQuizAsked,
     unlockedActionIds,

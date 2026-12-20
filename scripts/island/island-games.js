@@ -16,29 +16,27 @@ const activityIcons={
 }
 const activityIcon=k=>'<svg viewBox="0 0 24 24">'+activityIcons[k]+'</svg>'
 const foodCount=()=>Object.keys(foodLabels).map(k=>'<span>'+foodLabels[k]+' <b>'+pantry[k]+'</b></span>').join('')
+function memory(detail){parent.dispatchEvent(new CustomEvent('island-memory',{detail}))}
 function islandPanel(){
  let panel=$('islePanel')
  if(panel.classList.contains('shown')){closeMenu();return}
  if(lockedLook)aiming(false)
  setStudio(false);closeMenu()
- const items=[
-  ['backpack','背包','书房 · 随身收藏'],['wardrobe','衣橱','卧室 · 试穿换装'],
-  ['vinyl','海风唱片机',parlor.playing?'正在播放 · 选曲':'客厅 · 选一首歌'],['mail','南湾邮局','码头 · 出行地图'],
-  ['boat','驾驶小船','南湾码头出发'],['fish','海钓','看鱼漂，等咬钩'],
-  ['food','厨房烹饪','已做过 '+pantry.recipes.filter(n=>n>0).length+' / '+dishes.length+' 道菜'],['sprout','去菜园','采摘新鲜食材'],
-  ['pet',catTrip.follow?'让小猫回家':'呼唤小猫',catTrip.follow?'同行中':'陪你在岛上散步'],['moon','蓝眼泪','去夜晚的海滩'],
-  ['echo','听泉挑战','记住瀑布的旋律'],['peak','登山看海','跟拍 Miya 上山']
+ const groups=[
+  ['田园生活',[['sprout','去菜园','采摘食材'],['fish','海钓','南湾码头'],['food','厨房烹饪','食谱 '+pantry.recipes.filter(n=>n>0).length+' / '+dishes.length]]],
+  ['出门探索',[['boat','驾驶小船','海上漫游'],['mail','南湾邮局','旅行地图'],['moon','蓝眼泪','切换到晴夜']]],
+  ['休闲时光',[['vinyl','唱片机',parlor.playing?'正在播放':'去客厅'],['echo','听泉挑战','记住旋律'],['pet',catTrip.follow?'小猫回家':'呼唤小猫',catTrip.follow?'同行中':'一起散步']]]
  ]
- panel.innerHTML='<header>岛上生活<button aria-label="关闭">×</button></header><div class="playTiles">'+items.map(([k,title,sub])=>'<button data-play="'+k+'">'+activityIcon(k)+'<b>'+title+'</b><small>'+sub+'</small></button>').join('')+'</div><div class="pantryTitle">我的食篮</div><div class="foodCount">'+foodCount()+'</div><div class="catchLog">钓获记录　'+catchNames.map((n,i)=>n+' '+pantry.species[i]).join('　')+'</div>'+(keepFood?'':'<small>浏览器未开放存储，记录只在本次有效</small>')
+ panel.innerHTML='<header>岛上生活<button aria-label="关闭">×</button></header>'+groups.map(([name,items])=>
+   '<h4>'+name+'</h4><div class="playTiles">'+items.map(([k,title,sub])=>'<button data-play="'+k+'">'+activityIcon(k)+'<b>'+title+'</b><small>'+sub+'</small></button>').join('')+'</div>').join('')+
+   '<button id="lifeGuide">食篮与生活图鉴　›</button>'
+ $('lifeGuide').onclick=()=>hostActivity('guide')
  panel.querySelector('header button').onclick=closeMenu
  let actions={
-  backpack:()=>hostActivity('backpack'),wardrobe:()=>hostActivity('wardrobe'),
   echo:echoGame.start,
-  peak:()=>{
-   watchResident()
-   if(miya.active)visitStop(10)
-  },
   vinyl:()=>{visitPlayer();hostActivity('music')},mail:()=>{switchPlace(6);hostActivity('travel')},boat:boardSkiff,fish:startFishing,food:openKitchen,sprout:()=>switchPlace(10),pet:callCat,moon:()=>{
+   memory('看见蓝眼泪')
+   overrides.add('time');overrides.add('weather')
    phase=3;weather=0;autoDay=false;manualLight=null;U.seaGlow.value=1
    $('plankton').classList.add('on')
    switchPlace(6);eyes.set(3.24,0,17.657);standing=walkFloor(eyes.x,eyes.z);yaw=3.53;pitch=.323;pristine=false;aim()
@@ -98,11 +96,15 @@ function activityBar(){
    bar.innerHTML='<div class="recipeCard"><header>海风小厨房'+act('quitPlay','×')+'</header><div class="foodCount">'+foodCount()+'</div>'+dishes.map(([name,need],i)=>'<button class="recipe" data-dish="'+i+'" '+(canCook(i)?'':'disabled')+'><span><b>'+name+'</b><small>'+Object.entries(need).map(([k,n])=>foodLabels[k]+' × '+n).join('　')+'</small></span><span>'+(canCook(i)?'开火':'缺食材')+'</span></button>').join('')+'<div class="playBtns">'+act('goVeg','去菜园')+act('goFish','去海钓',true)+'</div></div>'
    bar.querySelectorAll('[data-dish]').forEach(b=>b.onclick=()=>beginMeal(+b.dataset.dish))
   }else{
-   bar.innerHTML='<div class="noticeBar"><strong aria-live="polite">'+dishes[m.id][0]+(boiling?' · 炖煮中':' · 出锅啦！')+'</strong>'+(boiling?progress('stewMeter'):'<small>已完成 '+pantry.recipes[m.id]+' 次 · 已收入食谱</small>')+'<div class="playBtns">'+act('quitPlay',boiling?'取消 · 保留食材':'完成')+(boiling?act('stirPot','搅拌加速 · 0/3',true):act('moreDish','再做一道',true))+'</div></div>'
+   bar.innerHTML='<div class="noticeBar"><strong aria-live="polite">'+dishes[m.id][0]+(boiling?' · 炖煮中':' · 出锅啦！')+'</strong>'+(boiling?progress('stewMeter'):'<small>已完成 '+pantry.recipes[m.id]+' 次 · 已收入食谱</small>')+'<div class="playBtns">'+act('quitPlay',boiling?'取消 · 保留食材':'和 Miya 一起吃')+(boiling?act('stirPot','搅拌加速 · 0/3',true):act('moreDish','再做一道',true))+'</div></div>'
   }
+  if(!pick&&!boiling)bind('quitPlay',()=>{
+    memory('一起用餐');memory('分享了'+dishes[m.id][0])
+    leaveActivity();toast('Miya：这道'+dishes[m.id][0]+'真好吃！')
+  })
   bind('stirPot',stir);bind('moreDish',openKitchen);bind('goVeg',()=>switchPlace(10));bind('goFish',startFishing)
  }else bar.replaceChildren()
- bind('quitPlay',leaveActivity)
+ if(!meal||['pick','boil'].includes(meal.phase))bind('quitPlay',leaveActivity)
  canvas.focus()
 }
 function updateShortcuts(){

@@ -5,7 +5,7 @@ import { appIconPath } from './appIcon.js';
 
 // 岛上直接渲染服装素材。首帧就绪后才隐藏桌宠，退出或最小化还原原有可见性。
 export function createGrowthWindowController({
-  rootDir, getPetWindow, getPersonaName, getBackgroundColor, wardrobe, onReady,
+  rootDir, getPetWindow, getPersonaName, getBackgroundColor, wardrobe, chat, shareMeal, environment, onReady,
 }) {
   let win, ready=false, hiddenPet;
   const isOpen = () => !!win && !win.isDestroyed();
@@ -21,6 +21,15 @@ export function createGrowthWindowController({
     if(hiddenPet && !hiddenPet.isDestroyed())hiddenPet.showInactive();
     hiddenPet=null;
   }
+  ipcMain.handle('island:meal', event => isOpen() && event.sender === win.webContents ? shareMeal() : 0);
+  ipcMain.handle('island:chat', async (event, text, context) => {
+    if (!isOpen() || event.sender !== win.webContents || typeof text !== 'string' || !text.trim()) return;
+    const scene = String(context || '').replace(/[^一-龥、 ·]/g, '').slice(0, 80);
+    const reply = await chat(text.trim(), '你和用户正在栖风岛上。当前场景：' + scene);
+    return { ok: !!reply?.ok, message: reply?.message || '暂时没收到回复，请稍后重试' };
+  });
+  ipcMain.handle('island:environment', event =>
+    isOpen() && event.sender === win.webContents ? environment() : null);
   ipcMain.handle('island:wardrobe', event=>isOpen() && event.sender===win.webContents ? wardrobe() : []);
   ipcMain.handle('island:window',(event,action)=>{
     if(!isOpen() || event.sender!==win.webContents)return;

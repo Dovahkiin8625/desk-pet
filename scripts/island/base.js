@@ -45,10 +45,11 @@ for(let key in assets){
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;textures[key]=tex
 }
 const U={timber:{value:textures.wood},brush:{value:textures.wash},stone:{value:textures.bark},grain:{value:texture(pixels,512)},clock:{value:0},winter:{value:0},month:{value:0},lit:{value:0},wet:{value:0},tint:{value:C('#ffffff')},haze:{value:C('#a8dfff')},fogginess:{value:0},sunDir:{value:V()},skyColor:{value:C('#3289cf')},sunColor:{value:C('#fff7d6')},night:{value:0},moonlight:{value:0},indoors:{value:0}}
-U.dive={value:0};U.scheme={value:1}
+U.dive={value:0};U.scheme={value:1};U.roomSchemes={value:new T.Vector4(1,1,1,1)}
 const shared=`
 uniform sampler2D grain,timber,brush,stone;
-uniform float scheme,tide,torch,flurry,windTime,gust,quality,puddle,afterRain;
+uniform vec4 roomSchemes;
+uniform float tide,torch,flurry,windTime,gust,quality,puddle,afterRain;
 uniform float dive,clock, winter, month, lit, wet, fogginess,night,moonlight,indoors;
 uniform vec3 tint,haze,sunDir,skyColor,sunColor;
 float n(vec2 p){return texture2D(grain,p/256.).x;}
@@ -116,6 +117,7 @@ matte.onBeforeCompile=s=>{
   b*=.9+.159*vein+.086*line-.117*smoothstep(.838,.949,vein);
   b*=.29+grainColor*vec3(1.37,1.79,2.29)+g*.084;
  }
+ float scheme=wp.x< -7.04?roomSchemes.w:wp.x< -1.38?roomSchemes.x:wp.z< -3.9?roomSchemes.y:roomSchemes.z;
  if(scheme>.5 && wp.x> -10.29&&wp.x<3.54&&wp.z<-.43&&wp.z> -6.745&&wp.y>4.444&&wp.y<7.49){
   bool pop=scheme>1.5;
   if(type==3.){

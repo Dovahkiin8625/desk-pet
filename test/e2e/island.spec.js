@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import { writeFile } from 'node:fs/promises';
 import { openIslandActivity } from './helpers/island.js';
 import { test, expect, _electron as electron } from '@playwright/test';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -8,12 +10,24 @@ import { seedGrowth } from './helpers/growth.js';
 test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async () => {
   test.setTimeout(95000);
   const data = await mkdtemp(join(tmpdir(), 'island-'));
+  const requests=[];
+  const server=createServer(async(req,res)=>{
+    let raw='';
+    for await(const chunk of req)raw+=chunk;
+    requests.push(raw);
+    res.setHeader('content-type','application/json');
+    res.end(JSON.stringify({choices:[{message:{content:'一起看海吧'+requests.length}}]}));
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   let app;
   try {
     await seedGrowth(data);
+    await writeFile(join(data,'assistant.json'),JSON.stringify({
+      greeting:{enabled:false},tts:{enabled:false},llm:{enabled:true,model:'stub-model',ackEnabled:false}
+    }));
     app = await electron.launch({
       args: [process.cwd()],
-      env: { ...process.env, DESK_PET_USER_DATA: data, DESK_PET_E2E: '1' },
+      env: { ...process.env, LLM_API_KEY:'stub-key', DESK_PET_LLM_BASE_URL:'http://127.0.0.1:'+server.address().port+'/v1', DESK_PET_USER_DATA: data, DESK_PET_E2E: '1' },
     });
     const desktop = await app.firstWindow();
     await desktop.waitForFunction(() => window.__pet?.modelLoaded);
@@ -30,6 +44,15 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
     const current = () => island.evaluate(() => window.island.outfit);
     const visible = () => app.evaluate(() => globalThis.__e2ePetVisible());
     await expect(page.locator('#wardrobe,#music-tab,.tab[data-tab="backpack"],.tab[data-tab="travel"]')).toHaveCount(0);
+    await expect(page.locator('#chat,[data-collect="house"],#house-clip-modal')).toHaveCount(0);
+    await expect(island.locator('#mDock #chat')).toBeHidden();
+    for (const id of ['time','season','weather']) {
+      await island.click('#'+id);
+      await expect(island.locator('#options .selected')).toHaveText('跟随现实');
+      await island.locator('#options button').first().click();
+      await island.click('#'+id);
+      await island.getByText('跟随现实',{exact:true}).click();
+    }
     const start = await current();
     await expect.poll(visible).toBe(false);
     await openIslandActivity(page, 'wardrobe');
@@ -74,6 +97,21 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
     await openIslandActivity(page, 'wardrobe');
     await page.keyboard.press('Escape');
     await expect(island.locator('#mDock')).toBeVisible();
+    await expect(island.locator('#mDock #chat')).toBeVisible();
+    await island.click('#chat');
+    for (const text of ['你好','我们去哪里']) {
+      await page.fill('#say',text);
+      await page.press('#say','Enter');
+      await expect(page.locator('#dialogue p').last()).toContainText('一起看海吧');
+    }
+    expect(requests.at(-1)).toContain('栖风岛');
+    expect(requests.at(-1)).toContain('你好');
+    await page.fill('#say','我们去山顶看日落吧');
+    await page.press('#say','Enter');
+    await expect(page.locator('#dialogue p').last()).toContainText('一起去山顶');
+    await page.press('#say','Escape');
+    await island.click('#mHold');
+    await expect(page.locator('#conversation')).toBeHidden();
     await island.click('#mAct');
     await island.locator('[data-act]').first().click();
     await island.waitForFunction(() => !!window.island.status.show);
@@ -134,6 +172,7 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
     await page.click('#win-close');
     await expect.poll(visible).toBe(true);
   } finally {
+    server.close();server.closeAllConnections();
     await app?.close();
     await rm(data, {recursive:true,force:true});
   }

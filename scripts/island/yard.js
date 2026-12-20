@@ -276,7 +276,7 @@ for(let j=0;j<3;j++){
  crops.push(crop)
  let action=hit('采摘'+name,X,H+.657,Z,1.11,j?.84:2.16,3.78,()=>{
   if(now-crop.time<32){toast(name+'正在生长');return}
-  crop.time=now;pantry[produceKeys[j]]++;savePantry();chime(659);chime(988);toast(name+' +1 · 已放入食篮')
+  memory("采摘了"+name);crop.time=now;pantry[produceKeys[j]]++;savePantry();chime(659);chime(988);toast(name+' +1 · 已放入食篮')
  })
  crop.action=action
 }

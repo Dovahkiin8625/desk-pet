@@ -1,3 +1,4 @@
+import { fetchWeather as islandWeather } from './assistant/weather.js';
 import { app, screen, dialog, BrowserWindow, shell, globalShortcut, nativeTheme, Menu } from 'electron';
 import { join, dirname, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -2692,6 +2693,20 @@ app.whenReady().then(async () => {
     getPetWindow: () => win,
     getPersonaName: () => currentPersonaName(),
     getBackgroundColor: () => themeBackgroundColor(),
+    shareMeal: () => growth?.shareMeal(),
+    chat: (text, context) => assistant?.chat(text, context),
+    environment: async () => {
+      const home = await travel?.refreshHome();
+      if (!Number.isFinite(home?.latitude) || !Number.isFinite(home.longitude)) return null;
+      const local = { south: home.latitude < 0, name: home.name };
+      try {
+        const { code } = await islandWeather(home.latitude, home.longitude,
+          url => fetch(url, { signal: AbortSignal.timeout(8000) }));
+        return { ...local, code };
+      } catch {
+        return local;
+      }
+    },
     wardrobe: async () => {
       const list = await listOutfits();
       const info = await outfitInfosOf();

@@ -1666,7 +1666,7 @@ export function createAssistant({  userDataDir,
    * @param {'user'|'proactive'} options.trigger 谁发起的
    * @returns {Promise<{ok: boolean, message: string}>}
    */
-  async function runChat({ text = '', trigger = 'user' }) {
+  async function runChat({ text = '', trigger = 'user', island = '' }) {
     const content = String(text || '').trim();
     if (trigger === 'user' && !content) return { ok: false, message: '没说要什么' };
     if (!state.llm.enabled) return { ok: false, message: '对话还没打开（去设置里启用）' };
@@ -1676,7 +1676,7 @@ export function createAssistant({  userDataDir,
     // **不打断上一轮**：上一轮可能正在替用户办事（派出去了、正在回话），
     // 把它掐掉就等于把那句答复吞了——用户会看到「我先看看」之后什么都没有。
     try {
-      return await runChatTurn({ content, trigger, token });
+      return await runChatTurn({ content, trigger, token, island });
     } catch (err) {
       // 这一轮炸了：标记得清。
       // 不清的话 chatBusy 一直是 true——Miya 从此不再主动搭话，
@@ -1690,7 +1690,7 @@ export function createAssistant({  userDataDir,
   }
 
   /** 跑一轮对话的正文（出错的清理统一在 runChat 里做）。 */
-  async function runChatTurn({ content, trigger, token }) {
+  async function runChatTurn({ content, trigger, token, island }) {
     // 「只聊天」模式：走**普通对话**后端——一次调用、没有工具，
     // 提示词里也不该有技能与工具的说明。
     // 「能派活」模式：走 agent 后端（它能调工具、能交出去继续做，
@@ -1700,7 +1700,7 @@ export function createAssistant({  userDataDir,
     // 它要的是「看一眼此刻，说一句」，用不上工具，也用不上多步思考；
     // 而这两轮一天要跑几十上百次，agent 的系统提示词与工具表都是白花的钱。
     const petInitiated = trigger === 'proactive' || trigger === 'ambient';
-    const chatOnly = !dispatchEnabled();
+    const chatOnly = Boolean(island) || !dispatchEnabled();
     const backend = pickBackend(backends, { chatOnly, petInitiated });
     if (!backend) return { ok: false, message: '没有可用的对话后端' };
 
@@ -1798,7 +1798,7 @@ export function createAssistant({  userDataDir,
 
     // Miya 自己起头（搭话/自发反应）走的是普通对话后端：
     // 它没有工具，也交不出去——那一轮只有「看一眼此刻，说一句」。
-    const allowTools = dispatchEnabled();
+    const allowTools = !chatOnly;
 
     let result;
     // **Miya 在忙**：模型在跑的这段时间，Miya 要有个「在忙」的样子。
@@ -1809,7 +1809,7 @@ export function createAssistant({  userDataDir,
         agent: backend,
         plain: backends.get('chat'),
         ctx: {
-          system,
+          system: island ? system + "\n" + island : system,
           messages,
           // 这一句的原话：交出去的时候后台要拿到「那一刻的对话」。
           prompt: content,
@@ -2085,7 +2085,7 @@ export function createAssistant({  userDataDir,
    *
    * 失败时把原因说清楚——用户要看得懂「没配 key」「模型没开通」这类错误。
    */
-  async function chat(text) {
+  async function chat(text, island = '') {
     const content = String(text || '').trim();
     void debugEvent({
       type: 'user.input',
@@ -2094,7 +2094,7 @@ export function createAssistant({  userDataDir,
       text: content,
     });
     try {
-      const result = await runChat({ text, trigger: 'user' });
+      const result = await runChat({ text, trigger: 'user', island });
       void debugEvent({
         type: 'chat.result',
         trigger: 'user',

@@ -1,6 +1,6 @@
 // Desktop and island share the outfit id. Prepare the new frames before asking
 // the desktop renderer to switch. A failed acknowledgement leaves the island intact.
-export function setupIsland({closeSheet,showToast}) {
+export function setupIsland({closeSheet,showToast,recent}) {
   const $=id=>document.getElementById(id);
   const frame=$('island'), closet=$('closet'), submit=$('wear');
   const scene=()=>frame.contentWindow?.island;
@@ -117,7 +117,7 @@ export function setupIsland({closeSheet,showToast}) {
   };
   async function openCloset(){
     if(!closet.hidden){closeCloset();return;}
-    closeSheet();
+    hideChat();closeSheet();
     if(!scene().fitting(true)){showToast('请先结束当前活动或拍摄',false);return;}
     direction=0; moving=false; pose();
     closet.hidden=false;
@@ -132,7 +132,61 @@ export function setupIsland({closeSheet,showToast}) {
     }catch{showToast('暂时无法刷新衣橱，请稍后再试',false);}
   };
   $('closet-close').onclick=closeCloset;
-  $('chat').onclick=()=>window.pet.openPanel();
+  const chat=$('conversation'), form=$('compose'), input=$('say'), log=$('dialogue');
+  function hideChat(){chat.hidden=true;}
+  function closeChat(){hideChat();focus();}
+  $('chat-close').onclick=closeChat;
+  window.addEventListener('island-camera',hideChat);
+  window.addEventListener('island-chat',()=>{
+    if(!chat.hidden)return closeChat();
+    closeSheet();
+    chat.hidden=false;
+    $('chat-place').textContent=scene().context;
+    input.focus();
+    log.scrollTop=log.scrollHeight;
+  });
+  chat.onkeydown=e=>{
+    e.stopPropagation();
+    if(e.isComposing||e.keyCode===229)return;
+    if(e.key==='Escape')closeChat();
+  };
+  function line(text,kind){
+    const p=document.createElement('p');
+    p.className=kind;
+    p.textContent=text;
+    log.append(p);
+    while(log.children.length>80)log.firstChild.remove();
+    log.scrollTop=log.scrollHeight;
+    return p;
+  }
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const text=input.value.trim(),send=form.querySelector('button');
+    if(!text||send.disabled)return;
+    input.value='';
+    input.focus();
+    send.disabled=true;
+    line(text,'mine');
+    const reply=line('Miya 正在想…','pending');
+    try{
+      const destinations=['庭院','客厅','樱花树','沙滩','码头','厨房','书房','卧室','池塘','菜园','山顶','花房','秋千'];
+      const trip=text.match(/^(?:我们|咱们|一起|带我|走|Miya|，|\s)*(?:去|到)(庭院|客厅|樱花树|沙滩|码头|厨房|书房|卧室|池塘|菜园|山顶|花房|秋千)(?:看日落|看海|吧|走走|玩|散步|[。！!])*$/i);
+      if(trip&&scene().walkTo(destinations.indexOf(trip[1]))){
+        reply.textContent='走吧，我们一起去'+trip[1]+'！';
+        reply.className='reply';
+        return;
+      }
+      const result=await window.pet.islandChat(text,scene().context+' · 今天的记录 '+recent());
+      reply.textContent=result.message;
+      reply.className=result.ok?'reply':'error';
+    }catch{
+      reply.textContent='消息发送失败，请稍后重试';
+      reply.className='error';
+    }finally{
+      send.disabled=false;
+      log.scrollTop=log.scrollHeight;
+    }
+  };
   for(const id of ['minimize','maximize'])$(id).onclick=()=>window.pet.islandWindow(id);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!closet.hidden)closeCloset();});
   window.addEventListener('island-focus',()=>{
@@ -167,5 +221,5 @@ export function setupIsland({closeSheet,showToast}) {
     frame.src='/src/renderer/island/index.html';
   }
   boot().catch(e=>{$('landing').textContent=e.message;});
-  return {focus,openCloset,closeActivity:()=>scene()?.closeActivity(),perform:id=>scene()?.perform(id),equip,closeCloset};
+  return {scene,focus,openCloset,closeActivity:()=>{hideChat();scene()?.closeActivity()},perform:id=>scene()?.perform(id),equip,closeCloset};
 }

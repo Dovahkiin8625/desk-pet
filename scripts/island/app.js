@@ -53,9 +53,25 @@ function climate(){
  if(!autoDay)timeOfDay=phase
  setDayLight()
 }
-season=islandPrefs.season??0
-weather=islandPrefs.weather??0
-phase=islandPrefs.time??1
+const overrides=new Set()
+let southern=false, liveWeather=0, weatherStatus='正在查询天气'
+function currentSeason(date){
+ return (Math.floor(((date.getMonth()+10)%12)/3)+(southern?2:0))%4
+}
+function currentPhase(hour){
+ return hour<5||hour>=19?3:hour<11?0:hour<17?1:2
+}
+function weatherIndex(code){
+ if(!Number.isInteger(code)||code<0||code>99)return null
+ if(code>=95)return 5
+ if((code>=71&&code<=77)||code===85||code===86)return 3
+ if(code>=51)return 2
+ if(code>=45)return 4
+ return code<2?0:1
+}
+season=currentSeason(new Date())
+weather=liveWeather
+phase=currentPhase(new Date().getHours())
 resize();reset();climate()
 addEventListener('resize',resize)
 
@@ -86,6 +102,7 @@ function redraw(){
  $('loc').querySelector('span').textContent=names[place]
  fields.forEach((f,i)=>{
   let c=[season,weather,phase][i]
+  $(f).title=overrides.has(f)?"手动设置":f==="weather"?weatherStatus:"跟随现实"
   $(f).innerHTML=svg(art[i][c])+choices[i][c]+document.querySelector('#loc .down').outerHTML
  })
  $('door').title=place===0?'走进庭院':place===1?'进入客厅':'走到庭院'
@@ -137,8 +154,15 @@ chapters.forEach((button,index)=>button.onclick=()=>{
  $('help').querySelectorAll('section').forEach((section,j)=>section.hidden=j!==index)
  $('help').scrollTop=0
 })
-fields.forEach((f,i)=>$(f).onclick=()=>menu($(f),'options',choices[i].map((n,j)=>svg(art[i][j])+n),[season,weather,phase][i],j=>{
- rememberIsland(f,j)
+fields.forEach((f,i)=>$(f).onclick=()=>menu($(f),'options',[...choices[i].map((n,j)=>svg(art[i][j])+n),'跟随现实'],overrides.has(f)?[season,weather,phase][i]:choices[i].length,j=>{
+ if(j===choices[i].length){
+   overrides.delete(f)
+   if(i===2){autoDay=false;studioSync()}
+   syncEnvironment()
+   if(i===1)toast(weatherStatus)
+   return
+ }
+ overrides.add(f)
  if(i===0)season=j
  if(i===1)weather=j
  if(i===2){phase=j;autoDay=false;studioSync()} manualLight=null
@@ -215,6 +239,7 @@ function clearPointer(){
  pointers.clear();drag=null;$('tip').style.display='none';canvas.style.cursor='';hover=null
 }
 addEventListener('keydown',e=>{
+ if(placing&&e.code==='Escape'){cancelPlacement();return}
  if(e.altKey||e.metaKey||e.target.matches('input,select')&&e.code!=='Escape')return
  if(e.code==='Space'&&e.target.matches('button:focus-visible'))return
  if(e.code==='Escape'&&e.repeat)return
@@ -300,9 +325,10 @@ function drop(o,x,y){
  }
  if(barriers.some(b=>abs(b.x-pt.x)<b.w/2+o.r.x*.46&&abs(b.z-pt.z)<b.d/2+o.r.z*.46&&(b.top>7||b.top>level+.05)))return
  if(!Number.isFinite(pt.x+pt.z)||hypot(pt.x,pt.z)>21)return
- if(targets.some(k=>k!==o&&k.move&&abs(pt.x-k.p.x)<(o.r.x+k.r.x)*.8&&abs(pt.z-k.p.z)<(o.r.z+k.r.z)*.8&&abs(k.p.y-level)<k.h))return
+ if(targets.some(k=>k!==o&&k!==o.replacing&&k.move&&abs(pt.x-k.p.x)<(o.r.x+k.r.x)*.8&&abs(pt.z-k.p.z)<(o.r.z+k.r.z)*.8&&abs(k.p.y-level)<k.h))return
  o.move.position.set(pt.x,level,pt.z);o.p.set(pt.x,level+o.h/2,pt.z)
  renderer.shadowMap.needsUpdate=true
+ return true
 }
 function zoom(scale){
  if(miya.active){miya.radius=clamp(miya.radius*scale,1.3,12);return}
@@ -325,7 +351,7 @@ canvas.onpointerdown=e=>{
  orbiting=false;canvas.focus();canvas.setPointerCapture(e.pointerId)
  pointers.set(e.pointerId,{x,y})
  if(pointers.size>1){drag=null;lastPinch=pinchDist();return}
- drag={x,y,button:e.button,obj:e.button===0?picked(x,y):null,moved:false}
+ drag={x,y,button:e.button,obj:!placing&&e.button===0?picked(x,y):null,moved:false}
  $('tip').style.display='none'
 }
 canvas.onpointermove=e=>{
@@ -352,6 +378,7 @@ canvas.onpointermove=e=>{
    yaw-=dx*.005;pitch=clamp(pitch+dy*.004,-1.12,1.52)
   }
  }else if(e.pointerType==='mouse'){
+  if(placing){previewPlacement(x,y);return}
   hover=picked(x,y)
   let tip=$('tip')
   canvas.style.cursor=hover?(hover.move?'grab':'pointer'):'grab'
@@ -368,13 +395,14 @@ canvas.onpointerup=e=>{
  pointers.delete(e.pointerId)
  let d=drag;drag=null
  if(d&&!d.moved&&d.button===0){
-  if(miya.active)moveToTap(e.clientX,e.clientY)
+  if(placing)confirmPlacement(e.clientX,e.clientY)
+  else if(miya.active)moveToTap(e.clientX,e.clientY)
   else if(d.obj)d.obj.click()
   else if(place<2||place===6){
    let p=cast(e.clientX,e.clientY).intersectPlane(new T.Plane(V(0,1,0),0),V())
    if(p&&ground(p.x,p.z)<.01&&hypot(p.x,p.z)<100)ripple(p)
   }
- }else if(d?.obj?.move&&d.moved){afterRelocation(d.obj);chime(523)}
+ }else if(d?.obj?.move&&d.moved){if(d.obj.collectible)saveFurnishings();else afterRelocation(d.obj);chime(523)}
  canvas.style.cursor='grab'
 }
 canvas.onpointercancel=clearPointer
@@ -557,6 +585,23 @@ function animateAir(dt){
  }
  data.needsUpdate=true
 }
+function syncEnvironment(){
+ const date=new Date()
+ const before=[season,weather,phase]
+ if(!overrides.has('season'))season=currentSeason(date)
+ if(!overrides.has('weather'))weather=liveWeather
+ if(!overrides.has('time')&&!autoDay)phase=currentPhase(date.getHours())
+ if(before[0]!==season||before[1]!==weather||before[2]!==phase)climate()
+ redraw()
+}
+async function refreshWeather(){
+ const local=await parent.pet.islandEnvironment().catch(()=>null)
+ southern=!!local?.south
+ const next=weatherIndex(local?.code)
+ if(next!==null)liveWeather=next
+ weatherStatus=next===null?'天气暂不可用，沿用当前场景':'实时天气 · '+local.name
+ syncEnvironment()
+}
 prepareLife();seasonProps();installStudio();setupPlay();setupThemes();setupGames();setupMiya();redraw()
 const updateMap=setupMiniMap()
 let last=performance.now()/1000
@@ -596,3 +641,7 @@ function render(){
 }
 render();$('wait').style.opacity='0'
 
+
+void refreshWeather()
+setInterval(syncEnvironment,60000)
+setInterval(refreshWeather,15*60000)

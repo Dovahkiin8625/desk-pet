@@ -65,6 +65,7 @@ function callCat(){
  closeMenu()
  if(!walking&&!catTrip.follow)switchPlace(2)
  let follow=catTrip.follow=!catTrip.follow
+ if(follow)memory('和小猫散步')
  catTrip.returning=!follow;catTrip.steps=[];catTrip.timer=0;catTrip.paused=false
  // Meet just ahead on a clear level patch, so the first greeting stays in view.
  catTrip.arrival=null

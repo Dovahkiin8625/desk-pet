@@ -90,6 +90,11 @@ function cameraCut(){
  try{
    if(n>1)renderer.setSize(2*Math.round(w*n*.5),2*Math.round(h*n*.5),false)
    drawScene()
+   const thumb=document.createElement('canvas')
+   const ratio=Math.min(1,640/Math.max(canvas.width,canvas.height))
+   thumb.width=Math.round(canvas.width*ratio);thumb.height=Math.round(canvas.height*ratio)
+   thumb.getContext('2d').drawImage(canvas,0,0,thumb.width,thumb.height)
+   parent.dispatchEvent(new CustomEvent('island-photo',{detail:thumb.toDataURL('image/jpeg',.84)}))
    canvas.toBlob(blob=>downloadImage('栖风岛-'+frameName()+'.png',blob),'image/png')
  }finally{
    if(n>1)renderer.setSize(w,h,false)

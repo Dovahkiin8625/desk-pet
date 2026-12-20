@@ -8,6 +8,23 @@ function clearTrial(){
   }
 }
 window.island={
+  walkTo(index){return miya.active&&visitStop(index)},
+  beginPlacement, isPlaced, removePlacement, studyWallpaper,
+  openDecor(){ $('decorButton').click() },
+  get furnishings(){
+    return {
+      screen:studyScreen.visible?studyScreen.userData.src:null,
+      objects:[...placedItems.values()].filter(o=>o.move.children[1].material.map).length,
+      walls:framesOnWall.filter(f=>f.mesh.visible).length
+    }
+  },
+  get guide(){return {
+    style:new Set(U.roomSchemes.value.toArray()).size>1?'分房布置':styles[U.roomSchemes.value.x],
+    fish:catchNames.map((label,i)=>[label,pantry.species[i]]),
+    recipes:dishes.map(([label,needs],i)=>[label,pantry.recipes[i],Object.entries(needs).map(([k,n])=>foodLabels[k]+' × '+n).join(' · ')]),
+    food:Object.entries(foodLabels).map(([k,label])=>[label,pantry[k]])
+  }},
+  get context(){return [names[miya.active?islandLocation(resident.x,resident.z,resident.y):place],choices[0][season],choices[1][weather],choices[2][phase]].join(' · ')},
   get outfit(){return rig.look.id},
   get status(){return {
     position:walking?{x:eyes.x,y:standing,z:eyes.z}:null,
@@ -15,16 +32,18 @@ window.island={
     show:rig.show,frame:rig.frames.sample,fitting:miya.fitting?.frames.sample,season,weather,phase,decor:U.scheme.value}},
   focus(){canvas.focus()},
   closeActivity(){
+    if(placing)cancelPlacement();
     echoGame.stop();closeMenu();keys.clear();
     if(lockedLook)aiming(false);
   },
   toggleFollow(){
+    if(placing)cancelPlacement();
     if(miya.fitting||busyView()||meal||route||record)return false;
     echoGame.stop();
     if(miya.active)leaveResident();else watchResident();
     return true;
   },
-  musicPlaying(active){parlor.playing=active},
+  musicPlaying(active){parlor.playing=active;if(active)memory('一起听歌')},
   dance(){
     const choices=Array.from(rig.look.clips.keys()).filter(id=>id.startsWith('dance-'))
     if(!choices.length||miya.fitting||route||record||meal||busyView())return false
@@ -100,6 +119,21 @@ canvas.addEventListener('pointerdown',e=>{
   if(miya.fitting)e.stopImmediatePropagation();
   parent.dispatchEvent(new Event('island-focus'));
 },true);
+restoreFurnishings()
+let lastSummit=false
+function rememberVisit(){
+ memory('岛上 · '+choices[0][season])
+ if(place===6&&phase===3&&U.seaGlow.value)memory('看见蓝眼泪')
+ if(place===9&&phase===2)memory('看山顶日落')
+ if(place===10&&weather===2)memory('雨中采摘之旅')
+ if(place===11&&season===0)memory('春日赏花')
+ if(place===5&&season===3&&meal?.phase==='served')memory('冬日热汤')
+ const summit=place===9||miya.active&&resident.y>7.7&&resident.z< -7.29
+ if(summit&&!lastSummit)memory('登上望海山顶')
+ lastSummit=summit
+}
+rememberVisit()
+setInterval(rememberVisit,5000)
 parent.dispatchEvent(new Event('island-ready'));
 canvas.focus();
 

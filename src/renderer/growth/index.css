@@ -848,6 +848,29 @@ body {
   gap: 10px;
 }
 
+.collection-heading {
+  padding: 4px 2px 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--nest-ink);
+}
+
+.collection-heading:not(:first-child) {
+  margin-top: 8px;
+}
+
+.collection-subheading {
+  padding: 4px 2px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nest-mute);
+}
+
+.collection-heading + .collection-body {
+  padding: 0;
+}
+
 .collection-group {
   border: 1px solid var(--nest-line);
   border-radius: var(--nest-radius-sm);
@@ -883,6 +906,12 @@ body {
 
 .collection-group[open] > summary::before {
   transform: rotate(90deg);
+}
+
+.collection-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .collection-group .collection-body {
@@ -1076,43 +1105,6 @@ body {
   gap: 10px;
 }
 
-.house-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 8px;
-}
-
-.house-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 5px;
-  border: 1px solid var(--nest-line);
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.14);
-  color: var(--nest-mute);
-  font: inherit;
-  cursor: pointer;
-}
-
-.house-card img {
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  border-radius: 7px;
-}
-
-.house-card .name {
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.house-card:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--nest-ink);
-}
 
 /* ---- 打卡日历 ---- */
 .card {
@@ -1551,7 +1543,6 @@ body {
 #avatar-modal,
 #card-modal,
 #preview-modal,
-#house-clip-modal,
 #note-modal,
 #item-modal {
   position: absolute;
@@ -2018,107 +2009,6 @@ body {
 }
 
 #preview-close:hover {
-  background: rgba(20, 15, 11, 0.75);
-}
-
-/* ---- 藏品里的家：一段画面 ---- */
-#house-clip-stage {
-  width: min(640px, 100%);
-  max-height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  box-sizing: border-box;
-  padding: 12px;
-  border: 1px solid var(--nest-line);
-  border-radius: var(--nest-radius);
-  background: var(--nest-glass-strong);
-  box-shadow: var(--nest-shadow);
-}
-
-#house-clip-media {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 10px;
-  background: #14100c;
-}
-
-#house-clip-media img,
-#house-clip-media video {
-  max-width: 100%;
-  max-height: 62vh;
-  object-fit: contain;
-}
-
-#house-clip-foot {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-#house-clip-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--nest-mute);
-  font-size: 12px;
-}
-
-#house-clip-actions {
-  display: flex;
-  gap: 6px;
-}
-
-.clip-mode-btn,
-.clip-set-wallpaper {
-  width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 1px solid var(--nest-line);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--nest-mute);
-  cursor: pointer;
-}
-
-.clip-mode-btn:hover,
-.clip-set-wallpaper:hover {
-  color: var(--nest-ink);
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.clip-mode-btn.active {
-  background: var(--nest-amber);
-  color: var(--nest-amber-ink);
-  border-color: transparent;
-}
-
-#house-clip-close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: 50%;
-  background: rgba(20, 15, 11, 0.5);
-  color: #f4ecdc;
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-#house-clip-close:hover {
   background: rgba(20, 15, 11, 0.75);
 }
 

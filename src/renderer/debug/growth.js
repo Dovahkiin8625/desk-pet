@@ -231,9 +231,9 @@ function paint() {
     wallpaper: '壁纸',
     theme: '主题',
     action: '动作',
-    house: '家',
+
   };
-  for (const kind of ['avatar', 'frame', 'wallpaper', 'theme', 'action', 'house']) {
+  for (const kind of ['avatar', 'frame', 'wallpaper', 'theme', 'action']) {
     const items = collectibles
       .filter((c) => c.kind === kind)
       .map((c) => ({

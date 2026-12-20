@@ -81,7 +81,7 @@ function stewFrame(dt){
    $('stewMeter').style.transform='scaleX('+progress+')'
    if(progress===1){
     for(let [k,n] of Object.entries(dishes[m.id][1]))pantry[k]-=n
-    pantry.recipes[m.id]++;savePantry()
+    pantry.recipes[m.id]++;savePantry();memory('做了'+dishes[m.id][0])
     m.phase='served';chime(659);chime(987);activityBar()
    }
   }
