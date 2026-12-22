@@ -20,7 +20,6 @@ import {
 import { collectibleKey, isUnlocked, unlockedKeys } from './unlocks.js';
 import { defaultBackpack, sanitizeBackpack } from './backpack.js';
 import { defaultTravelState, sanitizeTravelState } from './travel.js';
-import { DEFAULT_THEME } from './theme.js';
 
 /** 外观、主题、徽章与动作的配置都在 assets 下的清单里，这里转出去。 */
 export {
@@ -189,7 +188,6 @@ export function defaultGrowthState(now) {
     checkin: { lastDate: '', streak: 0, bestStreak: 0, total: 0, records: [] },
     quiz: { asked: 0, answered: 0, correct: 0, streak: 0, bestStreak: 0 },
     night: { count: 0, lastDate: '' },
-    theme: { id: '', sinceDate: '', days: 0 },
     achievements: {},
     badgePicks: [],
     /** 随机解锁的种子：同一份存档，抽到的藏品永远一样。 */
@@ -281,12 +279,6 @@ export function sanitizeGrowthState(raw, now, extraBackpackKeys = []) {
   out.night = {
     count: Math.max(0, Math.floor(Number(n.count)) || 0),
     lastDate: typeof n.lastDate === 'string' ? n.lastDate : '',
-  };
-  const th = src.theme || {};
-  out.theme = {
-    id: typeof th.id === 'string' ? th.id : '',
-    sinceDate: typeof th.sinceDate === 'string' ? th.sinceDate : '',
-    days: Math.max(0, Math.floor(Number(th.days)) || 0),
   };
   out.backpack = sanitizeBackpack(src.backpack, extraBackpackKeys);
   out.travel = sanitizeTravelState(src.travel, now);
@@ -439,22 +431,6 @@ export function noteNight(state, now) {
   return { state: { ...s, night: { count: n.count + 1, lastDate: today } } };
 }
 
-/**
- * 记一次主题使用。
- *
- * 换了主题天数归 1；同一天重复心跳不加；隔天再心跳才 +1（最多 +1）。
- */
-export function noteThemeUsage(state, themeId, now) {
-  const s = state || defaultGrowthState(now);
-  const id = String(themeId || '');
-  if (!id) return { state: s };
-  const today = dateKey(Number(now) || 0);
-  const t = s.theme || { id: '', sinceDate: '', days: 0 };
-  if (t.id !== id) return { state: { ...s, theme: { id, sinceDate: today, days: 1 } } };
-  if (t.sinceDate === today) return { state: s };
-  return { state: { ...s, theme: { id, sinceDate: today, days: t.days + 1 } } };
-}
-
 /** 徽章档位与成就目录在  里。 */
 
 /** 正确率（百分数）。没答过题算 0。 */
@@ -464,18 +440,13 @@ function quizRate(state) {
   return ((state.quiz.correct || 0) / answered) * 100;
 }
 
-/** 已解锁的主题个数。 */
-function unlockedThemeCount(state) {
-  return unlockedKeys(state, 'theme').length;
-}
-
 /**
  * 成就的目标值。
  *
  * 「全徽章收集」的目标是目录总数减自己——目录一改，它自己跟着改。
  */
 export function retiredBadge(a) {
-  return a.metric === 'themeDays' || a.metric === 'nightCount';
+  return a.metric === 'nightCount';
 }
 
 const activeGoals = ACHIEVEMENTS.filter(a=>!retiredBadge(a) && a.metric!=='allBadges');
@@ -517,9 +488,6 @@ export function achievementProgress(state, now) {
       case 'unlockedActions':
         out[a.id] = unlockedKeys(s, 'action').length;
         break;
-      case 'themes':
-        out[a.id] = unlockedThemeCount(s);
-        break;
       case 'allBadges':
         out[a.id] = activeGoals.filter(item=>s.achievements?.[item.id]).length;
         break;
@@ -528,9 +496,6 @@ export function achievementProgress(state, now) {
         break;
       case 'quizStreak':
         out[a.id] = Math.max(0, s.quiz?.streak || 0);
-        break;
-      case 'themeDays':
-        out[a.id] = Math.max(0, s.theme?.days || 0);
         break;
       case 'night': {
         const hour = new Date(Number(now) || 0).getHours();
@@ -616,12 +581,6 @@ export function isBuiltinMiyaClip(id) {
 
 /** 内置 Miya 的片段 id 集合。 */
 const BUILTIN_MIYA_CLIP_IDS = new Set(BUILTIN_MIYA_CLIP_ID_LIST);
-
-/** 主题是否已解锁。默认主题一直有。 */
-export function isThemeUnlocked(state, themeId) {
-  if (themeId === DEFAULT_THEME) return true;
-  return isUnlocked(state, collectibleKey('theme', themeId));
-}
 
 /**
  * 按解锁状态过滤片段。

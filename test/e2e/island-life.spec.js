@@ -25,16 +25,22 @@ test('小岛 · 唱片接力、舞蹈、南湾邮局与听泉八音', async () =
     const page = find('growth');
     await page.waitForFunction(() => !!document.getElementById('island')?.contentWindow?.island);
     const island = page.frames().find(f => f.url().includes('/island/index.html'));
+    const placeIds = { '南湾码头':6, '听泉后院':8 };
     const visit = async place => {
-      await island.click('#loc');
-      await island.getByRole('button', { name: place, exact: true }).first().click();
+      await island.evaluate(index => {
+        const btn = [...document.querySelectorAll('#hud [data-place]')].find(b => Number(b.dataset.place) === index);
+        if (!btn) throw Error('找不到地点按钮：' + index);
+        btn.click();
+      }, placeIds[place]);
     };
     await page.click('[data-book="calendar"]');
     await expect(page.locator('#daily-entry')).toBeVisible();
     await page.click('[data-book="badges"]');
-    await expect(page.locator('#island-goals progress')).toHaveCount(6);
-    await page.click('[data-book="collection"]');
-    await page.click('#dress-home');
+    await expect(page.locator('#panel-badges .badge-group[data-group="小岛"] .badge img')).toHaveCount(6);
+    await page.click('[data-book="backpack"]');
+    await page.click('#backpack-tabs .backpack-tab:has-text("木屋装饰")');
+    await page.locator('#trinket-shelf .trinket-slot').nth(2).click();
+    await page.click('#item-wear');
     await island.click('[data-suite="2"]');
     await island.selectOption('#decor select','3');
     await island.click('[data-suite="0"]');

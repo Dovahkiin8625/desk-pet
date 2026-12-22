@@ -66,17 +66,9 @@ async function openGrowth(app, pet) {
   return growth;
 }
 
-/** 主进程里那份已解锁名单，按种类分。 */
-async function unlockedByKind(app) {
-  return app.evaluate(() => {
-    const items = globalThis.__e2eGrowth?.view?.()?.collectibles || [];
-    const out = {};
-    for (const it of items) {
-      if (!it.unlocked) continue;
-      (out[it.kind] ||= []).push(it.id);
-    }
-    return out;
-  });
+/** 小岛 iframe 是异步起的：等场景 API 就绪，徽章里的「小岛」分组才会出现。 */
+async function waitForIsland(page) {
+  await page.waitForFunction(() => !!document.querySelector('#island')?.contentWindow?.island);
 }
 
 /** 直接指定解锁哪几样：给的是完整名单。 */
@@ -105,7 +97,6 @@ async function seedProfile(dir, level = 1) {
     'lv25',
     'act10',
     'act30',
-    'themes7',
   ]) {
     achievements[id] = now;
   }
@@ -127,20 +118,6 @@ async function seedProfile(dir, level = 1) {
     'utf8',
   );
 }
-
-/** 一份写定的解锁名单：六类各来几样。 */
-const SAMPLE_UNLOCKS = [
-  'avatar:aurora-deer',
-  'avatar:blackboard-owl',
-  'frame:arc-angel',
-  'frame:arc-astral',
-  'wallpaper:star-meadow',
-  'wallpaper:misty-bamboo',
-  'theme:cool',
-  'theme:ink',
-  'action:sleepy',
-  'action:wave',
-];
 
 test.describe('成长系统', () => {
   test.beforeAll(async () => {
@@ -198,7 +175,7 @@ test.describe('成长系统', () => {
       // 名字跟人设名，等级从 1 起。
       expect((await growth.locator('#name').innerText()).trim()).toBe('Miya');
       // 等级是文字，在名字右边。
-      expect(await growth.locator('#title-row #level').count()).toBe(1);
+      expect(await growth.locator('#level').count()).toBe(1);
       expect((await growth.locator('#level').innerText()).trim()).toBe('Lv.1');
       // 年龄不再显示；陪伴时长收进好感度的悬浮提示里。
       expect(await growth.locator('#age').count()).toBe(0);
@@ -208,9 +185,10 @@ test.describe('成长系统', () => {
       await growth.locator('#name').hover();
       expect(await growth.locator('#level-icons').count()).toBe(0);
       expect(await growth.locator('.lv-icon').count()).toBe(0);
-      // 徽章墙：48 枚格子（在「徽章」tab 里）。
+      // 徽章墙：45 枚基础格子（去掉主题与深夜旧口径后）加上 6 枚小岛成就。
+      await waitForIsland(growth);
       await openJournal(growth,'badges');
-      await expect(growth.locator('#panel-badges .badge')).toHaveCount(48);
+      await expect(growth.locator('#panel-badges .badge')).toHaveCount(51);
 
       // 奖励预告：没有这一块了。
       await expect(growth.locator('#rewards')).toHaveCount(0);
@@ -231,56 +209,35 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('成长页：控制台四块，徽章墙与藏品页', async () => {
+  test('成长页：控制台三块，徽章墙与小岛成就', async () => {
     const { app, pet } = await launch();
     try {
       const growth = await openGrowth(app, pet);
 
-      // 四个 tab 都在。
-      await expect(growth.locator('.tab')).toHaveCount(4);
+      // 三块书签都在，没有旧的装扮页。
+      expect(
+        await growth.locator('#book-nav button').evaluateAll((els) => els.map((e) => e.dataset.book)),
+      ).toEqual(['calendar', 'backpack', 'badges']);
+      await expect(growth.locator('#panel-collection')).toHaveCount(0);
       // 头图那条徽章带：没挑过的时候是空的。
       await expect(growth.locator('#unlocked-badges img')).toHaveCount(0);
 
-      // 徽章 tab：五组分区，54 枚格子，未解锁的是灰章。
+      // 徽章 tab：五组基础徽章加上「小岛」，共 51 枚格子，未解锁的是灰章。
+      await waitForIsland(growth);
       await openJournal(growth,'badges');
-      await expect(growth.locator('#panel-badges .badge-group')).toHaveCount(5);
-      await expect(growth.locator('#panel-badges .badge')).toHaveCount(48);
+      await expect(growth.locator('#panel-badges .badge-group')).toHaveCount(6);
+      await expect(growth.locator('#panel-badges .badge')).toHaveCount(51);
       await expect(growth.locator('#panel-badges .badge.locked').first()).toBeVisible();
 
-      // 54 枚图都得真的加载出来（素材缺失时要看得见，不能一片空白）。
+      // 51 枚图都得真的加载出来（素材缺失时要看得见，不能一片空白）。
       const loaded = await growth.locator('#panel-badges .badge img').evaluateAll((els) =>
         els.filter((el) => el.complete && el.naturalWidth > 0).length,
       );
-      expect(loaded).toBe(54);
+      expect(loaded).toBe(51);
 
       // 点一枚看条件。
       await growth.locator('#panel-badges .badge').first().click();
       await expect(growth.locator('#badge-detail .detail-name')).not.toBeEmpty();
-
-      // 收藏 tab：主题清单在「主题」那一页，只列解锁了的那几个。
-      await openJournal(growth,'collection');
-      await openJournal(growth,'collection');
-      await growth.click('#collection-tabs .subtab[data-collect="themes"]');
-      const themeNames = await growth.locator('#panel-collection .theme-item .theme-name').allInnerTexts();
-      expect(themeNames.length).toBeGreaterThan(0);
-      // 一级的时候只有默认主题是开的。
-      expect(themeNames).toEqual(['暖阳']);
-
-      // 每个主题都带一张明暗两色的色板预览。
-      await expect(growth.locator('#panel-collection .theme-item .theme-swatch')).toHaveCount(
-        await growth.locator('#panel-collection .theme-item').count(),
-      );
-      await expect(growth.locator('#panel-collection .theme-swatch .swatch-pane')).toHaveCount(
-        (await growth.locator('#panel-collection .theme-item').count()) * 2,
-      );
-
-      // 没解锁的主题点了也没用（门禁在主进程侧）。
-      const gate = await growth.evaluate(async () => ({
-        locked: await window.pet.growthSetTheme('cool'),
-        ok: await window.pet.growthSetTheme('warm'),
-      }));
-      expect(gate.locked).toBe(false);
-      expect(gate.ok).toBe(true);
     } finally {
       await app.close();
     }
@@ -331,14 +288,12 @@ test.describe('成长系统', () => {
         )
         .toEqual(['初次相遇']);
 
-      // 徽章条自己占一行，在身份卡下面。
-      const [stripBox, actionsBox, cardBox] = await Promise.all([
+      // 徽章条在页头里，排在身份信息右边。
+      const [stripBox, controlsBox] = await Promise.all([
         growth.locator('#unlocked-badges').boundingBox(),
-        growth.locator('.head-actions').boundingBox(),
-        growth.locator('#identity-card').boundingBox(),
+        growth.locator('#resident-controls').boundingBox(),
       ]);
-      expect(stripBox.y).toBeGreaterThan(actionsBox.y);
-      expect(stripBox.x).toBeGreaterThanOrEqual(cardBox.x);
+      expect(stripBox.x).toBeGreaterThanOrEqual(controlsBox.x + controlsBox.width);
 
       // 徽章的说明钉在顶上，滚下去也还看得见。
       const position = await growth
@@ -385,47 +340,28 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('成长页：藏品页只列解锁了的那几样', async () => {
+  test('成长页：背包有服装与木屋装饰，装饰卡片点开是预览', async () => {
     const dir = join(ROOT, '.tmp-e2e-growth-collect');
     await seedProfile(dir, 1);
     const { app, pet } = await launch(dir);
     try {
-      await setUnlocked(app, SAMPLE_UNLOCKS);
       const growth = await openGrowth(app, pet);
-      const unlocked = await unlockedByKind(app);
+      await openJournal(growth, 'backpack');
+      const tabs = await growth.locator('#backpack-tabs .backpack-tab').allInnerTexts();
+      expect(tabs).toContain('服装');
+      expect(tabs).toContain('木屋装饰');
 
-      await openJournal(growth,'collection');
-
-      // 头像：只列解锁了的那两张。
-      await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
-      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(
-        unlocked.avatar.length,
-      );
-
-      // 头像框：两张。
-      await growth.click('#collection-tabs .subtab[data-collect="frames"]');
-      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(
-        unlocked.frame.length,
-      );
-
-      // 壁纸：解锁的几张才摆出来。
-      await growth.click('#collection-tabs .subtab[data-collect="wallpapers"]');
-      const wallpapers = growth.locator('#collection-body .wallpaper-cell');
-      await expect(wallpapers).toHaveCount(unlocked.wallpaper.length);
-      const shown = await wallpapers.evaluateAll((els) => els.map((el) => el.dataset.wallpaper));
-      expect(shown.sort()).toEqual([...unlocked.wallpaper].sort());
-
-      // 主题：默认主题加上解锁的那几个。
-      await growth.click('#collection-tabs .subtab[data-collect="themes"]');
-      const themeNames = await growth.locator('#panel-collection .theme-item .theme-name').allInnerTexts();
-      expect(themeNames.length).toBe(unlocked.theme.length + 1);
-
-      // 动作：三个免费待机加上解锁的那几个。
-      await openJournal(growth,'motions');
-      await expect(growth.locator('#panel-collection .action-card')).toHaveCount(
-        unlocked.action.length + 3,
-      );
-
+      await growth.locator('#backpack-tabs .backpack-tab', { hasText: '木屋装饰' }).click();
+      const slots = growth.locator('#trinket-shelf .trinket-slot');
+      await expect(slots).toHaveCount(3);
+      await slots.first().click();
+      await expect(growth.locator('#item-modal')).toBeVisible();
+      await expect(growth.locator('#item-name')).toHaveText('海岛木屋');
+      await expect(growth.locator('#item-image')).toHaveAttribute('src', /assets\/backpack\/decor\/.+\.svg$/);
+      await expect(growth.locator('#item-wear')).toHaveText('前往木屋');
+      await expect(growth.locator('#item-wear')).toBeEnabled();
+      await expect(growth.locator('#item-wear')).toHaveAttribute('data-style-index', '0');
+      await growth.click('#item-close');
     } finally {
       await app.close();
       await rm(dir, { recursive: true, force: true });
@@ -437,7 +373,7 @@ test.describe('成长系统', () => {
     await seedProfile(dir, 1);
     const { app, pet } = await launch(dir);
     try {
-      await setUnlocked(app, ['avatar:aurora-deer', 'theme:cool']);
+      await setUnlocked(app, ['avatar:aurora-deer']);
       const growth = await openGrowth(app, pet);
 
       const gate = await growth.evaluate(
@@ -449,52 +385,44 @@ test.describe('成长系统', () => {
       );
       expect(gate.locked).toBe(false);
       expect(gate.ok).toBe(true);
-
-      // 没解锁的主题也换不了。
-      expect(await growth.evaluate(() => window.pet.growthSetTheme('ink'))).toBe(false);
     } finally {
       await app.close();
       await rm(dir, { recursive: true, force: true });
     }
   });
 
-  test('成长页：形象小板上只摆解锁了的外观', async () => {
+  test('成长页：点开头像弹窗，里面摆着头像、头像框和壁纸三页', async () => {
     const dir = join(ROOT, '.tmp-e2e-growth-drawer');
     await seedProfile(dir, 1);
     const { app, pet } = await launch(dir);
     try {
-      await setUnlocked(app, ['avatar:aurora-deer', 'frame:arc-angel']);
+      await setUnlocked(app, ['avatar:aurora-deer', 'frame:arc-angel', 'wallpaper:sakura-window']);
       const growth = await openGrowth(app, pet);
 
-      // 小板默认关着，点身份卡上那个图标才展开。
-      await expect(growth.locator('#appearance-pop')).toBeHidden();
-      await growth.click('#appearance-toggle');
-      await expect(growth.locator('#appearance-pop')).toBeVisible();
-
-      // 小板在身份卡下面，不压着卡片。
-      const [cardBox, popBox] = await Promise.all([
-        growth.locator('#identity-card').boundingBox(),
-        growth.locator('#appearance-pop').boundingBox(),
-      ]);
-      expect(popBox.y).toBeGreaterThanOrEqual(cardBox.y + cardBox.height - 1);
+      await expect(growth.locator('#avatar-modal')).toBeHidden();
+      await growth.click('#avatar-wrap');
+      await expect(growth.locator('#avatar-modal')).toBeVisible();
+      await expect(growth.locator('#appearance-tabs .subtab')).toHaveCount(3);
 
       // 头像：「原头像」+ 解锁的那张 + 那个上传的加号。
       await expect(growth.locator('#appearance-avatars .appearance-item')).toHaveCount(3);
       await expect(growth.locator('#appearance-avatars .thumb.add')).toHaveCount(1);
-      // 头像框：「无」+ 解锁的那一个。
-      await expect(growth.locator('#appearance-frames .appearance-item')).toHaveCount(2);
-      // 没有锁着的那几样了。
-      await expect(growth.locator('.appearance-item.locked')).toHaveCount(0);
 
-      // 小 tab 只有头像与头像框两页。
-      await expect(growth.locator('#appearance-tabs .subtab')).toHaveCount(2);
+      // 头像框页：「无」+ 解锁的那一个。
+      await growth.click('#appearance-tabs .subtab[data-appear="frame"]');
+      await expect(growth.locator('#appearance-frames .appearance-item')).toHaveCount(2);
+      // 壁纸页：清单 + 上传的加号。
+      await growth.click('#appearance-tabs .subtab[data-appear="wallpaper"]');
+      await expect(growth.locator('#appearance-wallpapers .wallpaper-cell').first()).toBeVisible();
+      await expect(growth.locator('#appearance-wallpapers .wallpaper-upload')).toHaveCount(1);
+      await expect(growth.locator('.appearance-item.locked')).toHaveCount(0);
     } finally {
       await app.close();
       await rm(dir, { recursive: true, force: true });
     }
   });
 
-  test('成长页：小板上能换头像', async () => {
+  test('成长页：弹窗里能换头像', async () => {
     const dir = join(ROOT, '.tmp-e2e-growth-pick');
     await seedProfile(dir, 1);
     const { app, pet } = await launch(dir);
@@ -502,10 +430,10 @@ test.describe('成长系统', () => {
       await setUnlocked(app, ['avatar:aurora-deer', 'avatar:blackboard-owl']);
       const growth = await openGrowth(app, pet);
 
-      await growth.click('#appearance-toggle');
-      await expect(growth.locator('#appearance-pop')).toBeVisible();
+      await growth.click('#avatar-wrap');
+      await expect(growth.locator('#avatar-modal')).toBeVisible();
 
-      // 点一张解锁了的头像：小板上换的，头部那颗头像跟着换。
+      // 点一张解锁了的头像：头部那颗头像跟着换。
       await growth.locator('#appearance-avatars .appearance-item').nth(1).click();
       await growth.waitForFunction(
         () => String(document.querySelector('#avatar')?.src || '').includes('/assets/avatars/'),
@@ -518,19 +446,18 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('小窝：身份卡带形象，底部是控制台四块', async () => {
+  test('小窝：控制台三块书签与头像弹窗', async () => {
     const { app, pet } = await launch();
     try {
       const growth = await openGrowth(app, pet);
 
-      // 控制台上四块：背包、成就、藏品、出行。都是图标按钮，在身份卡最底下。
+      // 控制台书签：日记、背包、成就；旧的装扮页没有了。
       expect(
-        await growth.locator('.tab').evaluateAll((els) => els.map((e) => e.dataset.tab)),
-      ).toEqual(['backpack', 'badges', 'collection', 'travel']);
-      expect(
-        await growth.locator('.tab .dp-icon').evaluateAll((els) => els.map((e) => e.dataset.icon)),
-      ).toEqual(['bag', 'pin', 'folder', 'globe']);
-      expect(await growth.locator('#identity-card .tabs').count()).toBe(1);
+        await growth.locator('#book-nav button').evaluateAll((els) => els.map((e) => e.dataset.book)),
+      ).toEqual(['calendar', 'backpack', 'badges']);
+      // 三个书签各自带着图标。
+      await expect(growth.locator('#book-nav button svg')).toHaveCount(3);
+      await expect(growth.locator('#panel-collection')).toHaveCount(0);
 
       // 小窝的尺寸不再固定：窗口可以拖拽改大小。
       const resizable = await app.evaluate(({ BrowserWindow }) =>
@@ -540,7 +467,7 @@ test.describe('成长系统', () => {
       );
       expect(resizable).toBe(true);
 
-      // 身份卡里的头像真的加载出来了。
+      // 顶部头像真的加载出来了。
       await growth.waitForFunction(
         () => {
           const el = document.querySelector('#avatar');
@@ -549,14 +476,7 @@ test.describe('成长系统', () => {
         null,
         { timeout: 15000 },
       );
-
-      // 打卡与换形象都在身份卡里：打卡在前，单独的日历按钮没有了。
       await expect(growth.locator('#checkin')).toBeVisible();
-      await expect(growth.locator('#appearance-toggle')).toBeVisible();
-      expect(
-        await growth.locator('.head-actions button').evaluateAll((els) => els.map((e) => e.id)),
-      ).toEqual(['checkin', 'appearance-toggle']);
-      await expect(growth.locator('#cal-open')).toHaveCount(0);
 
       // 浮层页面：水平居中，四角都是圆的。
       await openIslandActivity(growth, 'backpack');
@@ -565,8 +485,8 @@ test.describe('成长系统', () => {
         return { x: b.x, w: b.width, radius: getComputedStyle(el).borderRadius, vw: innerWidth };
       });
       expect(Math.abs(geom.x + geom.w / 2 - geom.vw / 2)).toBeLessThan(2);
-      expect(geom.radius).toBe('18px');
-      // 面板开着时，身份卡底下的 tab 还在最上面：点得到，才能直接换一块面板。
+      expect(geom.radius).toBe('24px');
+      // 面板开着时，控制台书签还在最上面：点得到，才能直接换一块面板。
       const tabHit = await growth.locator('[data-book="badges"]').evaluate((tab) => {
         const b = tab.getBoundingClientRect();
         return tab.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
@@ -575,91 +495,13 @@ test.describe('成长系统', () => {
       await growth.click('#sheet-close');
       await expect(growth.locator('#sheet')).toBeHidden();
 
-      // 形象小板默认是关着的。
-      await expect(growth.locator('#appearance-pop')).toBeHidden();
-
-      // 经验条与奖励预告都没有了。
-      await openJournal(growth,'collection');
-      await expect(growth.locator('#panel-collection #exp-bar')).toHaveCount(0);
-      await expect(growth.locator('#panel-collection #rewards')).toHaveCount(0);
-
-      // 藏品页：装扮分为主题、头像、头像框、壁纸。
-      await expect(growth.locator('#collection-tabs .subtab')).toHaveCount(4);
-
-      // 已解锁的动作按类别折叠：默认是折起来的，点一下类别标题才展开。
-      await openJournal(growth,'motions');
-      const group = growth.locator('#panel-collection details.collection-group').first();
-      await expect(group).not.toHaveAttribute('open', '');
-      await growth.locator('#panel-collection details.collection-group > summary').first().click();
-      await expect(group).toHaveAttribute('open', '');
+      // 点头像打开形象弹窗。
+      await growth.click('#avatar-wrap');
+      await expect(growth.locator('#avatar-modal')).toBeVisible();
+      await growth.click('#avatar-modal-close');
+      await expect(growth.locator('#avatar-modal')).toBeHidden();
     } finally {
       await app.close();
-    }
-  });
-
-  test('藏品页：移除家，头像点开是大图', async () => {
-    const dir = join(ROOT, '.tmp-e2e-growth-preview');
-    await seedProfile(dir, 1);
-    const { app, pet } = await launch(dir);
-    try {
-      await setUnlocked(app, SAMPLE_UNLOCKS);
-      const growth = await openGrowth(app, pet);
-      await openJournal(growth,'collection');
-
-
-      await expect(growth.locator('[data-collect="house"], #house-clip-modal')).toHaveCount(0);
-      // 头像：点开看大图。
-      await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
-      const cell = growth.locator('#collection-body .collect-grid .appearance-item').first();
-      expect(await cell.count()).toBeGreaterThan(0);
-      await cell.click();
-      await expect(growth.locator('#preview-modal')).toBeVisible();
-      const src = await growth.locator('#preview-image').getAttribute('src');
-      expect(src).toContain('/assets/avatars/');
-      await growth.click('#preview-close');
-      await expect(growth.locator('#preview-modal')).toBeHidden();
-    } finally {
-      await app.close();
-      await rm(dir, { recursive: true, force: true });
-    }
-  });
-
-  test('藏品页：动作带预览图，主题带色板', async () => {
-    const dir = join(ROOT, '.tmp-e2e-growth-motion');
-    await seedProfile(dir, 1);
-    const { app, pet } = await launch(dir);
-    try {
-      await setUnlocked(app, SAMPLE_UNLOCKS);
-      const growth = await openGrowth(app, pet);
-
-      // 动作：每张卡都有一张 GIF 预览。
-      await openJournal(growth,'collection');
-      await openJournal(growth,'motions');
-      const cards = growth.locator('#panel-collection .action-card');
-      expect(await cards.count()).toBeGreaterThan(0);
-      const first = cards.first();
-      await expect(first.locator('img')).toHaveCount(1);
-      expect(await first.locator('img').getAttribute('src')).toMatch(/\/preview\/.*\.gif$/);
-      await first.locator('img').scrollIntoViewIfNeeded();
-      await expect
-        .poll(
-          async () =>
-            await first
-              .locator('img')
-              .evaluate((el) => el.complete && el.naturalWidth > 0),
-          { timeout: 15000 },
-        )
-        .toBe(true);
-
-      // 主题：每个都带一张明暗两色的色板。
-      await openJournal(growth,'collection');
-      await growth.click('#collection-tabs .subtab[data-collect="themes"]');
-      const items = growth.locator('#panel-collection .theme-item');
-      expect(await items.count()).toBeGreaterThan(0);
-      await expect(items.first().locator('.theme-swatch .swatch-pane')).toHaveCount(2);
-    } finally {
-      await app.close();
-      await rm(dir, { recursive: true, force: true });
     }
   });
 
@@ -699,12 +541,6 @@ test.describe('成长系统', () => {
         return labels;
       });
       expect(menuLabels).not.toContain('送礼');
-
-      // 藏品里也没有它。
-      const growth = await openGrowth(app, pet);
-      await openJournal(growth,'collection');
-      await openJournal(growth,'motions');
-      await expect(growth.locator('#panel-collection .action-card[title="送礼"]')).toHaveCount(0);
     } finally {
       await app.close();
       await rm(dir, { recursive: true, force: true });
@@ -826,7 +662,6 @@ test.describe('成长系统', () => {
           'https://picsum.photos/',
         );
         // 抽到的那句话也摆在头像右边。
-        await expect(growth.locator('#quote')).not.toBeEmpty();
         await growth.click('#card-close');
         await expect(growth.locator('#card-modal')).toBeHidden();
         await expect(btn).toHaveAttribute('title', '打卡日历');
@@ -846,65 +681,6 @@ test.describe('成长系统', () => {
       await growth.click('#card-close');
     } finally {
       await app.close();
-    }
-  });
-
-  test('成长页：那句话另起一行，悬停提示跟正文一致', async () => {
-    // 独立的 userData：先种一条昨天的记录，今天打卡才能验出「提示跟正文一致」。
-    const dir = join(ROOT, '.tmp-e2e-growth-quote');
-    await rm(dir, { recursive: true, force: true });
-    await mkdir(dir, { recursive: true });
-    const now = Date.now();
-    await writeFile(
-      join(dir, 'growth.json'),
-      JSON.stringify({
-        version: 1,
-        exp: 0,
-        level: 1,
-        createdAt: now,
-        lastSettleAt: now,
-        runtimeMs: 0,
-        checkin: {
-          lastDate: '2026-11-30',
-          streak: 1,
-          bestStreak: 1,
-          total: 1,
-          records: [
-            { date: '2026-11-30', text: '昨天的语录', source: '昨天的出处', image: '' },
-          ],
-        },
-        quiz: { asked: 0, answered: 0, correct: 0, streak: 0, bestStreak: 0 },
-      }),
-      'utf8',
-    );
-
-    const { app, pet } = await launch(dir);
-    try {
-      const growth = await openGrowth(app, pet);
-
-      // 昨天那句先摆着。
-      const quote = growth.locator('#quote');
-      expect((await quote.textContent()).trim()).toBe('昨天的语录');
-
-      await growth.evaluate(() => document.querySelector('#checkin').click());
-      await expect(growth.locator('#card-modal')).toBeVisible();
-      await growth.click('#card-close');
-
-      // 那句话在名字那一行**下面**：自己占一行。
-      const rows = await growth.evaluate(() => {
-        const q = document.getElementById('quote').getBoundingClientRect();
-        const t = document.getElementById('title-row').getBoundingClientRect();
-        return { quoteTop: q.top, titleBottom: t.bottom };
-      });
-      expect(rows.quoteTop).toBeGreaterThanOrEqual(rows.titleBottom - 1);
-
-      // 悬停提示里是今天抽到的那句，不是昨天那条。
-      const text = (await quote.textContent()).trim();
-      expect(text).not.toBe('昨天的语录');
-      expect((await quote.getAttribute('title')) || '').toContain(text);
-    } finally {
-      await app.close();
-      await rm(dir, { recursive: true, force: true });
     }
   });
 
@@ -930,20 +706,12 @@ test.describe('成长系统', () => {
       const growth = await openGrowth(app, pet);
 
       // 原头像 + 解锁的那张 + 2 张上传 + 那个上传按钮。
-      await growth.click('#appearance-toggle');
-      await expect(growth.locator('#appearance-pop')).toBeVisible();
+      await growth.click('#avatar-wrap');
+      await expect(growth.locator('#avatar-modal')).toBeVisible();
       await expect(growth.locator('#appearance-avatars .appearance-item')).toHaveCount(5);
       const labels = await growth.locator('#appearance-avatars .appearance-item .name').allInnerTexts();
       expect(labels).toContain('猫猫头像');
       expect(labels).toContain('兔耳头像');
-
-      // 藏品里的头像不含上传的那几张。小板开着的时候点外面就关上。
-      await growth.click('#mode-3d');
-      await expect(growth.locator('#appearance-pop')).toBeHidden();
-      await openJournal(growth,'collection');
-      await growth.click('#collection-tabs .subtab[data-collect="avatars"]');
-      await expect(growth.locator('#collection-body .collect-grid .appearance-item')).toHaveCount(1);
-      await growth.click('#sheet-close');
 
       // 上传的头像没有等级门槛，选了就是它。
       const gate = await growth.evaluate(async () =>
@@ -957,8 +725,6 @@ test.describe('成长系统', () => {
       );
 
       // 删掉一张：它从那一格里消失，头像回到默认。
-      await growth.click('#appearance-toggle');
-      await expect(growth.locator('#appearance-pop')).toBeVisible();
       await expect(growth.locator('#appearance-avatars .appearance-del')).toHaveCount(2);
       await growth.locator('#appearance-avatars .appearance-del').first().click();
       await expect(growth.locator('#appearance-avatars .appearance-item')).toHaveCount(4);
@@ -973,7 +739,7 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('成长页：上传过的壁纸列在藏品里，能选也能删', async () => {
+  test('成长页：头像弹窗的壁纸页列着上传的壁纸，能预览也能删', async () => {
     // 启动前先把一张「上传过的壁纸」放进 userData：原生文件框没法自动点。
     const dir = join(ROOT, '.tmp-e2e-growth-wallpaper');
     await seedProfile(dir, 1);
@@ -991,18 +757,18 @@ test.describe('成长系统', () => {
     try {
       const growth = await openGrowth(app, pet);
 
-      // 藏品里的壁纸：上传的那张 + 那个上传按钮。
-      await openJournal(growth,'collection');
-      await growth.click('#collection-tabs .subtab[data-collect="wallpapers"]');
-      await expect(growth.locator('#collection-body .wallpaper-item')).toHaveCount(2);
+      // 形象弹窗的壁纸页：上传的那张 + 那个上传按钮。
+      await growth.click('#avatar-wrap');
+      await growth.click('#appearance-tabs .subtab[data-appear="wallpaper"]');
+      await expect(growth.locator('#appearance-wallpapers .wallpaper-item')).toHaveCount(2);
       await expect(
-        growth.locator('#collection-body .wallpaper-cell[data-wallpaper="wallpaper-111"] .name'),
+        growth.locator('#appearance-wallpapers .wallpaper-cell[data-wallpaper="wallpaper-111"] .name'),
       ).toHaveText('我的壁纸');
       // 缩略图要真的能取到：上传的图在 userData 里，走 app:// 的虚拟根。
       await growth.waitForFunction(
         () => {
           const img = document.querySelector(
-            '#collection-body .wallpaper-cell[data-wallpaper="wallpaper-111"] img',
+            '#appearance-wallpapers .wallpaper-cell[data-wallpaper="wallpaper-111"] img',
           );
           return img && img.naturalWidth > 0;
         },
@@ -1010,22 +776,27 @@ test.describe('成长系统', () => {
         { timeout: 15000 },
       );
 
-      // 上传的壁纸没有等级门槛，选了就是它。
-      await growth.locator('#collection-body .wallpaper-cell[data-wallpaper="wallpaper-111"]').click();
+      // 点开看大图：能换成小窝壁纸，也能设为书房电脑壁纸。
+      await waitForIsland(growth);
+      const wallpaperCell = growth.locator(
+        '#appearance-wallpapers .wallpaper-cell[data-wallpaper="wallpaper-111"]',
+      );
+      await wallpaperCell.click();
       await expect(growth.locator('#preview-modal')).toBeVisible();
-      await growth.click('#preview-actions .preview-btn[title="用作小窝壁纸"]');
+      await growth.click('#preview-actions .use-wallpaper');
       await expect(growth.locator('#preview-modal')).toBeHidden();
-      expect(
-        await growth.evaluate(async () => (await window.pet.growthView()).wallpaper?.id),
-      ).toBe('wallpaper-111');
+      await expect(wallpaperCell).toHaveClass(/on/);
 
-      // 删掉它：那一格里少一个，当前壁纸也换掉。
-      await expect(growth.locator('#collection-body .wallpaper-item .appearance-del')).toHaveCount(1);
-      await growth.locator('#collection-body .wallpaper-item .appearance-del').first().click();
-      await expect(growth.locator('#collection-body .wallpaper-item')).toHaveCount(1);
-      expect(
-        await growth.evaluate(async () => (await window.pet.growthView()).wallpaper?.id),
-      ).not.toBe('wallpaper-111');
+      await wallpaperCell.click();
+      await expect(growth.locator('#preview-modal')).toBeVisible();
+      await growth.click('#preview-actions .study-wallpaper');
+      await expect(growth.locator('#preview-modal')).toBeHidden();
+      await growth.waitForFunction(() => !!localStorage.getItem('miya.study.wallpaper'));
+
+      // 删掉它：那一格里少一个。
+      await expect(growth.locator('#appearance-wallpapers .wallpaper-item .appearance-del')).toHaveCount(1);
+      await growth.locator('#appearance-wallpapers .wallpaper-item .appearance-del').first().click();
+      await expect(growth.locator('#appearance-wallpapers .wallpaper-item')).toHaveCount(1);
     } finally {
       await app.close();
       await rm(dir, { recursive: true, force: true });
@@ -1132,7 +903,7 @@ test.describe('成长系统', () => {
     }
   });
 
-  test('设置页：主题只列解锁了的那几个', async () => {
+  test('设置页：主题全部可选，不受成长解锁限制', async () => {
     const { app, pet } = await launch();
     try {
       await pet.evaluate(() => window.pet.openSettings());
@@ -1142,13 +913,21 @@ test.describe('成长系统', () => {
       await settings.click('#tab-appearance');
       await settings.waitForSelector('#panel-appearance:not([hidden])', { timeout: 10000 });
 
-      // 一级时：只有默认主题可选，其余根本没列出来。
+      // 一级也能选全部主题。
       await settings.click('#themeButton');
       const options = await settings.locator('#themeMenu .dropdown-item').evaluateAll((els) =>
         els.map((el) => ({ text: el.textContent, disabled: el.disabled })),
       );
-      expect(options.map((o) => o.text)).toEqual(['暖阳']);
-      expect(options[0].disabled).toBe(false);
+      expect(options.map((o) => o.text)).toEqual([
+        '暖阳',
+        '青岚',
+        '墨白',
+        '海盐',
+        '暮樱',
+        '苔痕',
+        '夜航',
+      ]);
+      expect(options.every((o) => !o.disabled)).toBe(true);
     } finally {
       await app.close();
     }

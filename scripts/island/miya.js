@@ -393,11 +393,11 @@ function setupMiya(){
  '<div class="mRow"><button id="mTo" aria-controls="mPlaces" aria-expanded="false">'+activityIcon('sprout')+'去哪里</button><button id="mAct" title="动作 (J)" aria-controls="mActions" aria-expanded="false"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M9 5l12-3v15a4 3.3 0 1 1-2-2.8V7L11 9v10a4 3.3 0 1 1-2-2.8z"/></svg>动作</button><button id="chat" title="和 Miya 聊天" aria-label="和 Miya 聊天">聊天</button><button id="mWander">自由散步</button><button id="mCall">跟着我</button><button id="mHold">停下</button><button id="mExit" title="退出跟拍 (Esc)" aria-label="退出跟拍">×</button></div></div><div class="menu" id="mPlaces"></div><div class="menu" id="mActions" aria-label="Miya 动作"></div>')
  $('chat').onclick=()=>{closeMenu();keys.clear();parent.dispatchEvent(new Event('island-chat'))}
  $('mAct').onclick=actionBoard
- $('mCall').onclick=callMiya
- $('mFollow').onclick=()=>{endTrip();toast('Miya 在这里等你')}
+ $('mCall').onclick=()=>{callMiya();parent.dispatchEvent(new Event('island-follow'))}
+ $('mFollow').onclick=()=>{endTrip();parent.dispatchEvent(new Event('island-follow'));toast('Miya 在这里等你')}
  $('mExit').onclick=()=>{leaveResident();canvas.focus()}
- $('mHold').onclick=()=>{endTrip();canvas.focus()}
- $('mWander').onclick=()=>{endTrip('auto');miya.pause=0;canvas.focus()}
+ $('mHold').onclick=()=>{endTrip();parent.dispatchEvent(new Event('island-follow'));canvas.focus()}
+ $('mWander').onclick=()=>{endTrip('auto');miya.pause=0;parent.dispatchEvent(new Event('island-follow'));canvas.focus()}
  $('mTo').onclick=()=>{
    const board=$('mPlaces'),shown=board.classList.contains('shown')
    closeMenu();if(shown)return

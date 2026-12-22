@@ -55,7 +55,7 @@ function journalRow(parent,label,hint='',click){
 function showDay(day){
   const node=el('daily-log');
   node.replaceChildren();
-  journalRow(node,day===dateKey(Date.now())?'今天':day,'旅行笔记  ›',()=>showShelf('note'));
+  journalRow(node,day===dateKey(Date.now())?'今天':day);
   const notes=backpackItems.filter(i=>i.category==='note'&&i.unlocked&&!i.trashed&&dateKey(i.unlockedAt)===day);
   const entries=[...(journalDays[day]||[]),...notes.map(i=>'旅行归来 · '+i.label)];
   const text=document.createElement('p');
@@ -67,6 +67,69 @@ function showDay(day){
   showPhotos(gallery,photos.filter(p=>dateKey(p.at)===day));
   node.append(gallery);
 }
+
+/** 日记小 tab：打卡日历 / 旅行笔记。 */
+let diaryTab = 'calendar';
+let diaryNotesSig = '';
+
+function renderDiaryNotes() {
+  const node = el('diary-notes');
+  if (!node) return;
+  const notes = backpackItems.filter((i) => i.category === 'note' && i.unlocked && !i.trashed);
+  const sig = notes.map((n) => `${n.key}:${n.unlockedAt || 0}`).join('|');
+  if (sig === diaryNotesSig) return;
+  diaryNotesSig = sig;
+  node.replaceChildren();
+  if (!notes.length) {
+    const empty = document.createElement('div');
+    empty.className = 'muted';
+    empty.textContent = '去南湾邮局选个目的地，旅行结束后回来读笔记。';
+    node.appendChild(empty);
+    return;
+  }
+  const list = document.createElement('div');
+  list.className = 'diary-note-list';
+  for (const it of [...notes].sort((a, b) => (b.unlockedAt || 0) - (a.unlockedAt || 0))) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'diary-note';
+    card.title = it.label || '';
+    const img = document.createElement('img');
+    img.src = it.image || '';
+    img.alt = '';
+    const body = document.createElement('span');
+    body.className = 'diary-note-body';
+    const title = document.createElement('b');
+    title.textContent = it.label || '';
+    const meta = document.createElement('small');
+    meta.textContent = it.unlockedAt ? `${dateKey(it.unlockedAt)} · 旅行笔记` : '旅行笔记';
+    body.append(title, meta);
+    if (it.word) {
+      const word = document.createElement('p');
+      word.textContent = it.word;
+      body.appendChild(word);
+    }
+    card.append(img, body);
+    card.addEventListener('click', () => openNote(it));
+    list.appendChild(card);
+  }
+  node.appendChild(list);
+}
+
+function switchDiaryTab(tab) {
+  diaryTab = tab === 'notes' ? 'notes' : 'calendar';
+  for (const btn of document.querySelectorAll('#diary-tabs .subtab')) {
+    btn.setAttribute('aria-selected', String(btn.dataset.diary === diaryTab));
+  }
+  el('diary-calendar').hidden = diaryTab !== 'calendar';
+  el('diary-notes').hidden = diaryTab !== 'notes';
+  if (diaryTab === 'notes') renderDiaryNotes();
+}
+
+document.getElementById('diary-tabs')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('.subtab');
+  if (btn) switchDiaryTab(btn.dataset.diary);
+});
 
 /** 今天的打卡卡片：左栏里摆出来，点一下放大看。 */
 let todayCardSig='';
@@ -138,14 +201,14 @@ function refreshJournal(name){
   if(name==='calendar'){
     showDay(dateKey(Date.now()));
     if(lastView)renderCalendar(lastView);
+    if(diaryTab==='notes')renderDiaryNotes();
   }
   if(!guide)return;
-  el('decor-name').textContent=guide.style+'  ›';
   const {fish,recipes,food}=guide;
   if(name==='guide'){
     const node=el('panel-guide');
     node.replaceChildren();
-    journalRow(node,'生活图鉴','返回收藏  ›',()=>showShelf('all'));
+    journalRow(node,'生活图鉴','返回背包  ›',()=>showShelf('all'));
     journalRow(node,'食篮',food.map(([n,c])=>n+' '+c).join('　'));
     for(const [title,rows] of [['南湾鱼类',fish],['海风食谱',recipes]]){
       const group=document.createElement('section');
@@ -156,26 +219,9 @@ function refreshJournal(name){
     }
   }
   if(name==='badges'){
-    const node=el('island-goals');
-    node.replaceChildren();
-    const memories=new Set(Object.values(journalDays).flat());
-    const goals=[['南湾钓手',fish.filter(r=>r[1]).length,fish.length],
-      ['海风大厨',recipes.filter(r=>r[1]).length,recipes.length],
-      ['听泉八音',Number(localStorage.getItem('island.echo.best'))||0,8],
-      ['四季同行',['春日','盛夏','金秋','冬雪'].filter(n=>memories.has('岛上 · '+n)).length,4],
-      ['山海之间',['登上望海山顶','驾驶小船','看见蓝眼泪'].filter(n=>memories.has(n)).length,3],
-      ['一起生活',['和小猫散步','一起听歌','一起用餐'].filter(n=>memories.has(n)).length,3]];
-    for(const [index,[title,count,total]] of goals.entries()){
-      const row=journalRow(node,title,count>=total?'已达成':count+' / '+total);
-      const badge=document.createElement('img');
-      badge.src='/assets/badges/island-'+index+'.png';
-      badge.alt=title;
-      row.classList.toggle('locked',count<total);
-      row.prepend(badge);
-      const meter=document.createElement('progress');
-      meter.max=total;meter.value=count;
-      row.append(meter);
-    }
+    // 小岛成就已并入 badge-groups 的「小岛」分组，由 renderBadges 统一渲染。
+    // 小岛 iframe 可能比成长页晚就绪：打开时再算一次，分组才能补上。
+    if(lastView)renderBadges(lastView);
   }
 }
 const el = (id) => document.getElementById(id);
@@ -215,13 +261,11 @@ const avatarLargeEl = el('avatar-large');
 const avatarLargeFrameEl = el('avatar-large-frame');
 const nameEl = el('name');
 const levelEl = el('level');
-const quoteEl = el('quote');
 const unlockedEl = el('unlocked-badges');
 const checkinBtn = el('checkin');
 const checkinIconEl = checkinBtn?.querySelector('.icon');
 const badgeDetailEl = el('badge-detail');
 const badgeGroupsEl = el('badge-groups');
-const collectionEl = el('collection-body');
 const calGridEl = el('cal-grid');
 const calTitleEl = el('cal-title');
 const calStreakEl = el('cal-streak');
@@ -310,7 +354,6 @@ const tabsEl = document.querySelector('.tabs');
 const panels = {
   guide: el('panel-guide'),
   badges: el('panel-badges'),
-  collection: el('panel-collection'),
   music: el('panel-music'),
   travel: el('panel-travel'),
   backpack: el('panel-backpack'),
@@ -321,9 +364,8 @@ const panels = {
 const SHEET_TITLE = {
   music: '海风唱片机',
   badges: '成就',
-  collection: '装扮',
   travel: '出行',
-  backpack: '收藏',
+  backpack: '背包',
   calendar: '日记',
 };
 
@@ -338,7 +380,6 @@ const achievementById = new Map();
  */
 let stripSig = '';
 let badgesSig = '';
-let collectionSig = '';
 let travelClipsSig = '';
 /** 现在放着第几片。 */
 let travelClipIndex = 0;
@@ -369,30 +410,25 @@ function openSheet(name) {
   islandHome.closeActivity();
   islandHome.closeCloset();
   currentSheet = name;
-  const section = name==='guide'||(name==='collection'&&collectTab==='motions')?'backpack'
-    :name==='backpack'&&backpackCategory==='note'?'calendar':name;
-  const book=!['music','travel'].includes(name);
-  sheetEl.dataset.bookPage=String(book);
-  for(const b of el('book-nav').children)b.setAttribute('aria-pressed',String(b.dataset.book===section));
-  const motions=name==='collection'&&collectTab==='motions';
-  el('motions-head').hidden=!motions;
-  el('dress-tools').hidden=el('collection-tabs').hidden=motions;
-  if(motions)renderBackpackTabs();
-  if(book)refreshJournal(name);
+  const section = name === 'guide' ? 'backpack' : name;
+  const book = !['music', 'travel'].includes(name);
+  sheetEl.dataset.bookPage = String(book);
+  for (const b of el('book-nav').children) {
+    b.setAttribute('aria-pressed', String(b.dataset.book === section));
+  }
+  if (book) refreshJournal(name);
   for (const btn of tabsEl.querySelectorAll('.tab')) {
     btn.setAttribute('aria-selected', String(btn.dataset.tab === name));
   }
   for (const [key, node] of Object.entries(panels)) {
     node.hidden = key !== name;
   }
-  sheetTitleEl.textContent = book?SHEET_TITLE[section]:SHEET_TITLE[name];
+  sheetTitleEl.textContent = book ? SHEET_TITLE[section] : SHEET_TITLE[name];
   sheetEl.dataset.sheet = name;
   const tabIcon = tabsEl.querySelector('[data-tab="' + name + '"] :is(.icon,svg)');
   const symbol = { music: 'music', travel: 'globe', backpack: 'bag' }[name];
   el('sheet-stamp').replaceChildren(symbol ? iconSvg(symbol) : (tabIcon || checkinIconEl).cloneNode(true));
-  el('sheet-caption').textContent = book ? '小岛手账' : {
-    backpack: '随身收藏', badges: '成长足迹', travel: '南湾邮局', calendar: '', collection: '岛上图鉴',
-  }[name] || '';
+  el('sheet-caption').textContent = book ? '小岛手账' : (name === 'travel' ? '南湾邮局' : '');
   sheetEl.hidden = false;
   el('sheet-body').scrollTop = 0;
   sheetCloseEl.focus({ preventScroll: true });
@@ -417,26 +453,18 @@ function closeSheet() {
 
 
 el('book-nav').onclick=e=>{
-  const next=e.target.dataset.book;
-  if(next===currentSheet&&!(next==='collection'&&collectTab==='motions')&&!(next==='backpack'&&backpackCategory==='note'))return closeSheet();
-  if(next==='collection')return showCollection('avatars');
+  const next=e.target.closest('button')?.dataset.book;
+  if(!next)return;
+  if(next===currentSheet)return closeSheet();
   if(next==='backpack')return showShelf('all');
-  if(next)openSheet(next);
+  openSheet(next);
 };
-function showCollection(tab){
-  collectTab=tab;
-  collectionSig='';
-  if(lastView)renderCollection(lastView);
-  openSheet('collection');
-}
 function showShelf(category){
   backpackCategory=category;
   renderBackpackTabs();
   renderBackpackShelf();
   openSheet('backpack');
 }
-el('dress-outfit').onclick=()=>islandHome.openCloset();
-el('dress-home').onclick=()=>{closeSheet();islandHome.scene()?.openDecor()};
 
 sheetCloseEl?.addEventListener('click', closeSheet);
 el('sheet-shade').addEventListener('click', closeSheet);
@@ -456,7 +484,6 @@ function formatDuration(ms) {
 function unitOf(a) {
   if (a.metric === 'nightCount') return '次';
   if (a.metric === 'quizStreak') return '题';
-  if (a.metric === 'themeDays') return '天';
   if (a.group === '打卡') return '天';
   if (a.group === '答题') return '题';
   if (a.group === '等级') return '级';
@@ -563,9 +590,10 @@ function badgeGroupsOf(list) {
 
 /** 徽章 tab：按组分区，未解锁的灰章。 */
 function renderBadges(view) {
+  const guide = islandHome.scene()?.guide;
   const list = (view?.achievements||[]).filter(a=>!retiredBadge(a)||a.unlocked)
     .map(a=>retiredBadge(a)?{...a,group:'往日纪念'}:a);
-  const sig = `${badgeGroupsOf(list).join('|')}#${list.map((a) => `${a.id}:${a.unlocked ? 1 : 0}`).join(',')}#${pickedIds.join(',')}`;
+  const sig = `${badgeGroupsOf(list).join('|')}#${list.map((a) => `${a.id}:${a.unlocked ? 1 : 0}`).join(',')}#${pickedIds.join(',')}#${guide ? 'island' : ''}`;
   if (sig === badgesSig) return;
   badgesSig = sig;
 
@@ -593,12 +621,49 @@ function renderBadges(view) {
     grid.className = 'badge-grid';
     for(const metric of new Set(items.map(a=>a.metric))){
       const steps=items.filter(a=>a.metric===metric);
-      const next=steps.find(a=>!a.unlocked)||steps.at(-1);
-      if(steps.length>1){
-        const line=journalRow(box,next.name,steps.filter(a=>a.unlocked).length+' / '+steps.length,()=>showBadgeDetail(next));
-        line.title=next.hint;
-      }
       for(const a of steps)grid.appendChild(badgeCell(a,pickedIds.includes(a.id)));
+    }
+    box.appendChild(grid);
+    badgeGroupsEl.appendChild(box);
+  }
+
+  /** 小岛成就：并入成就目录，作为「小岛」分组排在最后。 */
+  if (guide) {
+    const {fish, recipes} = guide;
+    const memories = new Set(Object.values(journalDays).flat());
+    const goals = [
+      ['南湾钓手', 'island-0', fish.filter(r => r[1]).length, fish.length],
+      ['海风大厨', 'island-1', recipes.filter(r => r[1]).length, recipes.length],
+      ['听泉八音', 'island-2', Number(localStorage.getItem('island.echo.best')) || 0, 8],
+      ['四季同行', 'island-3', ['春日','盛夏','金秋','冬雪'].filter(n => memories.has('岛上 · ' + n)).length, 4],
+      ['山海之间', 'island-4', ['登上望海山顶','驾驶小船','看见蓝眼泪'].filter(n => memories.has(n)).length, 3],
+      ['一起生活', 'island-5', ['和小猫散步','一起听歌','一起用餐'].filter(n => memories.has(n)).length, 3],
+    ];
+
+    const box = document.createElement('details');
+    box.className = 'badge-group';
+    box.dataset.group = '小岛';
+    const islandExpanded = [...badgeGroupsEl.querySelectorAll('details[open]')].some(b => b.dataset.group === '小岛');
+    box.open = islandExpanded;
+
+    const unlocked = goals.filter(g => g[2] >= g[3]).length;
+    const title = document.createElement('summary');
+    title.className = 'badge-group-title';
+    title.textContent = `小岛　${unlocked} / ${goals.length}`;
+    box.appendChild(title);
+
+    const grid = document.createElement('div');
+    grid.className = 'badge-grid';
+    for (const [index, [titleText, imgId, count, total]] of goals.entries()) {
+      const cell = document.createElement('div');
+      cell.className = count >= total ? 'badge' : 'badge locked';
+      cell.dataset.badge = imgId;
+      cell.title = titleText + ' · ' + (count >= total ? '已达成' : count + ' / ' + total);
+      const img = document.createElement('img');
+      img.src = '/assets/badges/' + imgId + '.png';
+      img.alt = titleText;
+      cell.appendChild(img);
+      grid.appendChild(cell);
     }
     box.appendChild(grid);
     badgeGroupsEl.appendChild(box);
@@ -655,182 +720,13 @@ function focusBadge(id) {
   if (a) showBadgeDetail(a);
 }
 
-/** 藏品 tab 当前看哪一组。 */
-let collectTab = 'motions';
-
-/** 藏品里的动作：按分类折叠，每个动作带一张预览图。 */
-
-/** 二级分类默认展开；这里只记用户亲手收起来的那些，重渲染后照样收着。 */
-const collapsedMotionGroups = new Set();
-
-
-function collectMotions(view) {
-  const motions = Array.isArray(view.motions) ? view.motions : [];
-  const box = document.createElement('div');
-  box.className = 'collection-list';
-  if (!motions.length) {
-    const empty = document.createElement('div');
-    empty.className = 'muted';
-    empty.textContent = '还没有解锁的动作';
-    box.appendChild(empty);
-    return box;
-  }
-  // 按目录分层：素材目录就是分类，一级一级往下摆。
-  const root = { children: new Map(), items: [] };
-  for (const m of motions) {
-    const dirs = Array.isArray(m.dirs) ? m.dirs : [];
-    let node = root;
-    for (const dir of dirs) {
-      const name = typeof dir?.name === 'string' ? dir.name.trim() : '';
-      if (!name) continue;
-      if (!node.children.has(name)) node.children.set(name, { name, children: new Map(), items: [] });
-      node = node.children.get(name);
-    }
-    node.items.push(m);
-  }
-  appendMotionNodes(box, root, '');
-  return box;
-}
 
 /**
- * 一层目录：子目录先摆，本层的动作随后。
- *
- * 一级目录只作标题、不折叠；从二级开始才用 details 折叠，且默认展开。
- */
-function appendMotionNodes(box, node, path, depth = 0) {
-  for (const child of node.children.values()) {
-    const key = path ? `${path} · ${child.name}` : child.name;
-    const body = document.createElement('div');
-    body.className = 'collection-body';
-    appendMotionNodes(body, child, key, depth + 1);
-    if (depth !== 1) {
-      const heading = document.createElement('div');
-      heading.className = depth === 0 ? 'collection-heading' : 'collection-subheading';
-      heading.textContent = child.name;
-      box.append(heading, body);
-      continue;
-    }
-    const details = document.createElement('details');
-    details.className = 'collection-group';
-    details.open = !collapsedMotionGroups.has(key);
-    details.addEventListener('toggle', () => {
-      if (details.open) collapsedMotionGroups.delete(key);
-      else collapsedMotionGroups.add(key);
-    });
-    const title = document.createElement('summary');
-    title.className = 'card-title';
-    title.textContent = child.name;
-    details.append(title, body);
-    box.appendChild(details);
-  }
-  if (!node.items.length) return;
-  const list = document.createElement('div');
-  list.className = 'action-grid';
-  for (const m of node.items) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'action-card';
-    btn.title = m.label;
-    if (m.preview) {
-      const img = document.createElement('img');
-      img.src = m.preview;
-      img.alt = '';
-      img.addEventListener('error', () => {
-        img.remove();
-        btn.classList.add('no-preview');
-      });
-      btn.appendChild(img);
-    } else {
-      btn.classList.add('no-preview');
-    }
-    const label = document.createElement('span');
-    label.className = 'action-name';
-    label.textContent = m.label;
-    btn.appendChild(label);
-    btn.addEventListener('click', () => {
-      if (islandHome.perform(m.group)) closeSheet();
-      else showToast('这套衣服暂时没有这个岛上动作', false);
-    });
-    list.appendChild(btn);
-  }
-  box.appendChild(list);
-}
-
-/**
- * 主题的色板预览：明暗各画一小块。
- *
- * 颜色取自主进程解析出来的主题变量，画的是真实配色，不是示意图。
- */
-function themeSwatch(palette) {
-  const swatch = document.createElement('div');
-  swatch.className = 'theme-swatch';
-  const p = palette && typeof palette === 'object' ? palette : {};
-  for (const scheme of ['light', 'dark']) {
-    const pane = document.createElement('div');
-    pane.className = 'swatch-pane';
-    const bg = p.bg?.[scheme] || p.surface?.[scheme] || 'transparent';
-    const border = p.border?.[scheme] || 'transparent';
-    pane.style.background = bg;
-    pane.style.borderColor = border;
-    const card = document.createElement('div');
-    card.className = 'swatch-card';
-    card.style.background = p.surface?.[scheme] || 'transparent';
-    card.style.borderColor = border;
-    const bar = document.createElement('span');
-    bar.className = 'swatch-bar';
-    bar.style.background = p.text?.[scheme] || 'transparent';
-    const bar2 = document.createElement('span');
-    bar2.className = 'swatch-bar faint';
-    bar2.style.background = p['text-soft']?.[scheme] || 'transparent';
-    const pill = document.createElement('span');
-    pill.className = 'swatch-pill';
-    pill.style.background = p.accent?.[scheme] || 'transparent';
-    card.append(bar, bar2, pill);
-    pane.appendChild(card);
-    swatch.appendChild(pane);
-  }
-  return swatch;
-}
-
-/** 藏品里的主题：带配色预览，点一下就切过去。 */
-function collectThemes(view) {
-  const themes = Array.isArray(view.themes) ? view.themes : [];
-  const list = document.createElement('div');
-  list.className = 'theme-list';
-  if (!themes.length) {
-    const empty = document.createElement('div');
-    empty.className = 'muted';
-    empty.textContent = '暂无主题';
-    list.appendChild(empty);
-    return list;
-  }
-  for (const t of themes) {
-    const row = document.createElement('div');
-    row.className = 'theme-item unlocked switchable';
-    row.title = '点一下切到这个主题';
-    const swatch = themeSwatch(t.palette);
-    const body = document.createElement('div');
-    body.className = 'theme-body';
-    const label = document.createElement('span');
-    label.className = 'theme-name';
-    label.textContent = t.label;
-    body.append(label);
-    row.append(swatch, body);
-    row.addEventListener('click', () => {
-      window.pet?.growthSetTheme?.(t.id);
-    });
-    list.appendChild(row);
-  }
-  return list;
-}
-
-/**
- * 藏品里的壁纸格子：点一下先放大看，大图里再决定「设为桌面壁纸」
- * 还是「设为桌面壁纸」。
+ * 壁纸格子：点一下先放大看，大图里再选「设为书房电脑壁纸」或「设为桌面壁纸」。
  *
  * 用户自己上传的那张带一个删除按钮。
  */
-function collectionWallpaperCell(item, currentId) {
+function wallpaperCell(item, currentId) {
   const wrap = document.createElement('div');
   wrap.className = 'wallpaper-item';
 
@@ -904,83 +800,26 @@ function wallpaperUploadCell() {
   return wrap;
 }
 
-/**
- * 藏品里的壁纸：整份清单摆开，点一下看大图。
- */
-function collectWallpapers(view) {
+/** 壁纸：整份清单摆开，点一下看大图。 */
+let wallpaperSig = '';
+function wallpaperGrid(view) {
+  const box = el('appearance-wallpapers');
+  if (!box) return;
   const list = Array.isArray(view.appearance?.wallpapers) ? view.appearance.wallpapers : [];
   const current = view.wallpaper?.id || '';
-  const grid = document.createElement('div');
-  grid.className = 'wallpaper-grid';
+  const sig = `${current}#${list.map((w) => w.id).join(',')}`;
+  if (sig === wallpaperSig) return;
+  wallpaperSig = sig;
+  box.replaceChildren();
   if (!list.length) {
     const empty = document.createElement('div');
     empty.className = 'muted';
     empty.textContent = '还没有壁纸';
-    grid.appendChild(empty);
+    box.appendChild(empty);
   }
-  for (const item of list) grid.appendChild(collectionWallpaperCell(item, current));
-  grid.appendChild(wallpaperUploadCell());
-  return grid;
+  for (const item of list) box.appendChild(wallpaperCell(item, current));
+  box.appendChild(wallpaperUploadCell());
 }
-
-/** 藏品里的外观：只列解锁了的那几样。上传的头像不算藏品。 */
-function collectAppearance(view, key) {
-  const kind = { avatars: 'avatar', frames: 'frame' }[key] || key;
-  const items = (view.appearance?.[key] || []).filter((i) => !i.custom);
-  const grid = document.createElement('div');
-  grid.className = 'collect-grid';
-  if (!items.length) {
-    const empty = document.createElement('div');
-    empty.className = 'muted';
-    empty.textContent = '还没有解锁';
-    grid.appendChild(empty);
-    return grid;
-  }
-  for (const item of items) {
-    grid.appendChild(
-      appearanceCell(kind, item.id, item.label, item.image, false, '', false, () =>
-        openPreview(kind, item),
-      ),
-    );
-  }
-  return grid;
-}
-
-/** 藏品 tab：按小 tab 看解锁了的东西。 */
-function renderCollection(view) {
-  const motions = Array.isArray(view.motions) ? view.motions : [];
-  const themes = Array.isArray(view.themes) ? view.themes : [];
-  const appear = view.appearance || {};
-  const wallpapers = Array.isArray(appear.wallpapers) ? appear.wallpapers : [];
-  const sig = `${collectTab}#${motions.map((m) => `${m.group}:${m.index}:${m.preview}`).join(',')}#${themes
-    .map((t) => t.id)
-    .join(',')}#${['avatars', 'frames']
-    .map((k) => (appear[k] || []).map((i) => i.id).join(','))
-    .join('|')}#${view.wallpaper?.id || ''}#${wallpapers
-    .map((w) => w.id)
-    .join(',')}`;
-  if (sig === collectionSig) return;
-  collectionSig = sig;
-
-  for (const btn of document.querySelectorAll('#collection-tabs .subtab')) {
-    btn.setAttribute('aria-selected', String(btn.dataset.collect === collectTab));
-  }
-
-  collectionEl.replaceChildren();
-  if (collectTab === 'motions') collectionEl.appendChild(collectMotions(view));
-  else if (collectTab === 'themes') collectionEl.appendChild(collectThemes(view));
-  else if (collectTab === 'avatars') collectionEl.appendChild(collectAppearance(view, 'avatars'));
-  else if (collectTab === 'wallpapers') collectionEl.appendChild(collectWallpapers(view));
-  else collectionEl.appendChild(collectAppearance(view, 'frames'));
-}
-
-document.getElementById('collection-tabs')?.addEventListener('click', (e) => {
-  const btn = e.target.closest('.subtab');
-  if (!btn) return;
-  collectTab = btn.dataset.collect;
-  collectionSig = '';
-  if (lastView) renderCollection(lastView);
-});
 
 /**
  * 形象区里的一个格子。
@@ -988,7 +827,7 @@ document.getElementById('collection-tabs')?.addEventListener('click', (e) => {
  * `defaultThumb` 是「默认」那一格要画的图：头像组指着形象自己那张，
  * 头像框没有默认图（画一个虚线空框）。
  */
-function appearanceCell(kind, id, label, image, selected, defaultThumb, custom, onSelect) {
+function appearanceCell(kind, id, label, image, selected, defaultThumb, custom) {
   const cell = document.createElement('div');
   cell.className = 'appearance-item square';
   if (selected) cell.classList.add('selected');
@@ -1018,10 +857,6 @@ function appearanceCell(kind, id, label, image, selected, defaultThumb, custom, 
 
   pick.title = label;
   pick.addEventListener('click', () => {
-    if (onSelect) {
-      onSelect();
-      return;
-    }
     void window.pet?.growthSetAppearance?.(kind, id);
   });
   cell.appendChild(pick);
@@ -1078,16 +913,16 @@ function appearanceUploadCell() {
 /** 一组外观的格子：默认那一格 + 已解锁的那些。 */
 function appearanceGrid(box, kind, items, currentId, defaultLabel, defaultThumb) {
   box.replaceChildren();
-  box.appendChild(appearanceCell(kind, '', defaultLabel, '', !currentId, defaultThumb, false, null));
+  box.appendChild(appearanceCell(kind, '', defaultLabel, '', !currentId, defaultThumb, false));
   for (const item of items) {
     box.appendChild(
-      appearanceCell(kind, item.id, item.label, item.image, currentId === item.id, '', item.custom, null),
+      appearanceCell(kind, item.id, item.label, item.image, currentId === item.id, '', item.custom),
     );
   }
   if (kind === 'avatar') box.appendChild(appearanceUploadCell());
 }
 
-/** 身份卡下面的形象区：头像、头像框两组。 */
+/** 身份卡下面的形象区：头像、头像框、壁纸三组。 */
 function renderAppearance(view) {
   const a = view.appearance || {};
   appearanceGrid(
@@ -1099,15 +934,17 @@ function renderAppearance(view) {
     view.modelAvatar || '',
   );
   appearanceGrid(el('appearance-frames'), 'frame', a.frames || [], a.frameId, '无框', '');
+  wallpaperGrid(view);
 }
 
-/** 形象区里那排小 tab：头像 / 头像框。 */
+/** 形象区里那排小 tab：头像 / 头像框 / 壁纸。 */
 function switchAppearanceTab(kind) {
   for (const btn of document.querySelectorAll('#appearance-tabs .subtab')) {
     btn.setAttribute('aria-selected', String(btn.dataset.appear === kind));
   }
   el('appearance-avatars').hidden = kind !== 'avatar';
   el('appearance-frames').hidden = kind !== 'frame';
+  el('appearance-wallpapers').hidden = kind !== 'wallpaper';
 }
 
 document.getElementById('appearance-tabs')?.addEventListener('click', (e) => {
@@ -1243,41 +1080,7 @@ avatarModalEl?.addEventListener('click', (e) => {
 });
 
 /**
- * 藏品里的大图。
- *
- * 头像框是套在头像外面的环，所以看框的时候拿当前头像垫底。
- */
-function openPreview(kind, item) {
-  const a = lastView?.appearance || {};
-  let src = item.image || '';
-  let overlay = '';
-  if (kind === 'frame') {
-    const current = (a.avatars || []).find((x) => x.id === a.avatarId);
-    src = current?.image || lastView?.modelAvatar || '';
-    overlay = item.image || '';
-  }
-  previewImageEl.src = src;
-  previewImageEl.hidden = !src;
-  previewOverlayEl.src = overlay;
-  previewOverlayEl.hidden = !overlay;
-  previewWrapEl.classList.add('round');
-  previewWrapEl.classList.toggle('framed', Boolean(overlay));
-  previewLabelEl.textContent = item.label || '';
-  previewActionsEl.replaceChildren();
-  const apply = document.createElement('button');
-  apply.type = 'button';
-  apply.className = 'preview-btn primary';
-  apply.textContent = '用这个';
-  apply.addEventListener('click', async () => {
-    await window.pet?.growthSetAppearance?.(kind, item.id);
-    closePreview();
-  });
-  previewActionsEl.appendChild(apply);
-  previewModalEl.hidden = false;
-}
-
-/**
- * 藏品里的壁纸大图：看大图，并可「设为桌面壁纸」或「设为桌面壁纸」。
+ * 壁纸大图：看大图，并可「使用这张壁纸」「设为书房电脑壁纸」或「设为桌面壁纸」。
  */
 function openWallpaperPreview(item) {
   if (!item) return;
@@ -1287,6 +1090,16 @@ function openWallpaperPreview(item) {
   previewWrapEl.classList.remove('round', 'framed');
   previewLabelEl.textContent = item.label || '';
   previewActionsEl.replaceChildren();
+
+  const useBtn = document.createElement('button');
+  useBtn.type = 'button';
+  useBtn.className = 'preview-btn use-wallpaper';
+  useBtn.textContent = '使用这张壁纸';
+  useBtn.addEventListener('click', async () => {
+    const ok = await window.pet?.growthSetWallpaper?.(item.id);
+    showToast(ok ? '壁纸换好了' : '换壁纸失败', Boolean(ok));
+    if (ok) closePreview();
+  });
 
   const desktopBtn = document.createElement('button');
   desktopBtn.type = 'button';
@@ -1313,7 +1126,7 @@ function openWallpaperPreview(item) {
       closePreview();showToast('已更新书房电脑壁纸');
     }catch{showToast('书房电脑壁纸设置失败',false)}
   };
-  previewActionsEl.append(study,desktopBtn);
+  previewActionsEl.append(useBtn,study,desktopBtn);
   previewModalEl.hidden = false;
 }
 
@@ -1923,7 +1736,7 @@ function renderBackpack(view) {
   backpackOrder = Array.isArray(bp.order) ? [...bp.order] : [];
   syncBackpackOrder();
   if (backpackCountEl) {
-    const available=backpackItems.filter(it=>!['note','outfit'].includes(it.category));
+    const available = backpackItems.filter((it) => it.category !== 'note');
     const got = available.filter((it) => it.unlocked && !it.trashed).length;
     sheetEl.classList.toggle('small-pack', got <= 6);
     backpackCountEl.textContent = `${got} / ${available.length}`;
@@ -1933,6 +1746,7 @@ function renderBackpack(view) {
   const sig = backpackSignature();
   if (sig === backpackSig) return;
   renderBackpackShelf();
+  renderDiaryNotes();
 }
 
 /** 背包列表的标记：格子画出来的东西变了才重画。 */
@@ -1953,38 +1767,33 @@ function syncBackpackOrder() {
   }
 }
 
-/** 分类页签：六种东西，外加一个垃圾桶。 */
+/** 分类页签：各类东西，外加图鉴与垃圾桶。 */
 function renderBackpackTabs() {
   if (!backpackTabsEl) return;
   const trashCount = backpackItems.filter((it) => it.trashed).length;
   const cats = [
-    ...BACKPACK_CATEGORIES.filter(c=>!['note','outfit'].includes(c.id)),
-    {id:'motions',label:'动作'}, {id:'guide',label:'生活图鉴'},
-    ...(trashCount?[{id:TRASH_CATEGORY,label:'恢复旧藏品'}]:[]),
+    ...BACKPACK_CATEGORIES.filter((c) => c.id !== 'note'),
+    { id: 'guide', label: '生活图鉴' },
+    ...(trashCount ? [{ id: TRASH_CATEGORY, label: '恢复旧藏品' }] : []),
   ];
-  if(backpackCategory==='note')cats.splice(0,cats.length,{id:'calendar',label:'返回日记'},{id:'note',label:'旅行笔记'});
-  const activeId=currentSheet==='collection'&&collectTab==='motions'?'motions'
-    :currentSheet==='guide'?'guide':backpackCategory;
-  for(const bar of [backpackTabsEl,el('motions-tabs')]){
-    if(!bar)continue;
-    bar.replaceChildren();
-    for (const cat of cats) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'backpack-tab';
-      btn.setAttribute('role', 'tab');
-      btn.setAttribute('aria-selected', String(cat.id === activeId));
-      btn.textContent = cat.label;
-      btn.addEventListener('click', () => {
-        if(cat.id==='motions')return showCollection('motions');
-        if(['guide','calendar'].includes(cat.id))return openSheet(cat.id);
-        backpackCategory = cat.id;
-        renderBackpackTabs();
-        renderBackpackShelf();
-        if(currentSheet!=='backpack')openSheet('backpack');
-      });
-      bar.appendChild(btn);
-    }
+  const activeId = currentSheet === 'guide' ? 'guide' : backpackCategory;
+  const bar = backpackTabsEl;
+  bar.replaceChildren();
+  for (const cat of cats) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'backpack-tab';
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', String(cat.id === activeId));
+    btn.textContent = cat.label;
+    btn.addEventListener('click', () => {
+      if (cat.id === 'guide') return openSheet(cat.id);
+      backpackCategory = cat.id;
+      renderBackpackTabs();
+      renderBackpackShelf();
+      if (currentSheet !== 'backpack') openSheet('backpack');
+    });
+    bar.appendChild(btn);
   }
 }
 
@@ -1995,7 +1804,7 @@ function backpackVisibleItems() {
     backpackCategory === TRASH_CATEGORY
       ? backpackItems.filter((it) => it.trashed)
       : backpackItems.filter(
-          (it) => it.unlocked && !it.trashed && (backpackCategory === 'all' ? !['note','outfit'].includes(it.category) : it.category === backpackCategory),
+          (it) => it.unlocked && !it.trashed && (backpackCategory === 'all' ? it.category !== 'note' : it.category === backpackCategory),
         );
   return list.sort((a, b) => {
     const pa = pos.has(a.key) ? pos.get(a.key) : Infinity;
@@ -2021,15 +1830,15 @@ function renderBackpackShelf() {
       record: '从 2 级开始收集唱片，先去听听《潮汐来信》吧。',
       photo: '从 2 级开始，升级就能收到 Miya 的照片。',
       trinket: '多陪陪 Miya，好感度提升时，她会发现新的小玩意。',
-      note: '去南湾邮局选个目的地，旅行结束后回来读笔记。',
       outfit: '打开衣橱，看看下一套服装的解锁等级。',
+      decor: '木屋装饰随小岛一起布置，点开看看喜欢哪一间。',
       trash: '垃圾桶里没有东西',
     };
     const recoverable = backpackItems.some(it => it.trashed && it.category === backpackCategory);
     backpackEmptyEl.textContent = recoverable
       ? '可以从垃圾桶还原已收集的物品。'
       : (emptyHints[backpackCategory] || '背包里还什么都没有');
-    const shortcut = !recoverable && { record: ['music', '去听歌'], note: ['travel', '去出行'] }[backpackCategory];
+    const shortcut = !recoverable && { record: ['music', '去听歌'] }[backpackCategory];
     if (!list.length && shortcut) {
       const button = document.createElement('button');
       button.textContent = shortcut[1];
@@ -2099,7 +1908,16 @@ function renderBackpackShelf() {
     });
     cell.appendChild(slot);
 
-
+    const trash = document.createElement('button');
+    trash.type = 'button';
+    trash.className = 'trinket-trash';
+    trash.title = '收进垃圾桶';
+    trash.appendChild(iconSvg('trash'));
+    trash.addEventListener('click', async () => {
+      const res = await window.pet?.growthTrashItem?.(it.key);
+      if (!res?.ok) showToast('收不进垃圾桶', false);
+    });
+    cell.appendChild(trash);
 
     trinketShelfEl.appendChild(cell);
   }
@@ -2254,11 +2072,13 @@ function openItem(it) {
   itemWordEl.textContent = it.word || '';
   itemDateEl.textContent = it.unlockedAt ? `${dateKey(it.unlockedAt)} 得到` : '';
   const isOutfit = it.category === 'outfit';
+  const isDecor = it.category === 'decor';
   if (itemWearEl) {
-    itemWearEl.hidden = !isOutfit;
-    itemWearEl.textContent = it.equipped ? '正穿着' : '穿上';
-    itemWearEl.disabled = Boolean(it.equipped);
+    itemWearEl.hidden = !(isOutfit || isDecor);
+    itemWearEl.textContent = isDecor ? '前往木屋' : '前往衣柜';
+    itemWearEl.disabled = false;
     itemWearEl.dataset.outfitId = isOutfit ? it.id : '';
+    itemWearEl.dataset.styleIndex = isDecor ? String(it.styleIndex ?? 0) : '';
   }
   itemModalEl.hidden = false;
 }
@@ -2452,15 +2272,18 @@ itemPlaylistEl?.addEventListener('click', async () => {
   const res = await window.pet?.growthAddRecordToPlaylist?.(it.key);
   showToast(res?.ok ? '加到「Miya的唱片」了' : res?.message || '加不进去', Boolean(res?.ok));
 });
-itemWearEl?.addEventListener('click', async () => {
+itemWearEl?.addEventListener('click', () => {
   const outfitId = itemWearEl.dataset.outfitId || '';
-  if (!outfitId) return;
-  const res = await islandHome.equip(outfitId);
-  if (res?.ok) {
+  const styleIndex = itemWearEl.dataset.styleIndex;
+  if (outfitId) {
     closeItem();
-    showToast('换好了');
-  } else {
-    showToast(res?.error || '换不了', false);
+    islandHome.openCloset(outfitId);
+    return;
+  }
+  if (styleIndex !== '' && styleIndex != null) {
+    closeItem();
+    closeSheet();
+    islandHome.scene()?.openDecor(Number(styleIndex));
   }
 });
 backpackTidyEl?.addEventListener('click', () => void tidyBackpack());
@@ -2514,12 +2337,6 @@ function render(view) {
   avatarFrameEl.hidden = !frame;
   levelEl.textContent = `Lv.${view.level || 1}`;
 
-  // 最近一次打卡抽到的那句话。
-  const records = Array.isArray(view.checkin?.records) ? view.checkin.records : [];
-  const latest = records[records.length - 1];
-  quoteEl.textContent = latest ? latest.text : '';
-  quoteEl.title = latest ? `${latest.text}${latest.source ? ` —— ${latest.source}` : ''}` : '';
-
   // 打卡按钮兼两种用途：今天还没打卡时点它打卡；打过了点它翻打卡日历。
   syncCheckinButton();
   preloadTodayCardImage();
@@ -2528,7 +2345,6 @@ function render(view) {
   renderUnlockedBadges(view);
   renderBadges(view);
   renderAppearance(view);
-  renderCollection(view);
   renderCalendar(view);
   renderTravel(view);
   renderAffection(view);

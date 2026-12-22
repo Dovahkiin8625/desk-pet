@@ -77,12 +77,10 @@ test('调试：答题与陪伴数据可以改', async () => {
     quiz: { asked: 3, answered: 2, correct: 1, streak: 1 },
     runtimeMs: 3600_000,
     night: { count: 3 },
-    theme: { id: 'night', days: 5 },
   });
   assert.equal(g.state().quiz.answered, 2);
   assert.equal(g.state().runtimeMs, 3600_000);
   assert.equal(g.state().night.count, 3);
-  assert.equal(g.state().theme.days, 5);
 });
 
 test('调试：藏品可以直接指定开哪些', async () => {
@@ -99,15 +97,6 @@ test('调试：解锁的动作在等级不够时也能用', async () => {
   const g = await makeGrowth();
   await g.debug.apply({ unlocked: ['action:sleepy'] });
   assert.ok(g.unlockedActionIds().includes('sleepy'));
-});
-
-test('调试：主题可以单独解锁与锁定', async () => {
-  const g = await makeGrowth();
-  assert.equal(g.isThemeUnlocked('night'), false);
-  await g.debug.apply({ unlocked: ['theme:night'] });
-  assert.equal(g.isThemeUnlocked('night'), true);
-  await g.debug.apply({ unlocked: [] });
-  assert.equal(g.isThemeUnlocked('night'), false);
 });
 
 test('调试：徽章可以成批解锁', async () => {

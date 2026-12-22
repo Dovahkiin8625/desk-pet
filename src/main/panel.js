@@ -1,4 +1,4 @@
-import { BrowserWindow, clipboard, ipcMain, Menu } from 'electron';
+import { BrowserWindow, WebContentsView, clipboard, ipcMain, Menu } from 'electron';
 import { basename, join } from 'node:path';
 import { appUrl } from './protocol.js';
 import { appIconPath } from './appIcon.js';
@@ -67,12 +67,50 @@ export function createPanelController({
   apps,
   systemSearch,
   onChat,
+  onIslandChat,
   surfaces,
   getAvatarUrl,
   getAvatarFrameUrl,
   isGrowthEnabled,
 }) {
   let win = null;
+  let island = null;
+  let host = null;
+  let desiredHeight = SEARCH_VIEW_HEIGHT;
+
+  // 两个入口共用一个面板控制器和同一套 IPC。岛内视图只附加在小岛窗口上。
+  function layoutIsland() {
+    if (!island || host.isDestroyed()) return;
+    const [width, height] = host.getContentSize();
+    const h = Math.max(1, Math.min(desiredHeight, height - 110));
+    island.setBounds({ x: width - PANEL_WIDTH - 14, y: height - h - 66, width: PANEL_WIDTH, height: h });
+    return h;
+  }
+
+  function disposeIsland() {
+    if (!island) return;
+    const old = island;
+    host.off('resize', layoutIsland);
+    host.off('closed', disposeIsland);
+    host.off('minimize', hide);
+    if (!host.isDestroyed()) {
+      host.webContents.off('did-start-loading', disposeIsland);
+      host.contentView.removeChildView(old);
+    }
+    island = host = null;
+    resetPanel();
+    if (!old.webContents.isDestroyed()) old.webContents.close();
+  }
+
+  function resetPanel() {
+    ++requestSeq;
+    detachPanelSurface();
+    currentPluginId = openingPluginId = null;
+    inputText = handedText = '';
+    win = null;
+    ready = false;
+    pendingView = null;
+  }
   let ready = false;
   // 页面还没就绪时要发的第一个视图（null = 还没有要发的）。
   let pendingView = null;
@@ -116,7 +154,7 @@ export function createPanelController({
   clipboardTracker.start();
 
   function send(channel, payload) {
-    if (!win || win.isDestroyed()) return;
+    if (!win || win.webContents.isDestroyed()) return;
     win.webContents.send(channel, payload);
   }
 
@@ -247,7 +285,8 @@ export function createPanelController({
 
   /** 把面板摆到 Miya 旁边。 */
   function place() {
-    if (!win || win.isDestroyed()) return;
+    if (!win || win.webContents.isDestroyed()) return;
+    if (island) return layoutIsland();
     const [w, h] = win.getSize();
     const chosen = placeBesidePet({
       petWindow: getPetWindow(),
@@ -264,7 +303,13 @@ export function createPanelController({
 
   /** 显示面板并把焦点交给它。 */
   function reveal() {
-    if (!win || win.isDestroyed()) return;
+    if (!win || win.webContents.isDestroyed()) return;
+    if (island) {
+      layoutIsland();
+      island.setVisible(true);
+      island.webContents.focus();
+      return;
+    }
     if (!win.isVisible()) {
       place();
       win.show();
@@ -274,12 +319,18 @@ export function createPanelController({
   }
 
   function hide() {
-    if (!win || win.isDestroyed()) return;
+    if (!win || win.webContents.isDestroyed()) return;
     // 面板收起来了：它这个界面落点就不该再收数据。
     // 不摘的话，插件的 tick 定时器会一直跑到窗口销毁为止。
     detachPanelSurface();
     currentPluginId = null;
-    win.hide();
+    pendingView = null;
+    if (island) {
+      if (!island.getVisible() && ready) return;
+      island.setVisible(false);
+      host.webContents.send('island:inputClosed');
+      host.webContents.focus();
+    } else win.hide();
   }
 
   /**
@@ -315,11 +366,20 @@ export function createPanelController({
    * 已经开着的时候**回到搜索视图**：点 Miya 就是「我要搜索」，
    * 规则简单才不用猜——用户再点一次就再搜一次。
    */
-  function show() {
+  function show(parent = null) {
+    if (parent !== host) {
+      if (island) disposeIsland();
+      else if (win) {
+        const old = win;
+        resetPanel();
+        if (!old.isDestroyed()) old.destroy();
+      }
+      host = parent;
+    }
     // 搜索助手（PowerShell）：这时候把它拉起来，用户打字时它已经热了。
     // 不在应用启动时拉——Miya 常年开着，白养一个 PowerShell 不值当。
     systemSearch?.warm?.();
-    if (!win || win.isDestroyed()) {
+    if (!win || win.webContents.isDestroyed()) {
       createWindow();
       pendingView = makeSearchView();
       return;
@@ -343,57 +403,85 @@ export function createPanelController({
    * 那算**没开**（用户眼前没有东西）。
    */
   function isOpen() {
-    return Boolean(win && !win.isDestroyed() && win.isVisible());
+    return island ? island.getVisible() : Boolean(win && !win.webContents.isDestroyed() && win.isVisible());
   }
 
   function createWindow() {
-    if (win && !win.isDestroyed()) return;
-    win = new BrowserWindow({
-      width: PANEL_WIDTH,
-      height: SEARCH_VIEW_HEIGHT,
-      show: false,
-      transparent: true,
-      frame: false,
-      hasShadow: false,
-      resizable: false,
-      maximizable: false,
-      minimizable: false,
-      fullscreenable: false,
-      skipTaskbar: true,
-      alwaysOnTop: true,
-      backgroundColor: '#00000000',
-      icon: appIconPath(rootDir),
-      webPreferences: {
-        preload: join(rootDir, 'src', 'preload', 'panel.cjs'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-        // 隐藏的窗口会被 Chromium **冻结**（后台节流）：
-        // 面板收起来后再点开，页面要等它「醒过来」才画得出来，
-        // 表现得像面板失灵。气泡与宠物窗口都有同一行——三处都要关。
-        backgroundThrottling: false,
-      },
-    });
-    // 层级要高于 Miya：Miya 用的是普通 alwaysOnTop（'floating' 级），
-    // 两个同级的置顶窗口相对顺序是未定义的——面板会被 Miya 盖住。
-    win.setAlwaysOnTop(true, 'screen-saver');
+    if (win && !win.webContents.isDestroyed()) return;
+    const webPreferences = {
+      preload: join(rootDir, 'src', 'preload', 'panel.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      // 隐藏的窗口会被 Chromium **冻结**（后台节流）：
+      // 面板收起来后再点开，页面要等它「醒过来」才画得出来，
+      // 表现得像面板失灵。气泡与宠物窗口都有同一行——三处都要关。
+      backgroundThrottling: false,
+    };
+    if (host) {
+      island = new WebContentsView({ webPreferences });
+      island.setBackgroundColor('#00000000');
+      island.setVisible(false);
+      host.contentView.addChildView(island);
+      host.on('resize', layoutIsland);
+      host.once('closed', disposeIsland);
+      host.on('minimize', hide);
+      host.webContents.once('did-start-loading', disposeIsland);
+      desiredHeight = SEARCH_VIEW_HEIGHT;
+      layoutIsland();
+      win = island;
+    } else {
+      win = new BrowserWindow({
+        width: PANEL_WIDTH,
+        height: SEARCH_VIEW_HEIGHT,
+        show: false,
+        transparent: true,
+        frame: false,
+        hasShadow: false,
+        resizable: false,
+        maximizable: false,
+        minimizable: false,
+        fullscreenable: false,
+        skipTaskbar: true,
+        alwaysOnTop: true,
+        backgroundColor: '#00000000',
+        icon: appIconPath(rootDir),
+        webPreferences,
+      });
+      win.setAlwaysOnTop(true, 'screen-saver');
+    }
     // 导航防护：窗口只该显示 app:// 下的页面（与宠物窗口同一道门）。
     win.webContents.on('will-navigate', (event) => {
       event.preventDefault();
     });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.loadURL(appUrl('/src/renderer/panel/index.html'));
+    const created = win;
+    win.webContents.loadURL(appUrl('/src/renderer/panel/index.html'));
     // 页面加载失败：面板会永远等不到「我准备好了」，
     // 于是每次点 Miya 都只是把视图排队等着——用户看到的是「点了没反应」。
     // 记一行日志并把窗口拆掉：下一次点 Miya 会重新建一个（也许就成了）。
     win.webContents.on('did-fail-load', (_e, code, desc) => {
+      if (win !== created) return;
+      if (island) {
+        hide();
+        return disposeIsland();
+      }
       console.error('[miya] 插件面板加载失败：', code, desc);
-      if (win && !win.isDestroyed()) win.destroy();
+      if (win && !win.webContents.isDestroyed()) win.destroy();
     });
+    if (island) {
+      island.webContents.once('render-process-gone', () => {
+        if (created !== island) return;
+        hide();
+        disposeIsland();
+      });
+      return;
+    }
     win.on('blur', () => {
+      if (win !== created) return;
       // 刚弹出时的失焦是假的：show() 与 focus() 之间会抖一下。
       if (Date.now() - shownAt < BLUR_GRACE_MS) return;
-      if (!win || win.isDestroyed() || !win.isVisible()) return;
+      if (!win || win.webContents.isDestroyed() || !win.isVisible()) return;
       // **E2E 里不自动收起**：自动化环境拿不到系统的焦点
       // （应用不是前台窗口），面板一失焦就自己藏起来了——
       // 界面落点跟着摘掉，插件页面就再也收不到周期数据，
@@ -403,15 +491,8 @@ export function createPanelController({
     });
     // 抓住这个窗口自己：旧窗口的 closed 事件不能把新窗口的引用清掉
     // （那会让面板变成「看得见但没人管」的孤儿窗口）。
-    const created = win;
     created.on('closed', () => {
-      if (win !== created) return;
-      win = null;
-      ready = false;
-      pendingView = null;
-      // 窗口没了：这个界面落点也不能留着——tick 会一直推。
-      detachPanelSurface();
-      currentPluginId = null;
+      if (win === created) resetPanel();
     });
   }
 
@@ -487,6 +568,7 @@ export function createPanelController({
     sendAvatar();
     // 系统设置页也是一张一次性的清单：Win+S 能搜到它，Miya 也得能。
     send('panel:settings', settingsList());
+    if (!pendingView && !isOpen()) return;
     sendView(pendingView || makeSearchView());
     pendingView = null;
     reveal();
@@ -588,7 +670,7 @@ export function createPanelController({
           .catch((err) => send('panel:status', `定位不了：${err?.message || err}`));
       },
     });
-    Menu.buildFromTemplate(template).popup({ window: win });
+    Menu.buildFromTemplate(template).popup({ window: host || win });
   });
 
   // 索引重建完了：把新清单推给页面（页面本地搜索，不用重扫）。
@@ -706,6 +788,10 @@ export function createPanelController({
   // （不回的话，页面按内容摆 iframe，多出来的那一截就被窗口裁掉了）。
   ipcMain.handle('panel:size', (event, payload) => {
     if (!win || event.sender !== win.webContents) return 0;
+    if (island) {
+      desiredHeight = Math.max(MIN_HEIGHT, Math.round(Number(payload?.height) || MIN_HEIGHT));
+      return layoutIsland();
+    }
     const cap = maxPanelHeight({
       displays: getDisplays?.() || [],
       petRect: getPetRect?.() || null,
@@ -738,6 +824,12 @@ export function createPanelController({
     if (!win || event.sender !== win.webContents) return;
     const value = String(text || '').trim();
     if (!value) return;
+    if (island) {
+      if (!isOpen()) return;
+      hide();
+      onIslandChat(value);
+      return;
+    }
     // **先把面板收起来**：气泡与面板用同一套摆位算法，
     // 气泡会正好落在面板上把它盖住（气泡不透明）。
     // 而且消息已经发出去了，留着面板只是多一个竞争界面。
@@ -762,7 +854,7 @@ export function createPanelController({
     getInputText: () => handedText || inputText,
     /** Miya 窗口移动后重新摆位。 */
     reposition: () => {
-      if (!win || win.isDestroyed() || !win.isVisible()) return;
+      if (!isOpen()) return;
       place();
     },
     /**
@@ -776,7 +868,7 @@ export function createPanelController({
     sendAvatar,
     /** Miya 被隐藏时：面板也不该留在桌面上。 */
     onPetHidden: () => {
-      if (win && !win.isDestroyed() && win.isVisible()) hide();
+      if (!island && isOpen()) hide();
     },
   };
 }

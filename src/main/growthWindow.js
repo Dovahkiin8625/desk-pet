@@ -5,7 +5,7 @@ import { appIconPath } from './appIcon.js';
 
 // 岛上直接渲染服装素材。首帧就绪后才隐藏桌宠，退出或最小化还原原有可见性。
 export function createGrowthWindowController({
-  rootDir, getPetWindow, getPersonaName, getBackgroundColor, wardrobe, chat, shareMeal, environment, onReady,
+  rootDir, getPetWindow, getPersonaName, getBackgroundColor, wardrobe, chat, speakIsland, shareMeal, environment, onReady,
 }) {
   let win, ready=false, hiddenPet;
   const isOpen = () => !!win && !win.isDestroyed();
@@ -21,11 +21,23 @@ export function createGrowthWindowController({
     if(hiddenPet && !hiddenPet.isDestroyed())hiddenPet.showInactive();
     hiddenPet=null;
   }
+  // 只接受面板实际提交过的原文。岛内页面负责补充场景或直接处理导航。
+  const submissions = new Map();
+  let nextSubmission = 0;
   ipcMain.handle('island:meal', event => isOpen() && event.sender === win.webContents ? shareMeal() : 0);
-  ipcMain.handle('island:chat', async (event, text, context) => {
-    if (!isOpen() || event.sender !== win.webContents || typeof text !== 'string' || !text.trim()) return;
+  ipcMain.handle('island:chat', async (event, id, context) => {
+    if (!isOpen() || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame) return;
+    const submission = submissions.get(id);
+    submissions.delete(id);
+    if (!submission) return;
+    const { text, destination } = submission;
     const scene = String(context || '').replace(/[^一-龥、 ·]/g, '').slice(0, 80);
-    const reply = await chat(text.trim(), '你和用户正在栖风岛上。当前场景：' + scene);
+    const reply = context === null && destination
+      ? { ok: true, message: '走吧，我们一起去' + destination + '！' }
+      : await chat(text.trim(), '你和用户正在栖风岛上。当前场景：' + scene);
+    if (reply?.ok && reply.message && id === nextSubmission && isOpen() && event.sender === win.webContents) {
+      speakIsland?.(reply.message);
+    }
     return { ok: !!reply?.ok, message: reply?.message || '暂时没收到回复，请稍后重试' };
   });
   ipcMain.handle('island:environment', event =>
@@ -60,11 +72,21 @@ export function createGrowthWindowController({
     win.webContents.on('did-start-navigation',(_event,_url,inPlace,mainFrame)=>{
       if(mainFrame&&!inPlace){ready=false;leave();}
     });
-    win.on('closed',()=>{ready=false;leave();win=null;});
+    win.on('closed',()=>{submissions.clear();ready=false;leave();win=null;});
     void win.loadURL(appUrl('/src/renderer/growth/index.html'));
   }
   return {
     open,isOpen,close(){if(isOpen())win.close();},
+    submitChat(text) {
+      if (!ready || !isOpen() || win.isMinimized()) return;
+      const id = ++nextSubmission;
+      if (submissions.size >= 32) submissions.delete(submissions.keys().next().value);
+      const destinations=['庭院','客厅','樱花树','沙滩','码头','厨房','书房','卧室','池塘','菜园','山顶','花房','秋千'];
+      const trip=text.match(/^(?:我们|咱们|一起|带我|走|Miya|，|\s)*(?:去|到)(庭院|客厅|樱花树|沙滩|码头|厨房|书房|卧室|池塘|菜园|山顶|花房|秋千)(?:看日落|看海|吧|走走|玩|散步|[。！!])*$/i);
+      const destination = trip?.[1];
+      submissions.set(id, { text, destination });
+      win.webContents.send('island:submit', id, destinations.indexOf(destination));
+    },
     isInside:()=>ready && isOpen() && !win.isMinimized(),
     send(view){if(isOpen()&&view)win.webContents.send('pet:growthData',view);},
     refreshBackground(){if(isOpen())win.setBackgroundColor(getBackgroundColor?.()||'#fff');},

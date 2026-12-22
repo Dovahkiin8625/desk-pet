@@ -20,10 +20,19 @@
           <img id="avatar" alt=""><img id="avatar-frame" alt="" hidden>
         </button>
         <div id="title-row"><span id="name">{name}</span><span class="home-suffix"> 的小岛</span></div>
-        <button id="mEnter" aria-pressed="false" aria-keyshortcuts="M" title="进入跟拍，控制 Miya (M)" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M7 17c1-4 9-4 10 0"/><circle cx="12" cy="9" r="3"/></svg>
-          <span>跟拍</span><kbd>M</kbd>
-        </button>
+        <div id="follow-switch">
+          <button id="mEnter" aria-haspopup="menu" aria-expanded="false" aria-keyshortcuts="M" title="跟拍与跟随 (M)" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M7 17c1-4 9-4 10 0"/><circle cx="12" cy="9" r="3"/></svg>
+            <span id="mEnter-label">跟拍</span>
+            <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 8 5 5 5-5"/></svg>
+            <kbd>M</kbd>
+          </button>
+          <div id="follow-menu" class="follow-menu" role="menu" aria-label="跟拍方式" hidden>
+            <button type="button" role="menuitemradio" data-follow="camera" aria-checked="false">跟拍</button>
+            <button type="button" role="menuitemradio" data-follow="companion" aria-checked="false">跟着我</button>
+            <button type="button" role="menuitemradio" data-follow="leave" aria-checked="false">离开</button>
+          </div>
+        </div>
       </div>
       <span id="level"></span><span id="affection-chip" class="affection-chip" tabindex="0">
                 <span class="icon" data-icon="heart"></span>
@@ -42,8 +51,9 @@
         </button>
         <span class="console-sep" aria-hidden="true"></span>
         <div id="book-nav" aria-label="小岛手账">
-          <button data-book="calendar">日记</button><button data-book="backpack">收藏</button>
-          <button data-book="collection">装扮</button><button data-book="badges">成就</button>
+          <button data-book="calendar" aria-label="日记"><span class="icon" data-icon="calendar"></span><span class="navtext">日记</span></button>
+          <button data-book="backpack" aria-label="背包"><span class="icon" data-icon="bag"></span><span class="navtext">背包</span></button>
+          <button data-book="badges" aria-label="成就"><span class="icon" data-icon="trophy"></span><span class="navtext">成就</span></button>
         </div>
       </nav>
       <button id="minimize" class="dp-window-btn" title="最小化">−</button>
@@ -53,10 +63,8 @@
     <div id="scene">
       <div id="landing" role="status">栖风岛 · 正在靠岸</div>
       <iframe id="island" title="栖风岛" allow="autoplay; fullscreen"></iframe>
-      <aside id="conversation" hidden aria-label="和 Miya 聊天">
-        <header><strong>Miya</strong><small id="chat-place"></small><button id="chat-close" aria-label="收起聊天">×</button></header>
-        <div id="dialogue" role="log" aria-live="polite"></div>
-        <form id="compose"><input id="say" placeholder="和 Miya 说点什么…" autocomplete="off" aria-label="消息"><button type="submit">发送</button></form>
+      <aside id="island-bubble" hidden role="status" aria-label="Miya">
+        <div id="island-reply"></div>
       </aside>
       <aside id="closet" hidden aria-label="岛上衣橱">
         <div class="closet-head"><strong>我的衣橱</strong><span id="fit-count"></span><button id="closet-close" aria-label="收起衣橱">×</button></div>
@@ -123,25 +131,8 @@
           </section>
 
           <section id="panel-badges" class="panel" role="tabpanel" hidden>
-            <div id="island-goals"></div><div id="quote"></div>
             <div id="badge-detail"></div>
             <div id="badge-groups"></div>
-          </section>
-
-          <section id="panel-collection" class="panel" role="tabpanel" hidden>
-            <div class="backpack-head motions-head" id="motions-head" hidden>
-              <div class="backpack-tabs" id="motions-tabs" role="tablist"></div>
-            </div>
-            <div id="dress-tools"><button id="dress-outfit">衣橱 <small>试穿与换装</small></button><button id="dress-home">室内风格 <small id="decor-name"></small></button></div>
-            <div class="subtabs" id="collection-tabs" role="tablist">
-              <button type="button" class="subtab" role="tab" data-collect="avatars" aria-selected="false">头像</button>
-              <button type="button" class="subtab" role="tab" data-collect="frames" aria-selected="false">头像框</button>
-              <button type="button" class="subtab" role="tab" data-collect="wallpapers"
-                aria-selected="false">壁纸</button>
-              <button type="button" class="subtab" role="tab" data-collect="themes" aria-selected="false">主题</button>
-
-            </div>
-            <div id="collection-body"></div>
           </section>
 
           <section id="panel-travel" class="panel" role="tabpanel" hidden>
@@ -170,27 +161,34 @@
           </section>
 
           <section id="panel-calendar" class="panel" role="tabpanel" hidden>
-            <div id="daily-entry">
-              <div id="today-card"></div>
-              <div id="daily-log"></div>
+            <div class="subtabs" id="diary-tabs" role="tablist">
+              <button type="button" class="subtab" role="tab" data-diary="calendar" aria-selected="true">打卡日历</button>
+              <button type="button" class="subtab" role="tab" data-diary="notes" aria-selected="false">旅行笔记</button>
             </div>
-            <div class="card calendar-card">
-              <div class="cal-top">
-                <div class="cal-stats">
-                  <span><b id="cal-streak">0</b>天连续</span>
-                  <span><b id="cal-total">0</b>天累计</span>
+            <div id="diary-calendar">
+              <div id="daily-entry">
+                <div id="today-card"></div>
+                <div id="daily-log"></div>
+              </div>
+              <div class="card calendar-card">
+                <div class="cal-top">
+                  <div class="cal-stats">
+                    <span><b id="cal-streak">0</b>天连续</span>
+                    <span><b id="cal-total">0</b>天累计</span>
+                  </div>
                 </div>
+                <div class="cal-head">
+                  <button type="button" id="cal-prev" title="上个月"><span class="icon" data-icon="back"></span></button>
+                  <div class="month" id="cal-title"></div>
+                  <button type="button" id="cal-next" title="下个月"><span class="icon" data-icon="forward"></span></button>
+                </div>
+                <div class="cal-week">
+                  <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+                </div>
+                <div class="cal-grid" id="cal-grid"></div>
               </div>
-              <div class="cal-head">
-                <button type="button" id="cal-prev" title="上个月"><span class="icon" data-icon="back"></span></button>
-                <div class="month" id="cal-title"></div>
-                <button type="button" id="cal-next" title="下个月"><span class="icon" data-icon="forward"></span></button>
-              </div>
-              <div class="cal-week">
-                <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
-              </div>
-              <div class="cal-grid" id="cal-grid"></div>
             </div>
+            <div id="diary-notes" hidden></div>
           </section>
         </div>
       </div>
@@ -209,9 +207,11 @@
           <div class="subtabs" id="appearance-tabs" role="tablist">
             <button type="button" class="subtab" role="tab" data-appear="avatar" aria-selected="true">头像</button>
             <button type="button" class="subtab" role="tab" data-appear="frame" aria-selected="false">头像框</button>
+            <button type="button" class="subtab" role="tab" data-appear="wallpaper" aria-selected="false">壁纸</button>
           </div>
           <div class="appearance-grid" id="appearance-avatars"></div>
           <div class="appearance-grid" id="appearance-frames" hidden></div>
+          <div class="wallpaper-grid" id="appearance-wallpapers" hidden></div>
         </div>
         <button id="avatar-modal-close" type="button" title="关闭">×</button>
       </div>

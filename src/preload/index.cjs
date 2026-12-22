@@ -52,7 +52,10 @@ contextBridge.exposeInMainWorld('pet', {
   // 收起插件面板。
   closePanel: () => ipcRenderer.invoke('pet:closePanel'),
   islandMeal: () => ipcRenderer.invoke('island:meal'),
-  islandChat: (text, context) => ipcRenderer.invoke('island:chat', text, context),
+  onIslandInputOpen: callback => ipcRenderer.on('island:inputOpen', () => callback()),
+  onIslandInputClosed: callback => ipcRenderer.on('island:inputClosed', () => callback()),
+  onIslandSubmit: callback => ipcRenderer.on('island:submit', (_, id, stop) => callback(id, stop)),
+  islandChat: (id, context) => ipcRenderer.invoke('island:chat', id, context),
   islandEnvironment: () => ipcRenderer.invoke('island:environment'),
   islandWardrobe: () => ipcRenderer.invoke('island:wardrobe'),
   islandWindow: (action) => ipcRenderer.invoke('island:window', action),
@@ -122,8 +125,6 @@ contextBridge.exposeInMainWorld('pet', {
   // 成长页「收藏」点了某个已解锁的动作：主进程校验后推给渲染层播放。
   growthPlayMotion: (group, index) =>
     ipcRenderer.invoke('pet:growthPlayMotion', { group, index }),
-  // 成长页「收藏」点了某个已解锁的主题：主进程校验等级后切换。
-  growthSetTheme: (id) => ipcRenderer.invoke('pet:growthSetTheme', id),
   // 成长页「形象」换了头像 / 头像框：主进程校验解锁等级后切换。
   growthSetAppearance: (kind, id) =>
     ipcRenderer.invoke('pet:growthSetAppearance', { kind, id }),

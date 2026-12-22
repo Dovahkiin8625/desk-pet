@@ -8,9 +8,28 @@ function clearTrial(){
   }
 }
 window.island={
+  get replyAnchor(){
+    // 跟拍时镜头就是以 Miya 为中心。自由行走时按玩家和她的实际距离判断。
+    if(!walking || !rig.base.visible || !rig.figure.visible)return null;
+    if(!miya.active && Math.hypot(eyes.x-resident.x,standing+lift-resident.y,eyes.z-resident.z)>5)return null;
+    const head=rig.sockets.head.clone();
+    head.y+=.21;
+    head.project(camera);
+    if(head.z< -1 || head.z>1 || abs(head.x)>1 || abs(head.y)>1)return null;
+    const rect=canvas.getBoundingClientRect();
+    return {x:rect.left+rect.width*(1+head.x)/2,y:rect.top+rect.height*(1-head.y)/2};
+  },
   walkTo(index){return miya.active&&visitStop(index)},
   beginPlacement, isPlaced, removePlacement, studyWallpaper,
-  openDecor(){ $('decorButton').click() },
+  openDecor(index){
+    const pane=$('decor');
+    if(!pane)return;
+    // 从岛上别处过来时先进木屋：装饰是木屋里的东西，站在海边看不见。
+    if(place<2||place>5)switchPlace(2);
+    if(!pane.classList.contains('shown'))$('decorButton').click();
+    const suite=pane.querySelector(`[data-suite="${index}"]`);
+    if(suite){suite.scrollIntoView({block:'nearest'});suite.focus();}
+  },
   get furnishings(){
     return {
       screen:studyScreen.visible?studyScreen.userData.src:null,
@@ -41,6 +60,20 @@ window.island={
     if(miya.fitting||busyView()||meal||route||record)return false;
     echoGame.stop();
     if(miya.active)leaveResident();else watchResident();
+    return true;
+  },
+  // The header switch: camera follows Miya, Miya follows the explorer, or part.
+  followMode(mode){
+    if(placing)cancelPlacement();
+    if(miya.fitting||busyView()||meal||route||record)return false;
+    echoGame.stop();
+    if(mode==='companion')callMiya();
+    else if(mode==='leave'){
+      if(miya.mode==='follow')endTrip();
+      if(miya.active)leaveResident();
+      else {closeMenu();keys.clear();}
+    }else if(!miya.active)watchResident();
+    parent.dispatchEvent(new Event('island-follow'));
     return true;
   },
   musicPlaying(active){parlor.playing=active;if(active)memory('一起听歌')},

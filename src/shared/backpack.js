@@ -40,6 +40,11 @@ export const PHOTOS = Object.freeze(
   (Array.isArray(manifest?.photos) ? manifest.photos : []).map((p) => ({ ...p })),
 );
 
+/** 木屋装饰：室内风格。 */
+export const DECOR = Object.freeze(
+  (Array.isArray(manifest?.decor) ? manifest.decor : []).map((d) => ({ ...d })),
+);
+
 /**
  * 背包里的每一件东西。
  *
@@ -69,6 +74,16 @@ export const BACKPACK_ITEMS = Object.freeze([
   ...TRINKETS.map((t) => ({
     ...t,
     category: 'trinket',
+    mediaType: '',
+    cover: '',
+    media: '',
+    video: '',
+    reverseVideo: '',
+    poster: '',
+  })),
+  ...DECOR.map((d) => ({
+    ...d,
+    category: 'decor',
     mediaType: '',
     cover: '',
     media: '',
@@ -183,9 +198,9 @@ export function grantBackpackUnlocks(state, level, now = 0) {
   return { unlocked, unlockLevels, granted };
 }
 
-/** 整理背包时的顺序：先按分类（唱片→照片→小玩意→笔记→服装），同类按得到的时间。 */
+/** 整理背包时的顺序：先按分类（唱片→照片→小玩意→笔记→服装→木屋装饰），同类按得到的时间。 */
 export function sortBackpackKeys(items, foundAt) {
-  const order = { record: 0, photo: 1, trinket: 2, note: 3, outfit: 4 };
+  const order = { record: 0, photo: 1, trinket: 2, note: 3, outfit: 4, decor: 5 };
   return [...items]
     .sort((a, b) => {
       const cat = (order[a.category] ?? 9) - (order[b.category] ?? 9);

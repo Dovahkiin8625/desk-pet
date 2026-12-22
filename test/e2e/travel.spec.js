@@ -169,7 +169,7 @@ test('旅游页：全页地图、悬停卡片与点省出发', async () => {
   }
 });
 
-test('背包的「笔记」页里有旅行笔记', async () => {
+test('日记的「旅行笔记」页里有旅行笔记', async () => {
   const dir = join(ROOT, '.tmp-e2e-travel-note');
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
@@ -202,14 +202,16 @@ test('背包的「笔记」页里有旅行笔记', async () => {
       }),
     );
 
-    await openIslandActivity(growth, 'backpack');
-    await growth.click('.backpack-tab:has-text("笔记")');
-    await growth.waitForSelector('.trinket-slot');
-    const labels = await growth.$$eval('.trinket-slot .name', (els) => els.map((e) => e.textContent));
+    await growth.click('[data-book="calendar"]');
+    await growth.click('#diary-tabs .subtab[data-diary="notes"]');
+    await growth.waitForSelector('.diary-note');
+    const labels = await growth.$$eval('.diary-note .diary-note-body b', (els) =>
+      els.map((e) => e.textContent),
+    );
     expect(labels).toContain('雾里的峰林');
 
     // 点开是手账页：正文、照片墙、摘句、路上记下的。
-    await growth.click('.trinket-slot');
+    await growth.click('.diary-note');
     await growth.waitForSelector('#note-modal:not([hidden])');
     await expect(growth.locator('#note-text')).toContainText('云在峰林之间');
     await expect(growth.locator('#note-photo-wall img')).toHaveCount(1);

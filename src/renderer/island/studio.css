@@ -74,7 +74,7 @@ body.fps #view{cursor:none!important}
 @media(max-width:559px){#places button{height:49px}#places img{height:35px}}
 
 
-#isleButton{left:calc(var(--m) + 267px);background:#fff9e9f5;padding:0 17px;gap:8px;color:#195952;font-weight:600;white-space:nowrap}
+#isleButton{left:var(--m);background:#fff9e9f5;padding:0 17px;gap:8px;color:#195952;font-weight:600;white-space:nowrap}
 #isleButton svg{width:22px;height:22px}
 #isleButton[aria-expanded=true]{background:#1c655e;color:#fff}
 #islePanel,.recipeCard{width:min(332px,calc(100vw - 28px));padding:16px;max-height:calc(100dvh - 142px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
@@ -123,8 +123,8 @@ body:has(.recipeCard) #hud #playHud{right:var(--m);left:auto;transform:none;bott
 .rudder button:active{background:#ffd487}
 .barRail{height:6px;border-radius:6px;overflow:hidden;background:#ffffff45;margin:12px 0 3px}
 .barRail i{display:block;background:#ffda82;width:100%;height:100%;transform-origin:left}
-@media(max-width:880px){#isleButton{left:calc(var(--m) + 256px);width:45px;padding:0}#isleButton span{display:none}}
-@media(max-width:766px){#isleButton{left:var(--m);top:calc(var(--m) + var(--size) + 9px);height:38px;width:38px}#islePanel{top:calc(var(--m) + var(--size) + 52px);max-height:calc(100dvh - 158px)}}
+@media(max-width:880px){#isleButton{width:45px;padding:0}#isleButton span{display:none}}
+@media(max-width:766px){#isleButton{left:var(--m);top:var(--m);height:38px;width:38px}#islePanel{top:calc(var(--m) + 43px);max-height:calc(100dvh - 158px)}}
 @media(pointer:coarse),(max-width:780px){#hud #quickPlay{bottom:183px}.noticeBar .keysHint{display:none}.rudder{display:flex}.sailing #playHud{flex-direction:column;gap:0}.playBtns button{padding:10px 11px}}
 @media(max-width:550px){.recipeCard{max-height:49dvh;padding:12px}.recipe{padding:7px 5px}.noticeBar{padding:12px}.recipeCard header{margin-bottom:6px}body:has(.recipeCard) #hud #playHud{left:50%;transform:translateX(-50%);right:auto}}
 @media(max-height:480px){#hud #quickPlay{bottom:66px;left:74%}.recipeCard{max-height:calc(100dvh - 93px)}.recipe{padding:6px 5px}.noticeBar{padding:10px}.playBtns,.rudder{margin-top:6px}.rudder button{height:34px}}
@@ -253,8 +253,7 @@ body.echoing #hud{visibility:hidden}
  #help p{padding:6px 0}
 }
 @media(min-width:681px) and (max-width:880px){
- #hud #loc b,#hud #loc .sep{display:none}
- #hud #isleButton{top:var(--m);left:calc(var(--m) + 177px);width:auto;height:var(--size);padding:0 13px}
+ @hud #isleButton{top:var(--m);left:var(--m);width:auto;height:var(--size);padding:0 13px}
  #hud #isleButton span{display:inline}
  #hud #climate button{padding:0 9px}
  #hud #islePanel{top:calc(var(--m) + 63px)}

@@ -27,34 +27,15 @@
       "semantic": "idle"
     },
     {
-      "id": "idle-2",
-      "file": "webm/1. 平静/1. 待机与呼吸/02_呼吸起伏_2.webm",
-      "label": "待机（变体）",
-      "loop": true,
-      "semantic": "idle"
-    },
-    {
       "id": "idle-tilt",
       "file": "webm/1. 平静/1. 待机与呼吸/04_歪头.webm",
       "label": "歪头杀",
       "semantic": "idle"
     },
     {
-      "id": "idle-weight-shift",
-      "file": "webm/1. 平静/1. 待机与呼吸/05_重心换脚.webm",
-      "label": "重心换脚",
-      "semantic": "idle"
-    },
-    {
       "id": "idle-think",
       "file": "webm/1. 平静/1. 待机与呼吸/07_托腮沉思.webm",
       "label": "托腮沉思",
-      "semantic": "idle"
-    },
-    {
-      "id": "idle-listen",
-      "file": "webm/1. 平静/1. 待机与呼吸/09_侧头听声.webm",
-      "label": "侧头听声",
       "semantic": "idle"
     },
     {
@@ -80,21 +61,6 @@
       "label": "伸懒腰"
     },
     {
-      "id": "eye-rub",
-      "file": "webm/1. 平静/2. 困倦与放松/03_揉眼睛.webm",
-      "label": "揉眼睛犯困"
-    },
-    {
-      "id": "sleepy-yawn",
-      "file": "webm/1. 平静/2. 困倦与放松/04_哈欠连天.webm",
-      "label": "哈欠连天"
-    },
-    {
-      "id": "sleepy-rest",
-      "file": "webm/1. 平静/2. 困倦与放松/05_闭目养神.webm",
-      "label": "闭目养神"
-    },
-    {
       "id": "laugh",
       "file": "webm/7. 情绪/1. 欢快/01_开怀大笑.webm",
       "label": "开怀大笑",
@@ -113,30 +79,10 @@
       "sound": true
     },
     {
-      "id": "happy-stomp",
-      "file": "webm/7. 情绪/1. 欢快/05_雀跃跺脚.webm",
-      "label": "雀跃跺脚",
-      "sound": true
-    },
-    {
-      "id": "happy-beam",
-      "file": "webm/7. 情绪/1. 欢快/06_眉开眼笑.webm",
-      "label": "眉开眼笑",
-      "semantic": "tapHead"
-    },
-    {
       "id": "hair",
       "file": "webm/4. 灵动/3. 羞涩心动/01_撩头发.webm",
       "label": "撩头发",
       "semantic": "tapBody"
-    },
-    {
-      "id": "heart-1",
-      "file": "webm/4. 灵动/3. 羞涩心动/02_比心双手.webm",
-      "label": "比心（双手）",
-      "semantic": "tapBody",
-      "seed": 305894,
-      "seedMode": "manual"
     },
     {
       "id": "heart-wink",
@@ -150,13 +96,6 @@
       "label": "捂脸害羞笑"
     },
     {
-      "id": "love-heartbeat",
-      "file": "webm/4. 灵动/3. 羞涩心动/09_怦怦心动.webm",
-      "label": "怦怦心动",
-      "seed": 361327,
-      "seedMode": "manual"
-    },
-    {
       "id": "pout",
       "file": "webm/7. 情绪/2. 阴郁/01_鼓腮假气.webm",
       "label": "鼓腮假气"
@@ -167,24 +106,9 @@
       "label": "双手叉腰"
     },
     {
-      "id": "angry-stomp",
-      "file": "webm/7. 情绪/2. 阴郁/04_跺脚生气.webm",
-      "label": "跺脚生气"
-    },
-    {
-      "id": "deadpan-arms-crossed",
-      "file": "webm/7. 情绪/2. 阴郁/07_抱臂冷脸.webm",
-      "label": "抱臂冷脸"
-    },
-    {
       "id": "sad-wipe-tear",
       "file": "webm/7. 情绪/2. 阴郁/03_擦眼泪.webm",
       "label": "擦眼泪"
-    },
-    {
-      "id": "look-around",
-      "file": "webm/4. 灵动/1. 惊讶疑惑/01_环顾四周.webm",
-      "label": "环顾四周"
     },
     {
       "id": "surprise-startled",
@@ -204,11 +128,6 @@
       "label": "挠头想不通"
     },
     {
-      "id": "curious-peer",
-      "file": "webm/4. 灵动/1. 惊讶疑惑/07_凑近端详.webm",
-      "label": "凑近端详"
-    },
-    {
       "id": "playful-face",
       "file": "webm/4. 灵动/2. 卖萌搞怪/01_鬼脸.webm",
       "label": "鬼脸"
@@ -224,41 +143,10 @@
       "label": "OK 手势"
     },
     {
-      "id": "smug-wink",
-      "file": "webm/4. 灵动/2. 卖萌搞怪/05_得意单眨眼.webm",
-      "label": "得意单眨眼"
-    },
-    {
-      "id": "cute-cheek-poke",
-      "file": "webm/4. 灵动/2. 卖萌搞怪/06_戳脸卖萌.webm",
-      "label": "戳脸卖萌",
-      "semantic": "tapBody"
-    },
-    {
       "id": "greet",
       "file": "webm/4. 灵动/5. 问候礼仪/01_挥手打招呼.webm",
       "label": "挥手打招呼",
       "semantic": "tapHead"
-    },
-    {
-      "id": "greet-bye",
-      "file": "webm/4. 灵动/5. 问候礼仪/03_挥手再见.webm",
-      "label": "挥手再见"
-    },
-    {
-      "id": "greet-beckon",
-      "file": "webm/4. 灵动/5. 问候礼仪/04_招手过来.webm",
-      "label": "招手“过来”"
-    },
-    {
-      "id": "thank-fist-palm",
-      "file": "webm/4. 灵动/5. 问候礼仪/06_抱拳作揖.webm",
-      "label": "抱拳作揖"
-    },
-    {
-      "id": "thank-hand-chest",
-      "file": "webm/4. 灵动/5. 问候礼仪/07_手贴胸口敬礼.webm",
-      "label": "手贴胸口敬礼"
     },
     {
       "id": "please",
@@ -273,20 +161,10 @@
       "seedMode": "random"
     },
     {
-      "id": "please-sway-spoiled",
-      "file": "webm/4. 灵动/4. 撒娇祈求/03_扭扭撒娇.webm",
-      "label": "扭扭撒娇"
-    },
-    {
       "id": "please-expectant-clap",
       "file": "webm/4. 灵动/4. 撒娇祈求/04_期待拍手.webm",
       "label": "期待拍手",
       "sound": true
-    },
-    {
-      "id": "please-puppy-eyes",
-      "file": "webm/4. 灵动/4. 撒娇祈求/05_水汪汪求眼神.webm",
-      "label": "水汪汪求眼神"
     },
     {
       "id": "dance-sway",
@@ -295,12 +173,6 @@
       "sound": true,
       "seed": 61654,
       "seedMode": "manual"
-    },
-    {
-      "id": "dance-clap",
-      "file": "webm/6. 舞蹈/1. 舞蹈律动/02_拍手打节拍.webm",
-      "label": "拍手打节拍",
-      "sound": true
     },
     {
       "id": "dance-spin",
@@ -334,12 +206,6 @@
       "seedMode": "random"
     },
     {
-      "id": "dance-air-drums",
-      "file": "webm/6. 舞蹈/2. 唱歌演奏/13_空气鼓点.webm",
-      "label": "空气鼓点",
-      "sound": true
-    },
-    {
       "id": "sing",
       "file": "webm/6. 舞蹈/2. 唱歌演奏/01_哼歌摇头.webm",
       "label": "哼歌摇头",
@@ -355,12 +221,6 @@
       "id": "sing-whistle",
       "file": "webm/6. 舞蹈/2. 唱歌演奏/04_吹口哨.webm",
       "label": "吹口哨",
-      "sound": true
-    },
-    {
-      "id": "sing-air-piano",
-      "file": "webm/6. 舞蹈/2. 唱歌演奏/05_空气钢琴.webm",
-      "label": "空气钢琴",
       "sound": true
     },
     {
@@ -428,7 +288,9 @@
       "id": "move-front-left",
       "file": "webm/0. 系统动作/4. 移动/05_左前.webm",
       "label": "移动（左前）",
-      "semantic": ""
+      "semantic": "",
+      "seed": 24039,
+      "seedMode": "manual"
     },
     {
       "id": "move-front-right",

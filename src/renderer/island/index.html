@@ -14,9 +14,6 @@ button:hover{color:#17605e}button:active{transform:scale(.94)}button:focus-visib
 #hud>*{pointer-events:auto;position:absolute}
 .paper,.round,.menu,.marker{background:rgba(255,252,240,.94);border:1px solid #fffce9dd;box-shadow:0 4px 18px #062f4229,0 1px 3px #14353a20,inset 0 0 0 1px #8163380a;backdrop-filter:blur(14px)}
 .paper{height:var(--size);border-radius:40px;display:flex;align-items:center;top:var(--m)}
-#loc{left:var(--m);padding:0 18px 0 7px;gap:11px}
-#loc b{font:700 20px "STKaiti","KaiTi","Songti SC","SimSun",serif;letter-spacing:2px;color:#174b49}
-#loc>svg:first-child{width:37px;height:37px}
 .sep{height:17px;width:1px;background:#b5b9a7aa}
 .down{width:13px;height:13px;stroke-width:2;color:#617974}
 #climate{right:var(--m);padding:0 5px}
@@ -36,9 +33,6 @@ button:hover{color:#17605e}button:active{transform:scale(.94)}button:focus-visib
 .menu button{justify-content:flex-start;gap:13px;width:100%;border-radius:14px;height:43px;padding:0 13px}
 .menu button.selected{background:#dbe7d8;color:#185d55}
 .menu button.selected:after{content:'✓';margin-left:auto}
-#places{min-width:225px}
-#places button{height:54px}
-#places img{width:57px;height:40px;object-fit:cover;border-radius:9px}
 #help{left:var(--m);bottom:calc(var(--m) + 57px);padding:16px 21px;line-height:2.1;font-size:13px;max-width:calc(100vw - 28px)}
 #help b{font-size:16px}#help strong{display:inline-block;width:100px}
 #hud .marker{width:38px;height:38px;border-radius:50%;transform:translate(-50%,-100%);color:#20544f;box-shadow:0 0 0 5px #fffbe341,0 3px 14px #48230366;display:none;align-items:center;justify-content:center}
@@ -51,7 +45,7 @@ button:hover{color:#17605e}button:active{transform:scale(.94)}button:focus-visib
 @keyframes appear{from{opacity:0;transform:translateY(-5px)}}
 @media(max-width:870px){#guide span:nth-child(n+3){display:none}}
 @media(max-width:680px){
-#hud{--m:13px;--size:43px}#loc b,#loc .sep,#climate .down,#guide span:nth-child(n+2){display:none}#loc{gap:5px;padding:0 10px 0 4px;font-size:12px}#loc>svg:first-child{width:32px;height:32px}
+#hud{--m:13px;--size:43px}#climate .down,#guide span:nth-child(n+2){display:none}
 #climate button{padding:0 7px;gap:4px;font-size:12px}#climate .art{width:21px}#climate{padding:0 2px}#guide{padding:0 11px;gap:4px}#tools{gap:8px}.round{width:41px;height:41px}}
 @media(max-width:390px){#climate button{font-size:0;gap:0;padding:0 11px}}
 
@@ -69,9 +63,6 @@ button:hover{color:#17605e}button:active{transform:scale(.94)}button:focus-visib
 <body>
 <canvas id="view" tabindex="0" aria-label="栖风岛 3D 互动场景"></canvas>
 <div id="hud">
-<button id="loc" class="paper" aria-label="切换场景">
-<svg viewBox="0 0 40 40" stroke="none" style="stroke:none"><circle cx="20" cy="20" r="20" fill="#246761"/><circle cx="25.7" cy="12.3" r="5" fill="#ffce7b"/><path d="M3 23Q10 20 15 12L21 18L24 17L36 23Q26 21 19 24T3 23" fill="#f8f4d8"/><path stroke="#fcf2cc" stroke-width="1.5" d="M6 27Q11 30 20 27T34 27M12 32Q16 33 22 31T29 31M8 12q2 -1 4 1q0 -3 4 -4"/></svg>
-<b>栖风岛</b><i class="sep"></i><span>海岛全景</span><svg class="down" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></svg></button>
 <div class="paper" id="climate"><button id="season" aria-label="季节"></button><i class="sep"></i><button id="weather" aria-label="天气"></button><i class="sep"></i><button id="time" aria-label="时间"></button></div>
 <div id="pad"><i></i></div><aside id="map" aria-label="小岛地图">
  <div class="chartBar">
@@ -118,12 +109,12 @@ button:hover{color:#17605e}button:active{transform:scale(.94)}button:focus-visib
 </aside>
 <div id="crosshair"></div><div id="tools"></div>
 <button id="guide" aria-controls="help" aria-label="漫游指南" title="操作指南"><span><kbd>F</kbd> 第一人称</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span><span><kbd>Space</kbd> / <kbd>Ctrl</kbd> 升降或跳蹲</span><span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M5 10h14M12 2v8"/></svg> 拖动旋转</span><span><svg viewBox="0 0 24 24"><path d="m8 5 4-4 4 4M8 19l4 4 4-4"/><rect x="9" y="8" width="6" height="8" rx="3"/></svg> 滚轮缩放</span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 2.8q-1 .5-1 2M12 17h.01"/></svg></button>
-<div id="places" class="menu"></div><div class="menu" id="options"></div>
+<div class="menu" id="options"></div>
 <div id="help" class="menu" aria-label="漫游指南">
   <header><b>漫游指南</b><button id="helpClose" aria-label="关闭指南">×</button></header>
   <nav><button aria-pressed="true">漫游</button><button aria-pressed="false">和 Miya 一起</button><button aria-pressed="false">岛上生活</button></nav>
   <section>
-    <p><strong>去哪里</strong><span>左上角选地点，或点门和室内平面图。</span></p>
+    <p><strong>去哪里</strong><span>点门、地图地名或室内平面图。</span></p>
     <p><strong>视角</strong><span>拖动环顾，滚轮缩放。<kbd>R</kbd> 回到初始视角。</span></p>
     <p><strong>全景与步行</strong><span><kbd>F</kbd> 切换　<kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 快跑</span></p>
     <p><strong>第一人称</strong><span><kbd>G</kbd> 鼠标环顾，左键互动，<kbd>Esc</kbd> 释放鼠标。</span></p>
@@ -132,19 +123,19 @@ button:hover{color:#17605e}button:active{transform:scale(.94)}button:focus-visib
     <p><strong>摄影</strong><span><kbd>P</kbd> 调色和运镜　<kbd>H</kbd> 隐藏或显示界面</span></p>
   </section>
   <section hidden>
-    <p><strong>跟拍</strong><span>点左上角「跟拍」或按 <kbd>M</kbd>，再按一次回到原视角。</span></p>
+    <p><strong>跟拍</strong><span>点左上角「跟拍」选跟拍、跟着我或离开；按 <kbd>M</kbd> 也能快速进入或退出跟拍。</span></p>
     <p><strong>散步</strong><span>选「去哪里」让她沿路走，或点击地面。按住 Shift 加速，空格停下。</span></p>
     <p><strong>同行</strong><span>选「跟着我」回到步行视角，她会跟着你走。出海时她在码头等你。</span></p>
     <p><strong>互动</strong><span>点她打招呼，按 <kbd>J</kbd> 选动作。播放时可以用 WASD 打断。</span></p>
-    <p><strong>装扮</strong><span>点头像换头像框。在顶部「装扮」或卧室衣橱试穿，确认后同步到桌面。</span></p>
+    <p><strong>形象</strong><span>点左上角头像换头像、头像框和壁纸。在背包的「服装」里试穿，确认后同步到桌面。</span></p>
   </section>
   <section hidden>
     <p><strong>活动与食篮</strong><span><kbd>L</kbd> 打开岛上生活，去菜园采摘或回厨房做饭。</span></p>
     <p><strong>听泉后院</strong><span>从客厅后门去池塘听泉，沿右侧木阶上山，转角向左走到望海平台。</span></p>
     <p><strong>南湾码头</strong><span>上船后用 WS 进退、AD 转向，空格刹船。海钓时等鱼漂下沉再按空格。</span></p>
-    <p><strong>放置收藏</strong><span>打开收藏卡片，点「放置」后选择地面或桌面。按住拖动，单击旋转，按 Esc 取消放置。照片也能替换壁画。</span></p>
-    <p><strong>书房电脑</strong><span>在顶部「装扮」中打开壁纸，选择「设为书房电脑壁纸」。</span></p>
-    <p><strong>随身物品</strong><span>点书房窗边的背包整理收藏，点卧室床边的衣橱换装。也可以从顶部「收藏」和「装扮」直接打开。</span></p>
+    <p><strong>放置物品</strong><span>打开物品卡片，点「放置」后选择地面或桌面。按住拖动，单击旋转，按 Esc 取消放置。照片也能替换壁画。</span></p>
+    <p><strong>书房电脑</strong><span>点左上角头像打开形象弹窗，在「壁纸」里选择「设为书房电脑壁纸」。</span></p>
+    <p><strong>随身物品</strong><span>点书房窗边的背包整理物品，点卧室床边的衣橱换装。也可以从顶部「背包」直接打开。</span></p>
     <p><strong>音乐与出行</strong><span>客厅的唱片机可以点歌，码头的红邮筒能打开旅行地图。</span></p>
     <p><strong>家装</strong><span><kbd>B</kbd> 选室内风格，按住花盆、茶杯或书本拖动，单击旋转。</span></p>
   </section>

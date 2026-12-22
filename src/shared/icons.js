@@ -30,6 +30,10 @@ export const ICONS = Object.freeze({
   heart:
     '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>',
   bag: '<path d="M5 8a7 7 0 0 1 14 0v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path>',
+  calendar:
+    '<rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+  trophy:
+    '<path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M7 6H4a2 2 0 0 0 0 4h.5"></path><path d="M17 6h3a2 2 0 0 1 0 4h-.5"></path>',
 
   // —— 方向 ——
   back: '<polyline points="15 18 9 12 15 6"></polyline>',

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-label="海盐奶油">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6efe2"/><stop offset="1" stop-color="#dbe7ea"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e7cfab"/><stop offset="1" stop-color="#cba57a"/>
+    </linearGradient>
+    <linearGradient id="sofa" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d8e4ea"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="320" fill="url(#wall)"/>
+  <path d="M0 226 320 206v114H0z" fill="url(#floor)"/>
+  <g stroke="#b98f63" stroke-width="2" opacity=".3">
+    <path d="M0 250h320M0 282h320M90 226l-14 94M200 216l10 104"/>
+  </g>
+  <rect x="34" y="42" width="84" height="96" rx="42" fill="#bfd8e2" stroke="#ffffff" stroke-width="7"/>
+  <path d="M76 42v96M34 90h84" stroke="#ffffff" stroke-width="5"/>
+  <circle cx="228" cy="74" r="24" fill="#f7d78a"/>
+  <path d="M228 50v48M204 74h48" stroke="#f3c56a" stroke-width="4"/>
+  <rect x="56" y="150" width="208" height="54" rx="24" fill="url(#sofa)"/>
+  <rect x="46" y="172" width="228" height="52" rx="20" fill="#e9f1f4"/>
+  <rect x="64" y="160" width="92" height="44" rx="16" fill="#ffffff"/>
+  <rect x="164" y="160" width="92" height="44" rx="16" fill="#ffffff"/>
+  <circle cx="110" cy="182" r="7" fill="#a9c7d3"/>
+  <circle cx="210" cy="180" r="7" fill="#a9c7d3"/>
+  <rect x="78" y="222" width="14" height="18" rx="4" fill="#a97c52"/>
+  <rect x="228" y="222" width="14" height="18" rx="4" fill="#a97c52"/>
+  <ellipse cx="160" cy="244" rx="78" ry="30" fill="#f2c9c2"/>
+  <ellipse cx="160" cy="244" rx="54" ry="19" fill="#f9e1d8"/>
+  <g fill="#e7a79f">
+    <circle cx="160" cy="244" r="7"/>
+    <ellipse cx="130" cy="238" rx="8" ry="5"/><ellipse cx="190" cy="238" rx="8" ry="5"/>
+    <ellipse cx="130" cy="252" rx="8" ry="5"/><ellipse cx="190" cy="252" rx="8" ry="5"/>
+  </g>
+  <circle cx="160" cy="244" r="3" fill="#fff6ec"/>
+  <rect x="248" y="190" width="26" height="44" rx="6" fill="#cfe3e8"/>
+  <path d="M261 190v-22M252 168q9-14 18 0" fill="none" stroke="#7fa87a" stroke-width="5"/>
+</svg>

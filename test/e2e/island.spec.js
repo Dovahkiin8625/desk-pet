@@ -82,10 +82,12 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
       expect(ack.ok).toBe(true);
       await expect.poll(current).toBe(start);
     }
-    await expect(page.locator('#mEnter')).toHaveAttribute('aria-pressed','false');
+    await expect(page.locator('#mEnter')).toHaveAttribute('data-mode','leave');
     await expect(island.locator('#mEnter')).toHaveCount(0);
     await page.click('#mEnter');
-    await expect(page.locator('#mEnter')).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('#follow-menu')).toBeVisible();
+    await page.click('#follow-menu [data-follow="camera"]');
+    await expect(page.locator('#mEnter')).toHaveAttribute('data-mode','camera');
     await expect(island.locator('#islandChart [data-place="7"]')).toBeDisabled();
     await island.click('#islandChart [data-place="9"]');
     await island.waitForFunction(() => window.island.status.mode === 'go');
@@ -99,19 +101,37 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
     await expect(island.locator('#mDock')).toBeVisible();
     await expect(island.locator('#mDock #chat')).toBeVisible();
     await island.click('#chat');
-    for (const text of ['你好','我们去哪里']) {
-      await page.fill('#say',text);
-      await page.press('#say','Enter');
-      await expect(page.locator('#dialogue p').last()).toContainText('一起看海吧');
+    const panelKey = (key, text = '') => app.evaluate(async ({ BrowserWindow }, { key, text }) => {
+      const home = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/growth/index.html'));
+      const view = home.contentView.children.find(v => v.webContents?.getURL().includes('/panel/index.html'));
+      if (!view?.getVisible()) return false;
+      const wc = view.webContents;
+      if (text) await wc.insertText(text);
+      wc.sendInputEvent({type:'keyDown',keyCode:key,modifiers:text?['control']:[]});
+      wc.sendInputEvent({type:'keyUp',keyCode:key});
+      return true;
+    }, { key, text });
+    await expect.poll(() => app.evaluate(() => globalThis.__e2ePanel.isOpen())).toBe(true);
+    const bubble=page.locator('#island-bubble');
+    async function send(text,expected){
+      if(!await app.evaluate(()=>globalThis.__e2ePanel.isOpen()))await island.click('#chat');
+      await expect.poll(()=>app.evaluate(()=>globalThis.__e2ePanel.isOpen())).toBe(true);
+      expect(await panelKey('Enter',text)).toBe(true);
+      await expect(bubble).toBeVisible();
+      await expect(bubble).toContainText(expected);
+      await expect(bubble).toHaveAttribute('data-position','head');
+      await expect.poll(()=>app.evaluate(()=>globalThis.__e2ePanel.isOpen())).toBe(false);
     }
+    await send('你好','一起看海吧1');
+    await send('我们去哪里','一起看海吧2');
     expect(requests.at(-1)).toContain('栖风岛');
     expect(requests.at(-1)).toContain('你好');
-    await page.fill('#say','我们去山顶看日落吧');
-    await page.press('#say','Enter');
-    await expect(page.locator('#dialogue p').last()).toContainText('一起去山顶');
-    await page.press('#say','Escape');
+    await island.evaluate(()=>window.island.followMode('leave'));
+    await expect(bubble).toHaveAttribute('data-position','corner');
+    await island.evaluate(()=>window.island.followMode('camera'));
+    await expect(bubble).toHaveAttribute('data-position','head');
+    await send('我们去山顶看日落吧','一起去山顶');
     await island.click('#mHold');
-    await expect(page.locator('#conversation')).toBeHidden();
     await island.click('#mAct');
     await island.locator('[data-act]').first().click();
     await island.waitForFunction(() => !!window.island.status.show);
@@ -120,9 +140,8 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
     await page.keyboard.up('d');
     expect(await island.evaluate(() => window.island.status.show)).toBe('');
     await page.keyboard.press('m');
-    await expect(page.locator('#mEnter')).toHaveAttribute('aria-pressed','false');
-    await island.click('#loc');
-    await island.locator('#places button').filter({hasText:'听泉后院'}).click();
+    await expect(page.locator('#mEnter')).toHaveAttribute('data-mode','leave');
+    await island.evaluate(() => document.querySelector('#islandChart [data-place="8"]').click());
     // Walk the actual collision path in both directions. Allow a frame of
     // travel after the threshold instead of relying on fixed sleep times.
     async function walk(key,axis,end,sign) {
@@ -140,7 +159,7 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
     await island.waitForFunction(() => Math.abs(window.island.status.position.y - 9.52)<.02);
     await walk('d','x',3.38,1);
     await walk('s','z',-11.4,1);
-    await expect(island.locator('#loc span')).toHaveText('听泉后院');
+    await expect(island.locator('#islandChart [data-place="8"]')).toBeVisible();
     await page.keyboard.press('n');
     await expect(island.locator('#mapBody')).toBeHidden();
     await island.click('#foldMap');

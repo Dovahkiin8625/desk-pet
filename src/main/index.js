@@ -33,7 +33,7 @@ import { createAppIndex } from './apps.js';
 import { createPsHost } from './psHost.js';
 import { createSystemSearch } from './systemSearch.js';
 import { createAssistant } from './assistant/index.js';
-import { createGrowth, unlockedMotionList, themeList, canPlayMotion } from './growth.js';
+import { createGrowth, unlockedMotionList, canPlayMotion } from './growth.js';
 import { createTravel } from './travel.js';
 import { createGrowthWindowController } from './growthWindow.js';
 import { createDesktopWallpaper } from './wallpaper.js';
@@ -1770,6 +1770,7 @@ function toggleInputBox() {
     panel.hide();
     return;
   }
+  if (growthWindow?.isInside()) return openPanel();
   if (win && !win.isDestroyed() && !win.isVisible()) {
     // 召唤 Miya = 想看见它：停靠中的 Miya 先取回来，
     // 否则用户召唤来的是一条 24px 的窄边。
@@ -1777,7 +1778,7 @@ function toggleInputBox() {
     win.showInactive();
     persist({ visible: true });
   }
-  panel.show();
+  openPanel();
 }
 
 function openSettings() {
@@ -1979,14 +1980,11 @@ function growthPayload() {
       frameId: String(settings?.avatarFrame || ''),
       frame: currentFrameUrl(),
     },
-    // 「收藏」页用：已解锁的动作与主题。
+    // 「收藏」页用：已解锁的动作。
     motions: unlockedMotionList(petMotions, isActionUnlocked).map((m) => ({
       ...m,
       preview: actionPreviewUrl(m.group),
     })),
-    themes: themeList(themes, (id) => growth?.isThemeUnlocked(id) !== false).filter(
-      (t) => t.unlocked,
-    ),
     // 旅游：目的地、正在进行的行程、点亮了的省与旅行笔记。
     travel: travel?.view() || null,
     // 旅游页左边那一栏放的旅游片。
@@ -2140,6 +2138,10 @@ function openPanel() {
     pendingPanelOpen = true;
     return;
   }
+  if (growthWindow?.isInside()) {
+    growthWindow.window.webContents.send('island:inputOpen');
+    return panel.show(growthWindow.window);
+  }
   panel.show();
 }
 
@@ -2219,11 +2221,7 @@ app.whenReady().then(async () => {
     getTheme: () => themeState(),
     // 主题清单：启动时读的那一份。新加的主题文件要重启才认——
     // 样式表是页面加载时一起拉下来的，列出来了却没样式比不列更糟。
-    listThemes: () =>
-      themes.map((t) => ({
-        ...t,
-        unlocked: growth ? growth.isThemeUnlocked(t.id) : true,
-      })),
+    listThemes: () => themes.map((t) => ({ ...t })),
     saveSettings: (patch) => {
       const next = persist(patch);
       // 缩放/透明度改完必须立刻广播给宠物窗口，
@@ -2429,16 +2427,6 @@ app.whenReady().then(async () => {
       playMenuMotion(group, index);
       return true;
     },
-    // 成长页「收藏」点某个已解锁的主题：切过去。
-    // 渲染层不是可信边界：等级没到的主题一律不接。
-    setGrowthTheme: (id) => {
-      const theme = String(id || '');
-      if (!theme) return false;
-      if (growth && !growth.isThemeUnlocked(theme)) return false;
-      const next = persist({ theme });
-      broadcastSettings(next);
-      return true;
-    },
     // 成长页「形象」：换头像 / 头像框。
     // 渲染层不是可信边界：等级没到的外观一律不接。
     setGrowthAppearance: (kind, id) => setGrowthAppearance(kind, id),
@@ -2622,14 +2610,12 @@ app.whenReady().then(async () => {
     getDisplays: () => currentDisplays(),
   });
 
-  // 成长系统：等级、签到、答题，以及动作与主题的解锁门禁都在这儿。
+  // 成长系统：等级、签到、答题，以及动作的解锁门禁都在这儿。
   growth = createGrowth({
     userDataDir: app.getPath('userData'),
     rootDir: ROOT,
     isEnabled: () => settings?.growthEnabled !== false,
     getClips: () => petClips,
-    getThemeId: () => settings?.theme || '',
-    listThemes: () => themes,
     listOutfits: () => backpackOutfits(),
     onChange: () => broadcastGrowth(),
     onUnlock: () => {
@@ -2695,6 +2681,7 @@ app.whenReady().then(async () => {
     getBackgroundColor: () => themeBackgroundColor(),
     shareMeal: () => growth?.shareMeal(),
     chat: (text, context) => assistant?.chat(text, context),
+    speakIsland: text => assistant?.speakIsland(text),
     environment: async () => {
       const home = await travel?.refreshHome();
       if (!Number.isFinite(home?.latitude) || !Number.isFinite(home.longitude)) return null;
@@ -2960,6 +2947,7 @@ app.whenReady().then(async () => {
     // 成长系统关着时那颗头像收起来（它没有可看的东西）。
     isGrowthEnabled: () => settings?.growthEnabled !== false,
     // 输入框里的话直接发给 Miya（不走插件动作通道）。
+    onIslandChat: text => growthWindow?.submitChat(text),
     onChat: (text) => {
       // 一定要接住：chat() 里给气泡发消息的调用万一抛错，
       // 漏掉的拒绝会变成主进程的未处理错误。
@@ -2972,7 +2960,7 @@ app.whenReady().then(async () => {
   // 启动期间来的「打开面板」请求：控制器现在有了，补上。
   if (pendingPanelOpen) {
     pendingPanelOpen = false;
-    panel.show();
+    openPanel();
   }
 
   // Miya 动了，气泡与面板跟着动。

@@ -56,7 +56,6 @@ export function registerIpc({
   checkinGrowth,
   visitHouseGrowth,
   playGrowthMotion,
-  setGrowthTheme,
   setGrowthAppearance,
   setGrowthWallpaper,
   setGrowthBadgePicks,
@@ -191,8 +190,6 @@ export function registerIpc({
   ipcMain.handle('pet:growthVisitHouse', () => visitHouseGrowth?.());
   // 成长页的「收藏」点了某个已解锁的动作：让它播出来。
   ipcMain.handle('pet:growthPlayMotion', (_e, payload) => playGrowthMotion?.(payload));
-  // 成长页的「收藏」点了某个已解锁的主题：切过去。
-  ipcMain.handle('pet:growthSetTheme', (_e, id) => setGrowthTheme?.(id));
   // 成长页的「形象」：换头像 / 头像框。等级不够主进程不接。
   ipcMain.handle('pet:growthSetAppearance', (_e, payload) =>
     setGrowthAppearance?.(payload?.kind, payload?.id),

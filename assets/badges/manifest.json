@@ -453,60 +453,6 @@
       "tier": "diamond"
     },
     {
-      "id": "themes3",
-      "name": "三种主题",
-      "group": "收集",
-      "hint": "解锁 3 个主题",
-      "metric": "themes",
-      "goal": 3,
-      "tier": "iron"
-    },
-    {
-      "id": "themes5",
-      "name": "五种主题",
-      "group": "收集",
-      "hint": "解锁 5 个主题",
-      "metric": "themes",
-      "goal": 5,
-      "tier": "gold"
-    },
-    {
-      "id": "themes7",
-      "name": "全部主题",
-      "group": "收集",
-      "hint": "解锁全部 7 个主题",
-      "metric": "themes",
-      "goal": 7,
-      "tier": "diamond"
-    },
-    {
-      "id": "theme3",
-      "name": "同主题三天",
-      "group": "收集",
-      "hint": "同一主题连续用 3 天",
-      "metric": "themeDays",
-      "goal": 3,
-      "tier": "silver"
-    },
-    {
-      "id": "theme7",
-      "name": "同主题七天",
-      "group": "收集",
-      "hint": "同一主题连续用 7 天",
-      "metric": "themeDays",
-      "goal": 7,
-      "tier": "gold"
-    },
-    {
-      "id": "theme30",
-      "name": "同主题三十天",
-      "group": "收集",
-      "hint": "同一主题连续用 30 天",
-      "metric": "themeDays",
-      "goal": 30,
-      "tier": "diamond"
-    },
-    {
       "id": "all",
       "name": "全徽章收集",
       "group": "收集",

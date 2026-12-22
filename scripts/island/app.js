@@ -99,11 +99,10 @@ function redraw(){
  $('walk').classList.toggle('on',walking)
  $('walk').title=walking?'返回海岛全景 (F)':'落地漫游 (F)'
 
- $('loc').querySelector('span').textContent=names[place]
  fields.forEach((f,i)=>{
   let c=[season,weather,phase][i]
   $(f).title=overrides.has(f)?"手动设置":f==="weather"?weatherStatus:"跟随现实"
-  $(f).innerHTML=svg(art[i][c])+choices[i][c]+document.querySelector('#loc .down').outerHTML
+  $(f).innerHTML=svg(art[i][c])+choices[i][c]+'<svg class="down" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></svg>'
  })
  $('door').title=place===0?'走进庭院':place===1?'进入客厅':'走到庭院'
 }
@@ -145,7 +144,6 @@ function menu(anchor,which,items,index,action){
   m.querySelector('.selected')?.scrollIntoView({block:'nearest'})
  }
 }
-$('loc').onclick=()=>menu($('loc'),'places',names.map((n,i)=>'<img alt="" src="'+(thumbnails[i]||thumbnails[0])+'">'+n),place,switchPlace)
 $('guide').onclick=()=>menu($('guide'),'help')
 $('helpClose').onclick=()=>{closeMenu();canvas.focus()}
 const chapters=$('help').querySelectorAll('nav button')
@@ -168,7 +166,7 @@ fields.forEach((f,i)=>$(f).onclick=()=>menu($(f),'options',[...choices[i].map((n
  if(i===2){phase=j;autoDay=false;studioSync()} manualLight=null
  climate();chime([523,659,784,880,1047,988][j])
 }))
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu,#climate,#loc,#guide,#decorButton,#isleButton,#mTo,#mAct'))closeMenu()})
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu,#climate,#guide,#decorButton,#isleButton,#mTo,#mAct'))closeMenu()})
 addEventListener('resize',()=>{closeMenu();if(pristine)reset()})
 let timer
 function toast(s){

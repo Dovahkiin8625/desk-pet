@@ -14,12 +14,10 @@ import {
   freeIdleClipIds,
   grantExp,
   grantQuiz,
-  isThemeUnlocked as themeUnlockedOf,
   levelFromExp,
   levelThreshold,
   noteNight,
   noteQuizAsked as noteQuizAskedState,
-  noteThemeUsage,
   normalizeBadgePicks,
   sanitizeGrowthState,
   settleIdle,
@@ -70,9 +68,7 @@ export function createGrowth(opts = {}) {
   const userDataDir = opts.userDataDir;
   const isEnabled = typeof opts.isEnabled === 'function' ? opts.isEnabled : () => true;
   const getClips = typeof opts.getClips === 'function' ? opts.getClips : () => [];
-  const listThemes = typeof opts.listThemes === 'function' ? opts.listThemes : () => [];
   const listOutfits = typeof opts.listOutfits === 'function' ? opts.listOutfits : () => [];
-  const getThemeId = typeof opts.getThemeId === 'function' ? opts.getThemeId : () => '';
   const onChange = typeof opts.onChange === 'function' ? opts.onChange : () => {};
   const onLevelUp = typeof opts.onLevelUp === 'function' ? opts.onLevelUp : () => {};
   const onAchievement = typeof opts.onAchievement === 'function' ? opts.onAchievement : () => {};
@@ -88,7 +84,7 @@ export function createGrowth(opts = {}) {
   }
 
   /**
-   * 藏品池：五类全放进来，抽到哪件算哪件。
+   * 藏品池：四类全放进来，抽到哪件算哪件。
    *
    * 动作取内置 Miya 的清单，不看当前形象——换形象不该换掉已经开出来的东西。
    */
@@ -97,7 +93,6 @@ export function createGrowth(opts = {}) {
     for (const item of appearanceList('avatar')) pool.push(collectible('avatar', item.id, item.label));
     for (const item of appearanceList('frame')) pool.push(collectible('frame', item.id, item.label));
     for (const item of WALLPAPERS) pool.push(collectible('wallpaper', item.id, item.label));
-    for (const item of listThemes()) pool.push(collectible('theme', item.id, item.label));
     const free = new Set(freeIdleClipIds(MIYA_CLIPS));
     for (const clip of MIYA_CLIPS) {
       if (free.has(clip.id) || isSystemAction(clip)) continue;
@@ -154,11 +149,6 @@ export function createGrowth(opts = {}) {
       const night = noteNight(next, t);
       if (night.state !== next) {
         next = night.state;
-        counted = true;
-      }
-      const theme = noteThemeUsage(next, getThemeId(), t);
-      if (theme.state !== next) {
-        next = theme.state;
         counted = true;
       }
       // 在场的每一分钟都算好感度，攒够了 Miya 会翻出一件小玩意。
@@ -263,12 +253,6 @@ export function createGrowth(opts = {}) {
     return picks;
   }
 
-  /** 主题是否已解锁。成长模式关着时全放行。 */
-  function isThemeUnlocked(themeId) {
-    if (!isEnabled()) return true;
-    return themeUnlockedOf(state, themeId);
-  }
-
   /** 某件藏品解锁了没。 */
   function isUnlockedCollectible(kind, id) {
     return isUnlocked(state, collectibleKey(kind, id));
@@ -340,6 +324,7 @@ export function createGrowth(opts = {}) {
       const key = backpackKey(it.category, it.id);
       const found = it.category === 'trinket' ? foundMap.get(it.id) : null;
       const foundAt = found?.at || 0;
+      const isDecor = it.category === 'decor';
       const unlockedAt =
         it.category === 'trinket' ? foundAt : unlockLevels[unlocked[key]] || 0;
       return {
@@ -356,8 +341,9 @@ export function createGrowth(opts = {}) {
         poster: it.poster || '',
         media: it.media || '',
         mediaType: it.mediaType || '',
-        unlocked: Boolean(unlockedAt),
+        unlocked: isDecor || Boolean(unlockedAt),
         unlockedAt,
+        ...(isDecor ? { styleIndex: Number(it.styleIndex) || 0 } : {}),
       };
     });
     const runtime = [...travelNoteItems(state.travel), ...travelPhotoItems(state.travel)];
@@ -520,7 +506,6 @@ export function createGrowth(opts = {}) {
 
   /** 调试：给界面看的一份完整状态。 */
   function debugView() {
-    const themeLabels = new Map(listThemes().map((t) => [t.id, t.label || t.id]));
     return {
       enabled: isEnabled(),
       level: state.level,
@@ -534,16 +519,9 @@ export function createGrowth(opts = {}) {
       checkin: { ...state.checkin },
       quiz: { ...state.quiz },
       night: { ...state.night },
-      theme: { ...state.theme },
       collectibles: debugCollectibles(),
       affection: { ...state.affection },
       backpack: { ...state.backpack, unlocked: { ...(state.backpack?.unlocked || {}) } },
-      themes: Object.keys(state.unlocked || {})
-        .filter((k) => k.startsWith('theme:'))
-        .map((k) => {
-          const id = k.slice('theme:'.length);
-          return { id, label: themeLabels.get(id) || id, unlocked: true };
-        }),
       achievements: ACHIEVEMENTS.map((a) => ({
         id: a.id,
         name: a.name,
@@ -578,7 +556,6 @@ export function createGrowth(opts = {}) {
       checkin: { ...state.checkin },
       quiz: { ...state.quiz },
       night: { ...state.night },
-      theme: { ...state.theme },
       achievements: { ...state.achievements },
       unlocked: { ...state.unlocked },
       unlockLevels: { ...state.unlockLevels },
@@ -646,11 +623,6 @@ export function createGrowth(opts = {}) {
 
     if (p.night && typeof p.night === 'object' && p.night.count !== undefined) {
       next.night.count = Math.max(0, Math.floor(Number(p.night.count)) || 0);
-    }
-    if (p.theme && typeof p.theme === 'object') {
-      if (p.theme.id !== undefined) next.theme.id = String(p.theme.id || '');
-      if (p.theme.days !== undefined) next.theme.days = Math.max(0, Math.floor(Number(p.theme.days)) || 0);
-      if (p.theme.sinceDate !== undefined) next.theme.sinceDate = String(p.theme.sinceDate || '');
     }
 
     if (p.affection && typeof p.affection === 'object') {
@@ -749,7 +721,6 @@ export function createGrowth(opts = {}) {
     throwToTrash,
     restoreFromTrash,
     purgeFromTrash,
-    isThemeUnlocked,
     isUnlockedCollectible,
     // 调试控制台用：看状态、改状态、清空重来。
     debug: { view: debugView, apply: debugApply, reset: debugReset },
@@ -791,18 +762,6 @@ export function unlockedMotionList(motions, isUnlocked) {
     }
   }
   return out;
-}
-
-/** 主题清单（成长页的「收藏」用）。 */
-export function themeList(themes, isUnlocked) {
-  const list = Array.isArray(themes) ? themes : [];
-  return list.map((t) => ({
-    id: t.id,
-    label: t.label || t.id,
-    unlocked: typeof isUnlocked === 'function' ? isUnlocked(t.id) !== false : true,
-    // 预览用的颜色：主进程从主题 css 里解析出来的。
-    palette: t.palette && typeof t.palette === 'object' ? t.palette : null,
-  }));
 }
 
 /**

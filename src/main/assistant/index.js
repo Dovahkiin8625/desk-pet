@@ -1700,7 +1700,7 @@ export function createAssistant({  userDataDir,
     // 它要的是「看一眼此刻，说一句」，用不上工具，也用不上多步思考；
     // 而这两轮一天要跑几十上百次，agent 的系统提示词与工具表都是白花的钱。
     const petInitiated = trigger === 'proactive' || trigger === 'ambient';
-    const chatOnly = Boolean(island) || !dispatchEnabled();
+    const chatOnly = !dispatchEnabled();
     const backend = pickBackend(backends, { chatOnly, petInitiated });
     if (!backend) return { ok: false, message: '没有可用的对话后端' };
 
@@ -1768,7 +1768,7 @@ export function createAssistant({  userDataDir,
     const callGroupId = `${sessionId}:${token}`;
 
     // Miya 不在屏幕上时不要凭空浮一个气泡（没有角色在说话）。
-    const petVisible = !isPetVisible || isPetVisible();
+    const petVisible = !island && (!isPetVisible || isPetVisible());
 
     // 上一轮的气泡先收掉：新一轮要重新开流。
     // 不收的话旧流还占着气泡，「先应一声」那句话会排进队里
@@ -2063,7 +2063,7 @@ export function createAssistant({  userDataDir,
     // 「这个要多花点时间…」），而 Miya 已经在念答案了。这里显式再 bubble.show()
     // 一次，把气泡文字强制对齐到正在朗读的这段。不传 emotion/action，避免
     // say() 重复施加情绪（上面 onEmotion 已经施加过了）。
-    if (spoke) say(result.text, { speak: true, showBubble: true, interrupt: true });
+    if (spoke && !island) say(result.text, { speak: true, showBubble: true, interrupt: true });
 
     // 出题：只在 Miya 自己起头时。
     //
@@ -2101,7 +2101,7 @@ export function createAssistant({  userDataDir,
         ok: Boolean(result?.ok),
         message: String(result?.message || ''),
       });
-      if (!result.ok && !result.silent) {
+      if (!island && !result.ok && !result.silent) {
         // 没做成要说清楚：用户发了一句话却毫无反应，会以为程序坏了。
         // （`silent` 的那几种是「答复已经送到气泡上了」，别再补一句。）
         //
@@ -2124,7 +2124,7 @@ export function createAssistant({  userDataDir,
         message,
       });
       console.warn('[miya] 对话失败：', err?.message || err);
-      say(message, { emotion: 'sad', speak: false, interrupt: true });
+      if (!island) say(message, { emotion: 'sad', speak: false, interrupt: true });
       return { ok: false, message };
     }
   }
@@ -2604,6 +2604,10 @@ export function createAssistant({  userDataDir,
      * 「先应一声」要靠它决定什么时候把答案气泡放出来。
      */
     notifySpeechEnded,
+    // 岛上桌宠窗口已隐藏，直接复用语音通道，避免 say 把回复排到离岛之后。
+    speakIsland(text) {
+      if (state?.tts?.enabled && text) void speakNow(text);
+    },
 
     // —— 插件接口 ——
     // 「读」是给插件界面显示的，「改」是用户动了之后要落地的；

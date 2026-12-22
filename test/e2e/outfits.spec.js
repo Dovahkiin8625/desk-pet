@@ -95,13 +95,19 @@ test('服装：等级够了才出现，穿上就换', async () => {
     const growth = await openGrowth(app, pet);
     await openOutfitTab(growth);
 
-    // 点开新绘那套：详情里有「穿上」。
+    // 点开新绘那套：详情里有「前往衣柜」。
     const newer = growth.locator('#trinket-shelf .trinket-slot[title="米白毛衣·新绘"]');
     await expect(newer).toHaveCount(1);
     await newer.click();
     await expect(growth.locator('#item-modal')).toBeVisible();
     await expect(growth.locator('#item-wear')).toBeVisible();
+    await expect(growth.locator('#item-wear')).toHaveText('前往衣柜');
     await growth.click('#item-wear');
+
+    // 「前往衣柜」先跳到衣橱并选中这套，再在衣橱里确认换装。
+    await expect(growth.locator('#closet')).toBeVisible();
+    await expect(growth.locator('#fit-name')).toHaveText('米白毛衣·新绘');
+    await growth.click('#wear');
 
     await pet.waitForFunction(() => window.__pet?.manifest?.outfit === 'miya_new', null, { timeout: 20000 });
 
@@ -110,14 +116,16 @@ test('服装：等级够了才出现，穿上就换', async () => {
     expect(saved).toBe('miya_new');
 
     // 背包里那件标成穿着中的。
+    await openIslandActivity(growth, 'backpack');
+    await openOutfitTab(growth);
     const equipped = growth.locator('#trinket-shelf .trinket-slot.equipped');
     await expect(equipped).toHaveCount(1);
     await expect(equipped).toHaveAttribute('title', '米白毛衣·新绘');
 
-    // 再点开它：按钮变成「正穿着」，按不了了。
+    // 再点开它：卡片还是预览，按钮仍能跳到衣橱。
     await equipped.click();
-    await expect(growth.locator('#item-wear')).toHaveText('正穿着');
-    await expect(growth.locator('#item-wear')).toBeDisabled();
+    await expect(growth.locator('#item-wear')).toHaveText('前往衣柜');
+    await expect(growth.locator('#item-wear')).toBeEnabled();
   } finally {
     await app.close();
     await rm(dir, { recursive: true, force: true });

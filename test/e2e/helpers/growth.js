@@ -1,8 +1,8 @@
 /**
  * 给 e2e 的应用种一份成长档案。
  *
- * 成长系统按等级随机解锁动作与主题：跑别的功能的用例时不该被这把锁挡住，
- * 所以在启动前把动作与主题全部解锁，并把等级种上去。
+ * 成长系统按等级随机解锁动作：跑别的功能的用例时不该被这把锁挡住，
+ * 所以在启动前把动作全部解锁，并把等级种上去。
  *
  * 顺带把「等级到了就会解锁」的徽章先标成已解锁：
  * 不然启动时会连着弹一串徽章气泡，干扰那些盯着气泡的用例。
@@ -14,7 +14,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { levelFromExp } from '../../../src/shared/growth.js';
-import { MIYA_CLIPS, THEME_ITEMS } from '../../../src/shared/growthConfig.js';
+import { MIYA_CLIPS } from '../../../src/shared/growthConfig.js';
 
 /** 这些徽章是靠等级与收集数解锁的——种档案时一并标成已解锁。 */
 const LEVEL_BADGES = [
@@ -25,21 +25,17 @@ const LEVEL_BADGES = [
   'lv25',
   'act10',
   'act30',
-  'themes7',
   'night',
 ];
 
-/** 全部解锁的动作与主题。 */
-const UNLOCKED = [
-  ...THEME_ITEMS.map((t) => `theme:${t.id}`),
-  ...MIYA_CLIPS.map((c) => `action:${c.id}`),
-];
+/** 全部解锁的动作。 */
+const UNLOCKED = MIYA_CLIPS.map((c) => `action:${c.id}`);
 
 /**
  * 在 userData 里写一份成长数据。
  *
  * @param {string} userDataDir e2e 用的 userData 目录
- * @param {object} [opts] { exp } —— 经验值决定等级（默认够解锁全部动作与主题）
+ * @param {object} [opts] { exp } —— 经验值决定等级（默认够解锁全部动作）
  */
 export async function seedGrowth(userDataDir, { exp = 250000 } = {}) {
   await mkdir(userDataDir, { recursive: true });

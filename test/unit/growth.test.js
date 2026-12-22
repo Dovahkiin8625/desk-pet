@@ -16,7 +16,6 @@ import {
   expMultiplierOf,
   freeIdleClipIds,
   grantQuiz,
-  isThemeUnlocked,
   levelFromExp,
   levelThreshold,
   parseQuizMeta,
@@ -152,7 +151,7 @@ test('经验倍数：老存档没有这一项时按 1 读', () => {
 });
 
 test('成就：每枚有名字、指标与档位；达成才解锁', () => {
-  assert.equal(ACHIEVEMENTS.length, 54);
+  assert.equal(ACHIEVEMENTS.length, 48);
   for (const a of ACHIEVEMENTS) {
     assert.ok(a.id && a.name && a.hint && a.metric && a.tier);
   }
@@ -163,7 +162,7 @@ test('成就：每枚有名字、指标与档位；达成才解锁', () => {
 
 test('成就：全徽章收集只统计在用徽章', () => {
   const all = ACHIEVEMENTS.find((a) => a.metric === 'allBadges');
-  assert.equal(achievementGoal(all), ACHIEVEMENTS.filter(a=>!['themeDays','nightCount','allBadges'].includes(a.metric)).length);
+  assert.equal(achievementGoal(all), ACHIEVEMENTS.filter(a=>!['nightCount','allBadges'].includes(a.metric)).length);
 });
 
 test('待机片段：一律免解锁', () => {
@@ -193,14 +192,6 @@ test('动作解锁：解锁了才在名单里', () => {
 test('动作解锁：不是内置 Miya 的模型全部可用', () => {
   const ids = unlockedActionIds(defaultGrowthState(0), [{ id: 'x', category: 'c', semantic: '' }]);
   assert.deepEqual(ids, ['x']);
-});
-
-test('主题解锁：默认主题一直有，别的要解锁过', () => {
-  const s = defaultGrowthState(0);
-  assert.equal(isThemeUnlocked(s, 'warm'), true);
-  assert.equal(isThemeUnlocked(s, 'cool'), false);
-  const up = { ...s, unlocked: { [collectibleKey('theme', 'cool')]: 3 } };
-  assert.equal(isThemeUnlocked(up, 'cool'), true);
 });
 
 test('答题元数据：格式对了才认，缺项一律不认', () => {

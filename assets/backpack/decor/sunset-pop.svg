@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-label="落日波普">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e4fd6"/><stop offset="1" stop-color="#173a9e"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd166"/><stop offset=".55" stop-color="#ff7a3c"/><stop offset="1" stop-color="#f0413e"/>
+    </linearGradient>
+    <pattern id="check" width="44" height="44" patternUnits="userSpaceOnUse">
+      <rect width="44" height="44" fill="#f6ecdc"/>
+      <rect width="22" height="22" fill="#1a1a24"/>
+      <rect x="22" y="22" width="22" height="22" fill="#1a1a24"/>
+    </pattern>
+  </defs>
+  <rect width="320" height="320" fill="url(#wall)"/>
+  <rect y="222" width="320" height="98" fill="url(#check)"/>
+  <circle cx="160" cy="142" r="72" fill="url(#sun)"/>
+  <g stroke="#1e4fd6" stroke-width="7">
+    <path d="M88 120h144M88 144h144M88 168h144M108 190h104"/>
+  </g>
+  <rect x="42" y="138" width="44" height="84" rx="6" fill="#f0413e"/>
+  <rect x="48" y="150" width="32" height="26" rx="4" fill="#ffd166"/>
+  <rect x="48" y="184" width="32" height="26" rx="4" fill="#ffd166"/>
+  <rect x="232" y="154" width="52" height="70" rx="6" fill="#f0413e"/>
+  <rect x="238" y="166" width="16" height="20" rx="3" fill="#ffd166"/>
+  <rect x="262" y="166" width="16" height="20" rx="3" fill="#ffd166"/>
+  <rect x="238" y="192" width="16" height="20" rx="3" fill="#ffd166"/>
+  <rect x="262" y="192" width="16" height="20" rx="3" fill="#ffd166"/>
+  <path d="M34 138h60M222 154h72" stroke="#141b3d" stroke-width="6" stroke-linecap="round"/>
+  <rect x="120" y="230" width="112" height="26" rx="12" fill="#2a2a36"/>
+  <rect x="128" y="206" width="96" height="30" rx="10" fill="#f0413e"/>
+  <circle cx="152" cy="221" r="7" fill="#ffd166"/>
+  <circle cx="200" cy="221" r="7" fill="#ffd166"/>
+</svg>

@@ -14,11 +14,18 @@ import {
   sortBackpackKeys,
 } from '../../src/shared/backpack.js';
 
-test('背包分六类', () => {
+test('背包分七类', () => {
   assert.deepEqual(
     BACKPACK_CATEGORIES.map((c) => c.label),
-    ['全部', '唱片', '照片', '小玩意', '笔记', '服装'],
+    ['全部', '唱片', '照片', '小玩意', '笔记', '服装', '木屋装饰'],
   );
+});
+
+test('木屋装饰带上风格序号', () => {
+  const decor = BACKPACK_ITEMS.filter((it) => it.category === 'decor');
+  assert.equal(decor.length, 3);
+  assert.deepEqual(decor.map((it) => it.styleIndex), [0, 1, 2]);
+  for (const it of decor) assert.match(it.image, /^\/assets\/backpack\/decor\/.+\.svg$/);
 });
 
 test('背包里每一类都有东西', () => {

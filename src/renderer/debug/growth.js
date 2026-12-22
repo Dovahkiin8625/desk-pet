@@ -202,14 +202,10 @@ function paint() {
   // —— 陪伴 ——
   refs.runtimeMinutes = numberInput(Math.floor((view.runtimeMs || 0) / 60000), 0);
   refs.nightCount = numberInput(view.night?.count, 0);
-  refs.themeDays = numberInput(view.theme?.days, 0);
-  refs.themeId = textInput(view.theme?.id || '');
   root.appendChild(
     card('陪伴', [
       field('陪伴时长（分钟）', refs.runtimeMinutes),
       field('深夜在场次数', refs.nightCount),
-      field('主题使用天数', refs.themeDays),
-      field('当前主题', refs.themeId),
       toolbar([{ label: '保存', act: 'misc', primary: true }]),
     ]),
   );
@@ -229,11 +225,9 @@ function paint() {
     avatar: '头像',
     frame: '头像框',
     wallpaper: '壁纸',
-    theme: '主题',
     action: '动作',
-
   };
-  for (const kind of ['avatar', 'frame', 'wallpaper', 'theme', 'action']) {
+  for (const kind of ['avatar', 'frame', 'wallpaper', 'action']) {
     const items = collectibles
       .filter((c) => c.kind === kind)
       .map((c) => ({
@@ -347,7 +341,6 @@ async function onClick(e) {
       await apply({
         runtimeMs: num(refs.runtimeMinutes) * 60000,
         night: { count: num(refs.nightCount) },
-        theme: { id: refs.themeId.value.trim(), days: num(refs.themeDays) },
       });
       break;
     case 'unlocks':

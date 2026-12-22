@@ -777,6 +777,7 @@ function moveSelection(delta) {
 }
 
 document.addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key === 'Escape') {
     // 抽屉开着的时候，Esc 先关抽屉（它先处理，标记了 defaultPrevented）。
     if (e.defaultPrevented) return;

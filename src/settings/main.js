@@ -504,7 +504,7 @@ let modeSent = '';
 
 /** 把主题定到控件上（并记住，免得广播把它弹回去）。 */
 function setTheme(theme) {
-  const ids = themeList.filter((t) => t.unlocked !== false).map((t) => t.id);
+  const ids = themeList.map((t) => t.id);
   const value = ids.includes(theme) ? theme : ids[0];
   if (value) {
     themeCurrent = value;
@@ -534,11 +534,10 @@ function markCurrentTheme() {
   }
 }
 
-/** 下拉框按主题清单填：只列解锁了的主题。 */
+/** 下拉框按主题清单填。 */
 function fillThemeMenu() {
   themeMenu.replaceChildren();
   for (const t of themeList) {
-    if (t.unlocked === false) continue;
     const item = document.createElement('button');
     item.type = 'button';
     item.className = 'dropdown-item';
@@ -574,18 +573,6 @@ async function chooseTheme(id) {
     show(`保存失败：${err?.message || err}`, 'error');
   }
 }
-
-/** 重新拉主题清单并重填下拉框（解锁了新主题就会多一项）。 */
-async function refreshThemeList() {
-  themeList = (await window.pet.themes?.()) || [];
-  fillThemeMenu();
-  renderThemeButton();
-}
-
-// 成长数据变了：解锁了新主题，下拉框要跟着更新。
-window.pet.onGrowthData?.(() => {
-  void refreshThemeList();
-});
 
 themeButton.addEventListener('click', () => {
   setThemeMenuOpen(themeMenu.hidden);

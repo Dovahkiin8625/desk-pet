@@ -6,20 +6,50 @@ export function setupIsland({closeSheet,showToast,recent}) {
   const scene=()=>frame.contentWindow?.island;
   let catalog=[], selected='', pending=false;
   const focus=()=>scene()?.focus();
-  const follow=$('mEnter');
+  const follow=$('mEnter'), followMenu=$('follow-menu'), followLabel=$('mEnter-label');
+  /** 现在处在哪种跟拍方式：跟拍（镜头跟着 Miya）、跟着我、离开。 */
+  function followMode(){
+    const status=scene()?.status;
+    if(!status)return '';
+    if(status.following)return 'camera';
+    return status.mode==='follow'?'companion':'leave';
+  }
+  function closeFollowMenu(){
+    followMenu.hidden=true;
+    follow.setAttribute('aria-expanded','false');
+  }
   function updateCamera(){
-    const active=!!scene()?.status.following;
-    follow.setAttribute('aria-pressed',String(active));
-    follow.querySelector('span').textContent=active?'退出跟拍':'跟拍';
-    follow.title=active?'回到原来的视角 (M)':'进入跟拍，控制 Miya (M)';
+    closeFollowMenu();
+    const mode=followMode();
+    follow.dataset.mode=mode;
+    followLabel.textContent=mode==='companion'?'跟着我':'跟拍';
+    follow.title=mode==='camera'?'跟拍中：再选一次可以换方式 (M)':mode==='companion'?'Miya 正跟着你 (M)':'进入跟拍，控制 Miya (M)';
+    for(const option of followMenu.querySelectorAll('[data-follow]')){
+      option.setAttribute('aria-checked',String(option.dataset.follow===mode));
+    }
   }
   window.addEventListener('island-camera',updateCamera);
+  window.addEventListener('island-follow',updateCamera);
   follow.onclick=()=>{
+    if(followMenu.hidden){
+      updateCamera();
+      followMenu.hidden=false;
+      follow.setAttribute('aria-expanded','true');
+      followMenu.querySelector('[aria-checked="true"]')?.focus();
+    }else closeFollowMenu();
+  };
+  followMenu.onclick=e=>{
+    const option=e.target.closest('[data-follow]');
+    if(!option)return;
+    closeFollowMenu();
     closeCloset();
     closeSheet();
-    if(!scene()?.toggleFollow())showToast('请先结束当前活动或拍摄',false);
+    if(!scene()?.followMode(option.dataset.follow))showToast('请先结束当前活动或拍摄',false);
     focus();
   };
+  document.addEventListener('pointerdown',e=>{
+    if(!e.target.closest('#follow-switch'))closeFollowMenu();
+  });
   const poses=['正面','右前','右侧','右后','背面','左后','左侧','左前'];
   let direction=0, moving=false, ticket=0, previewing='';
   function pose(){
@@ -115,81 +145,101 @@ export function setupIsland({closeSheet,showToast,recent}) {
     if(!result.ok)showToast(result.error,false);
     else {closeCloset();showToast('换好了，桌面也同步了');}
   };
-  async function openCloset(){
-    if(!closet.hidden){closeCloset();return;}
+  async function openCloset(outfitId){
+    if(!closet.hidden){
+      if(!outfitId){closeCloset();return;}
+      if(catalog.some(o=>o.id===outfitId)){select(outfitId);$('closet-rail').querySelector(`[data-id="${outfitId}"]`)?.focus();return;}
+      closeCloset();
+    }
     hideChat();closeSheet();
     if(!scene().fitting(true)){showToast('请先结束当前活动或拍摄',false);return;}
     direction=0; moving=false; pose();
     closet.hidden=false;
     updateCamera();
-    selected=scene().outfit;
+    selected=outfitId||scene().outfit;
     render();
     $('closet-close').focus();
     document.querySelector('.miya-toast')?.remove();
     try{
       catalog=await window.pet.islandWardrobe();
-      if(!closet.hidden)render();
+      if(!closet.hidden){
+        if(outfitId&&catalog.some(o=>o.id===outfitId))selected=outfitId;
+        render();
+        if(outfitId)$('closet-rail').querySelector(`[data-id="${outfitId}"]`)?.focus();
+      }
     }catch{showToast('暂时无法刷新衣橱，请稍后再试',false);}
   };
   $('closet-close').onclick=closeCloset;
-  const chat=$('conversation'), form=$('compose'), input=$('say'), log=$('dialogue');
-  function hideChat(){chat.hidden=true;}
-  function closeChat(){hideChat();focus();}
-  $('chat-close').onclick=closeChat;
+  let inputOpen=false;
+  function hideChat(){
+    if(inputOpen)void window.pet.closePanel();
+    inputOpen=false;
+  }
   window.addEventListener('island-camera',hideChat);
   window.addEventListener('island-chat',()=>{
-    if(!chat.hidden)return closeChat();
-    closeSheet();
-    chat.hidden=false;
-    $('chat-place').textContent=scene().context;
-    input.focus();
-    log.scrollTop=log.scrollHeight;
+    if(inputOpen)return hideChat();
+    void window.pet.openPanel();
   });
-  chat.onkeydown=e=>{
-    e.stopPropagation();
-    if(e.isComposing||e.keyCode===229)return;
-    if(e.key==='Escape')closeChat();
-  };
-  function line(text,kind){
-    const p=document.createElement('p');
-    p.className=kind;
-    p.textContent=text;
-    log.append(p);
-    while(log.children.length>80)log.firstChild.remove();
-    log.scrollTop=log.scrollHeight;
-    return p;
-  }
-  form.onsubmit=async e=>{
-    e.preventDefault();
-    const text=input.value.trim(),send=form.querySelector('button');
-    if(!text||send.disabled)return;
-    input.value='';
-    input.focus();
-    send.disabled=true;
-    line(text,'mine');
-    const reply=line('Miya 正在想…','pending');
-    try{
-      const destinations=['庭院','客厅','樱花树','沙滩','码头','厨房','书房','卧室','池塘','菜园','山顶','花房','秋千'];
-      const trip=text.match(/^(?:我们|咱们|一起|带我|走|Miya|，|\s)*(?:去|到)(庭院|客厅|樱花树|沙滩|码头|厨房|书房|卧室|池塘|菜园|山顶|花房|秋千)(?:看日落|看海|吧|走走|玩|散步|[。！!])*$/i);
-      if(trip&&scene().walkTo(destinations.indexOf(trip[1]))){
-        reply.textContent='走吧，我们一起去'+trip[1]+'！';
-        reply.className='reply';
-        return;
-      }
-      const result=await window.pet.islandChat(text,scene().context+' · 今天的记录 '+recent());
-      reply.textContent=result.message;
-      reply.className=result.ok?'reply':'error';
-    }catch{
-      reply.textContent='消息发送失败，请稍后重试';
-      reply.className='error';
-    }finally{
-      send.disabled=false;
-      log.scrollTop=log.scrollHeight;
+  window.pet.onIslandInputOpen(()=>{
+    if(!$('sheet').hidden)closeSheet();
+    inputOpen=true;
+  });
+  window.pet.onIslandInputClosed(()=>{
+    inputOpen=false;
+    focus();
+  });
+
+  const bubble=$('island-bubble'), reply=$('island-reply');
+  let latest=0, animation, expiry;
+  function positionBubble(){
+    const anchor=scene()?.replyAnchor;
+    const overhead=anchor && anchor.y>58;
+    bubble.dataset.position=overhead?'head':'corner';
+    if(overhead){
+      const half=bubble.offsetWidth/2;
+      const x=Math.max(half+12,Math.min(frame.clientWidth-half-12,anchor.x));
+      bubble.style.left=x+'px';
+      bubble.style.top=(anchor.y-12)+'px';
+      bubble.style.setProperty('--tip',(anchor.x-x)+'px');
+      reply.style.maxHeight=Math.max(22,anchor.y-46)+'px';
+    }else{
+      bubble.style.left=bubble.style.top=reply.style.maxHeight='';
     }
-  };
+    animation=requestAnimationFrame(positionBubble);
+  }
+  function showReply(text,kind){
+    clearTimeout(expiry);
+    cancelAnimationFrame(animation);
+    bubble.dataset.kind=kind;
+    reply.textContent=text;
+    bubble.hidden=false;
+    reply.scrollTop=0;
+    positionBubble();
+    if(kind!=='pending')expiry=setTimeout(()=>{
+      cancelAnimationFrame(animation);
+      bubble.hidden=true;
+    },Math.min(60000,Math.max(6500,text.length*300)));
+  }
+  window.pet.onIslandSubmit(async (id,stop)=>{
+    latest=id;
+    showReply('Miya 正在想…','pending');
+    try{
+      const walking=stop>=0 && scene().walkTo(stop);
+      const context=walking?null:scene().context+' · 今天的记录 '+recent();
+      const result=await window.pet.islandChat(id,context);
+      if(latest===id)showReply(result.message,result.ok?'reply':'error');
+    }catch{
+      if(latest===id)showReply('消息发送失败，请稍后重试','error');
+    }
+  });
   for(const id of ['minimize','maximize'])$(id).onclick=()=>window.pet.islandWindow(id);
-  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!closet.hidden)closeCloset();});
+  window.addEventListener('keydown',e=>{
+    if(e.key!=='Escape')return;
+    if(!followMenu.hidden)closeFollowMenu();
+    if(!closet.hidden)closeCloset();
+  });
   window.addEventListener('island-focus',()=>{
+    closeFollowMenu();
     if(!closet.hidden)closeCloset();
     if(!$('sheet').hidden)closeSheet();
   });

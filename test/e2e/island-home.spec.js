@@ -31,24 +31,30 @@ test('小岛 · 手账尺寸、墙画、放置与显示器', async () => {
     page.on("pageerror",err=>console.log(err.message));
     await page.waitForFunction(() => !!document.getElementById('island')?.contentWindow?.island);
     const island = page.frames().find(f => f.url().includes('/island/index.html'));
+    const placeIds = { '庭院':1, '客厅':2, '书房':3, '卧室':4, '厨房':5, '南湾码头':6, '珊瑚浅海':7, '听泉后院':8, '望海山顶':9, '蔬果园':10, '柑橘花房':11, '海风秋千':12 };
     const visit = async place => {
-      await island.click('#loc');
-      await island.getByRole('button', { name: place, exact: true }).first().click();
+      await island.evaluate(index => {
+        const btn = [...document.querySelectorAll('#hud [data-place]')].find(b => Number(b.dataset.place) === index);
+        if (!btn) throw Error('找不到地点按钮：' + index);
+        btn.click();
+      }, placeIds[place]);
     };
 
     let firstSize;
-    for(const tab of ['calendar','backpack','badges','collection']){
+    for(const tab of ['calendar','backpack','badges']){
       await page.click('[data-book="'+tab+'"]');
       await expect(page.locator('#sheet')).toBeVisible();
       const dims=await page.locator('#sheet').evaluate(n=>[n.offsetWidth,n.offsetHeight]);
       if(!firstSize)firstSize=dims;
       expect(dims).toEqual(firstSize);
     }
-    await page.waitForFunction(()=>Array.from(document.querySelectorAll('#island-goals img')).filter(i=>i.naturalWidth>0).length===6);
-    await page.click('[data-collect="wallpapers"]');
-    await page.locator('.wallpaper-cell').first().click();
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('#panel-badges .badge-group[data-group="小岛"] .badge img')).filter(i=>i.naturalWidth>0).length===6);
+    await page.click('#avatar-wrap');
+    await page.click('#appearance-tabs .subtab[data-appear="wallpaper"]');
+    await page.locator('#appearance-wallpapers .wallpaper-cell').first().click();
     await page.click('.study-wallpaper');
     await page.waitForFunction(()=>localStorage.getItem('miya.study.wallpaper'));
+    await page.keyboard.press('Escape');
     await page.click('[data-book="backpack"]');
     const record=page.locator('.trinket-slot[data-kind="record"]').first();
     await record.click();
@@ -79,8 +85,7 @@ test('小岛 · 手账尺寸、墙画、放置与显示器', async () => {
       return state?.objects===1&&state.walls===1&&state.screen?.endsWith('sakura-window.jpg');
     });
     const refreshed=page.frameLocator('#island');
-    await refreshed.locator('#loc').click();
-    await refreshed.getByRole('button',{name:'书房',exact:true}).first().click();
+    await refreshed.locator('#houseChart [data-place="3"]').evaluate(btn => btn.click());
     await refreshed.locator('#view').evaluate(async canvas=>{await Promise.all(canvas.getAnimations().map(animation=>animation.finished))});
     await page.screenshot({path:test.info().outputPath('study.png')});
     await page.click('[data-book="backpack"]');

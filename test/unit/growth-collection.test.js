@@ -26,21 +26,6 @@ test('收藏：没给过滤函数时全放行', async () => {
   assert.equal(out[0].label, 'a');
 });
 
-test('收藏：主题带上解锁状态', async () => {
-  const { themeList } = await import('../../src/main/growth.js');
-  const out = themeList(
-    [
-      { id: 'warm', label: '暖阳' },
-      { id: 'cool', label: '青岚' },
-    ],
-    (id) => id === 'warm',
-  );
-  assert.equal(out.length, 2);
-  assert.equal(out[0].unlocked, true);
-  assert.equal(out[1].unlocked, false);
-  assert.equal(out[1].label, '青岚');
-});
-
 const MOTIONS = [
   { group: 'idle', dirs: [{ order: 1, name: '平静' }], motions: [{ index: 0, label: '呼吸' }] },
   { group: 'heart', dirs: [{ order: 3, name: '亲昵' }], motions: [{ index: 1, label: '心动' }] },

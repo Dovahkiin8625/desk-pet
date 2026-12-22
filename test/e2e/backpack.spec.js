@@ -64,9 +64,9 @@ test('背包：分类页签、唱片能放、整理能存住', async () => {
     await expect(tabs.nth(1)).toContainText('唱片');
     await expect(tabs.nth(2)).toContainText('照片');
     await expect(tabs.nth(3)).toContainText('小玩意');
-    await expect(tabs.nth(4)).toContainText('笔记');
-    await expect(tabs.nth(5)).toContainText('服装');
-    await expect(tabs.nth(6)).toContainText('垃圾桶');
+    await expect(tabs.nth(4)).toContainText('服装');
+    await expect(tabs.nth(5)).toContainText('木屋装饰');
+    await expect(tabs.nth(6)).toContainText('生活图鉴');
 
     // 唱片页里是那两张。
     await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
@@ -119,7 +119,7 @@ test('背包：垃圾桶能丢能拿，内置的丢不干净', async () => {
     await expect(slots).toHaveCount(3);
 
     // 垃圾桶里能看见它：内置的不给「彻底丢弃」。
-    await growth.locator('#backpack-tabs .backpack-tab').nth(6).click();
+    await growth.locator('#backpack-tabs .backpack-tab', { hasText: '恢复旧藏品' }).click();
     const rows = growth.locator('#trash-list .trash-row');
     await expect(rows).toHaveCount(1);
     await expect(rows.first().locator('.trash-btn--danger')).toHaveCount(0);
