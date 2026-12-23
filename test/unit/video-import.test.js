@@ -5,9 +5,9 @@
 // 没有一条可用视频才算失败。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import {
   scanModelDirs,
@@ -42,12 +42,49 @@ async function makeVideoAvatarDir(avatar, files = ['videos/idle.webm']) {
   return dir;
 }
 
+/**
+ * 摆一个 miya 格式的视频形象目录：avatar.json + 服装子目录。
+ *
+ * outfits: { <目录名>: { name?, config?, files?: ['webm/…'], images?: ['avatar-head.png'] } }
+ */
+async function makeOutfitVideoDir({ avatar, outfits }) {
+  const dir = await mkdtemp(join(tmpdir(), 'desk-pet-video-outfit-'));
+  await writeFile(join(dir, 'avatar.json'), JSON.stringify(avatar, null, 2));
+  for (const [id, spec] of Object.entries(outfits)) {
+    const outfitDir = join(dir, id);
+    await mkdir(outfitDir, { recursive: true });
+    if (spec.config !== false) {
+      const config = { id, name: spec.name || id, ...(spec.config || {}) };
+      await writeFile(join(outfitDir, 'outfit.json'), JSON.stringify(config, null, 2));
+    }
+    for (const f of spec.files || []) {
+      const abs = join(outfitDir, f);
+      await mkdir(dirname(abs), { recursive: true });
+      await writeFile(abs, Buffer.from([0x1a, 0x45, 0xdf, 0xa3])); // webm 魔数
+    }
+    for (const f of spec.images || []) {
+      await writeFile(join(outfitDir, f), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    }
+  }
+  return dir;
+}
+
 const BASE_AVATAR = {
   type: 'video',
   viewport: { width: 300, height: 560 },
   fit: { scale: 1.0, anchor: [0.5, 1.0], offset: [0, 0] },
   clips: [
     { id: 'idle', file: 'videos/idle.webm', label: '待机', category: 'idle', loop: true, semantic: 'idle' },
+  ],
+};
+
+/** miya 那种：clips 是模板，file 相对每套服装目录。 */
+const OUTFIT_AVATAR = {
+  ...BASE_AVATAR,
+  name: 'Miya 复制',
+  clips: [
+    { id: 'idle-1', file: 'webm/1. 平静/01_呼吸.webm', label: '待机（呼吸）', semantic: 'idle', loop: true },
+    { id: 'laugh', file: 'webm/7. 情绪/01_大笑.webm', label: '开怀大笑' },
   ],
 };
 
@@ -263,6 +300,86 @@ test('导入：越出目录的路径被拒绝（不外泄文件）', async () =>
     importModelDir({ sourceDir: dir, rootDir: root, userDataDir: userData }),
     /没有任何可用的视频/,
   );
+
+  await rm(dir, { recursive: true, force: true });
+  await rm(root, { recursive: true, force: true });
+  await rm(userData, { recursive: true, force: true });
+});
+
+test('导入：miya 格式的服装目录（avatar.json + <服装>/webm）', async () => {
+  const dir = await makeOutfitVideoDir({
+    avatar: OUTFIT_AVATAR,
+    outfits: {
+      silk: {
+        name: '丝绸',
+        files: ['webm/1. 平静/01_呼吸.webm', 'webm/7. 情绪/01_大笑.webm'],
+        images: ['avatar-head.png', 'avatar-full.png', 'outfit-thumb.png', 'island.gait'],
+      },
+      // 这套缺待机视频：只导入它有的那条，并在警告里点名。
+      gothic: {
+        name: '哥特',
+        files: ['webm/7. 情绪/01_大笑.webm'],
+        images: ['avatar-head.png'],
+      },
+    },
+  });
+  const root = await makeRoot();
+  const userData = await mkdtemp(join(tmpdir(), 'desk-pet-video-ud-'));
+
+  const model = await importModelDir({ sourceDir: dir, rootDir: root, userDataDir: userData });
+  assert.equal(model.type, 'video');
+  assert.ok(model.warnings.some((w) => w.includes('哥特') && w.includes('缺 1 条动作视频')));
+
+  const modelDir = join(userData, 'models', model.id);
+  // 动作清单是模板：缺片的条目不在清单里删，运行时按服装过滤。
+  const pet = JSON.parse(await readFile(join(modelDir, 'avatar.json'), 'utf8'));
+  assert.equal(pet.type, 'video');
+  assert.deepEqual(pet.clips.map((c) => c.id), ['idle-1', 'laugh']);
+
+  // 服装目录连同配置、图、岛上参数一起复制。
+  for (const f of [
+    'silk/outfit.json',
+    'silk/avatar-head.png',
+    'silk/avatar-full.png',
+    'silk/outfit-thumb.png',
+    'silk/island.gait',
+    'silk/webm/1. 平静/01_呼吸.webm',
+    'silk/webm/7. 情绪/01_大笑.webm',
+    'gothic/outfit.json',
+    'gothic/avatar-head.png',
+    'gothic/webm/7. 情绪/01_大笑.webm',
+  ]) {
+    await access(join(modelDir, f));
+  }
+  // 这套服装里没有的视频不复制。
+  await assert.rejects(access(join(modelDir, 'gothic/webm/1. 平静/01_呼吸.webm')));
+
+  const registry = await readMergedRegistry(root, userData);
+  assert.equal(registry.length, 1);
+  assert.equal(registry[0].type, 'video');
+  assert.equal(registry[0].manifest, `${model.id}/avatar.json`);
+
+  await rm(dir, { recursive: true, force: true });
+  await rm(root, { recursive: true, force: true });
+  await rm(userData, { recursive: true, force: true });
+});
+
+test('导入：服装目录里一条可用视频都没有 → 失败且不写注册表', async () => {
+  const dir = await makeOutfitVideoDir({
+    avatar: OUTFIT_AVATAR,
+    outfits: {
+      empty: { name: '空衣服', files: [], images: ['avatar-head.png'] },
+    },
+  });
+  const root = await makeRoot();
+  const userData = await mkdtemp(join(tmpdir(), 'desk-pet-video-ud-'));
+
+  await assert.rejects(
+    importModelDir({ sourceDir: dir, rootDir: root, userDataDir: userData }),
+    /没有任何可用的视频/,
+  );
+  const registry = await readMergedRegistry(root, userData);
+  assert.equal(registry.length, 0);
 
   await rm(dir, { recursive: true, force: true });
   await rm(root, { recursive: true, force: true });

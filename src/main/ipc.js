@@ -86,11 +86,11 @@ export function registerIpc({
   // 当前形象有哪些服装、换上其中一套。
   ipcMain.handle('pet:listOutfits', () => listOutfits());
   // 某套服装实际有的动作：动作是模型级的一份模板，这里按服装目录里的文件过滤。
-  ipcMain.handle('pet:outfitClips', (_e, outfitId) => outfitClips(outfitId));
+  ipcMain.handle('pet:outfitClips', (_e, outfitId, modelId) => outfitClips(outfitId, modelId));
   // 这套服装的素材在哪儿：服装包（mod）不在程序自己的资源目录里。
-  ipcMain.handle('pet:outfitInfo', (_e, outfitId) => outfitInfo(outfitId));
+  ipcMain.handle('pet:outfitInfo', (_e, outfitId, modelId) => outfitInfo(outfitId, modelId));
   // 当前形象所有服装的素材位置。
-  ipcMain.handle('pet:outfitInfos', () => outfitInfos());
+  ipcMain.handle('pet:outfitInfos', (_e, modelId) => outfitInfos(modelId));
   ipcMain.handle('pet:switchOutfit', (_e, outfitId) => switchOutfit(outfitId));
   // 导入 / 删除用户自己的 Live2D 模型。
   //

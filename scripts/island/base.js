@@ -45,7 +45,7 @@ for(let key in assets){
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;textures[key]=tex
 }
 const U={timber:{value:textures.wood},brush:{value:textures.wash},stone:{value:textures.bark},grain:{value:texture(pixels,512)},clock:{value:0},winter:{value:0},month:{value:0},lit:{value:0},wet:{value:0},tint:{value:C('#ffffff')},haze:{value:C('#a8dfff')},fogginess:{value:0},sunDir:{value:V()},skyColor:{value:C('#3289cf')},sunColor:{value:C('#fff7d6')},night:{value:0},moonlight:{value:0},indoors:{value:0}}
-U.dive={value:0};U.scheme={value:1};U.roomSchemes={value:new T.Vector4(1,1,1,1)}
+U.dive={value:0};U.scheme={value:1};U.roomSchemes={value:new T.Vector4(1,1,1,1)};U.toon={value:0}
 const shared=`
 uniform sampler2D grain,timber,brush,stone;
 uniform vec4 roomSchemes;
@@ -54,7 +54,61 @@ uniform float dive,clock, winter, month, lit, wet, fogginess,night,moonlight,ind
 uniform vec3 tint,haze,sunDir,skyColor,sunColor;
 float n(vec2 p){return texture2D(grain,p/256.).x;}
 float fb(vec2 p){return n(p)*.52+n(p*2.19)*.25+n(p*4.36)*.14+n(p*9.)*.09;}
+// Posterise brightness in a perceptual-ish space while keeping hue: flat colour bands.
+vec3 toonize(vec3 c,float steps){
+ vec3 s=sqrt(max(c,vec3(0.)));
+ float l=max(dot(s,vec3(.299,.587,.114)),1e-4);
+ float q=(floor(l*steps)+smoothstep(.36,.64,fract(l*steps)))/steps;
+ s*=q/l;
+ return s*s;
+}
 `
+// 三渲二：赛璐珞分阶注入共享 Lambert 着色器，全场景受光材质一起生效。
+// 用材质 define 开关，关掉后完全回到原来的写实光照。
+const celBlock=`
+#ifdef TOON
+{
+ vec3 celAlb=max(diffuseColor.rgb,vec3(1e-4));
+ vec3 celSun=reflectedLight.directDiffuse/celAlb;
+ vec3 celSky=reflectedLight.indirectDiffuse/celAlb;
+ float celD=dot(celSun,vec3(.299,.587,.114));
+ float celI=dot(celSky,vec3(.299,.587,.114));
+ float celR=celD/max(celD+celI,1e-4);
+ float celLit=smoothstep(.1,.28,celR)*.56+smoothstep(.46,.74,celR)*.44;
+ vec3 celShade=vec3(.8,.88,1.07);
+ vec3 cel=celAlb*mix(celSky*celShade,celSun+celSky,celLit);
+ float celRim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.2);
+ cel+=celAlb*celSun*celRim*.5;
+ outgoingLight=cel+totalEmissiveRadiance;
+}
+#endif
+`
+// three 的 Lambert 片元着色器已经声明了 vViewPosition（来自内联的 shader chunk），
+// 这里只把赛璐珞分阶插进去，别再重复声明 varying。
+T.ShaderLib.lambert.fragmentShader=T.ShaderLib.lambert.fragmentShader
+ .replace('#include <opaque_fragment>',celBlock+'#include <opaque_fragment>')
+let toonOn=false
+// Lambert 材质共用同一个 define，之后新建的道具也会跟着变；ShaderMaterial 自带 defines 对象。
+function setToon(on){
+ toonOn=!!on;U.toon.value=toonOn?1:0
+ T.Material.prototype.defines=toonOn?{TOON:1}:{}
+ scene.traverse(o=>{
+  const m=o.material
+  for(const mat of m?(Array.isArray(m)?m:[m]):[]){
+   if(!mat)continue
+   if(mat.isShaderMaterial){
+    const d=mat.defines??(mat.defines={})
+    if(toonOn)d.TOON=1;else delete d.TOON
+   }else if(mat.isMeshLambertMaterial){
+    // 只合并 TOON，材质自己的 define（例如植物的 CORE）必须留着。
+    if(toonOn)mat.defines={...(mat.defines||{}),TOON:1}
+    else if(mat.defines)delete mat.defines.TOON
+   }
+   if(mat.isMeshLambertMaterial||mat.isShaderMaterial)mat.needsUpdate=true
+  }
+ })
+ renderer.shadowMap.needsUpdate=true
+}
 const matte=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
 matte.onBeforeCompile=s=>{
  Object.assign(s.uniforms,U)

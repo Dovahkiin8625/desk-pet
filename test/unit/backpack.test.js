@@ -30,7 +30,7 @@ test('木屋装饰带上风格序号', () => {
 
 test('背包里每一类都有东西', () => {
   const count = (category) => BACKPACK_ITEMS.filter((it) => it.category === category).length;
-  assert.equal(count('record'), 20);
+  assert.equal(count('record'), 26);
   assert.equal(count('photo'), 20);
   assert.equal(count('trinket'), 32);
 });

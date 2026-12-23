@@ -1147,14 +1147,26 @@ async function listOutfits() {
 }
 
 /**
+ * 服装属于哪个形象：指定了 id 就按它找，没指定才用当前落盘的那个。
+ *
+ * 切换形象时渲染层挂载的是新形象，而落盘的 modelId 要等回执才更新；
+ * 这时按落盘的 id 找服装，拿到的是上一个形象的衣服。
+ */
+function outfitEntryOf(models, modelId) {
+  const wanted = typeof modelId === 'string' ? modelId.trim() : '';
+  if (wanted) return models.find((m) => m.id === wanted) || null;
+  return models.find((m) => m.id === settings?.modelId) || models[0];
+}
+
+/**
  * 某套服装实际有的动作。
  *
  * 动作清单是模型级的一份模板，所有服装共用；这里按这套服装目录里
  * 实际存在的文件过滤——渲染层拿到的就是真能播的那些。
  */
-async function outfitClipsOf(outfitId) {
+async function outfitClipsOf(outfitId, modelId) {
   const models = await readModelRegistry();
-  const entry = models.find((m) => m.id === settings?.modelId) || models[0];
+  const entry = outfitEntryOf(models, modelId);
   if (!entry) return [];
   const outfits = await readOutfits(entry, outfitCtx());
   const wanted = String(outfitId || '').trim();
@@ -1171,9 +1183,9 @@ async function outfitClipsOf(outfitId) {
  * 服装包（mod）不在程序自己的资源目录里，它有自己的 URL 前缀——
  * 渲染层据此去虚拟根里取。
  */
-async function outfitInfosOf() {
+async function outfitInfosOf(modelId) {
   const models = await readModelRegistry();
-  const entry = models.find((m) => m.id === settings?.modelId) || models[0];
+  const entry = outfitEntryOf(models, modelId);
   if (!entry) return [];
   const outfits = await readOutfits(entry, outfitCtx());
   return outfits.map((o) => {
@@ -1187,9 +1199,9 @@ async function outfitInfosOf() {
   });
 }
 
-async function outfitInfoOf(outfitId) {
+async function outfitInfoOf(outfitId, modelId) {
   const wanted = String(outfitId || '').trim();
-  const infos = await outfitInfosOf();
+  const infos = await outfitInfosOf(modelId);
   return infos.find((o) => o.id === wanted) || null;
 }
 
@@ -2232,9 +2244,9 @@ app.whenReady().then(async () => {
     listModels: readModelRegistry,
     switchModel: (modelId) => switchModelTo(modelId),
     listOutfits: () => listOutfits(),
-    outfitClips: (outfitId) => outfitClipsOf(outfitId),
-    outfitInfo: (outfitId) => outfitInfoOf(outfitId),
-    outfitInfos: () => outfitInfosOf(),
+    outfitClips: (outfitId, modelId) => outfitClipsOf(outfitId, modelId),
+    outfitInfo: (outfitId, modelId) => outfitInfoOf(outfitId, modelId),
+    outfitInfos: (modelId) => outfitInfosOf(modelId),
     switchOutfit: (outfitId) => switchOutfitTo(outfitId),
     // 导入 / 删除用户自己的 Live2D 模型。两者都要弹原生对话框，
     // 所以主进程会校验发起方是不是设置窗口。

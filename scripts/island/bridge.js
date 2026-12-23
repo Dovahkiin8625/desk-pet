@@ -48,7 +48,7 @@ window.island={
   get status(){return {
     position:walking?{x:eyes.x,y:standing,z:eyes.z}:null,
     following:miya.fitting?!miya.fitting.returnToView:miya.active,mode:miya.mode,action:rig.action,direction:rig.direction,
-    show:rig.show,frame:rig.frames.sample,fitting:miya.fitting?.frames.sample,season,weather,phase,decor:U.scheme.value}},
+    show:rig.show,frame:rig.frames.sample,fitting:miya.fitting?.frames.sample,season,weather,phase,decor:U.scheme.value,toon:toonOn}},
   focus(){canvas.focus()},
   closeActivity(){
     if(placing)cancelPlacement();

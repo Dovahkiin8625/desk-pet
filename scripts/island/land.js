@@ -293,6 +293,9 @@ const ocean=new T.Mesh(new T.PlaneGeometry(2,2,360,360).rotateX(-PI/2),new T.Sha
   float wave=n(a*vec2(3.,6.)+choppy+vec2(t,-t*.73))-.5;
   float tiny=n(a*vec2(6.,14.)+vec2(t*.7,t*1.4)+wave);
   float rough=.44*choppy+.48*wave+.48*(tiny-.5);
+  #ifdef TOON
+  choppy*=.42;wave*=.42;tiny=.5+(tiny-.5)*.42;rough*=.42;
+  #endif
   if(dive>.5){
    vec3 ray=normalize(dir+vec3(rough*.093,choppy*.122,wave*.084));
    float rim=smoothstep(.54,.76,ray.y+.17*rough);
@@ -306,6 +309,9 @@ const ocean=new T.Mesh(new T.PlaneGeometry(2,2,360,360).rotateX(-PI/2),new T.Sha
    return;
   }
   float hue=fb(p*.61+rough*.5);
+  #ifdef TOON
+  hue=.5+(hue-.5)*.35;
+  #endif
   float swash=.16*sin(p.x*1.2+p.y*1.4-t*2.)+.1*sin(p.x*1.85+t);
   float height=texture2D(depthTex,(p+rough*.23)/66.+.5).r*5.1-2.;
   float wind=sin(dot(p,vec2(.84,2.53))+clock*1.7+choppy)+.46*sin(dot(p,vec2(2.03,-4.61))-clock*1.87);
@@ -482,6 +488,9 @@ const ocean=new T.Mesh(new T.PlaneGeometry(2,2,360,360).rotateX(-PI/2),new T.Sha
    col*=1.-.32*biolume*rim;
    col+=biolume*(vec3(.003,.057,.269)*hazeB+vec3(.005,.25,.99)*shine+vec3(.009,.346,.41)*shine*shine+vec3(.63,1.51,2.21)*points*shine);
   }
+  #ifdef TOON
+  col=toonize(col,5.);
+  #endif
   col=mix(col,haze,smoothstep(66.,230.-fogginess*119.,dist)*.8);
   col=mix(col,haze,fogginess*smoothstep(13.,80.,dist)*.6);
   col=mix(col,haze,smoothstep(176.,313.,dist));
@@ -499,6 +508,9 @@ const sky=new T.Mesh(new T.SphereGeometry(414,40,18),new T.ShaderMaterial({
  void main(){
   vec3 d=normalize(pos);d=normalize(d+vec3(0.,min(.135,max(0.,cameraPosition.y-9.)*.0038),0.));
   vec3 col=paintedSky(d,false);
+  #ifdef TOON
+  col=toonize(col,7.);
+  #endif
   gl_FragColor=sRGBTransferEOTF(vec4(max(col,vec3(0.)),1.));
   #include <colorspace_fragment>
  }`

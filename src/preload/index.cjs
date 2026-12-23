@@ -22,10 +22,10 @@ contextBridge.exposeInMainWorld('pet', {
   // 当前形象有哪些服装（背包页「服装」页签列它们）。
   listOutfits: () => ipcRenderer.invoke('pet:listOutfits'),
   // 某套服装实际有的动作：动作是模型级的一份模板，主进程按服装目录里的文件过滤。
-  outfitClips: (outfitId) => ipcRenderer.invoke('pet:outfitClips', outfitId),
+  outfitClips: (outfitId, modelId) => ipcRenderer.invoke('pet:outfitClips', outfitId, modelId),
   // 这套服装的素材在哪儿：服装包（mod）有自己的 URL 前缀。
-  outfitInfo: (outfitId) => ipcRenderer.invoke('pet:outfitInfo', outfitId),
-  outfitInfos: () => ipcRenderer.invoke('pet:outfitInfos'),
+  outfitInfo: (outfitId, modelId) => ipcRenderer.invoke('pet:outfitInfo', outfitId, modelId),
+  outfitInfos: (modelId) => ipcRenderer.invoke('pet:outfitInfos', modelId),
   // 换装：穿上之后桌面上的 Miya 立刻换成那套衣服。
   switchOutfit: (id) => ipcRenderer.invoke('pet:switchOutfit', id),
   // 导入用户自己的 Live2D 模型：主进程弹原生文件夹选择器，

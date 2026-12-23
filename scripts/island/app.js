@@ -216,6 +216,7 @@ function tool(id,title,icon,fn){
 }
 tool('walk','落地漫游','<circle cx="13" cy="4" r="2"/><path d="M6 13l2-4 4-1 4 4h3M12 8l-2 7-4 6m5-7 4 2 2 6"/>',()=>{switchPlace(walking?0:1);if(walking&&matchMedia('(pointer:fine)').matches)firstPerson()})
 tool('sound','环境音与音乐','<path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/>',music)
+tool('toon','三渲二 · 塞尔达风格 (T)','<circle cx="12" cy="7" r="3"/><path d="M3 19l5-6 3 3 4-5 6 8z"/>',()=>{setToon(!toonOn);$('toon').classList.toggle('on',toonOn);toast(toonOn?'三渲二 · 塞尔达风格':'写实风格')})
 tool('reset','恢复视角 (R)','<path d="M8 3H4q-1 0-1 1v4m13-5h4q1 0 1 1v4M3 16v4q0 1 1 1h4m8 0h4q1 0 1-1v-4"/><circle cx="12" cy="12" r="4"/>',()=>{pristine=true;reset()})
 tool('full','切换全屏','<path d="M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6"/>',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('当前浏览器不支持全屏')}})
 redraw()
@@ -264,6 +265,7 @@ addEventListener('keydown',e=>{
  if(e.code==='Space'&&walking&&!e.repeat&&ground(eyes.x,eyes.z)>.03)jumpTime=.12
  if(e.code==='Escape'){closeMenu();clearPointer();canvas.focus()}
  if(e.code==='KeyR'&&!e.ctrlKey){pristine=true;reset()}
+ if(e.code==='KeyT'&&!e.repeat&&!e.ctrlKey)$('toon').click()
  if(['KeyW','KeyS','KeyA','KeyD','Space','ControlLeft','ControlRight','ShiftLeft','ShiftRight'].includes(e.code)){
   e.preventDefault()
   keys.add(e.code)

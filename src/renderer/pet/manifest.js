@@ -203,9 +203,9 @@ async function fetchRegistry() {
  *
  * 服装包（mod）不在模型清单里，渲染层拿不到它的位置——问主进程。
  */
-async function fetchOutfitInfo(outfitId) {
+async function fetchOutfitInfo(outfitId, modelId) {
   try {
-    const info = await window.pet?.outfitInfo?.(outfitId);
+    const info = await window.pet?.outfitInfo?.(outfitId, modelId);
     return info && typeof info.id === 'string' ? info : null;
   } catch {
     return null;
@@ -217,9 +217,9 @@ async function fetchOutfitInfo(outfitId) {
  *
  * 服装表不在模型清单里了，渲染层只能问主进程要。
  */
-async function fetchOutfitInfos() {
+async function fetchOutfitInfos(modelId) {
   try {
-    const list = await window.pet?.outfitInfos?.();
+    const list = await window.pet?.outfitInfos?.(modelId);
     return Array.isArray(list) ? list : [];
   } catch {
     return [];
@@ -232,9 +232,9 @@ async function fetchOutfitInfos() {
  * 动作是模型级的一份模板，主进程按这套服装目录里存在的文件过滤过。
  * 拿不到就返回 null——调用方退回「模板里全部动作」。
  */
-async function fetchOutfitClips(outfitId) {
+async function fetchOutfitClips(outfitId, modelId) {
   try {
-    const list = await window.pet?.outfitClips?.(outfitId);
+    const list = await window.pet?.outfitClips?.(outfitId, modelId);
     return Array.isArray(list) ? list : null;
   } catch {
     return null;
@@ -313,12 +313,12 @@ export async function loadManifest(modelId, registry, opts = {}) {
     //
     // 服装包（mod）不在模型清单的位置上：问主进程要它在哪儿。
     const wanted = typeof opts.outfitId === 'string' ? opts.outfitId.trim() : '';
-    const info = wanted ? await fetchOutfitInfo(wanted) : null;
+    const info = wanted ? await fetchOutfitInfo(wanted, entryId) : null;
     const candidates = [];
     if (info && typeof info.id === 'string') {
       candidates.push({ id: info.id, dir: info.dir, clipBase: info.clipBase, source: info.source });
     }
-    for (const o of await fetchOutfitInfos()) {
+    for (const o of await fetchOutfitInfos(entryId)) {
       if (!o || typeof o.id !== 'string') continue;
       if (candidates.some((c) => c.id === o.id)) continue;
       candidates.push({ id: o.id, dir: o.dir, clipBase: o.clipBase, source: o.source });
@@ -333,7 +333,7 @@ export async function loadManifest(modelId, registry, opts = {}) {
     // 不换的话整个形象都加载不出来。
     let chosen = candidates[0] || null;
     for (const c of candidates) {
-      const existing = await fetchOutfitClips(c.id);
+      const existing = await fetchOutfitClips(c.id, entryId);
       if (Array.isArray(existing) && existing.length) {
         chosen = c;
         const keep = new Set(existing.map((x) => x.id));

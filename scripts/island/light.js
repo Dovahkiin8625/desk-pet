@@ -7,7 +7,7 @@ const closeBuffer=new T.WebGLRenderTarget(8,8,{
 })
 const screenPass=new T.Scene(),screenCamera=new T.OrthographicCamera(-1,1,1,-1,0,2)
 const optics={image:{value:closeBuffer.texture},depth:{value:closeBuffer.depthTexture},pixel:{value:new T.Vector2()},lens:{value:1},eye:{value:camera.position},orientation:{value:camera.matrixWorld},clock:U.clock,dive:U.dive,noiseMap:U.grain,nearFar:{value:new T.Vector2(camera.near,camera.far)},night:U.night}
-Object.assign(optics,{gold:U.evening,morning:U.sunrise,weatherCover:U.overcast,insideView:U.indoors,solar:U.realSun,quality:U.quality,flash:U.flash,exposure:{value:0},toning:{value:0},tintShift:{value:0},bloom:{value:.57},defocus:{value:0},focalDepth:{value:5},contrast:{value:1},surfaceTime:{value:9}})
+Object.assign(optics,{gold:U.evening,morning:U.sunrise,weatherCover:U.overcast,insideView:U.indoors,solar:U.realSun,quality:U.quality,flash:U.flash,exposure:{value:0},toning:{value:0},tintShift:{value:0},bloom:{value:.57},defocus:{value:0},focalDepth:{value:5},contrast:{value:1},surfaceTime:{value:9},toon:U.toon,ink:{value:1}})
 const contactMat=new T.ShaderMaterial({
  uniforms:optics,depthWrite:false,depthTest:false,
  vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -15,7 +15,7 @@ const contactMat=new T.ShaderMaterial({
  varying vec2 st;
  uniform vec2 pixel,nearFar;
  uniform sampler2D depth,image;
- uniform float lens,night,dive,clock,exposure,toning,tintShift,bloom,defocus,focalDepth,contrast,insideView,weatherCover,gold,morning,quality,flash,surfaceTime;
+ uniform float lens,night,dive,clock,exposure,toning,tintShift,bloom,defocus,focalDepth,contrast,insideView,weatherCover,gold,morning,quality,flash,surfaceTime,toon,ink;
  uniform vec3 solar;
  uniform sampler2D noiseMap;
  uniform vec3 eye;
@@ -67,7 +67,7 @@ const contactMat=new T.ShaderMaterial({
     ao+=max(0.,a+b-.044);
     axis=mat2(.36236,.93204,-.93204,.36236)*axis;
    }
-   ao*=.094*(1.-smoothstep(5.,11.,z));
+   ao*=.094*(1.-smoothstep(5.,11.,z))*(1.-.55*toon);
   }
   vec3 blur=textureLod(image,st,4.6).rgb;
   vec3 local=textureLod(image,st,1.5).rgb;
@@ -148,7 +148,7 @@ const contactMat=new T.ShaderMaterial({
    col+=vec3(.15,.77,.87)*light*day*smoothstep(1.,10.,dist)*(.043+.148*up);
    col+=vec3(.0,.006,.011);
   }
-  float temp=tintShift,range=contrast,sat=1.04;
+  float temp=tintShift,range=contrast,sat=1.04+.2*toon;
   vec3 lift=vec3(.0);
   if(toning==1.){sat=1.27;range*=1.078;lift=vec3(.0,.009,.015);col.g*=1.06;}
   if(toning==2.){temp+=.48;sat=.95;lift=vec3(.019,.008,.004);col+=.084*glow*warm;}
@@ -161,6 +161,17 @@ const contactMat=new T.ShaderMaterial({
   col=pow(max(.0*col,col/.245),vec3(range))*.245;
   vec3 shoulder=max(col-.718,0.);
   col=min(col,vec3(.718))+.282*(1.-exp(-shoulder*3.54));
+  // Ink lines from the depth buffer. Raw depth is linear in screen space on a
+  // plane, so its Laplacian only fires on silhouettes and creases.
+  if(toon>.5){
+   vec2 o=pixel*ink;
+   float dc=texture2D(depth,st).x;
+   float lap=abs(texture2D(depth,st-vec2(o.x,0.)).x+texture2D(depth,st+vec2(o.x,0.)).x-2.*dc)
+            +abs(texture2D(depth,st-vec2(0.,o.y)).x+texture2D(depth,st+vec2(0.,o.y)).x-2.*dc);
+   float zc=zAt(st);
+   float line=smoothstep(.0012,.0045,lap*zc/.06)*(1.-smoothstep(90.,220.,zc));
+   col=mix(col,col*vec3(.3,.27,.36),line*.72);
+  }
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
  }`

@@ -239,6 +239,60 @@
       "cover": "/assets/backpack/records/r20.jpg",
       "media": "/assets/backpack/records/r20.mp3",
       "mediaType": "audio"
+    },
+    {
+      "id": "r21",
+      "label": "末班车的橘色灯",
+      "word": "便利店的光把夜色调成了橘色。",
+      "image": "/assets/backpack/records/r21.webp",
+      "cover": "/assets/backpack/records/r21.jpg",
+      "media": "/assets/backpack/records/r21.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r22",
+      "label": "信号塔下的风",
+      "word": "电流声和风声混在一起，分不清。",
+      "image": "/assets/backpack/records/r22.webp",
+      "cover": "/assets/backpack/records/r22.jpg",
+      "media": "/assets/backpack/records/r22.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r23",
+      "label": "深夜爵士座",
+      "word": "最后一杯酒，萨克斯还在说。",
+      "image": "/assets/backpack/records/r23.webp",
+      "cover": "/assets/backpack/records/r23.jpg",
+      "media": "/assets/backpack/records/r23.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r24",
+      "label": "霓虹公路",
+      "word": "引擎的声音盖过了心跳。",
+      "image": "/assets/backpack/records/r24.webp",
+      "cover": "/assets/backpack/records/r24.jpg",
+      "media": "/assets/backpack/records/r24.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r25",
+      "label": "山里的旧吉他",
+      "word": "弦换了两根，还是不太准。",
+      "image": "/assets/backpack/records/r25.webp",
+      "cover": "/assets/backpack/records/r25.jpg",
+      "media": "/assets/backpack/records/r25.mp3",
+      "mediaType": "audio"
+    },
+    {
+      "id": "r26",
+      "label": "雨季的铜锣",
+      "word": "铜锣一响，雨就停了。",
+      "image": "/assets/backpack/records/r26.webp",
+      "cover": "/assets/backpack/records/r26.jpg",
+      "media": "/assets/backpack/records/r26.mp3",
+      "mediaType": "audio"
     }
   ],
   "photos": [

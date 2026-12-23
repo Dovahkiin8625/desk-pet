@@ -25,7 +25,7 @@ export function backpackKey(category, id) {
   return `${category}:${id}`;
 }
 
-/** 二十张唱片。 */
+/** 唱片。 */
 export const RECORDS = Object.freeze(
   (Array.isArray(manifest?.records) ? manifest.records : []).map((r) => ({
     ...r,
