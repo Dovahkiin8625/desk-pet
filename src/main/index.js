@@ -1486,6 +1486,13 @@ async function deleteModel(event, modelId) {
     return { ok: false, error: '至少要保留一个形象——删掉最后一个就没有形象可用了。' };
   }
 
+  // 不可移除的内置形象（Miya）：它是程序的兜底形象，删掉之后窗口里
+  // 可能什么也画不出来。设置窗口的删除按钮据此置灰，这里再兜一层，
+  // 免得绕过界面直接调 IPC。
+  if (entry.removable === false) {
+    return { ok: false, error: `「${entry.name}」是内置形象，不能删除。` };
+  }
+
   const isBundled = entry.source === 'bundled';
   const parent = settingsWin && !settingsWin.isDestroyed() ? settingsWin : undefined;
   const options = {

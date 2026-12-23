@@ -158,16 +158,21 @@ test.describe('导入的 Live2D 模型', () => {
       // 内置形象也还在。
       expect(options.map((o) => o.value)).toContain('miya');
 
-      // 导入的与预制的**都能删**（预制的语义是「从列表里移除」，
-      // 模型文件仍留在程序目录里——确认框里会说明区别）。
+      // 导入的模型可以删。
       await settings.selectOption('#model', 'testchar');
       await settings.waitForFunction(() => document.getElementById('deleteModel')?.disabled === false, null, {
         timeout: 10000,
       });
+      // 内置的 Miya 不能删：按钮置灰，标题说明原因。
       await settings.selectOption('#model', 'miya');
-      await settings.waitForFunction(() => document.getElementById('deleteModel')?.disabled === false, null, {
-        timeout: 10000,
-      });
+      await settings.waitForFunction(
+        () => {
+          const btn = document.getElementById('deleteModel');
+          return btn?.disabled === true && btn.title.includes('不能删除');
+        },
+        null,
+        { timeout: 10000 },
+      );
 
       // 「导入模型…」按钮在。
       await expect(settings.locator('#importModel')).toBeVisible();

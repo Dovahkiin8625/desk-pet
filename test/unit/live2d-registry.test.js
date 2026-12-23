@@ -118,6 +118,32 @@ test('移除清单只影响内置形象，导入的不受影响', async () => {
   await rm(userData, { recursive: true, force: true });
 });
 
+test('不可移除的内置形象：移除清单里写了也照样出现', async () => {
+  const root = await makeRoot([
+    { id: 'miya', name: 'Miya', manifest: 'miya/avatar.json', type: 'video', removable: false },
+    ...BUNDLED,
+  ]);
+  const userData = await mkdtemp(join(tmpdir(), 'desk-pet-ud-'));
+  // 旧版本可能留下过「移除 Miya」的记录：不可移除的形象不认它。
+  await mkdir(join(userData, 'models'), { recursive: true });
+  await writeFile(
+    join(userData, 'models', 'removed.json'),
+    JSON.stringify({ version: 1, models: ['miya', 'mao'] }),
+  );
+
+  const list = await readMergedRegistry(root, userData);
+  assert.deepEqual(
+    list.map((m) => m.id),
+    ['miya', 'haru'],
+  );
+  // 注册表没写 removable 的默认为 true。
+  assert.equal(list[0].removable, false);
+  assert.equal(list[1].removable, true);
+
+  await rm(root, { recursive: true, force: true });
+  await rm(userData, { recursive: true, force: true });
+});
+
 test('移除清单坏了也不影响启动：当作「没移除过」', async () => {
   const root = await makeRoot(BUNDLED);
   const userData = await mkdtemp(join(tmpdir(), 'desk-pet-ud-'));

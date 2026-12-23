@@ -694,7 +694,8 @@ function clearFailedModel() {
 }
 
 // 形象注册表（内置 + 用户导入的）。用来判断选中的是不是「导入的」——
-// 内置模型删不得，那是程序的一部分。
+// 导入的模型删的是文件，内置的只从列表里移除；标了 removable: false 的
+// （Miya）连移除都不行，它是程序的兜底形象。
 let knownModels = [];
 
 /**
@@ -704,15 +705,19 @@ let knownModels = [];
  * 预制的只是从形象列表里移除（模型文件仍在程序目录中）。
  * 确认框（主进程弹的原生框）会把区别说清楚。
  *
- * 列表里只剩一个形象时不能删：一个都没有的话 Miya 窗口里什么也画不出来。
+ * 例外：注册表里 removable: false 的形象（Miya）不能删，按钮置灰。
+ * 列表里只剩一个形象时也不能删：一个都没有的话 Miya 窗口里什么也画不出来。
  */
 function updateDeleteEnabled() {
   const id = modelSelect.value;
   const entry = knownModels.find((m) => m.id === id);
-  const removable = !!entry && knownModels.length > 1;
+  const locked = !!entry && entry.removable === false;
+  const removable = !!entry && !locked && knownModels.length > 1;
   deleteModelBtn.disabled = !removable;
   if (!entry) {
     deleteModelBtn.title = '没有选中的形象。';
+  } else if (locked) {
+    deleteModelBtn.title = `「${entry.name}」是内置形象，不能删除。`;
   } else if (knownModels.length <= 1) {
     deleteModelBtn.title = '至少要保留一个形象。';
   } else if (entry.source === 'user') {

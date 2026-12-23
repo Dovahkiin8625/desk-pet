@@ -69,9 +69,11 @@ function normalizeEntry(entry, { base, source }) {
       : isCubism2
         ? entry.model3 || ''
         : entry.model3 || `${id}.model3.json`,
-    // base 是 URL 前缀，source 决定这个形象能不能被删除。
+    // base 是 URL 前缀，source 说明形象从哪来，
+    // removable 决定它能不能被删除（默认可以；注册表里写 false 的不能，比如内置的 Miya）。
     base,
     source,
+    removable: entry.removable !== false,
   };
 }
 
@@ -120,7 +122,9 @@ export async function readMergedRegistry(rootDir, userDataDir, { includeRemoved 
   const user = await readUserRegistry(userDataDir);
   if (includeRemoved) return [...bundled, ...user];
   const removed = await readRemovedBundled(userDataDir);
-  return [...bundled.filter((m) => !removed.has(m.id)), ...user];
+  // 不可移除的形象不认移除清单：内置的 Miya 是程序的兜底形象，
+  // 旧版本留下的 removed.json 记录也不该让它从列表里消失。
+  return [...bundled.filter((m) => m.removable === false || !removed.has(m.id)), ...user];
 }
 
 /**

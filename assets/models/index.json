@@ -4,6 +4,7 @@
       "id": "miya",
       "name": "Miya",
       "type": "video",
+      "removable": false,
       "manifest": "miya/avatar.json",
       "avatar": "default/avatar-head.png",
       "portrait": "default/avatar-full.png"

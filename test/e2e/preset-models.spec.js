@@ -11,7 +11,7 @@
 //   2. 模型自带表情时，必须映射出 normal —— 否则换过表情之后
 //      脸回不到默认脸（没有 normal 就没法复位），会一直挂着上一张脸。
 import { test, expect, _electron as electron } from '@playwright/test';
-import { mkdir, rm, writeFile, readFile, cp } from 'node:fs/promises';
+import { mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const ROOT = process.cwd();
@@ -204,30 +204,14 @@ test.describe('预制模型', () => {
     }
   });
 
-  test('有其它形象兜底时，可以移除预制形象：移除后不再出现在列表里，重启也还在', async () => {
+  test('内置 Miya 不可移除：有其它形象兜底也删不掉，重启后仍在', async () => {
     const userData = join(ROOT, '.tmp-e2e-preset-remove');
     await rm(userData, { recursive: true, force: true });
     await mkdir(userData, { recursive: true });
 
-    // 复制 miya 作为一个用户导入的可用形象，确保移除内置 miya 后仍有形象可切换。
-    const srcMiya = join(ROOT, 'assets', 'models', 'miya');
-    const dstAlt = join(userData, 'models', 'alt-miya');
-    await mkdir(join(dstAlt, 'webm'), { recursive: true });
-    const srcAvatar = JSON.parse(await readFile(join(srcMiya, 'avatar.json'), 'utf8'));
-    // 动作素材按服装目录摆着：clip 的 file 相对服装目录。
-    const srcOutfit = join(srcMiya, 'default');
-    // 只保留第一个 clip，减少复制量，但要确保对应文件存在。
-    const firstClip = srcAvatar.clips.find((c) => c.file);
-    srcAvatar.id = 'alt-miya';
-    srcAvatar.name = 'Alt Miya';
-    srcAvatar.clips = firstClip ? [firstClip] : [];
-    await writeFile(join(dstAlt, 'avatar.json'), JSON.stringify(srcAvatar, null, 2));
-    if (firstClip) {
-      const srcFile = join(srcOutfit, firstClip.file);
-      const dstFile = join(dstAlt, firstClip.file);
-      await mkdir(join(dstFile, '..'), { recursive: true });
-      await cp(srcFile, dstFile);
-    }
+    // 摆一个用户导入的形象，确保「有其它形象兜底」：旧逻辑下这时
+    // 内置 miya 就能被移除。不复制真实素材（视频文件未必在本地），
+    // 只用注册表条目把形象列表撑出第二项——测试不会切到它。
     await mkdir(join(userData, 'models'), { recursive: true });
     await writeFile(
       join(userData, 'models', 'registry.json'),
@@ -252,12 +236,28 @@ test.describe('预制模型', () => {
         dialog.showMessageBox = async () => ({ response: 1 });
       });
 
+      // 设置窗口里选中 Miya 时「删除」必须是灰的。
+      await settings.waitForFunction(() => document.querySelectorAll('#model option').length > 1);
+      const button = await settings.evaluate(() => {
+        const btn = document.getElementById('deleteModel');
+        return {
+          selected: document.getElementById('model').value,
+          disabled: btn.disabled,
+          title: btn.title,
+        };
+      });
+      expect(button.selected).toBe('miya');
+      expect(button.disabled).toBe(true);
+      expect(button.title).toContain('不能删除');
+
+      // 绕过界面直接调 IPC 也删不掉：主进程里还有一层守卫。
       const result = await settings.evaluate(() => window.pet.deleteModel('miya'));
-      expect(result.ok, `移除预制形象失败：${result.error}`).toBe(true);
+      expect(result.ok, '内置 Miya 不该被删除').toBe(false);
+      expect(result.error).toContain('不能删除');
 
       const after = await pet.evaluate(async () => (await window.pet.listModels()).map((m) => m.id));
-      expect(after).not.toContain('miya');
-      expect(after.length).toBe(before.length - 1);
+      expect(after).toContain('miya');
+      expect(after.length).toBe(before.length);
     } finally {
       await app.close();
     }
@@ -267,7 +267,7 @@ test.describe('预制模型', () => {
       const pet = await app2.firstWindow();
       await pet.waitForFunction(() => window.__pet?.modelLoaded === true, null, { timeout: 30000 });
       const ids = await pet.evaluate(async () => (await window.pet.listModels()).map((m) => m.id));
-      expect(ids).not.toContain('miya');
+      expect(ids).toContain('miya');
     } finally {
       await app2.close();
     }
