@@ -1,9 +1,10 @@
 /**
  * 背包：Miya 的收藏。
  *
- * 几类东西共用一个背包：小玩意、唱片、照片、笔记。
- * 小玩意靠好感度阶段「翻出来」，另外两类靠等级解锁
- * （`backpackUnlocksAtLevel` 给出每一级开什么）。
+ * 几类东西共用一个背包：小玩意、唱片、照片、笔记、木屋装饰。
+ * 小玩意靠好感度阶段「翻出来」，另外几类靠等级解锁
+ * （唱片与照片由 `backpackUnlocksAtLevel` 每级开出，木屋装饰按自身的
+ * `unlockLevel` 解锁）。
  *
  * 配置在 assets/backpack/manifest.json：分类、唱片、照片、小玩意都在那儿。
  * 旅行笔记是运行时产生的，不在这份清单里（见 src/shared/travel.js）。
@@ -40,7 +41,7 @@ export const PHOTOS = Object.freeze(
   (Array.isArray(manifest?.photos) ? manifest.photos : []).map((p) => ({ ...p })),
 );
 
-/** 木屋装饰：室内风格。 */
+/** 木屋装饰：室内风格。每套有自己的解锁等级。 */
 export const DECOR = Object.freeze(
   (Array.isArray(manifest?.decor) ? manifest.decor : []).map((d) => ({ ...d })),
 );

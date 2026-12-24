@@ -58,6 +58,8 @@ body.fps #view{cursor:none!important}
 #decor i{display:block;width:48px;height:45px;border-radius:12px;border:1px solid #3c4c4022;background:linear-gradient(132deg,#603826 0 37%,#bc8853 37% 63%,#eac590 63%)}
 #decor [data-suite="1"] i{background:linear-gradient(132deg,#84b7af 0 37%,#ffdfaa 37% 63%,#fff6dd 63%)}
 #decor [data-suite="2"] i{background:linear-gradient(132deg,#3451b7 0 37%,#ff6833 37% 63%,#ffc6d4 63%)}
+#decor button[data-suite].locked{opacity:.52;cursor:not-allowed;filter:grayscale(.55)}
+#decor button[data-suite].locked small{color:#7d877f}
 #decor #loungeView{background:#216961;color:white;justify-content:center;height:38px;margin-top:10px}
 #hud:has(#decor.shown) #map,#hud:has(#decor.shown) #door{display:none!important}
 

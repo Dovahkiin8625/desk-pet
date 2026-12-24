@@ -2728,6 +2728,14 @@ app.whenReady().then(async () => {
           ready:await hasIslandGait(entry,outfit,outfitCtx()), clips };
       }));
     },
+    decor: () =>
+      (growth?.view?.().backpack?.items || [])
+        .filter((it) => it.category === 'decor')
+        .map((it) => ({
+          styleIndex: it.styleIndex,
+          unlockLevel: it.unlockLevel,
+          unlocked: it.unlocked,
+        })),
     onReady: () => panel?.hide(),
   });
 

@@ -5,7 +5,7 @@ import { appIconPath } from './appIcon.js';
 
 // 岛上直接渲染服装素材。首帧就绪后才隐藏桌宠，退出或最小化还原原有可见性。
 export function createGrowthWindowController({
-  rootDir, getPetWindow, getPersonaName, getBackgroundColor, wardrobe, chat, speakIsland, shareMeal, environment, onReady,
+  rootDir, getPetWindow, getPersonaName, getBackgroundColor, wardrobe, decor, chat, speakIsland, shareMeal, environment, onReady,
 }) {
   let win, ready=false, hiddenPet;
   const isOpen = () => !!win && !win.isDestroyed();
@@ -43,6 +43,7 @@ export function createGrowthWindowController({
   ipcMain.handle('island:environment', event =>
     isOpen() && event.sender === win.webContents ? environment() : null);
   ipcMain.handle('island:wardrobe', event=>isOpen() && event.sender===win.webContents ? wardrobe() : []);
+  ipcMain.handle('island:decor', event=>isOpen() && event.sender===win.webContents ? decor() : []);
   ipcMain.handle('island:window',(event,action)=>{
     if(!isOpen() || event.sender!==win.webContents)return;
     if(action==='ready'){ ready=true; onReady?.(); enter(); }

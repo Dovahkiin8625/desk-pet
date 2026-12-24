@@ -44,12 +44,18 @@ window.island={
   },
   walkTo(index){return miya.active&&visitStop(index)},
   beginPlacement, isPlaced, removePlacement, studyWallpaper,
-  openDecor(index){
+  async openDecor(index){
     const pane=$('decor');
     if(!pane)return;
     // 从岛上别处过来时先进木屋：装饰是木屋里的东西，站在海边看不见。
     if(place<2||place>5)switchPlace(2);
     if(!pane.classList.contains('shown'))$('decorButton').click();
+    await refreshDecorRules();
+    // 等级不足的风格不能直接打开，退回已解锁的第一套并说明原因。
+    if(!decorAllowed(index)){
+      toast('达到 Lv.'+(decorRuleOf(index)?.unlockLevel??0)+' 后解锁这套木屋装饰');
+      index=decorFallback();
+    }
     const suite=pane.querySelector(`[data-suite="${index}"]`);
     if(suite){suite.scrollIntoView({block:'nearest'});suite.focus();}
   },

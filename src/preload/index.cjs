@@ -58,6 +58,7 @@ contextBridge.exposeInMainWorld('pet', {
   islandChat: (id, context) => ipcRenderer.invoke('island:chat', id, context),
   islandEnvironment: () => ipcRenderer.invoke('island:environment'),
   islandWardrobe: () => ipcRenderer.invoke('island:wardrobe'),
+  islandDecor: () => ipcRenderer.invoke('island:decor'),
   islandWindow: (action) => ipcRenderer.invoke('island:window', action),
   // 场景里的东西点了要开一个插件（唱片机 → 音乐播放器）。
   openPluginWindow: (pluginId) => ipcRenderer.invoke('pet:openPluginWindow', String(pluginId || '')),

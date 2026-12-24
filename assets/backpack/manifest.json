@@ -35,21 +35,24 @@
       "label": "海岛木屋",
       "word": "胡桃木 · 编织花毯 · 茶席",
       "image": "/assets/backpack/decor/island-cabin.svg",
-      "styleIndex": 0
+      "styleIndex": 0,
+      "unlockLevel": 1
     },
     {
       "id": "sea-salt-cream",
       "label": "海盐奶油",
       "word": "浅橡木 · 云朵沙发 · 花朵地毯",
       "image": "/assets/backpack/decor/sea-salt-cream.svg",
-      "styleIndex": 1
+      "styleIndex": 1,
+      "unlockLevel": 5
     },
     {
       "id": "sunset-pop",
       "label": "落日波普",
       "word": "钴蓝 · 橘红边柜 · 棋盘格",
       "image": "/assets/backpack/decor/sunset-pop.svg",
-      "styleIndex": 2
+      "styleIndex": 2,
+      "unlockLevel": 10
     }
   ],
   "videos": {

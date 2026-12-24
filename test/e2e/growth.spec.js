@@ -193,17 +193,11 @@ test.describe('成长系统', () => {
       // 奖励预告：没有这一块了。
       await expect(growth.locator('#rewards')).toHaveCount(0);
 
-      // 打卡：右上角一个图标按钮，点一次就加经验；打过了它变成打开打卡日历。
-      const button = growth.locator('#checkin');
-      await expect(button).toBeVisible();
-      await expect(button).toBeEnabled();
-      await expect(button).toHaveAttribute('title', '打卡');
-      await growth.evaluate(() => document.querySelector('#checkin').click());
-      await growth.waitForFunction(
-        () => document.querySelector('#checkin')?.getAttribute('title') === '打卡日历',
-        null,
-        { timeout: 15000 },
-      );
+      // 打卡按钮收起来了：没打卡时由日记按钮上的红点提示，点开日记会自动打卡。
+      await expect(growth.locator('#checkin')).toHaveCount(0);
+      const diaryButton = growth.locator('[data-book="calendar"]');
+      await expect(diaryButton).toBeVisible();
+      await expect(diaryButton.locator('.nav-dot')).toHaveCount(1);
     } finally {
       await app.close();
     }
@@ -353,7 +347,8 @@ test.describe('成长系统', () => {
 
       await growth.locator('#backpack-tabs .backpack-tab', { hasText: '木屋装饰' }).click();
       const slots = growth.locator('#trinket-shelf .trinket-slot');
-      await expect(slots).toHaveCount(3);
+      // Lv.1 只解锁了海岛木屋，另两套要等到 Lv.5 / Lv.10。
+      await expect(slots).toHaveCount(1);
       await slots.first().click();
       await expect(growth.locator('#item-modal')).toBeVisible();
       await expect(growth.locator('#item-name')).toHaveText('海岛木屋');
@@ -362,6 +357,56 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#item-wear')).toBeEnabled();
       await expect(growth.locator('#item-wear')).toHaveAttribute('data-style-index', '0');
       await growth.click('#item-close');
+    } finally {
+      await app.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('成长页：高等级解锁全部木屋装饰', async () => {
+    const dir = join(ROOT, '.tmp-e2e-growth-decor-all');
+    await seedProfile(dir, 10);
+    const { app, pet } = await launch(dir);
+    try {
+      const growth = await openGrowth(app, pet);
+      await openJournal(growth, 'backpack');
+      await growth.locator('#backpack-tabs .backpack-tab', { hasText: '木屋装饰' }).click();
+      const slots = growth.locator('#trinket-shelf .trinket-slot');
+      await expect(slots).toHaveCount(3);
+      await slots.nth(2).click();
+      await expect(growth.locator('#item-name')).toHaveText('落日波普');
+      await expect(growth.locator('#item-wear')).toHaveAttribute('data-style-index', '2');
+      await growth.click('#item-close');
+    } finally {
+      await app.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('成长页：小岛室内风格菜单锁住未解锁的木屋装饰', async () => {
+    const dir = join(ROOT, '.tmp-e2e-growth-decor-lock');
+    await seedProfile(dir, 1);
+    const { app, pet } = await launch(dir);
+    try {
+      const growth = await openGrowth(app, pet);
+      await waitForIsland(growth);
+      const island = growth.frames().find((f) => f.url().includes('/island/index.html'));
+      await island.locator('#decorButton').evaluate((b) => b.click());
+      const locked1 = island.locator('#decor [data-suite="1"]');
+      const locked2 = island.locator('#decor [data-suite="2"]');
+      await expect(locked1).toBeDisabled();
+      await expect(locked1).toHaveClass(/locked/);
+      await expect(locked1.locator('small')).toHaveText('Lv.5 解锁');
+      await expect(locked2).toBeDisabled();
+      await expect(locked2.locator('small')).toHaveText('Lv.10 解锁');
+      await expect(island.locator('#decor [data-suite="0"]')).toBeEnabled();
+
+      // 升到 Lv.10 后再打开菜单，规则会刷新，三套都可选。
+      await app.evaluate(() => globalThis.__e2eGrowth.apply({ level: 10 }));
+      await island.evaluate(() => window.island.openDecor(2));
+      await expect(island.locator('#decor [data-suite="2"]')).toBeEnabled();
+      await expect(island.locator('#decor [data-suite="1"]')).toBeEnabled();
+      await expect(island.locator('#decor [data-suite="2"]')).not.toHaveClass(/locked/);
     } finally {
       await app.close();
       await rm(dir, { recursive: true, force: true });
@@ -476,7 +521,8 @@ test.describe('成长系统', () => {
         null,
         { timeout: 15000 },
       );
-      await expect(growth.locator('#checkin')).toBeVisible();
+      await expect(growth.locator('#checkin')).toHaveCount(0);
+      await expect(growth.locator('[data-book="calendar"]')).toBeVisible();
 
       // 浮层页面：水平居中，四角都是圆的。
       await openIslandActivity(growth, 'backpack');
@@ -616,26 +662,27 @@ test.describe('成长系统', () => {
   });
 
   test('成长页：打卡日历和天数', async () => {
-    const { app, pet } = await launch();
+    const dir = join(ROOT, '.tmp-e2e-growth-checkin-calendar');
+    await seedProfile(dir, 1);
+    const { app, pet } = await launch(dir);
     try {
       const growth = await openGrowth(app, pet);
 
-      // 今天还没打卡：先打一次卡；打过了按钮就是打开日历的入口。
-      const btn = growth.locator('#checkin');
-      if ((await btn.getAttribute('title')) === '打卡') {
-        await growth.evaluate(() => document.querySelector('#checkin').click());
-        await growth.waitForFunction(
-          () => document.querySelector('#checkin')?.getAttribute('title') === '打卡日历',
-          null,
-          { timeout: 15000 },
-        );
-        // 打卡会弹一张卡片，先收起来，免得挡住下面的格子。
-        if (await growth.locator('#card-modal').isVisible()) await growth.click('#card-close');
-      }
+      // 今天还没打卡：日记按钮上有红点。
+      const diary = growth.locator('[data-book="calendar"]');
+      await expect(diary).toHaveClass(/has-checkin/);
+      await expect(diary.locator('.nav-dot')).toBeVisible();
 
-      // 再点打卡按钮：开出打卡日历。连续天数与累计天数在上头，日历是 6 行 7 列。
-      await growth.evaluate(() => document.querySelector('#checkin').click());
+      // 点开日记：自动打卡并翻出今天的卡片，红点随之熄灭。
+      await diary.click();
       await expect(growth.locator('#panel-calendar')).toBeVisible();
+      await expect(growth.locator('#card-modal')).toBeVisible();
+      await expect(diary).not.toHaveClass(/has-checkin/);
+      await expect(diary.locator('.nav-dot')).toBeHidden();
+      await growth.click('#card-close');
+      await expect(growth.locator('#card-modal')).toBeHidden();
+
+      // 连续天数与累计天数在上头，日历是 6 行 7 列。
       const streak = Number((await growth.locator('#cal-streak').innerText()).trim()) || 0;
       expect(streak).toBeGreaterThan(0);
       await expect(growth.locator('#cal-streak')).not.toBeEmpty();
@@ -645,31 +692,32 @@ test.describe('成长系统', () => {
       await expect(growth.locator('#cal-grid .cal-cell.on').first()).toBeVisible();
     } finally {
       await app.close();
+      await rm(dir, { recursive: true, force: true });
     }
   });
 
   test('成长页：打卡弹一张配图卡片，日历里点旧日期也能翻出来', async () => {
-    const { app, pet } = await launch();
+    const dir = join(ROOT, '.tmp-e2e-growth-checkin-card');
+    await seedProfile(dir, 1);
+    const { app, pet } = await launch(dir);
     try {
       const growth = await openGrowth(app, pet);
 
-      const btn = growth.locator('#checkin');
-      if ((await btn.getAttribute('title')) === '打卡') {
-        await growth.evaluate(() => document.querySelector('#checkin').click());
-        await expect(growth.locator('#card-modal')).toBeVisible();
-        await expect(growth.locator('#card-text')).not.toBeEmpty();
-        expect(await growth.locator('#card-image').getAttribute('src')).toContain(
-          'https://picsum.photos/',
-        );
-        // 抽到的那句话也摆在头像右边。
-        await growth.click('#card-close');
-        await expect(growth.locator('#card-modal')).toBeHidden();
-        await expect(btn).toHaveAttribute('title', '打卡日历');
-      }
-
-      // 打过卡后再点按钮：打开日历；点打过卡的那天，那张卡片就弹出来。
-      await growth.evaluate(() => document.querySelector('#checkin').click());
+      // 未打卡 → 日记按钮亮红点；点开日记自动打卡并弹出配图卡片。
+      const diary = growth.locator('[data-book="calendar"]');
+      await expect(diary).toHaveClass(/has-checkin/);
+      await diary.click();
       await expect(growth.locator('#panel-calendar')).toBeVisible();
+      await expect(growth.locator('#card-modal')).toBeVisible();
+      await expect(growth.locator('#card-text')).not.toBeEmpty();
+      expect(await growth.locator('#card-image').getAttribute('src')).toContain(
+        'https://picsum.photos/',
+      );
+      await growth.click('#card-close');
+      await expect(growth.locator('#card-modal')).toBeHidden();
+      await expect(diary).not.toHaveClass(/has-checkin/);
+
+      // 日历里点打过卡的那天，那张卡片再翻出来。
       const cell = growth.locator('#cal-grid .cal-cell.on').first();
       await expect(cell).toBeVisible();
       await cell.click();
@@ -681,6 +729,7 @@ test.describe('成长系统', () => {
       await growth.click('#card-close');
     } finally {
       await app.close();
+      await rm(dir, { recursive: true, force: true });
     }
   });
 

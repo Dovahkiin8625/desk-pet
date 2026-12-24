@@ -21,10 +21,11 @@ test('背包分七类', () => {
   );
 });
 
-test('木屋装饰带上风格序号', () => {
+test('木屋装饰带上风格序号与解锁等级', () => {
   const decor = BACKPACK_ITEMS.filter((it) => it.category === 'decor');
   assert.equal(decor.length, 3);
   assert.deepEqual(decor.map((it) => it.styleIndex), [0, 1, 2]);
+  assert.deepEqual(decor.map((it) => it.unlockLevel), [1, 5, 10]);
   for (const it of decor) assert.match(it.image, /^\/assets\/backpack\/decor\/.+\.svg$/);
 });
 

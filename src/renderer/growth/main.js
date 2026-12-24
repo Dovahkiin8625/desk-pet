@@ -152,7 +152,7 @@ function renderTodayCard(view){
     const hint=document.createElement('small');
     hint.textContent='点这里打卡，收下今天的卡片与一句话 ›';
     empty.append(title,hint);
-    empty.addEventListener('click',()=>checkinBtn.click());
+    empty.addEventListener('click',()=>void checkinToday());
     node.appendChild(empty);
     return;
   }
@@ -262,8 +262,8 @@ const avatarLargeFrameEl = el('avatar-large-frame');
 const nameEl = el('name');
 const levelEl = el('level');
 const unlockedEl = el('unlocked-badges');
-const checkinBtn = el('checkin');
-const checkinIconEl = checkinBtn?.querySelector('.icon');
+const bookNavEl = el('book-nav');
+const diaryBtn = bookNavEl?.querySelector('[data-book="calendar"]');
 const badgeDetailEl = el('badge-detail');
 const badgeGroupsEl = el('badge-groups');
 const calGridEl = el('cal-grid');
@@ -392,7 +392,7 @@ let pickedIds = [];
 /** 现在开着哪块浮层（空串是都没开）。 */
 let currentSheet = '';
 
-/** 打卡请求正在路上：按钮先按下去，回来再放开。 */
+/** 打卡请求正在路上：避免同一天重复提交。 */
 let checkinBusy = false;
 
 /** 卡片图依次试哪几张。 */
@@ -425,9 +425,12 @@ function openSheet(name) {
   }
   sheetTitleEl.textContent = book ? SHEET_TITLE[section] : SHEET_TITLE[name];
   sheetEl.dataset.sheet = name;
-  const tabIcon = tabsEl.querySelector('[data-tab="' + name + '"] :is(.icon,svg)');
+  const tabIcon =
+    tabsEl.querySelector('[data-tab="' + name + '"] :is(.icon,svg)') ||
+    bookNavEl?.querySelector('[data-book="' + section + '"] :is(.icon,svg)') ||
+    bookNavEl?.querySelector(':is(.icon,svg)');
   const symbol = { music: 'music', travel: 'globe', backpack: 'bag' }[name];
-  el('sheet-stamp').replaceChildren(symbol ? iconSvg(symbol) : (tabIcon || checkinIconEl).cloneNode(true));
+  el('sheet-stamp').replaceChildren(symbol ? iconSvg(symbol) : (tabIcon || document.createElement('span')).cloneNode(true));
   el('sheet-caption').textContent = book ? '小岛手账' : (name === 'travel' ? '南湾邮局' : '');
   sheetEl.hidden = false;
   el('sheet-body').scrollTop = 0;
@@ -437,6 +440,8 @@ function openSheet(name) {
   else { playTravelClips(); fitTravelMap(); }
   // 来看她就是陪伴：好感度加一点，冷却由主进程管。
   void window.pet?.growthVisitHouse?.();
+  // 打开日记就算今天来过：还没打卡的话自动补上，并弹今天的卡片。
+  if (name === 'calendar') void checkinToday();
 }
 
 function closeSheet() {
@@ -599,7 +604,10 @@ function renderBadges(view) {
 
   achievementById.clear();
   for (const a of list) achievementById.set(a.id, a);
-  const expanded=new Set([...badgeGroupsEl.querySelectorAll('details[open]')].map(box=>box.dataset.group));
+  // 分组默认展开；只记住用户手动收起过的组，刷新后保持收起。
+  const collapsed = new Set(
+    [...badgeGroupsEl.querySelectorAll('details.badge-group:not([open])')].map(box => box.dataset.group)
+  );
   badgeGroupsEl.replaceChildren();
 
   for (const group of badgeGroupsOf(list)) {
@@ -609,7 +617,7 @@ function renderBadges(view) {
     const box = document.createElement('details');
     box.className = 'badge-group';
     box.dataset.group=group;
-    box.open=expanded.has(group);
+    box.open = !collapsed.has(group);
 
     const unlocked = items.filter((a) => a.unlocked).length;
     const title = document.createElement('summary');
@@ -643,8 +651,7 @@ function renderBadges(view) {
     const box = document.createElement('details');
     box.className = 'badge-group';
     box.dataset.group = '小岛';
-    const islandExpanded = [...badgeGroupsEl.querySelectorAll('details[open]')].some(b => b.dataset.group === '小岛');
-    box.open = islandExpanded;
+    box.open = !collapsed.has('小岛');
 
     const unlocked = goals.filter(g => g[2] >= g[3]).length;
     const title = document.createElement('summary');
@@ -1831,7 +1838,7 @@ function renderBackpackShelf() {
       photo: '从 2 级开始，升级就能收到 Miya 的照片。',
       trinket: '多陪陪 Miya，好感度提升时，她会发现新的小玩意。',
       outfit: '打开衣橱，看看下一套服装的解锁等级。',
-      decor: '木屋装饰随小岛一起布置，点开看看喜欢哪一间。',
+      decor: '木屋装饰会随等级解锁，先在木屋里换上已解锁的风格吧。',
       trash: '垃圾桶里没有东西',
     };
     const recoverable = backpackItems.some(it => it.trashed && it.category === backpackCategory);
@@ -2337,8 +2344,8 @@ function render(view) {
   avatarFrameEl.hidden = !frame;
   levelEl.textContent = `Lv.${view.level || 1}`;
 
-  // 打卡按钮兼两种用途：今天还没打卡时点它打卡；打过了点它翻打卡日历。
-  syncCheckinButton();
+  // 还没打卡时，日记按钮上亮一颗红点提示。
+  syncDiaryDot();
   preloadTodayCardImage();
 
   pickedIds = Array.isArray(view.badgePicks) ? [...view.badgePicks] : [];
@@ -2372,34 +2379,23 @@ async function load() {
 load();
 window.pet?.onGrowthData?.((view) => render(view));
 
-checkinBtn.addEventListener('mouseenter', preloadTodayCardImage);
+diaryBtn?.addEventListener('mouseenter', preloadTodayCardImage);
 
-/** 打卡按钮的样子：忙着、今天还能打卡、还是打开打卡日历。 */
-function syncCheckinButton() {
+/** 日记按钮的红点：今天还没打卡时亮着。 */
+function syncDiaryDot() {
   const canCheckin = Boolean(lastView?.checkin?.canCheckin);
-  checkinBtn.disabled = checkinBusy;
-  const label = checkinBusy ? '打卡中' : canCheckin ? '打卡' : '打卡日历';
-  checkinBtn.title = label;
-  checkinBtn.querySelector('.navtext').textContent = canCheckin ? '打卡' : '已打卡';
-  checkinBtn.setAttribute('aria-label', label);
-  // 打过卡之后图标换成日历：这一下点开的是打卡日历。
-  const icon = canCheckin ? 'check-square' : 'clipboard';
-  if (checkinIconEl && checkinIconEl.dataset.iconName !== icon) {
-    checkinIconEl.dataset.iconName = icon;
-    setIcon(checkinIconEl, icon);
-  }
+  if (!diaryBtn) return;
+  diaryBtn.classList.toggle('has-checkin', canCheckin);
+  diaryBtn.title = canCheckin ? '日记 · 今日待打卡' : '日记';
+  diaryBtn.setAttribute('aria-label', canCheckin ? '日记（今日待打卡）' : '日记');
 }
 
-checkinBtn.addEventListener('click', async () => {
-  islandHome.closeActivity();
-  // 今天已经打过卡：这一下是打开打卡日历（再点一下收起来）。
-  if (!lastView?.checkin?.canCheckin) {
-    if (currentSheet === 'calendar') closeSheet();
-    else openSheet('calendar');
-    return;
-  }
+/** 今天还没打卡就打一次，并把今天的卡片翻出来。 */
+async function checkinToday() {
+  if (checkinBusy) return;
+  if (!lastView) await load();
+  if (!lastView?.checkin?.canCheckin) return;
   checkinBusy = true;
-  syncCheckinButton();
   try {
     const res = await window.pet?.growthCheckin?.();
     if (res?.view) render(res.view);
@@ -2411,6 +2407,6 @@ checkinBtn.addEventListener('click', async () => {
     console.warn('[miya] 打卡失败：', err?.message);
   } finally {
     checkinBusy = false;
-    syncCheckinButton();
+    syncDiaryDot();
   }
-});
+}

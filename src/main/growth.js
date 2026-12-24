@@ -311,22 +311,30 @@ export function createGrowth(opts = {}) {
    *
    * 每件东西都带着「解锁了没有」与「什么时候解锁的」。
    * 小玩意靠好感度翻出来，唱片与照片靠等级开出来，
-   * 服装来自当前形象的清单——等级不够的压根不列出来。
+   * 木屋装饰与服装按各自的 `unlockLevel` 解锁——等级不够的不算解锁。
    *
    * `builtin` 是 Miya 自带的那些，`trashed` 是已经丢进垃圾桶的。
    */
   function backpackItems() {
     const foundMap = new Map((state.affection?.found || []).map((f) => [f.id, f]));
     const unlocked = state.backpack?.unlocked || {};
-    // 每一级是什么时候到的：唱片与照片按等级解锁，得到日期靠它。
+    // 每一级是什么时候到的：唱片、照片与木屋装饰按等级解锁，得到日期靠它。
     const unlockLevels = state.backpack?.unlockLevels || {};
+    const level = Math.max(1, Math.floor(Number(state.level)) || 1);
     const builtin = BACKPACK_ITEMS.map((it) => {
       const key = backpackKey(it.category, it.id);
       const found = it.category === 'trinket' ? foundMap.get(it.id) : null;
       const foundAt = found?.at || 0;
       const isDecor = it.category === 'decor';
-      const unlockedAt =
-        it.category === 'trinket' ? foundAt : unlockLevels[unlocked[key]] || 0;
+      const decorLevel = Math.max(1, Math.floor(Number(it.unlockLevel)) || 1);
+      const decorUnlocked = level >= decorLevel;
+      const unlockedAt = isDecor
+        ? decorUnlocked
+          ? unlockLevels[decorLevel] || 0
+          : 0
+        : it.category === 'trinket'
+          ? foundAt
+          : unlockLevels[unlocked[key]] || 0;
       return {
         key,
         id: it.id,
@@ -341,9 +349,11 @@ export function createGrowth(opts = {}) {
         poster: it.poster || '',
         media: it.media || '',
         mediaType: it.mediaType || '',
-        unlocked: isDecor || Boolean(unlockedAt),
+        unlocked: isDecor ? decorUnlocked : Boolean(unlockedAt),
         unlockedAt,
-        ...(isDecor ? { styleIndex: Number(it.styleIndex) || 0 } : {}),
+        ...(isDecor
+          ? { styleIndex: Number(it.styleIndex) || 0, unlockLevel: decorLevel }
+          : {}),
       };
     });
     const runtime = [...travelNoteItems(state.travel), ...travelPhotoItems(state.travel)];

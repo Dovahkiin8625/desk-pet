@@ -1,6 +1,17 @@
 // The new suites reuse circulation clearances, the cat path, and the contact
 // surfaces for all draggable objects. Each suite is a separately batched mesh.
 const styles=['海岛木屋','海盐奶油','落日波普'],decorGroups=[],decorSeed=seed
+// 木屋装饰按等级解锁：主进程按成长存档给出每套风格的门槛与解锁状态。
+let decorRules=[],decorSync=()=>{}
+try{decorRules=await (parent.pet?.islandDecor?.()??[])}catch{}
+function decorRuleOf(index){return decorRules.find(r=>Number(r.styleIndex)===index)||null}
+function decorAllowed(index){const rule=decorRuleOf(index);return !rule||rule.unlocked!==false}
+function decorFallback(){const i=styles.findIndex((_,i)=>decorAllowed(i));return i<0?0:i}
+// 打开菜单或从背包跳转时重新取一次规则，等级刚升上来的风格不必等重开小岛。
+async function refreshDecorRules(){
+ try{const next=await (parent.pet?.islandDecor?.()??[]);if(Array.isArray(next))decorRules=next}catch{}
+ decorSync()
+}
 function makeSuite(pop){
  let g=new T.Group();room.add(g);decorGroups.push(g)
  const ivory=0xfff3de,oakLight=0xe4ba87,coal=0x1f2a46,
@@ -217,25 +228,35 @@ seed=decorSeed
 function setupThemes(){
  const choices=['胡桃木 · 编织花毯 · 茶席','浅橡木 · 云朵沙发 · 花朵地毯','钴蓝 · 橘红边柜 · 棋盘格']
  const pane=document.createElement('aside');pane.id='decor';pane.className='menu';pane.setAttribute('aria-label','室内风格')
- pane.innerHTML='<header>室内风格 <button aria-label="关闭" id="decorClose">×</button></header>'+styles.map((n,i)=>'<button data-suite="'+i+'"><i></i><span>'+n+'<small>'+choices[i]+'</small></span></button>').join('')+'<button id="loungeView">去客厅看全貌</button>'
+ // 未解锁的风格仍列出来，但禁用并标明所需等级。
+ pane.innerHTML='<header>室内风格 <button aria-label="关闭" id="decorClose">×</button></header>'+styles.map((n,i)=>{
+  const locked=!decorAllowed(i),need=decorRuleOf(i)?.unlockLevel??0
+  return '<button data-suite="'+i+'"'+(locked?' class="locked" disabled aria-disabled="true" title="达到 Lv.'+need+' 后解锁"':'')+'><i></i><span>'+n+'<small>'+(locked?'Lv.'+need+' 解锁':choices[i])+'</small></span></button>'
+ }).join('')+'<button id="loungeView">去客厅看全貌</button>'
  $('hud').append(pane)
  tool('decorButton','室内风格 (B)','<path d="M5 11V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M5 19v2m14-2v2M7 15h10v-2a2.5 2.5 0 0 1 5 0v3a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-3a2.5 2.5 0 0 1 5 0Z"/>',()=>{
   if(pane.classList.contains('shown')){closeMenu();return}
   if(lockedLook)aiming(false)
   setStudio(false);pane.classList.add('shown')
   $('decorButton').setAttribute('aria-expanded','true')
+  void refreshDecorRules()
  })
  $('decorButton').style.display='none'
  const scope=document.createElement('select')
  scope.setAttribute('aria-label','布置范围')
  scope.innerHTML='<option value="">全屋</option>'+[2,3,4,5].map(z=>'<option value="'+z+'">'+names[z]+'</option>').join('')
  pane.querySelector('header').after(scope)
+ function currentDecor(){
+  const saved=islandPrefs.decor??decorFallback()
+  return decorAllowed(saved)?saved:decorFallback()
+ }
  scope.onchange=()=>{
-   decorate(islandPrefs.decor??1)
+   decorate(currentDecor())
    if(scope.value&&!miya.active)switchPlace(+scope.value)
  }
  function decorate(i){
-  const values=[2,3,4,5].map(z=>islandPrefs['room'+z]??i)
+  if(!decorAllowed(i))i=decorFallback()
+  const values=[2,3,4,5].map(z=>{const v=islandPrefs['room'+z]??i;return decorAllowed(v)?v:i})
   U.roomSchemes.value.set(...values)
   updateWallPhotos(values)
   oldStyle.forEach(m=>{
@@ -253,13 +274,28 @@ function setupThemes(){
    b.classList.toggle('selected',+b.dataset.suite===selected)
   }
  }
+ function syncDecorButtons(){
+   for(const b of pane.querySelectorAll('[data-suite]')){
+     const i=+b.dataset.suite,locked=!decorAllowed(i),need=decorRuleOf(i)?.unlockLevel??0
+     b.classList.toggle('locked',locked)
+     b.disabled=locked
+     if(locked)b.setAttribute('aria-disabled','true');else b.removeAttribute('aria-disabled')
+     const small=b.querySelector('small')
+     if(small)small.textContent=locked?'Lv.'+need+' 解锁':choices[i]
+     b.title=locked?'达到 Lv.'+need+' 后解锁':''
+   }
+ }
+ decorSync=()=>{syncDecorButtons();decorate(currentDecor())}
  for(let b of pane.querySelectorAll('[data-suite]'))b.onclick=()=>{
-   if(scope.value)rememberIsland('room'+scope.value,+b.dataset.suite)
+   const suite=+b.dataset.suite
+   // 菜单里锁定按钮已禁用，这里再防一次旧 DOM 或外部触发。
+   if(!decorAllowed(suite)){toast('达到 Lv.'+(decorRuleOf(suite)?.unlockLevel??0)+' 后解锁这套风格');return}
+   if(scope.value)rememberIsland('room'+scope.value,suite)
    else{
      for(const z of [2,3,4,5])delete islandPrefs['room'+z]
-     rememberIsland('decor',+b.dataset.suite)
+     rememberIsland('decor',suite)
    }
-   decorate(islandPrefs.decor??1);chime(587)
+   decorate(currentDecor());chime(587)
    canvas.animate([{opacity:.61},{opacity:1}],{duration:225})
  }
  $('loungeView').onclick=()=>{
@@ -267,6 +303,7 @@ function setupThemes(){
  }
  $('decorClose').onclick=closeMenu
  addEventListener('keydown',e=>{if(e.code==='KeyB'&&!miya.active&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!route&&!record&&!busyView()&&!meal)$('decorButton').click()})
- decorate(islandPrefs.decor??1)
+ syncDecorButtons()
+ decorate(currentDecor())
 }
 
