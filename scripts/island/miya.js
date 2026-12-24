@@ -135,7 +135,6 @@ function followExplorer(dt){
 function callMiya(){
  if(miya.active)leaveResident()
  if(!walking||submerged)switchPlace(1)
- if(lockedLook)aiming(false)
  endTrip('follow');miya.timer=0;miya.meet=null
  const x=eyes.x,z=eyes.z,map=walkingMap()
  for(let a of [-.24,.22,0,.43,-.43]){
@@ -143,6 +142,7 @@ function callMiya(){
   if(map.clear(x,z,u,v)&&abs(walkFloor(u,v)-standing)<.5){miya.meet={x,z,u,v};break}
  }
  pitch=max(.19,pitch)
+ startLook()
  toast('Miya 会跟着你，出海时在码头等你')
  chime(660)
 }

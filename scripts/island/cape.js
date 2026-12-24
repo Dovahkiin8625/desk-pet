@@ -131,7 +131,7 @@ box(-.226,-1.85,0,.077,.143,1.74,0xc98451)
 bolster(.014,-2.114,0,.419,.114,1.331,0x4db7ba)
 finish(swingPivot)
 hit('海风秋千 · 坐下',swingX,H+1.18,swingZ,1.05,2.37,1.93,()=>{
- if(!walking){switchPlace(12);return}
+ if(!walking){switchPlace(12);startLook();return}
  swingSeat=true;swingSpeed=.464;eyes.set(swingX,0,swingZ);yaw=-1.83;pitch=.073;resetMotion();lift=0;standing=H
  toast('轻轻荡起 · 移动或空格离开')
 })

@@ -8,11 +8,15 @@ function aiming(flag){
  if(!flag&&document.pointerLockElement===canvas)document.exitPointerLock()
  if(flag)toast('鼠标环顾 · 左键互动 · Esc 释放鼠标')
 }
-function firstPerson(){
- if(lockedLook){aiming(false);return}
- if((!walking&&!miya.active)||route||busyView()||meal)return
+function startLook(){
+ if(lockedLook||(!walking&&!miya.active)||route||busyView()||meal||miya.fitting||placing||record)return false
  closeMenu();setStudio(false);canvas.focus();aiming(true)
  try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+ return true
+}
+function firstPerson(){
+ if(lockedLook){aiming(false);return}
+ startLook()
 }
 document.addEventListener('pointerlockchange',()=>{
  if(document.pointerLockElement===canvas){if((!walking&&!miya.active)||!lockedLook)document.exitPointerLock()}

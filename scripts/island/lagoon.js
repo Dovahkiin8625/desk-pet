@@ -132,7 +132,7 @@ const plunge=$('plunge')
 plunge.onclick=()=>{
  if(submerged){autoSwim=.74;return}
  let depth=ground(eyes.x,eyes.z)
- if(depth> -1.21||standing>.14){switchPlace(7);return}
+ if(depth> -1.21||standing>.14){switchPlace(7);startLook();return}
  autoSwim=max(-4.31,depth+1.24)
 }
 function updateLagoon(dt){

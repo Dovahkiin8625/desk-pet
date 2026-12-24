@@ -34,12 +34,12 @@ function islandPanel(){
  panel.querySelector('header button').onclick=closeMenu
  let actions={
   echo:echoGame.start,
-  vinyl:()=>{visitPlayer();hostActivity('music')},mail:()=>{switchPlace(6);hostActivity('travel')},boat:boardSkiff,fish:startFishing,food:openKitchen,sprout:()=>switchPlace(10),pet:callCat,moon:()=>{
+  vinyl:()=>{visitPlayer();hostActivity('music')},mail:()=>{switchPlace(6);hostActivity('travel')},boat:boardSkiff,fish:startFishing,food:openKitchen,sprout:()=>{switchPlace(10);startLook()},pet:callCat,moon:()=>{
    memory('看见蓝眼泪')
    overrides.add('time');overrides.add('weather')
    phase=3;weather=0;autoDay=false;manualLight=null;U.seaGlow.value=1
    $('plankton').classList.add('on')
-   switchPlace(6);eyes.set(3.24,0,17.657);standing=walkFloor(eyes.x,eyes.z);yaw=3.53;pitch=.323;pristine=false;aim()
+   switchPlace(6);eyes.set(3.24,0,17.657);standing=walkFloor(eyes.x,eyes.z);yaw=3.53;pitch=.323;pristine=false;aim();startLook()
    toast('走进浅水或点击海面，惊起蓝色微光')
  }}
  panel.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{closeMenu();actions[b.dataset.play]()})

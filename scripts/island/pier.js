@@ -6,7 +6,7 @@ for(let i=-9;i<23;i++){
  box(jetX,jetY-.062,z,rand(1.674,1.783),.129,.241,shade(0xaa7643,rand(.72,1.21)))
  for(let s of [-1,1])cyl(jetX+.648*s,jetY,z,.024,.009,0x534334,.024,7)
 }
-hit('前往南湾码头',jetX,.62,18.95,1.73,.32,7.94,()=>switchPlace(6))
+hit('前往南湾码头',jetX,.62,18.95,1.73,.32,7.94,()=>{switchPlace(6);startLook()})
 surface(jetX,18.73,jetY,1.69,8.16)
 function line(a,b,dip,r=.017,c=0xc69961){
  let prev=a

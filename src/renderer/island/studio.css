@@ -43,9 +43,9 @@ body.filming #reveal:before{content:"";width:9px;height:9px;background:#f97562;b
 
 #hud #crosshair{display:none;top:50%;left:50%;transform:translate(-50%,-50%);width:6px;height:6px;border:1px solid #0004;border-radius:99px;background:white;box-shadow:0 0 4px #0009;pointer-events:none}
 body.fps #hud #crosshair{display:block}body.fps #hud #crosshair.interact{width:12px;height:12px;border:2px solid #fff;background:#ffd45e90}
-body.fps #door,body.fps #guide,body.fps #tools,body.fps #plunge{display:none!important}
+body.fps #climate,body.fps #door,body.fps #guide,body.fps #tools,body.fps #plunge{display:none!important}
 body.fps #view{cursor:none!important}
-body.withMiya.fps #hud #mDock,body.withMiya.fps #climate,body.withMiya.fps #map,body.withMiya.fps #isleButton{display:none!important}
+body.withMiya.fps #hud #mDock,body.withMiya.fps #isleButton{display:none!important}
 body.withMiya.fps #hud #crosshair{display:none!important}
 #tools [hidden]{display:none}
 @media(max-width:550px){#tools{gap:5px}#tools .round{width:34px;height:34px}#guide{min-height:34px;padding:0 9px}}

@@ -181,7 +181,7 @@ function switchPlace(n){
  clearPointer();pristine=true;reset();climate();redraw();studioSync();chime(659)
  canvas.animate([{opacity:.42},{opacity:1}],{duration:335})
 }
-$('door').onclick=()=>switchPlace(place===1?2:1)
+$('door').onclick=()=>{switchPlace(place===1?2:1);startLook()}
 let backgroundMusic=true,ctx,audioOn=false,musicTimer,surfMix
 function chime(freq,dur=1.3){
  if(!audioOn)return
@@ -214,7 +214,7 @@ function tool(id,title,icon,fn){
  let b=document.createElement('button');b.className='round';b.id=id;b.title=title;b.setAttribute('aria-label',title)
  b.innerHTML='<svg viewBox="0 0 24 24">'+icon+'</svg>';b.onclick=fn;$('tools').append(b)
 }
-tool('walk','落地漫游','<circle cx="13" cy="4" r="2"/><path d="M6 13l2-4 4-1 4 4h3M12 8l-2 7-4 6m5-7 4 2 2 6"/>',()=>{switchPlace(walking?0:1);if(walking&&matchMedia('(pointer:fine)').matches)firstPerson()})
+tool('walk','落地漫游','<circle cx="13" cy="4" r="2"/><path d="M6 13l2-4 4-1 4 4h3M12 8l-2 7-4 6m5-7 4 2 2 6"/>',()=>{switchPlace(walking?0:1);if(walking&&matchMedia('(pointer:fine)').matches)startLook()})
 tool('sound','环境音与音乐','<path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/>',music)
 tool('toon','三渲二 · 塞尔达风格 (T)','<circle cx="12" cy="7" r="3"/><path d="M3 19l5-6 3 3 4-5 6 8z"/>',()=>{setToon(!toonOn);$('toon').classList.toggle('on',toonOn);toast(toonOn?'三渲二 · 塞尔达风格':'写实风格')})
 tool('reset','恢复视角 (R)','<path d="M8 3H4q-1 0-1 1v4m13-5h4q1 0 1 1v4M3 16v4q0 1 1 1h4m8 0h4q1 0 1-1v-4"/><circle cx="12" cy="12" r="4"/>',()=>{pristine=true;reset()})
@@ -262,7 +262,7 @@ addEventListener('keydown',e=>{
   swingSeat=false;eyes.set(swingX-.88,0,swingZ);jumpTime=0
   if(e.code==='Space'){e.preventDefault();return}
  }
- if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey){switchPlace(walking?0:1);if(walking)firstPerson()}
+ if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey){switchPlace(walking?0:1);if(walking)startLook()}
  if(e.code==='KeyG'&&!e.repeat&&walking)firstPerson()
  if(e.code==='Escape'&&lockedLook)aiming(false)
  if(e.code==='Space'&&walking&&!e.repeat&&ground(eyes.x,eyes.z)>.03)jumpTime=.12
@@ -354,6 +354,7 @@ canvas.onpointerdown=e=>{
   drag={x:e.clientX,y:e.clientY,boat:true};canvas.setPointerCapture(e.pointerId);return
  }
  if(lockedLook){lookDown(e);return}
+ if(e.pointerType==='mouse'&&e.button===0&&!placing&&!focusPick&&!record&&!$('studio').classList.contains('active')&&startLook())return
  let x=e.clientX,y=e.clientY
  if(route)return
  if(focusPick){setLensAt(x,y);return}
@@ -492,7 +493,7 @@ function doorPosition(){
  btn.style.display=p.z>0&&p.z<1&&abs(p.x)<.94&&abs(p.y)<.77&&(!walking?cos(yaw)>-.11&&dist>3:r>1.29&&r<10&&(!exit||place===2||place===5))?'flex':'none'
  let rct=canvas.getBoundingClientRect();btn.style.left=(rct.left+rct.width*(p.x+1)/2)+'px';btn.style.top=(rct.top+rct.height*(1-p.y)/2)+'px'
  btn.title=!walking?'走进庭院':exit?'走出木屋':kitchen?'进入厨房':'进入客厅'
- btn.onclick=()=>switchPlace(!walking||exit?1:kitchen?5:2)
+ btn.onclick=()=>{switchPlace(!walking||exit?1:kitchen?5:2);startLook()}
 }
 function discTexture(){
  const c=document.createElement('canvas');c.width=c.height=128

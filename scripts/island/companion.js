@@ -63,7 +63,7 @@ function makeGroundGraph(resident=false){
 }
 function callCat(){
  closeMenu()
- if(!walking&&!catTrip.follow)switchPlace(2)
+ if(!walking&&!catTrip.follow){switchPlace(2);startLook()}
  let follow=catTrip.follow=!catTrip.follow
  if(follow)memory('和小猫散步')
  catTrip.returning=!follow;catTrip.steps=[];catTrip.timer=0;catTrip.paused=false

@@ -26,6 +26,7 @@ function setupMiniMap(){
      plan=id>=2&&id<=5
      switchPlace(id)
      draw()
+     startLook()
     }
     canvas.focus()
    }
