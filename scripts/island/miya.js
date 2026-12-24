@@ -10,7 +10,7 @@ let resident=V()
 resident.set(-3.96,walkFloor(-3.96,4.89)+.051,4.89)
 
 const roamingStops=[2,0,3,4,0,1,8,9,10,8,11,12,0,1,5,6,7,1]
-let oldCamera,miyaFocus,miyaMarker,miyaTarget
+let oldCamera,miyaFocus,miyaMarker,miyaTarget,fittingPending
 function residentY(x,z){
  let h=walkFloor(x,z)
  if(h===H+.093&&abs(x-gx)<2.27&&abs(z-gz)<2.65)return h+.012
@@ -48,6 +48,19 @@ function visitStop(i,mode='go'){
  let [,,x,z]=stops[i]
  if(!requestWalk(x,z,i,mode)){if(mode==='go')toast('这段路暂时走不通');return false}
  return true
+}
+// The fitting view lives at the armoire: frame it first, then let Miya walk
+// over before the try-on camera takes the stage.
+function summonToWardrobe(){
+ if(fittingPending)return
+ const keepMiya=miya.active,view=keepMiya?null:currentPose()
+ switchPlace(wardrobeFit.place)
+ fittingPending={view,keepMiya}
+ if(!requestWalk(wardrobeFit.x,wardrobeFit.z)){
+  endTrip('stay')
+  resident.set(wardrobeFit.x,residentY(wardrobeFit.x,wardrobeFit.z),wardrobeFit.z)
+ }
+ if(!miya.points.length)startFittingAtWardrobe()
 }
 function miyaTap(){
  if(!miya.active){watchResident();return}
@@ -176,6 +189,7 @@ function stepResident(dt){
     endTrip(auto?'auto':follow?'follow':'stay')
     if(auto)m.pause=4.9+Math.random()*4
     if(!auto&&!follow&&m.active)chime(784,.37)
+    if(fittingPending)startFittingAtWardrobe()
    }
   }
  }

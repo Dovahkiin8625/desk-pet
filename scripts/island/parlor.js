@@ -126,6 +126,9 @@ function visitPlayer(){
  block(x,z,.48,.31,F+1.28)
  hit('旅行背包 · 查看随身收藏',x,F+1.059,z,.55,.58,.407,()=>hostActivity('backpack')).host=true
 }
+// Where Miya stands to try outfits on, and the boom angle that keeps the
+// armoire in frame behind her.
+const wardrobeFit={place:4,x:1.7,z:-3.213,angle:-1.25}
 {
  const closet=new T.Group(),x=3.009,z=-3.213
  closet.position.set(x,F,z);closet.rotation.y=-PI/2;room.add(closet)

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { seedGrowth } from './helpers/growth.js';
 
 test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async () => {
-  test.setTimeout(95000);
+  test.setTimeout(150000);
   const data = await mkdtemp(join(tmpdir(), 'island-'));
   const requests=[];
   const server=createServer(async(req,res)=>{
@@ -62,6 +62,8 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
       await page.click('#closet-rail [data-id="'+other+'"]');
       await expect(page.locator('#fit-info')).toContainText('试穿中');
     }
+    // 打开衣橱先把画面切到衣橱，等 Miya 走过来后才开始试穿。
+    await island.waitForFunction(() => !!window.island.status.fitting, null, { timeout: 90000 });
     await page.click('#fit-walk');
     for (let i = 0; i < 8; i++) {
       await island.waitForFunction(i => {
@@ -89,6 +91,7 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
     await page.click('#follow-menu [data-follow="camera"]');
     await expect(page.locator('#mEnter')).toHaveAttribute('data-mode','camera');
     await expect(island.locator('#islandChart [data-place="7"]')).toBeDisabled();
+    if (!(await island.locator('#islandChart').isVisible())) await island.click('#mapLayer');
     await island.click('#islandChart [data-place="9"]');
     await island.waitForFunction(() => window.island.status.mode === 'go');
     await island.click('#mHold');

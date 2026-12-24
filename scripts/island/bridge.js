@@ -1,11 +1,34 @@
 // Same-origin scene API. Only the outer window has access to desktop IPC.
 if(!await rig.frames.ready)throw Error('Miya 的站姿或待机片段不可用');
-let previewRevision=0,trial=null;
+let previewRevision=0,trial=null,fittingWait=null;
 function clearTrial(){
   if(miya.fitting)miya.fitting.frames=rig.frames;
   if(trial){
     trial.frames.dispose();trial.look.release();trial=null;
   }
+}
+// Start the try-on camera once Miya is at the armoire. The view saved by the
+// summoning side is restored when she was not being followed before.
+function beginFitting(keepMiya,view){
+  const returnToView=!miya.active&&!keepMiya;
+  watchResident(true);
+  if(!miya.active)return false;
+  if(!keepMiya&&view)oldCamera=view;
+  miya.angle=wardrobeFit.angle;miya.turnTo=null;miya.steerUntil=performance.now()+1200;miya.pitch=.2;
+  closeMenu();
+  document.body.classList.add('is-fitting');
+  keys.clear();
+  const wait=fittingWait;
+  fittingWait=null;
+  miya.fitting={returnToView,frames:rig.frames,dir:wait?.dir||0,moving:!!wait?.moving,phase:0};
+  if(wait?.outfit)void window.island.preview(wait.outfit);
+  return true;
+}
+function startFittingAtWardrobe(){
+  if(!fittingPending)return;
+  const {view,keepMiya}=fittingPending;
+  fittingPending=null;
+  beginFitting(keepMiya,view);
 }
 window.island={
   get replyAnchor(){
@@ -88,6 +111,7 @@ window.island={
     const ticket=++previewRevision;
     clearTrial();
     if(!outfit)return false;
+    if(!miya.fitting){fittingWait={...(fittingWait||{}),outfit};return true}
     if(outfit.id===rig.look.id){miya.fitting.frames=rig.frames;return true;}
     const look=await loadCostume(outfit);
     if(ticket!==previewRevision){look.release();return false;}
@@ -105,6 +129,14 @@ window.island={
     previewRevision++;
     clearTrial();
     if(!open){
+      fittingWait=null;
+      if(fittingPending){
+        const {view,keepMiya}=fittingPending;
+        fittingPending=null;
+        endTrip('stay');
+        if(keepMiya)watchResident();
+        else if(view)loadView(view);
+      }
       if(!miya.fitting)return;
       document.body.classList.remove('is-fitting');
       camera.clearViewOffset();
@@ -114,17 +146,16 @@ window.island={
       return;
     }
     if(busyView()||meal||route||record)return false;
-    const returnToView=!miya.active;
-    watchResident(true);
-    if(!miya.active)return false;
-    closeMenu();
-    document.body.classList.add('is-fitting');
-    keys.clear();
-    miya.fitting={returnToView,frames:rig.frames,dir:0,moving:false,phase:0};
-    return true;
+    if(miya.fitting||fittingPending)return true;
+    if(hypot(resident.x-wardrobeFit.x,resident.z-wardrobeFit.z)>1.2){
+      summonToWardrobe();
+      return true;
+    }
+    return beginFitting();
   },
   pose(dir,moving){
     if(miya.fitting)Object.assign(miya.fitting,{dir,moving});
+    else if(fittingWait)Object.assign(fittingWait,{dir,moving});
   },
 
   perform(id){
@@ -149,7 +180,7 @@ window.island={
 addEventListener('pagehide',()=>{clearTrial();rig.look.release();rig.frames.dispose();});
 canvas.addEventListener('pointerdown',e=>{
   // A click outside the closet dismisses it without also sending Miya there.
-  if(miya.fitting)e.stopImmediatePropagation();
+  if(miya.fitting||fittingPending)e.stopImmediatePropagation();
   parent.dispatchEvent(new Event('island-focus'));
 },true);
 restoreFurnishings()
