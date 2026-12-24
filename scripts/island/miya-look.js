@@ -35,6 +35,7 @@ async function loadCostume(outfit){
       });
     });
     const groups=['舞蹈','演奏','日常','问候','表情','心情'].map(name=>[name,[]]);
+    const semantics={};
     for(const c of outfit.clips){
       if(c.id.startsWith('move-'))continue;
       const key=gestureKeys.get(c.id)||'act-'+encodeURIComponent(c.id);
@@ -43,9 +44,10 @@ async function loadCostume(outfit){
       if(key==='rest')continue;
       const label=c.label.replace(/^.*?（(.+)）$/,'$1');
       acts[key]={label};
+      if(c.semantic&&!semantics[c.semantic])semantics[c.semantic]=key;
       groups[actionGroup(c.id)][1].push([key,label]);
     }
-    return {id:outfit.id,media,acts,clips,release,groups:groups.filter(g=>g[1].length),
+    return {id:outfit.id,media,acts,clips,semantics,release,groups:groups.filter(g=>g[1].length),
       strides:[1.13,1.11,1.035,1.042,1.12,1.02,1.02,1.17],
       gait:dirs.map(d=>d.gait), gestures:['rest',...Object.keys(acts)]};
   }catch(e){ release();throw e; }

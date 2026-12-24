@@ -84,26 +84,28 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
       expect(ack.ok).toBe(true);
       await expect.poll(current).toBe(start);
     }
+    await expect(page.locator('#mEnter')).toHaveText('呼唤miya');
     await expect(page.locator('#mEnter')).toHaveAttribute('data-mode','leave');
     await expect(island.locator('#mEnter')).toHaveCount(0);
-    await page.click('#mEnter');
-    await expect(page.locator('#follow-menu')).toBeVisible();
-    await page.click('#follow-menu [data-follow="camera"]');
+    await island.evaluate(()=>window.island.followMode('camera'));
     await expect(page.locator('#mEnter')).toHaveAttribute('data-mode','camera');
+    await expect(island.locator('#mDock')).toBeHidden();
     await expect(island.locator('#islandChart [data-place="7"]')).toBeDisabled();
     if (!(await island.locator('#islandChart').isVisible())) await island.click('#mapLayer');
     await island.click('#islandChart [data-place="9"]');
     await island.waitForFunction(() => window.island.status.mode === 'go');
-    await island.click('#mHold');
-    await island.click('#mTo');
+    await island.locator('#view').focus();
+    await page.keyboard.press('Space');
+    await island.waitForFunction(() => window.island.status.mode === 'stay');
+    await island.evaluate(()=>document.getElementById('mTo').click());
+    await expect(island.locator('#mPlaces')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(island.locator('#mPlaces')).toBeHidden();
-    await expect(island.locator('#mDock')).toBeVisible();
+    await expect(island.locator('#mDock')).toBeHidden();
     await openIslandActivity(page, 'wardrobe');
     await page.keyboard.press('Escape');
-    await expect(island.locator('#mDock')).toBeVisible();
-    await expect(island.locator('#mDock #chat')).toBeVisible();
-    await island.click('#chat');
+    await expect(island.locator('#mDock')).toBeHidden();
+    await island.evaluate(()=>document.getElementById('chat').click());
     const panelKey = (key, text = '') => app.evaluate(async ({ BrowserWindow }, { key, text }) => {
       const home = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/growth/index.html'));
       const view = home.contentView.children.find(v => v.webContents?.getURL().includes('/panel/index.html'));
@@ -117,7 +119,7 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
     await expect.poll(() => app.evaluate(() => globalThis.__e2ePanel.isOpen())).toBe(true);
     const bubble=page.locator('#island-bubble');
     async function send(text,expected){
-      if(!await app.evaluate(()=>globalThis.__e2ePanel.isOpen()))await island.click('#chat');
+      if(!await app.evaluate(()=>globalThis.__e2ePanel.isOpen()))await island.evaluate(()=>document.getElementById('chat').click());
       await expect.poll(()=>app.evaluate(()=>globalThis.__e2ePanel.isOpen())).toBe(true);
       expect(await panelKey('Enter',text)).toBe(true);
       await expect(bubble).toBeVisible();
@@ -134,14 +136,18 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
     await island.evaluate(()=>window.island.followMode('camera'));
     await expect(bubble).toHaveAttribute('data-position','head');
     await send('我们去山顶看日落吧','一起去山顶');
-    await island.click('#mHold');
-    await island.click('#mAct');
+    await island.locator('#view').focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('j');
+    await expect(island.locator('#mActions')).toBeVisible();
     await island.locator('[data-act]').first().click();
     await island.waitForFunction(() => !!window.island.status.show);
+    await expect(island.locator('#mActions')).toBeVisible();
     await page.keyboard.down('d');
     await island.waitForFunction(() => window.island.status.action === 'step' && window.island.status.direction === 2);
     await page.keyboard.up('d');
     expect(await island.evaluate(() => window.island.status.show)).toBe('');
+    await island.click('#mActClose');
     await page.keyboard.press('m');
     await expect(page.locator('#mEnter')).toHaveAttribute('data-mode','leave');
     await island.evaluate(() => document.querySelector('#islandChart [data-place="8"]').click());
@@ -168,6 +174,11 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
     await island.click('#foldMap');
     await island.click('#islandChart [data-place="2"]');
     await expect(island.locator('#houseChart')).toBeVisible();
+    // Miya may still stand in front of the room furniture; call her to the
+    // player's view point and let the walk finish before clicking the props.
+    await island.evaluate(() => window.island.followMode('companion'));
+    await page.waitForTimeout(3000);
+    await island.evaluate(() => window.island.followMode('leave'));
     // Project from the default room camera, using viewport height for the vertical FOV.
     const view = island.locator('#view');
     const {width, height} = await view.boundingBox();

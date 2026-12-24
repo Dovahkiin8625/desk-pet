@@ -1810,6 +1810,7 @@ export function createAssistant({  userDataDir,
         plain: backends.get('chat'),
         ctx: {
           system: island ? system + "\n" + island : system,
+          islandContext: island || '',
           messages,
           // 这一句的原话：交出去的时候后台要拿到「那一刻的对话」。
           prompt: content,

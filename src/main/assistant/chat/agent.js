@@ -120,6 +120,7 @@ export function createAgentBackend({
       const {
         messages = [],
         config = {},
+        islandContext = '',
         onDelta,
         onEvent,
         onRound,
@@ -315,7 +316,7 @@ export function createAgentBackend({
         criteria,
         canEscalate,
         now: getNow(),
-      });
+      }) + (islandContext ? `\n${islandContext}` : '');
 
       // **流式正文与元数据要分开**：模型会在正文后面接一段 <<META>> 的 JSON，
       // 那段不能显示在气泡里。

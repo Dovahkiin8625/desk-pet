@@ -10,18 +10,22 @@ function aiming(flag){
 }
 function firstPerson(){
  if(lockedLook){aiming(false);return}
- if(!walking||route)return
+ if((!walking&&!miya.active)||route||busyView()||meal)return
  closeMenu();setStudio(false);canvas.focus();aiming(true)
  try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
 }
 document.addEventListener('pointerlockchange',()=>{
- if(document.pointerLockElement===canvas){if(!walking||!lockedLook)document.exitPointerLock()}
- else if(lockedLook)aiming(false)
+ if(document.pointerLockElement===canvas){if((!walking&&!miya.active)||!lockedLook)document.exitPointerLock()}
+ else if(lockedLook){const wasMiya=miya.active;aiming(false);if(wasMiya)miya.escLook=performance.now()+350}
 })
 function lookMove(e){
- if(!lockedLook||!walking||route||e.pointerType==='touch')return
+ if(!lockedLook||route||e.pointerType==='touch')return
  if(abs(e.movementX)>600||abs(e.movementY)>600)return
- yaw-=e.movementX*.00255;pitch=clamp(pitch+e.movementY*.00255,-1.475,1.475);pristine=false
+ if(miya.active){panMiya(e.movementX, e.movementY);pristine=false}
+ else{
+  if(!walking)return
+  yaw-=e.movementX*.00255;pitch=clamp(pitch+e.movementY*.00255,-1.475,1.475);pristine=false
+ }
  if(grabbing)grabbing.moved=true
 }
 function centerPick(){return picked(innerWidth/2,innerHeight/2)}
@@ -40,15 +44,16 @@ function lookUp(){
 }
 function updateReticle(){
  if(!lockedLook)return
- if(!walking||route){aiming(false);return}
+ if((!walking&&!miya.active)||route||busyView()||meal){aiming(false);return}
  if(grabbing?.moved)drop(grabbing.o,innerWidth/2,innerHeight/2)
  let stamp=performance.now();if(stamp<reticleTick)return
  reticleTick=stamp+66
  let o=grabbing?.o||centerPick(),t=$('tip')
+ if(miya.active&&o===miyaTarget)o=null
  t.style.display=o?'block':'none'
  t.style.left='50%';t.style.top='calc(50% + 55px)'
  if(o)t.textContent=o.name
- $('crosshair').classList.toggle('interact',!!o)
+ $('crosshair').classList.toggle('interact',!!o&&!miya.active)
 }
 function setupPlay(){
  tool('fpsMode','鼠标环顾 (G)','<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1"/><path d="M2 12h5m10 0h5M12 2v5m0 10v5"/>',firstPerson)

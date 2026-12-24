@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { seedGrowth } from './helpers/growth.js';
 
-test('跟拍下拉：跟拍、跟着我、离开三种方式', async () => {
+test('左上角呼唤miya：点击后 Miya 走过来', async () => {
   test.setTimeout(90000);
   const data = await mkdtemp(join(tmpdir(), 'follow-'));
   let app;
@@ -25,19 +25,14 @@ test('跟拍下拉：跟拍、跟着我、离开三种方式', async () => {
     await page.waitForFunction(() => !!document.getElementById('island')?.contentWindow?.island);
     const island = page.frames().find(f => f.url().includes('/island/index.html'));
 
+    await expect(page.locator('#mEnter')).toHaveText('呼唤miya');
+    await expect(page.locator('#follow-menu')).toHaveCount(0);
     await expect(page.locator('#mEnter')).toHaveAttribute('data-mode', 'leave');
     await page.click('#mEnter');
-    await page.click('#follow-menu [data-follow="companion"]');
     await expect(page.locator('#mEnter')).toHaveAttribute('data-mode', 'companion');
-    await island.waitForFunction(() => window.island.status.mode === 'follow');
-    await page.click('#mEnter');
-    await page.click('#follow-menu [data-follow="leave"]');
-    await expect(page.locator('#mEnter')).toHaveAttribute('data-mode', 'leave');
-    await island.waitForFunction(() => window.island.status.mode !== 'follow');
-    await page.click('#mEnter');
-    await page.click('#follow-menu [data-follow="camera"]');
-    await expect(page.locator('#mEnter')).toHaveAttribute('data-mode', 'camera');
-    await island.waitForFunction(() => window.island.status.following === true);
+    await island.waitForFunction(() => window.island.status.mode === 'follow' && !window.island.status.following);
+    // 她会走到玩家身边，进入近处对话气泡范围。
+    await island.waitForFunction(() => !!window.island.replyAnchor, null, { timeout: 30000 });
   } finally {
     await app?.close();
     await rm(data, { recursive: true, force: true });

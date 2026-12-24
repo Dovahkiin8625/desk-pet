@@ -1,6 +1,5 @@
 #map{right:var(--m);bottom:calc(var(--m) + 61px);padding:5px;border-radius:21px;background:#fff9eafa;border:1px solid #fff9e8;box-shadow:0 4px 18px #082e4133;color:#1c5651;transform-origin:right bottom;z-index:1}
 #map [hidden],#hud:has(.menu.shown,.menu.active) #map,body.is-fitting #map{display:none}
-body.withMiya #map{bottom:calc(var(--m) + 115px)}
 body.fps #map{bottom:var(--m);pointer-events:none}
 .chartBar{display:flex;align-items:center;gap:4px;font-size:13px}
 #foldMap{width:34px;height:34px;border-radius:50%}
@@ -27,6 +26,5 @@ body.fps #map{bottom:var(--m);pointer-events:none}
 @media(max-width:1060px),(max-height:680px){#map:not(:has(.compact)){transform:scale(.86)}}
 @media(max-height:510px){
  #hud #quickPlay{left:50%;bottom:112px}
- body.withMiya #map{bottom:calc(var(--m) + 72px)}
 }
 @media(max-width:790px){#map:not(:has(.compact)){transform:scale(.78)}#quickPlay button{padding:8px 11px}}

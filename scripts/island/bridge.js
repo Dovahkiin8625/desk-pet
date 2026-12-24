@@ -84,6 +84,7 @@ window.island={
     echoGame.stop();closeMenu();keys.clear();
     if(lockedLook)aiming(false);
   },
+  goToPlayer(){visitPlayer()},
   toggleFollow(){
     if(placing)cancelPlacement();
     if(miya.fitting||busyView()||meal||route||record)return false;
@@ -107,9 +108,8 @@ window.island={
   },
   musicPlaying(active){parlor.playing=active;if(active)memory('一起听歌')},
   dance(){
-    const choices=Array.from(rig.look.clips.keys()).filter(id=>id.startsWith('dance-'))
-    if(!choices.length||miya.fitting||route||record||meal||busyView())return false
-    return this.perform(pick(choices))
+    if(miya.fitting||route||record||meal||busyView())return false
+    return summonToPlayerDance()
   },
   // The fitting room only borrows the figure material. The equipped costume,
   // desktop and game position remain intact until a switch is acknowledged.

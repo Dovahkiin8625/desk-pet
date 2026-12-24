@@ -72,9 +72,12 @@ const parlor={playing:false,disc:null}
 }
 function visitPlayer(){
  switchPlace(2)
- eyes.set(-4.84,0,-2.78);standing=walkFloor(eyes.x,eyes.z)
+ eyes.set(-4.37,0,-3.15);standing=walkFloor(eyes.x,eyes.z)
  yaw=2.24;pitch=.295;pristine=false;camera.fov=55;camera.updateProjectionMatrix();aim()
 }
+// Standing spot in front of the turntable, clear of its cabinet and visible
+// in the visitPlayer view from the room side.
+const recordDanceSpot={x:-5.6,z:-1.25}
 
 
 // Both props are shared by all room styles. Local +Z faces into the room.

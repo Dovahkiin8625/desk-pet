@@ -45,6 +45,8 @@ body.filming #reveal:before{content:"";width:9px;height:9px;background:#f97562;b
 body.fps #hud #crosshair{display:block}body.fps #hud #crosshair.interact{width:12px;height:12px;border:2px solid #fff;background:#ffd45e90}
 body.fps #door,body.fps #guide,body.fps #tools,body.fps #plunge{display:none!important}
 body.fps #view{cursor:none!important}
+body.withMiya.fps #hud #mDock,body.withMiya.fps #climate,body.withMiya.fps #map,body.withMiya.fps #isleButton{display:none!important}
+body.withMiya.fps #hud #crosshair{display:none!important}
 #tools [hidden]{display:none}
 @media(max-width:550px){#tools{gap:5px}#tools .round{width:34px;height:34px}#guide{min-height:34px;padding:0 9px}}
 @media(max-width:360px){#tools .round{width:31px;height:31px}#tools{gap:4px}}
@@ -136,8 +138,7 @@ body:has(.recipeCard) #hud #playHud{right:var(--m);left:auto;transform:none;bott
 #mPlaces img{object-fit:cover;background:#f1c7b2}
 #mFollow{top:calc(var(--m) + 61px);left:var(--m);border-radius:24px;padding:9px 14px;background:#154949ec;color:#fffef3;font-size:13px}
 #mFollow[hidden],body.fps #mFollow,body.doing #mFollow,#hud #mDock,body.withMiya :is(#guide,#tools,#door,#plunge,#quickPlay){display:none!important}
-body.withMiya #hud #mDock{display:flex!important;bottom:var(--m);left:50%;transform:translateX(-50%);flex-flow:column;gap:11px;align-items:center;max-width:97vw;padding:13px 15px;border:1px solid #fff6;border-radius:25px;background:linear-gradient(140deg,#173f42ed,#163a4ae8);color:#fff8e4;box-shadow:0 6px 20px #0003;backdrop-filter:blur(14px)}
-body.withMiya #toast{bottom:calc(var(--m) + 110px)}
+body.withMiya #toast{bottom:calc(var(--m) + 46px)}
 .mReadout,.mRow{display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
 .mReadout{gap:16px;font-size:12px;color:#d2e7e2}
 .mReadout b{font-size:14px;font-weight:600;color:#ffe3a0}
@@ -169,7 +170,11 @@ body.withMiya #toast{bottom:calc(var(--m) + 110px)}
 #mActions button:hover{background:#ffda97;color:#70432d}
 #mActions button[aria-pressed=true]{background:#23615c;color:#fff5de}
 #mActions button:disabled{opacity:.35}
-#mActions footer{display:flex;gap:6px;justify-content:space-between;padding-top:9px;border-top:1px solid #93664829}
+#mActions .mActHead{display:flex;align-items:flex-start;gap:6px}
+#mActions .mActHead nav{flex:1;min-width:0}
+#mActions #mActClose{flex:none;width:28px;height:28px;padding:0;border-radius:50%;background:#e7eee2;color:#315a52;font-size:18px;line-height:1;justify-content:center}
+#mActions #mActClose:hover{background:#ffda97;color:#70432d}
+#mActions footer{display:flex;gap:6px;justify-content:flex-start;padding-top:9px;border-top:1px solid #93664829}
 #mActions footer button{width:auto;padding:0 15px}
 @media(max-width:550px){.mRow button{padding:0 8px;font-size:12px}.mRow{gap:4px}#mTo svg,#mAct svg{display:none}.mRow #mExit{width:28px;height:28px}.mRow #mWander{font-size:0}.mRow #mWander::after{content:"散步";font-size:12px}}
 @media(max-width:374px){.mRow button{padding:0 6px}.mRow #mCall{font-size:0}.mRow #mCall::after{content:"跟随";font-size:12px}}
@@ -297,3 +302,28 @@ body.echoing #hud{visibility:hidden}
 
 #placeBar:not([hidden]){position:fixed;top:86px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;width:max-content;max-width:90vw;z-index:99;padding:10px 14px;border-radius:16px;background:#fffaf1f5;color:#20504e;font-size:13px;box-shadow:0 4px 22px #1235}
 #placeBar button{border:0;background:#22675c;color:white;padding:8px 11px;border-radius:14px;cursor:pointer}
+
+/* Right-click on Miya: a radial wheel that stays where it was opened. */
+#hud #mWheel{position:absolute;left:0;top:0;width:0;height:0;min-width:0;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;pointer-events:none;z-index:7}
+#hud #mWheel:before{content:'';position:absolute;left:-94px;top:-94px;width:188px;height:188px;border-radius:50%;
+ background:radial-gradient(circle,rgba(11,42,49,.62),rgba(11,42,49,.26) 56%,rgba(11,42,49,0) 74%);
+ box-shadow:inset 0 0 0 1px rgba(255,246,220,.2)}
+#hud #mWheel:after{content:'';position:absolute;left:-94px;top:-94px;width:188px;height:188px;border-radius:50%;
+ border:1px solid rgba(255,246,220,.18);border-top-color:rgba(255,222,151,.7)}
+#hud #mWheel.shown{animation:wheelIn .24s cubic-bezier(.2,.9,.3,1.25)}
+#hud #mWheel button{position:absolute;left:-26px;top:-26px;width:52px;height:52px;min-width:0;padding:0;gap:0;border-radius:50%;
+ flex-direction:column;justify-content:center;pointer-events:auto;
+ background:linear-gradient(165deg,#27595f,#12343b);border:1px solid rgba(255,246,220,.42);color:#fff4dc;
+ box-shadow:0 8px 18px #05222b66,inset 0 1px 0 #ffffff33;
+ transform:rotate(var(--a)) translateY(-86px) rotate(calc(-1 * var(--a)))}
+#hud #mWheel.shown button{animation:wheelFade .22s ease-out backwards;animation-delay:calc(var(--i) * 22ms)}
+#hud #mWheel button svg{width:19px;height:19px;stroke-width:1.7}
+#hud #mWheel button span{font-size:10px;line-height:1.1;margin-top:3px;letter-spacing:.5px;opacity:.94}
+#hud #mWheel button:hover{background:linear-gradient(165deg,#ffdfa2,#eeb261);color:#4a2c12;
+ transform:rotate(var(--a)) translateY(-90px) rotate(calc(-1 * var(--a))) scale(1.08)}
+#hud #mWheel button:active{transform:rotate(var(--a)) translateY(-86px) rotate(calc(-1 * var(--a))) scale(.95)}
+#hud #mWheel #mWheelHub{left:-13px;top:-13px;width:26px;height:26px;background:rgba(14,44,50,.55);
+ border:1px solid rgba(255,246,220,.3);box-shadow:0 4px 12px #05222b44}
+#hud #mWheel #mWheelHub svg{width:12px;height:12px;stroke-width:2.2}
+@keyframes wheelIn{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
+@keyframes wheelFade{from{opacity:0}}

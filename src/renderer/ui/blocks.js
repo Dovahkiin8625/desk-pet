@@ -1,6 +1,42 @@
 import { iconSvg } from './icons.js';
 import { applyPersonaName } from './persona.js';
 
+const DRAFT_PREFIX = 'miya.input-draft:';
+
+function draftKey(pluginId, blockId) {
+  return (
+    DRAFT_PREFIX +
+    encodeURIComponent(String(pluginId || '')) +
+    ':' +
+    encodeURIComponent(String(blockId || ''))
+  );
+}
+
+function readDraft(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(key, value) {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}
+
+function clearDraft(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}
+
 /**
  * 插件页面里「块」的画法。
  *
@@ -522,7 +558,7 @@ function renderHeroBlock(block) {
  * @param {Function} [options.onAction] 用户动了：回调 (actionId, value)
  * @returns {HTMLElement|null} 画不出来的块返回 null
  */
-function renderBlock(block, { onAction } = {}) {
+function renderBlock(block, { onAction, pluginId } = {}) {
   switch (block?.kind) {
     case 'weather':
       return renderWeatherBlock(block);
@@ -622,8 +658,12 @@ function renderBlock(block, { onAction } = {}) {
       const input = document.createElement('input');
       input.type = 'text';
       input.placeholder = block.placeholder || '';
-      input.value = block.value || '';
+      const key = draftKey(pluginId, block.id);
+      const draft = readDraft(key);
+      input.value = draft !== null ? draft : block.value || '';
+      input.addEventListener('input', () => writeDraft(key, input.value));
       const submit = () => {
+        clearDraft(key);
         onAction?.(block.id || '', input.value);
       };
       input.addEventListener('keydown', (e) => {
@@ -754,8 +794,9 @@ function renderBlock(block, { onAction } = {}) {
 export function renderPage(page, { body, drawer, onAction } = {}) {
   if (!body) return;
   body.textContent = '';
+  const pluginId = page?.pluginId || '';
   for (const block of page?.blocks || []) {
-    const node = renderBlock(block, { onAction });
+    const node = renderBlock(block, { onAction, pluginId });
     if (node) body.append(node);
   }
   // 设置项：画在右边的抽屉里。
@@ -764,7 +805,7 @@ export function renderPage(page, { body, drawer, onAction } = {}) {
   const target = drawer || body;
   if (target !== body) target.textContent = '';
   for (const block of page?.drawer || []) {
-    const node = renderBlock(block, { onAction });
+    const node = renderBlock(block, { onAction, pluginId });
     if (node) target.append(node);
   }
   // 页面里凡是「{name}」的文字，换成人设名（默认「Miya」）。

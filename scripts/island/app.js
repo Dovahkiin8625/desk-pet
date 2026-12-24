@@ -250,10 +250,13 @@ addEventListener('keydown',e=>{
  }
  if(miya.active){
   if(e.code==='Escape'&&document.body.classList.contains('clean')){cleanUI(false);return}
+  if(e.code==='Escape'&&lockedLook){aiming(false);return}
+  if(e.code==='Escape'&&miya.escLook>performance.now())return
   if(e.code==='Escape'){if(open)closeMenu();else leaveResident();canvas.focus();return}
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)endTrip();return}
   if(e.code==='KeyR'){miya.turnTo=null;miya.angle=.078;miya.pitch=.188;miya.radius=3.95;miya.steerUntil=0;return}
-  if(['KeyF','KeyG'].includes(e.code))return
+  if(e.code==='KeyF')return
+  if(e.code==='KeyG'&&!e.repeat){firstPerson();return}
  }
  if(swingSeat&&['Space','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
   swingSeat=false;eyes.set(swingX-.88,0,swingZ);jumpTime=0
@@ -278,9 +281,10 @@ function cast(x,y){
  caster.setFromCamera(pointer,camera)
  return caster.ray
 }
-function picked(x,y){
+function picked(x,y,skip){
  let ray=cast(x,y),best=Infinity,selected=null
  for(let o of targets){
+ if(o===skip)continue
   if(!!o.marine!==submerged||miya.active&&o!==miyaTarget&&!o.host)continue
   if(walking&&o.name.startsWith('木屋'))continue
   if(place>=2&&place!==6&&o.name.startsWith('走进'))continue
@@ -337,7 +341,12 @@ function zoom(scale){
  dist=clamp(dist*scale,.64,place<2?max(93,78/camera.aspect):9)
 }
 function pinchDist(){let [a,b]=pointers.values();return hypot(a.x-b.x,a.y-b.y)}
-canvas.oncontextmenu=e=>e.preventDefault()
+canvas.oncontextmenu=e=>{
+ e.preventDefault()
+ if(busyView()||meal||route)return
+ if(miyaHit(e.clientX,e.clientY))openWheel(e.clientX,e.clientY)
+ else closeMenu()
+}
 canvas.onwheel=e=>{e.preventDefault();if(busyView()||meal)return;zoom(exp(clamp(e.deltaY,-200,200)*.00136))}
 canvas.onpointerdown=e=>{
  if(castState||meal)return
@@ -396,11 +405,20 @@ canvas.onpointerup=e=>{
  let d=drag;drag=null
  if(d&&!d.moved&&d.button===0){
   if(placing)confirmPlacement(e.clientX,e.clientY)
-  else if(miya.active)moveToTap(e.clientX,e.clientY)
-  else if(d.obj)d.obj.click()
-  else if(place<2||place===6){
-   let p=cast(e.clientX,e.clientY).intersectPlane(new T.Plane(V(0,1,0),0),V())
-   if(p&&ground(p.x,p.z)<.01&&hypot(p.x,p.z)<100)ripple(p)
+  else{
+   let onMiya=miyaHit(e.clientX,e.clientY)
+   if(onMiya)miyaTapAt(e.clientX,e.clientY,onMiya)
+   else if(miya.active)moveToTap(e.clientX,e.clientY)
+   else{
+    // Miya's box can sit in front of a clickable prop without her pixels
+    // being under the cursor; fall through to whatever is behind her.
+    let obj=d.obj===miyaTarget?picked(e.clientX,e.clientY,miyaTarget):d.obj
+    if(obj)obj.click()
+    else if(place<2||place===6){
+     let p=cast(e.clientX,e.clientY).intersectPlane(new T.Plane(V(0,1,0),0),V())
+     if(p&&ground(p.x,p.z)<.01&&hypot(p.x,p.z)<100)ripple(p)
+    }
+   }
   }
  }else if(d?.obj?.move&&d.moved){if(d.obj.collectible)saveFurnishings();else afterRelocation(d.obj);chime(523)}
  canvas.style.cursor='grab'

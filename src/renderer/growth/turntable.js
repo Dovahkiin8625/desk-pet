@@ -101,6 +101,7 @@ export function setupTurntable({ openSheet, closeSheet, closeItem, showToast, fo
     if (!track) return;
     const offset = preview.currentTime;
     closeItem();
+    scene()?.goToPlayer?.();
     openSheet('music');
     select(track);
     audio.currentTime = offset;

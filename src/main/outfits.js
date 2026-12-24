@@ -115,6 +115,8 @@ async function clipTemplates(entry, ctx) {
       id: c.id.trim(),
       label: typeof c.label === 'string' && c.label ? c.label : c.id.trim(),
       file: c.file.replace(/\\/g, '/'),
+      // 语义（摸头 / 点身体 / 被拎起）跟着模板走，小岛和桌面用同一份。
+      semantic: typeof c.semantic === 'string' ? c.semantic : '',
     });
   }
   return out;

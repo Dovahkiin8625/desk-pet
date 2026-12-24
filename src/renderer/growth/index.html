@@ -21,17 +21,10 @@
         </button>
         <div id="title-row"><span id="name">{name}</span><span class="home-suffix"> 的小岛</span></div>
         <div id="follow-switch">
-          <button id="mEnter" aria-haspopup="menu" aria-expanded="false" aria-keyshortcuts="M" title="跟拍与跟随 (M)" disabled>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M7 17c1-4 9-4 10 0"/><circle cx="12" cy="9" r="3"/></svg>
-            <span id="mEnter-label">跟拍</span>
-            <svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 8 5 5 5-5"/></svg>
-            <kbd>M</kbd>
+          <button id="mEnter" title="呼唤 Miya 过来" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8.5" cy="7" r="3"/><path d="M3.5 20c.8-4 2.8-6 5-6s4.2 2 5 6M16 5h5m0 0-2.5-2.5M21 5l-2.5 2.5"/></svg>
+            <span id="mEnter-label">呼唤miya</span>
           </button>
-          <div id="follow-menu" class="follow-menu" role="menu" aria-label="跟拍方式" hidden>
-            <button type="button" role="menuitemradio" data-follow="camera" aria-checked="false">跟拍</button>
-            <button type="button" role="menuitemradio" data-follow="companion" aria-checked="false">跟着我</button>
-            <button type="button" role="menuitemradio" data-follow="leave" aria-checked="false">离开</button>
-          </div>
         </div>
       </div>
       <span id="level"></span><span id="affection-chip" class="affection-chip" tabindex="0">
@@ -289,7 +282,7 @@
         <audio id="item-audio" preload="none"></audio>
         <div class="item-tools" id="item-tools" hidden>
           <button type="button" id="item-cover-toggle" class="item-tool" title="用封面当背景"></button>
-          <button type="button" id="take-record">带去岛上听</button>
+          <button type="button" id="take-record">放唱片</button>
           <button type="button" id="item-playlist" class="item-tool" title="加到音乐播放器的「Miya的唱片」"></button>
         </div>
         <div class="item-player" id="item-player" hidden>

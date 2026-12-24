@@ -6,7 +6,7 @@ export function setupIsland({closeSheet,showToast,recent}) {
   const scene=()=>frame.contentWindow?.island;
   let catalog=[], selected='', pending=false;
   const focus=()=>scene()?.focus();
-  const follow=$('mEnter'), followMenu=$('follow-menu'), followLabel=$('mEnter-label');
+  const follow=$('mEnter');
   /** 现在处在哪种跟拍方式：跟拍（镜头跟着 Miya）、跟着我、离开。 */
   function followMode(){
     const status=scene()?.status;
@@ -14,42 +14,17 @@ export function setupIsland({closeSheet,showToast,recent}) {
     if(status.following)return 'camera';
     return status.mode==='follow'?'companion':'leave';
   }
-  function closeFollowMenu(){
-    followMenu.hidden=true;
-    follow.setAttribute('aria-expanded','false');
-  }
   function updateCamera(){
-    closeFollowMenu();
-    const mode=followMode();
-    follow.dataset.mode=mode;
-    followLabel.textContent=mode==='companion'?'跟着我':'跟拍';
-    follow.title=mode==='camera'?'跟拍中：再选一次可以换方式 (M)':mode==='companion'?'Miya 正跟着你 (M)':'进入跟拍，控制 Miya (M)';
-    for(const option of followMenu.querySelectorAll('[data-follow]')){
-      option.setAttribute('aria-checked',String(option.dataset.follow===mode));
-    }
+    follow.dataset.mode=followMode();
   }
   window.addEventListener('island-camera',updateCamera);
   window.addEventListener('island-follow',updateCamera);
   follow.onclick=()=>{
-    if(followMenu.hidden){
-      updateCamera();
-      followMenu.hidden=false;
-      follow.setAttribute('aria-expanded','true');
-      followMenu.querySelector('[aria-checked="true"]')?.focus();
-    }else closeFollowMenu();
-  };
-  followMenu.onclick=e=>{
-    const option=e.target.closest('[data-follow]');
-    if(!option)return;
-    closeFollowMenu();
     closeCloset();
     closeSheet();
-    if(!scene()?.followMode(option.dataset.follow))showToast('请先结束当前活动或拍摄',false);
+    if(!scene()?.followMode('companion'))showToast('请先结束当前活动或拍摄',false);
     focus();
   };
-  document.addEventListener('pointerdown',e=>{
-    if(!e.target.closest('#follow-switch'))closeFollowMenu();
-  });
   const poses=['正面','右前','右侧','右后','背面','左后','左侧','左前'];
   let direction=0, moving=false, ticket=0, previewing='';
   function pose(){
@@ -235,11 +210,9 @@ export function setupIsland({closeSheet,showToast,recent}) {
   for(const id of ['minimize','maximize'])$(id).onclick=()=>window.pet.islandWindow(id);
   window.addEventListener('keydown',e=>{
     if(e.key!=='Escape')return;
-    if(!followMenu.hidden)closeFollowMenu();
     if(!closet.hidden)closeCloset();
   });
   window.addEventListener('island-focus',()=>{
-    closeFollowMenu();
     if(!closet.hidden)closeCloset();
     if(!$('sheet').hidden)closeSheet();
   });
