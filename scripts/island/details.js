@@ -478,7 +478,7 @@ function updateDetails(){
  closeGrass.visible=walking||camera.position.y<14
  if(closeGrass.visible)for(let mesh of closeGrass.children){
   let b=mesh.boundingSphere
-  mesh.visible=camera.position.distanceToSquared(b.center)<(11+b.radius)**2
+  mesh.visible=camera.position.distanceToSquared(b.center)<(11+b.radius+(mesh.userData.reach||0))**2
  }
 }
 

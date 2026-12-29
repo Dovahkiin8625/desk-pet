@@ -14,7 +14,6 @@ for(let i=0;i<15400;i++){
  if(i%23===0&&m>.18&&path>.62)plant(pick(shrubs),x,y,z,s*1.43,shade(c,.66))
  else if(i%27===0&&m>.13)plant('Ferns_024',x,y,z,s*1.4,0x89a531)
  else if(i%13===0&&m>.28&&path>1.1)plant('Miscanthus_B_007',x,y,z,s*.8,0xf2d485)
- else plant(pick(['Grass_003','Grass_036','Grass_036','Grass_097','Blooming_Grass_007','Blooming_Grass_003']),x,y+.012,z,s,c,pick([0xffefba,0xffde5d,0xfff4d6,0xffce29]))
 }
 for(let [x,z] of [[-6.39,3.48],[-5.78,4.86],[3.36,2.52],[6.11,2.8],[5.47,1.64],[-4.91,1.29],[-.81,5.61],[8.27,-2.58],[-9.34,1.65],[-1.02,2.39],[6.61,-3.95],[4.62,5.63]]){
  for(let i=0;i<44;i++){
@@ -82,89 +81,281 @@ for(let [name,list] of Object.entries(patches))for(let [key,arr] of Object.entri
 // root, sunlit edge and a wind weight that holds its base in place.
 const closeGrass=new T.Group()
 scene.add(closeGrass)
+const bladeWind={value:.9},bladeLayers=[]
+let bladeLoad=1,bladeAcc=0,bladeFrames=0
+function tuneGrass(step){
+ bladeWind.value=.9+1.1*U.gust.value
+ if(document.hidden||step<=0||step>.5)return
+ bladeAcc+=step;bladeFrames++
+ if(bladeAcc<.5)return
+ const fps=bladeFrames/bladeAcc
+ bladeAcc=bladeFrames=0
+ const next=fps<26&&bladeLoad>.3?max(.3,bladeLoad*.8):fps>52&&bladeLoad<1?min(1,bladeLoad*1.1):bladeLoad
+ if(next===bladeLoad)return
+ bladeLoad=next
+ for(let [near,n,far,f] of bladeLayers){
+  near.instanceCount=max(1,floor(n*bladeLoad))
+  far.instanceCount=max(1,floor(f*bladeLoad))
+ }
+}
 {
  let initial=seed;seed=2189
- const pos=[],uv=[],color=[],idx=[]
- for(let j=0;j<14;j++){
-  let a=TAU*j/14+rand(-.31,.31),dx=cos(a),dz=sin(a),w=rand(.0049,.0128)
-  let r=rand(.019,.076),l=rand(.039,.118),h=rand(.082,.218),lean=rand(-.4,.4)
-  for(let k=0;k<=3;k++){
-   let v=k/3,t=r+v*l*(.38+.64*v),m=h*v*(1.47-.47*v),i=pos.length/3
-   for(let s of [-1,1]){
-    let d=w*(1-v*v)*s
-    pos.push(dx*t+dz*d,m+d*lean,dz*t-dx*d)
-    uv.push(s,v)
-    let b=.48+v*.77+s*.019
-    color.push(b*(.83+.27*v),b,b*.81)
-   }
-   if(k>0)idx.push(i-2,i-1,i,i,i-1,i+1)
-  }
- }
- const geometry=new T.BufferGeometry()
- for(let [id,arr,n] of [['position',pos,3],['uv',uv,2],['color',color,3]])geometry.setAttribute(id,new T.Float32BufferAttribute(arr,n))
- geometry.setIndex(idx);geometry.computeVertexNormals()
- const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
- mat.onBeforeCompile=s=>{
-  prepareLambert(s)
-  s.vertexShader=shared+'varying vec3 blade;varying float tip;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-    #include <begin_vertex>
-    blade=(instanceMatrix*vec4(position,1.)).xyz;
-    tip=uv.y;
-    float wind=sin(clock*2.46+blade.x*1.3+blade.z*2.1)*.027+.011*sin(clock*4.46+blade.z*3.);
-    transformed.y*=1.-smoothstep(5.,11.,length(blade-cameraPosition));
-    vec2 away=blade.xz-cameraPosition.xz;
-    float flatten=1.-smoothstep(.02,.65,length(away));
-    mat2 turn=mat2(instanceMatrix[0].xz,instanceMatrix[2].xz);
-    vec2 direction=vec2(.053,.024)*sin(windTime*2.3+blade.z*.87+.51*blade.x);
-    transformed.xz+=transpose(turn)*tip*tip*(.209*flatten*normalize(away+vec2(.0001))+(direction+vec2(wind*.45,0.))*(.76+gust));
-    transformed.y*=1.-.54*flatten;
-  `)
-  s.fragmentShader='varying vec3 blade;varying float tip;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-    #include <color_fragment>
-    vec3 c=diffuseColor.rgb;
-    if(month==1.)c*=vec3(.55,.9,1.17);
-    if(month==2.)c*=vec3(1.33,.655,.47);
-    if(month==3.)c=mix(c,vec3(.794,.862,.944),.38+tip*.59);
-    if(toon>.5)c=meadow(c,blade.xz);
-    diffuseColor.rgb=c;
-  `).replace('#include <opaque_fragment>',`
-    float rim=pow(max(0.,dot(normalize(blade-cameraPosition),sunDir)),3.);
-    vec3 veil=mix(vec3(.86,.89,.724),vec3(.17,.214,.436),night);
-    outgoingLight=mix(outgoingLight,diffuseColor.rgb*veil,.53);
-    outgoingLight+=diffuseColor.rgb*(.081+.255*tip+.46*tip*rim)*(1.-night*.86);
-    #include <opaque_fragment>
-  `)
- }
  const cells=new Map()
- for(let i=0;i<98100;i++){
-  let x=rand(-15,23),z=rand(-25.1,12),y=ground(x,z),d=pathDist(x,z)
-  if(z< -7.1&&(pondRadius(x,z)<1.05||gardenPlot(x,z)||z< -14.83&&z> -18.5&&abs(x+2.38)<1.5)||d<-.086||y<2.14||x>-10.82&&x<5.54&&z>-7.2&&z<1.29||x>-8.6&&x<-7&&z<3.6&&z>1)continue
-  let s=clamp(.87+noise(x*.73,z*.73)*.34+rand(-.21,.24)+.109*sin(x*.66+z*2.7),.42,1.37)
-  let col=pick([0xadc947,0xacbf43,0x8ea925,0xa3b93c,0xbac550,0xe1d169,0x84a336,0x88a833])
-  let key=floor(x/6)*10+floor(z/6)
-  if(!cells.has(key))cells.set(key,[])
-  cells.get(key).push({x,y,z,s,col})
-  if(i%156===0&&d<1.55){
+ // 可平铺的分形噪声：R,G 给风向偏转，B 给阵风强度，A 给成片的高矮明暗。
+ const flow=(()=>{
+  const size=256,base=4,data=new Uint8Array(size*size*4)
+  const hash=(ix,iy,s)=>{
+   let h=Math.imul(ix,374761393)^Math.imul(iy,668265263)^Math.imul(s,362437)
+   h=Math.imul(h^(h>>>13),1274126177)
+   h^=h>>>16
+   return (h>>>0)/4294967296
+  }
+  const perlin=(x,y,period,s)=>{
+   const x0=floor(x),y0=floor(y),fx=x-x0,fy=y-y0
+   const u=fx*fx*fx*(fx*(fx*6-15)+10),v=fy*fy*fy*(fy*(fy*6-15)+10)
+   const grad=(ix,iy,dx,dy)=>{
+    const a=hash(((ix%period)+period)%period,((iy%period)+period)%period,s)*TAU
+    return cos(a)*dx+sin(a)*dy
+   }
+   return mix(mix(grad(x0,y0,fx,fy),grad(x0+1,y0,fx-1,fy),u),mix(grad(x0,y0+1,fx,fy-1),grad(x0+1,y0+1,fx-1,fy-1),u),v)
+  }
+  const fbm=(x,y,period,s,oct)=>{
+   let amp=.5,f=1,sum=0,norm=0
+   for(let o=0;o<oct;o++){sum+=amp*perlin(x*f,y*f,period*f,s+o*17);norm+=amp;amp*=.5;f*=2}
+   return sum/norm
+  }
+  for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+   const px=i/size*base,py=j/size*base,k=(j*size+i)*4
+   data[k]=clamp(Math.round((.5+.9*fbm(px,py,base,11,4))*255),0,255)
+   data[k+1]=clamp(Math.round((.5+.9*fbm(px,py,base,29,4))*255),0,255)
+   data[k+2]=clamp(Math.round((.5+1.1*fbm(px,py,base,47,4))*255),0,255)
+   data[k+3]=clamp(Math.round((.5+1.1*fbm(px,py,base,71,4))*255),0,255)
+  }
+  const tex=new T.DataTexture(data,size,size,T.RGBAFormat)
+  tex.magFilter=tex.minFilter=T.LinearFilter
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.needsUpdate=true
+  return tex
+ })()
+ // 一片草叶是一条分段的带子，根部竖直、叶尖弯到倒伏角。
+ const SEG=6,verts=[],index=[]
+ for(let r=0;r<=SEG;r++){
+  const t=r/SEG
+  verts.push(-1,t,1,t)
+  if(r<SEG){const a=r*2;index.push(a,a+1,a+2,a+1,a+3,a+2)}
+ }
+ const bladeAttr=new T.Float32BufferAttribute(verts,2),bladeIndex=new T.BufferAttribute(new Uint16Array(index),1)
+ const uniforms={
+  ...U,
+  ...T.UniformsUtils.clone(T.UniformsLib.lights),
+  ...T.UniformsUtils.clone(T.UniformsLib.fog),
+  uFlow:{value:flow},
+  uWindDir:{value:new T.Vector2(cos(.43),sin(.43))},
+  uWind:bladeWind,
+  uColRoot:{value:C('#2a5220')},
+  uColTip:{value:C('#9ed232')},
+  uColWeed:{value:C('#e07a2e')},
+  uColStem:{value:C('#cdbb7a')},
+  uColSeed:{value:C('#e2d5a4')}
+ }
+ const vertexShader=shared+`
+ attribute vec2 aBlade;
+ attribute vec4 iA;
+ attribute vec4 iB;
+ uniform sampler2D uFlow;
+ uniform vec2 uWindDir;
+ uniform float uWind;
+ uniform vec4 uFade;
+ uniform vec2 uScale;
+ uniform float uLodWidth;
+ uniform vec3 uColRoot,uColTip,uColWeed,uColStem,uColSeed;
+ varying vec3 vWorld,vTangent,vNormal,vColor;
+ varying float vT;
+ varying float vSide;
+ #include <common>
+ #include <shadowmap_pars_vertex>
+ #include <fog_pars_vertex>
+ // 两层不同尺度、同速平移的噪声：xy 是倒伏方向，z 是阵风强度。
+ vec3 flowField(vec2 p){
+  vec2 uv1=p*.033-uWindDir*(windTime*.0825);
+  vec2 uv2=p*.087-uWindDir*(windTime*.2175)+vec2(.37,.11);
+  vec4 a=textureLod(uFlow,uv1,0.),b=textureLod(uFlow,uv2,0.);
+  float ang=(a.r-.5)*3.6+(b.g-.5)*1.8;
+  float g=smoothstep(.22,.78,clamp(a.b*.72+b.a*.48-.12,0.,1.));
+  float ca=cos(ang),sa=sin(ang);
+  return vec3(uWindDir.x*ca-uWindDir.y*sa,uWindDir.x*sa+uWindDir.y*ca,g);
+ }
+ void main(){
+  float side=aBlade.x,t=aBlade.y,type=iA.w,rnd=iB.w;
+  float rnd2=fract(rnd*7.31+.17),rnd3=fract(rnd*13.7+.53);
+  vec3 root=iA.xyz;
+  vec2 away=root.xz-cameraPosition.xz;
+  float dist=length(away);
+  float fade=1.-smoothstep(uFade.z,uFade.w,dist);
+  if(uFade.y>uFade.x)fade*=smoothstep(uFade.x,uFade.y,dist);
+  vWorld=vec3(0.);vTangent=vec3(0.,1.,0.);vNormal=vec3(1.,0.,0.);vColor=vec3(0.);vT=0.;vSide=0.;
+  if(fade<.002){gl_Position=vec4(2.,2.,2.,1.);return;}
+  float clump=textureLod(uFlow,root.xz*.02,0.).a;
+  float flatten=1.-smoothstep(.1,1.,dist);
+  float h=iB.x*mix(.78,1.28,clump)*fade*uScale.y*(1.-.55*flatten);
+  float w=iB.y*(1.+dist*uLodWidth)*uScale.x;
+  float yaw=rnd2*6.2831853;
+  vec2 facing=vec2(cos(yaw),sin(yaw));
+  vec3 ff=flowField(root.xz);
+  float stiff=type>2.5?.4:1.;
+  float windAmt=uWind*(.12+.88*ff.z)*stiff;
+  float ph=rnd*43.;
+  float fl=sin(windTime*3.1+ph)*.6+sin(windTime*6.7+ph*1.3)*.4;
+  vec2 lean=facing*(iB.z*.55)+ff.xy*(windAmt*(1.+.25*fl))+vec2(-facing.y,facing.x)*(fl*.07*windAmt)
+           +normalize(away+vec2(.0001))*flatten*1.3;
+  float len=length(lean),bend=min(len,2.5);
+  vec2 bd=len>1e-4?lean/len:facing;
+  vec3 up=vec3(0.,1.,0.),f3=vec3(bd.x,0.,bd.y),s3=vec3(-bd.y,0.,bd.x);
+  float c1=1.-cos(bend),sn=sin(bend);
+  float a=1.-t*c1,b=t*sn;
+  vec3 tang=normalize(up*a+f3*b);
+  vec3 norm=normalize(f3*a-up*b);
+  float y=h*((1.-t)*t+.5*t*t*(1.+cos(bend)));
+  float f=.5*h*t*t*sn;
+  float tw=(rnd2-.5)*1.6*t,ctw=cos(tw),stw=sin(tw);
+  vec3 side3=s3*ctw+norm*stw;
+  norm=norm*ctw-s3*stw;
+  vec3 center=root+up*y+f3*f;
+  vec3 view=normalize(cameraPosition-center);
+  float edge=1.-abs(dot(norm,view));
+  w*=1.+edge*edge*.9;
+  float prof=1.-t*t*t;
+  if(type>3.5)prof=.6+1.5*smoothstep(.7,.8,t)*(1.-smoothstep(.86,1.,t));
+  vec3 pos=center+side3*(side*.5*w*prof);
+  vec3 col;
+  if(type<.5)col=mix(uColRoot,uColTip,t);
+  else if(type<1.5)col=mix(uColRoot*vec3(1.1,1.05,.7),uColTip*vec3(1.05,1.,.6),t);
+  else if(type<2.5)col=mix(uColRoot,mix(uColTip,vec3(1.),.12),t);
+  else if(type<3.5)col=mix(uColRoot*vec3(1.2,.9,.6),uColWeed,smoothstep(.1,.9,t));
+  else col=mix(uColRoot*1.2,uColStem,smoothstep(0.,.6,t));
+  if(type>3.5)col=mix(col,uColSeed,smoothstep(.7,.82,t));
+  col*=.88+.24*rnd2;
+  col=mix(col,col*vec3(1.25,1.05,.55),rnd3*.28);
+  col*=mix(.85,1.15,clump);
+  vWorld=pos;vTangent=tang;vNormal=norm;vColor=col;vT=t;vSide=side;
+  vec4 worldPosition=vec4(pos,1.);
+  vec4 mvPosition=viewMatrix*worldPosition;
+  vec3 transformedNormal=normalize(mat3(viewMatrix)*norm);
+  #include <shadowmap_vertex>
+  #include <fog_vertex>
+  gl_Position=projectionMatrix*mvPosition;
+ }`
+ const fragmentShader=shared+`
+ #include <common>
+ #include <packing>
+ #include <fog_pars_fragment>
+ #include <lights_pars_begin>
+ #include <shadowmap_pars_fragment>
+ #include <shadowmask_pars_fragment>
+ varying vec3 vWorld,vTangent,vNormal,vColor;
+ varying float vT;
+ varying float vSide;
+ void main(){
+  vec3 tang=normalize(vTangent),norm=normalize(vNormal),view=normalize(cameraPosition-vWorld);
+  if(dot(norm,view)<0.)norm=-norm;
+  #if NUM_DIR_LIGHTS>0
+  vec3 L=inverseTransformDirection(directionalLights[0].direction,viewMatrix),sunC=directionalLights[0].color;
+  #else
+  vec3 L=sunDir,sunC=sunColor;
+  #endif
+  #if NUM_HEMI_LIGHTS>0
+  vec3 skyC=hemisphereLights[0].skyColor,gndC=hemisphereLights[0].groundColor;
+  #else
+  vec3 skyC=skyColor,gndC=skyColor*.5;
+  #endif
+  vec3 albedo=vColor;
+  if(month==1.)albedo*=vec3(.55,.9,1.17);
+  if(month==2.)albedo*=vec3(1.33,.655,.47);
+  if(month==3.)albedo=mix(albedo,vec3(.794,.862,.944),.38+vT*.59);
+  if(toon>.5)albedo=meadow(albedo,vWorld.xz);
+  // Kajiya-Kay：把草叶当成一根有方向的纤维来算受光。
+  float shadow=getShadowMask();
+  float TL=dot(tang,L),sinTL=sqrt(max(1.-TL*TL,0.));
+  float halfLam=dot(norm,L)*.5+.5;
+  vec3 H=normalize(L+view);
+  float TH=dot(tang,H),sinTH=sqrt(max(1.-TH*TH,0.));
+  float TV=dot(tang,view),sinTV=sqrt(max(1.-TV*TV,0.));
+  float ao=mix(.45,1.,smoothstep(0.,.85,vT));
+  vec3 col=albedo*(mix(gndC,skyC,.5+.5*norm.y)+sunC*(.4*sinTL+.6*halfLam*halfLam)*shadow)*ao*RECIPROCAL_PI;
+  col+=albedo*sunC*pow(max(dot(view,-L),0.),4.)*vT*.7*ao*shadow*RECIPROCAL_PI;
+  col+=sunC*pow(sinTH,40.)*.22*vT*shadow*RECIPROCAL_PI;
+  col+=skyC*pow(sinTV,5.)*.18*vT*ao*RECIPROCAL_PI;
+  // 倒伏的草叶把叶面转向天空和太阳，风的痕迹就是这样被照出来的。
+  col+=albedo*(skyC*1.1+sunC*.4*shadow)*clamp(1.-tang.y,0.,1.)*vT*ao*RECIPROCAL_PI;
+  col*=tint;
+  float band=clamp(1.5*fwidth(vSide),.08,1.);
+  gl_FragColor=vec4(col,1.-smoothstep(1.-band,1.,abs(vSide)));
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+ }`
+ const bladeMaterial=(fade,scale,lodWidth)=>new T.ShaderMaterial({
+  uniforms:{...uniforms,uFade:{value:new T.Vector4(...fade)},uScale:{value:new T.Vector2(...scale)},uLodWidth:{value:lodWidth}},
+  vertexShader,fragmentShader,side:T.DoubleSide,lights:true,fog:true,alphaToCoverage:true
+ })
+ const nearMat=bladeMaterial([0,0,13,20],[1,1],.03),farMat=bladeMaterial([11,18,24,32],[2.2,1.1],.02)
+ // 按 R2 准随机序列铺满草地：0 主草 / 1 短宽叶 / 2 长软草 / 3 杂草 / 4 草茎。
+ const BLADES=Math.round(220*38*37.1),lawn=new Map()
+ let placed=0
+ for(let i=0;i<BLADES;i++){
+  const x=-15+((.5+i*.7548776662466927)%1)*38,z=-25.1+((.5+i*.5698402909980532)%1)*37.1
+  const y=ground(x,z),d=pathDist(x,z)
+  if(z<-7.1&&(pondRadius(x,z)<1.05||gardenPlot(x,z)||z<-14.83&&z>-18.5&&abs(x+2.38)<1.5)||d<-.086||y<2.14||x>-10.82&&x<5.54&&z>-7.2&&z<1.29||x>-8.6&&x<-7&&z<3.6&&z>1)continue
+  const edge=smooth(0,.6,min(d+.086,max(x-5.54,-10.82-x,z-1.29,-7.2-z),max(x+7,-8.6-x,z-3.6,1-z),max(x+5.95,-10.2-x,z+10.87,-15.95-z),max(abs(x+2.38)-1.5,z+14.83,-18.5-z),z<-7.1?(pondRadius(x,z)-1.05)*2.3:9,(y-2.14)*2))
+  if(rand()>edge)continue
+  const tr=rand()
+  let type,h,w,bend
+  if(tr<.68){type=0;h=mix(.34,.58,rand());w=mix(.030,.045,rand());bend=mix(.45,.95,rand())}
+  else if(tr<.84){type=1;h=mix(.20,.34,rand());w=mix(.055,.085,rand());bend=mix(.30,.70,rand())}
+  else if(tr<.965){type=2;h=mix(.52,.80,rand());w=mix(.022,.032,rand());bend=mix(.70,1.30,rand())}
+  else if(tr<.985){type=3;h=mix(.40,.64,rand());w=mix(.034,.050,rand());bend=mix(.20,.70,rand())}
+  else{type=4;h=mix(.50,.74,rand());w=mix(.016,.022,rand());bend=mix(.25,.65,rand())}
+  const key=floor(x/6)*10+floor(z/6)
+  if(!lawn.has(key))lawn.set(key,{a:[],b:[]})
+  const cell=lawn.get(key)
+  cell.a.push(x,y,z,type);cell.b.push(h*mix(.3,1,edge),w*mix(.55,1,edge),bend,rand())
+  placed++
+  if(placed%250===0&&d<1.55){
+   const s=rand(.8,1.25)
    for(let n=0;n<4;n++){
     let X=x+rand(-.095,.095),Y=y+rand(.119,.272)*s,Z=z+rand(-.095,.095)
     rod([x,y-.019,z],[X,Y,Z],.003,0x629026,.002,4,5)
     for(let k=0;k<5;k++){
      let a=TAU*k/5
-     ell(X+.018*cos(a),Y+.005,Z+.018*sin(a),.018,.004,.011,i%3?0xfff4d6:0xffd065,6,-a,5)
+     ell(X+.018*cos(a),Y+.005,Z+.018*sin(a),.018,.004,.011,n%3?0xfff4d6:0xffd065,6,-a,5)
     }
     ell(X,Y+.007,Z,.011,.01,.011,0xe79831,6,0,6)
    }
   }
  }
- for(let list of cells.values()){
-  let mesh=new T.InstancedMesh(geometry,mat,list.length)
-  list.forEach(({x,y,z,s,col},i)=>{
-   mesh.setMatrixAt(i,new T.Matrix4().makeRotationY(rand(0,TAU)).scale(V(s,s,s)).setPosition(x,y-.019,z))
-   mesh.setColorAt(i,C(col))
-  })
-  mesh.computeBoundingSphere()
-  mesh.receiveShadow=true
-  closeGrass.add(mesh)
+ for(let cell of lawn.values()){
+  const n=cell.a.length/4,pos=new Float32Array(cell.a),data=new Float32Array(cell.b)
+  const iA=new T.InstancedBufferAttribute(pos,4),iB=new T.InstancedBufferAttribute(data,4)
+  let cx=0,cy=0,cz=0
+  for(let k=0;k<n;k++){cx+=pos[k*4];cy+=pos[k*4+1];cz+=pos[k*4+2]}
+  cx/=n;cy/=n;cz/=n
+  let radius=0
+  for(let k=0;k<n;k++)radius=max(radius,hypot(pos[k*4]-cx,pos[k*4+1]-cy,pos[k*4+2]-cz))
+  const sphere=new T.Sphere(new T.Vector3(cx,cy,cz),radius+.6)
+  const layer=(count,mat,reach)=>{
+   const geo=new T.InstancedBufferGeometry()
+   geo.setAttribute('aBlade',bladeAttr);geo.setIndex(bladeIndex)
+   geo.setAttribute('iA',iA);geo.setAttribute('iB',iB)
+   geo.instanceCount=count
+   geo.boundingSphere=sphere
+   const mesh=new T.Mesh(geo,mat)
+   mesh.boundingSphere=sphere
+   mesh.receiveShadow=true
+   mesh.userData.reach=reach
+   closeGrass.add(mesh)
+   return geo
+  }
+  const farCount=max(1,floor(n/3))
+  bladeLayers.push([layer(n,nearMat,10),n,layer(farCount,farMat,22),farCount])
  }
  finish(island,false)
  // A compact leafy core remains visible at long range. Folded leaves

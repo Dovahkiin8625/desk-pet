@@ -739,7 +739,7 @@ function render(){
  let moveDt=min(.075,step);last=stamp
  let delta=filmPause?0:moveDt*filmRate
  now+=delta;U.clock.value=now
- adaptive(step)
+ adaptive(step);tuneGrass(step)
  if(route)updateRoute(moveDt)
  else if(castState)fishFrame(moveDt)
  else if(voyage.active)steerBoat(moveDt)
