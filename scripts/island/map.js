@@ -35,7 +35,7 @@ function setupMiniMap(){
  }
  function draw(){
   body.hidden=folded
-  fold.title=(folded?'展开':'收起')+'地图 (N)'
+  fold.title=(folded?'展开':'收起')+'地图 ('+keyLabel(keyCode('map'))+')'
   fold.setAttribute('aria-label',fold.title)
   fold.classList.toggle('compact',folded)
   layer.hidden=folded;title.hidden=folded
@@ -59,7 +59,8 @@ function setupMiniMap(){
  fold.onclick=toggle
  layer.onclick=()=>{plan=!plan;draw()}
  addEventListener('keydown',e=>{
-  if(e.code==='KeyN'&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,select,textarea')&&
+  if(systemIsOpen())return
+  if(keyIs(e,'map')&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,select,textarea')&&
      !busyView()&&!meal&&!record&&!route&&!miya.fitting&&!open)toggle()
  })
  function mark(el,p,visible,angle){

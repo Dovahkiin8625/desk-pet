@@ -213,6 +213,7 @@ function painting(x,y,z,w,h,side=false){
  }
  let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
  let m=new T.Mesh(new T.PlaneGeometry(w-.09,h-.09),new T.MeshLambertMaterial({map:tex}))
+ m.material.onBeforeCompile=prepareLambert
  if(side)m.rotation.y=PI/2
  m.position.set(x+(side?.034:0),y,z+(side?0:.034))
  room.add(m)

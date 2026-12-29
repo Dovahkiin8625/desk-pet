@@ -1,7 +1,8 @@
 // Furniture shared by all three room styles. Artwork and inventory stay
 // in the host window. The scene only knows where the devices are.
 function hostActivity(detail){
- if(lockedLook)aiming(false)
+ // 背包、成就、日记、衣橱等都在外层窗口，要用鼠标：隐藏界面时也先叫回来。
+ cleanUI(false)
  clearPointer();keys.clear();closeMenu()
  parent.dispatchEvent(new CustomEvent('island-activity',{detail}))
 }
@@ -130,8 +131,8 @@ const recordDanceSpot={x:-5.6,z:-1.25}
  hit('旅行背包 · 查看随身收藏',x,F+1.059,z,.55,.58,.407,()=>hostActivity('backpack')).host=true
 }
 // Where Miya stands to try outfits on, and the boom angle that keeps the
-// armoire in frame behind her.
-const wardrobeFit={place:4,x:1.7,z:-3.213,angle:-1.25}
+// armoire in frame behind her. The explorer exits the fitting view beside it.
+const wardrobeFit={place:4,x:1.7,z:-3.213,angle:-1.25,viewX:1.48,viewZ:-2.35,viewYaw:-1.057,viewPitch:.12}
 {
  const closet=new T.Group(),x=3.009,z=-3.213
  closet.position.set(x,F,z);closet.rotation.y=-PI/2;room.add(closet)

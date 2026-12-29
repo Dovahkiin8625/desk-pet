@@ -293,9 +293,9 @@ const ocean=new T.Mesh(new T.PlaneGeometry(2,2,360,360).rotateX(-PI/2),new T.Sha
   float wave=n(a*vec2(3.,6.)+choppy+vec2(t,-t*.73))-.5;
   float tiny=n(a*vec2(6.,14.)+vec2(t*.7,t*1.4)+wave);
   float rough=.44*choppy+.48*wave+.48*(tiny-.5);
-  #ifdef TOON
-  choppy*=.42;wave*=.42;tiny=.5+(tiny-.5)*.42;rough*=.42;
-  #endif
+  if(toon>.5){
+   choppy*=.42;wave*=.42;tiny=.5+(tiny-.5)*.42;rough*=.42;
+  }
   if(dive>.5){
    vec3 ray=normalize(dir+vec3(rough*.093,choppy*.122,wave*.084));
    float rim=smoothstep(.54,.76,ray.y+.17*rough);
@@ -309,14 +309,10 @@ const ocean=new T.Mesh(new T.PlaneGeometry(2,2,360,360).rotateX(-PI/2),new T.Sha
    return;
   }
   float hue=fb(p*.61+rough*.5);
-  #ifdef TOON
-  hue=.5+(hue-.5)*.35;
-  #endif
   float swash=.16*sin(p.x*1.2+p.y*1.4-t*2.)+.1*sin(p.x*1.85+t);
   float height=texture2D(depthTex,(p+rough*.23)/66.+.5).r*5.1-2.;
   float wind=sin(dot(p,vec2(.84,2.53))+clock*1.7+choppy)+.46*sin(dot(p,vec2(2.03,-4.61))-clock*1.87);
   rough+=.076*wind;
-  float brushStroke=texture2D(brush,p*vec2(.17,.37)+vec2(t*.015,rough*.057)).g-.6;
   float rad=length(p*vec2(1.,1.12));
   height=mix(height,-1.82,smoothstep(29.,32.,max(abs(p.x),abs(p.y))));
   rad-=smoothstep(10.,23.,p.x)*(1.-smoothstep(-1.,9.,p.y))*7.;
@@ -324,16 +320,9 @@ const ocean=new T.Mesh(new T.PlaneGeometry(2,2,360,360).rotateX(-PI/2),new T.Sha
   float sand=smoothstep(.06,.36,dot(normalize(p+.001),vec2(.47,.883)));
   float shallow=1.-smoothstep(15.,30.,rad+3.1*(hue-.5)+rough);
   float shelf=1.-smoothstep(14.,43.,rad+(hue-.5)*8.);
-  vec3 deep=mix(vec3(.015,.33,.62),vec3(.009,.56,.71),shelf);
-  vec3 col=mix(deep,vec3(.094,.78,.8),shallow*(.76+.24*hue));
+  vec3 col;
   float lag=height-wp.y+.093*rough+.18*swash+.032*wind;
   float beach=smoothstep(-1.52,.11,lag+rough*.22)*sand;
-  col=mix(col,vec3(.73,.839,.696),beach*.84);
-  col=mix(col,vec3(.08,.37,.43),smoothstep(-1.03,.7,lag)*(1.-sand)*.68);
-  float ref=pow(max(.0,1.-abs(dir.y)),3.);
-  col+=vec3(.86,1.,1.)*(.23*(hue-.5)+rough*(.135+.3*shallow)+ref*.29);
-  float caustic=abs(n(p*2.7+choppy*.66+t*.22)-.49);
-  col+=vec3(.12,.16,.14)*(1.-smoothstep(.0,.135,caustic))*shallow*(.27+tiny);
   vec3 slope=normalize(cross(dFdx(wp),dFdy(wp)));
   if(slope.y<0.)slope=-slope;
   vec3 nn=normalize(vec3(.62*slope.x+choppy*.24,1.,.62*slope.z+rough*.41));
@@ -341,24 +330,51 @@ const ocean=new T.Mesh(new T.PlaneGeometry(2,2,360,360).rotateX(-PI/2),new T.Sha
   float glitter=pow(max(0.,glint),96.);
   float dots=smoothstep(.34,.456,rough+.08*choppy);
   float strand=smoothstep(.0,.78,sand)*(1.-smoothstep(17.,26.,rad+rough+3.*(hue-.5)));
-  col=mix(col,vec3(.49,.89,.86)+vec3(.31*rough),strand*(1.-beach)*.89);
-  col*=.92+.14*n(p*.14+clock*.014);
-  col=mix(col,col*vec3(.46,.75,.79),.66*shallow*smoothstep(.61,.77,hue+.16*tiny));
   float shoreWater=smoothstep(-1.27,-.17,lag)*sand;
   vec2 bed=p+vec2(.13*choppy,.19*wave)+vec2(.16*wind,.13*swash);
-  vec2 cell=fract(bed*2.1)-.5;
-  float peb=n(floor(bed*2.1)*3.6);
-  float bottom=1.-smoothstep(.09,.37,length(cell*vec2(.74,1.2))*(1.1+rough*.67));
-  col=mix(col,vec3(.18,.46,.41),bottom*smoothstep(.56,.81,peb)*sand*shallow*.77);
   float closeUp=1.-smoothstep(5.,29.,dist);
+  float brushStroke=texture2D(brush,p*vec2(.17,.37)+vec2(t*.015,rough*.057)).g-.6;
+  if(toon>.5){
+   // Broad bands over the shelf. Break the edges with the moving wave field,
+   // without posterizing reflections, moonlight or the bioluminescent wake.
+   float bank=shelf+.19*(hue-.5)+.07*wind;
+   col=mix(vec3(.095,.40,.68),vec3(.06,.62,.76),smoothstep(.08,.72,bank));
+   col=mix(col,vec3(.105,.77,.79),smoothstep(.62,.86,bank));
+   col=mix(col,vec3(.34,.86,.81),smoothstep(.37,.73,shallow+.15*wind));
+   col=mix(col,vec3(.66,.92,.83),max(shoreWater,strand*.55));
+   col+=vec3(.05,.055,.046)*smoothstep(.46,.57,hue+.086*wind);
+   vec2 strokes=p*vec2(.72,3.8)+vec2(-t,.68*t+choppy);
+   float spark=n(strokes)+.11*wind+.14*(hue-.5);
+   float aa=clamp(.55*fwidth(spark),.025,.16);
+   dots=smoothstep(.91-aa,.91+aa,spark)*(.24+.3*max(glint,0.));
+   glitter=smoothstep(.963,.994,glint)*.55;
+  }else{
+   vec3 deep=mix(vec3(.015,.33,.62),vec3(.009,.56,.71),shelf);
+   col=mix(deep,vec3(.094,.78,.8),shallow*(.76+.24*hue));
+   col=mix(col,vec3(.73,.839,.696),beach*.84);
+   col=mix(col,vec3(.08,.37,.43),smoothstep(-1.03,.7,lag)*(1.-sand)*.68);
+   float ref=pow(max(.0,1.-abs(dir.y)),3.);
+   col+=vec3(.86,1.,1.)*(.23*(hue-.5)+rough*(.135+.3*shallow)+ref*.29);
+   float caustic=abs(n(p*2.7+choppy*.66+t*.22)-.49);
+   col+=vec3(.12,.16,.14)*(1.-smoothstep(.0,.135,caustic))*shallow*(.27+tiny);
+   col=mix(col,vec3(.49,.89,.86)+vec3(.31*rough),strand*(1.-beach)*.89);
+   col*=.92+.14*n(p*.14+clock*.014);
+   col=mix(col,col*vec3(.46,.75,.79),.66*shallow*smoothstep(.61,.77,hue+.16*tiny));
+   vec2 cell=fract(bed*2.1)-.5;
+   float peb=n(floor(bed*2.1)*3.6);
+   float bottom=1.-smoothstep(.09,.37,length(cell*vec2(.74,1.2))*(1.1+rough*.67));
+   col=mix(col,vec3(.18,.46,.41),bottom*smoothstep(.56,.81,peb)*sand*shallow*.77);
+   if(closeUp>.01){
+    vec2 uv=bed*2.45+.12*vec2(t,-t);
+    float detail=n(p*28.+wave*.1+clock*.24);
+    float crease=abs(n(uv)+n(uv*.71+vec2(.4*t,.19*t))-.94);
+    float pattern=(1.-smoothstep(.01,.125,crease))*(.24+.31*detail);
+    col=mix(col,vec3(.12,.775,.746)+vec3(.29,.12,.096)*choppy+vec3(.11*tiny),.56*closeUp*sand*shallow*(1.-shoreWater));
+    col+=vec3(.33,.37,.29)*pattern*shallow*closeUp;
+    col+=vec3(.058*(detail-.5)+.037*brushStroke)*closeUp;
+   }
+  }
   if(closeUp>.01){
-   vec2 uv=bed*2.45+.12*vec2(t,-t);
-   float detail=n(p*28.+wave*.1+clock*.24);
-   float crease=abs(n(uv)+n(uv*.71+vec2(.4*t,.19*t))-.94);
-   float pattern=(1.-smoothstep(.01,.125,crease))*(.24+.31*detail);
-   col=mix(col,vec3(.12,.775,.746)+vec3(.29,.12,.096)*choppy+vec3(.11*tiny),.56*closeUp*sand*shallow*(1.-shoreWater));
-   col+=vec3(.33,.37,.29)*pattern*shallow*closeUp;
-   col+=vec3(.058*(detail-.5)+.037*brushStroke)*closeUp;
    vec2 water=p+vec2(wave,choppy)*.17;
    if(p.y>16. && p.y<25. && abs(p.x-6.)<9.){
     for(int i=0;i<7;i++){
@@ -375,9 +391,11 @@ const ocean=new T.Mesh(new T.PlaneGeometry(2,2,360,360).rotateX(-PI/2),new T.Sha
     }
    }
   }
-  float causticB=abs(n(p*2.21-choppy*.54+t*.3)-n(p*1.86+wave*.4-t*.25));
-  col+=vec3(.33,.24,.15)*(1.-smoothstep(.0,.124,causticB))*sand*shallow*(.46+.4*wind);
-  col+=vec3(brushStroke*.11+wave*.059);
+  if(toon<.5){
+   float causticB=abs(n(p*2.21-choppy*.54+t*.3)-n(p*1.86+wave*.4-t*.25));
+   col+=vec3(.33,.24,.15)*(1.-smoothstep(.0,.124,causticB))*sand*shallow*(.46+.4*wind);
+   col+=vec3(brushStroke*.11+wave*.059);
+  }
   // Advect the lace behind breaking crests. Thin, porous white lines at actual contact with the shore.
   vec2 drift=p+vec2(.274,.56)*clock;
   vec2 laceUV=drift+vec2(choppy,wave)*.069+vec2(n(drift*.9+t*.17),n(drift*.73-t*.09))*.31;
@@ -440,6 +458,11 @@ const ocean=new T.Mesh(new T.PlaneGeometry(2,2,360,360).rotateX(-PI/2),new T.Sha
   float offshore=mix(.88,.24,smoothstep(19.,57.,length(p)));
   foam+=windLane*offshore*(white*(.51+.84*lacework+.57*swirl)+.49*spindrift);
   foam+=wash*(.43*lacework+.36*swirl)+.32*eddy*lacework;
+  if(toon>.5){
+   float ribbon=1.-smoothstep(.045,.089,abs(lag+.09+.074*(froth-.5)));
+   foam=max(ribbon,.88*smoothstep(.23,.36,foam+.1*swirl));
+   micro=.64;
+  }
   col=mix(col,vec3(.035,.55,.61),.16*roll);
   col+=vec3(.012,.132,.14)*steep*(1.-beach);
   col=mix(col,vec3(.96,1.,.988),clamp(foam*(.72+.41*micro),0.,.975));
@@ -488,9 +511,6 @@ const ocean=new T.Mesh(new T.PlaneGeometry(2,2,360,360).rotateX(-PI/2),new T.Sha
    col*=1.-.32*biolume*rim;
    col+=biolume*(vec3(.003,.057,.269)*hazeB+vec3(.005,.25,.99)*shine+vec3(.009,.346,.41)*shine*shine+vec3(.63,1.51,2.21)*points*shine);
   }
-  #ifdef TOON
-  col=toonize(col,5.);
-  #endif
   col=mix(col,haze,smoothstep(66.,230.-fogginess*119.,dist)*.8);
   col=mix(col,haze,fogginess*smoothstep(13.,80.,dist)*.6);
   col=mix(col,haze,smoothstep(176.,313.,dist));
@@ -508,9 +528,6 @@ const sky=new T.Mesh(new T.SphereGeometry(414,40,18),new T.ShaderMaterial({
  void main(){
   vec3 d=normalize(pos);d=normalize(d+vec3(0.,min(.135,max(0.,cameraPosition.y-9.)*.0038),0.));
   vec3 col=paintedSky(d,false);
-  #ifdef TOON
-  col=toonize(col,7.);
-  #endif
   gl_FragColor=sRGBTransferEOTF(vec4(max(col,vec3(0.)),1.));
   #include <colorspace_fragment>
  }`

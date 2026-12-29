@@ -38,13 +38,14 @@ function cleanUI(on){
  document.body.classList.toggle('clean',on)
  clearPointer()
  if(on)canvas.focus()
+ // 界面回来了，鼠标也得还回去，不然光标还在场景里飘。
+ else if(lockedLook)aiming(false)
 }
 function setStudio(on){
  if(on&&lockedLook)aiming(false)
  if(!on)focusPick=false
  closeMenu()
  $('studio').classList.toggle('active',on)
- $('photo').classList.toggle('on',on)
  if(on)studioSync()
 }
 function enablePortrait(on){
@@ -159,8 +160,6 @@ function stopFlight(){
  cleanUI(false)
 }
 function installStudio(){
- tool('photo','摄影与画面 (P)','<path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4.5"/>',()=>setStudio(!$('studio').classList.contains('active')))
- $('tools').prepend($('photo'))
  let slider=(id,label,lo,hi,step,digits)=>'<label>'+label+'<input type="range" id="'+id+'" min="'+lo+'" max="'+hi+'" step="'+step+'" data-digits="'+digits+'"><output></output></label>'
  let pane=document.createElement('aside')
  pane.id='studio';pane.className='menu';pane.setAttribute('aria-label','摄影与画面')
@@ -238,9 +237,9 @@ function installStudio(){
  }
  $('undoView').onclick=()=>{album.pop();$('views').lastElementChild?.remove();studioSync()}
  window.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||busyView()||meal)return
-  if(e.code==='KeyP'&&!miya.active&&!record&&!route){cleanUI(false);setStudio(!pane.classList.contains('active'))}
-  if(e.code==='KeyH'&&!record){if(route)stopFlight();else cleanUI(!document.body.classList.contains('clean'))}
+  if(systemIsOpen()||e.ctrlKey||e.altKey||e.metaKey||e.repeat||busyView()||meal)return
+  if(keyIs(e,'photo')&&!miya.active&&!record&&!route){cleanUI(false);setStudio(!pane.classList.contains('active'))}
+  if(keyIs(e,'hideUI')&&!record){if(route)stopFlight();else cleanUI(!document.body.classList.contains('clean'))}
   if(e.code==='Escape'&&!miya.active){stopFlight();setStudio(false);focusPick=false}
  })
  studioSync()

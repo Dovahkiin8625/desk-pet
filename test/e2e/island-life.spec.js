@@ -1,4 +1,4 @@
-import { openIslandActivity } from './helpers/island.js';
+import { openIslandActivity, clickBook } from './helpers/island.js';
 import { test, expect, _electron as electron } from '@playwright/test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -33,11 +33,11 @@ test('小岛 · 唱片接力、舞蹈、南湾邮局与听泉八音', async () =
         btn.click();
       }, placeIds[place]);
     };
-    await page.click('[data-book="calendar"]');
+    await clickBook(page, 'calendar');
     await expect(page.locator('#daily-entry')).toBeVisible();
-    await page.click('[data-book="badges"]');
+    await clickBook(page, 'badges');
     await expect(page.locator('#panel-badges .badge-group[data-group="小岛"] .badge img')).toHaveCount(6);
-    await page.click('[data-book="backpack"]');
+    await clickBook(page, 'backpack');
     await page.click('#backpack-tabs .backpack-tab:has-text("木屋装饰")');
     await page.locator('#trinket-shelf .trinket-slot').nth(2).click();
     await page.click('#item-wear');
@@ -112,9 +112,9 @@ test('小岛 · 唱片接力、舞蹈、南湾邮局与听泉八音', async () =
     await island.click('[data-play="echo"]');
     await expect(island.locator('#echoBest')).toContainText('8 / 8');
     await island.click('#echoExit');
-    await page.click('[data-book="calendar"]');
+    await clickBook(page, 'calendar');
     await expect(page.locator('#daily-entry')).toContainText('弹对了8个音');
-    await page.click('[data-book="backpack"]');
+    await clickBook(page, 'backpack');
     await page.locator('.trinket-slot[data-kind="record"]').first().click();
     await page.click('#display-item');
     await expect(island.locator('#placeBar')).toBeVisible();
@@ -127,7 +127,7 @@ test('小岛 · 唱片接力、舞蹈、南湾邮局与听泉八音', async () =
     await scene.locator('[data-play="food"]').click();
     await scene.locator('[data-dish="0"]').click();
     await scene.getByText('和 Miya 一起吃',{exact:true}).click({timeout:15000});
-    await page.click('[data-book="calendar"]');
+    await clickBook(page, 'calendar');
     await expect(page.locator('#daily-entry')).toContainText('分享了海盐鲜鱼汤');
     await page.click('#sheet-close');
   } finally {

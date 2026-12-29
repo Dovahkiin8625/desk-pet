@@ -137,7 +137,7 @@ plunge.onclick=()=>{
 }
 function updateLagoon(dt){
  let p=camera.position,surface=seaY(p.x,p.z)
- if(!walking||keys.has('Space')||keys.has('ControlLeft')||keys.has('ControlRight'))autoSwim=null
+ if(!walking||isDown('jump')||isDown('crouch'))autoSwim=null
  if(autoSwim!==null&&walking){
   let target=autoSwim-1.56
   lift+=clamp(target-lift,-dt*3,dt*3)

@@ -7,6 +7,7 @@ try{
  for(const [k,limit] of Object.entries({decor:3,room2:3,room3:3,room4:3,room5:3})){
    if(Number.isInteger(saved[k])&&saved[k]>=0&&saved[k]<limit)islandPrefs[k]=saved[k];
  }
+ if(typeof saved.climateHidden==='boolean')islandPrefs.climateHidden=saved.climateHidden;
 }catch{}
 function rememberIsland(k,value){
  islandPrefs[k]=value;

@@ -16,44 +16,42 @@ button:hover{color:#17605e}button:active{transform:scale(.94)}button:focus-visib
 .paper{height:var(--size);border-radius:40px;display:flex;align-items:center;top:var(--m)}
 .sep{height:17px;width:1px;background:#b5b9a7aa}
 .down{width:13px;height:13px;stroke-width:2;color:#617974}
-#climate{right:var(--m);padding:0 5px}
+#climate{left:var(--m);bottom:var(--m);top:auto;right:auto;padding:0 5px;z-index:2}
 #climate button{padding:0 15px;height:39px;border-radius:27px}
+#climate button#climateToggle{padding:0;width:39px;border-radius:50%}
+#climate.collapsed{width:var(--size);padding:0;justify-content:center}
+#climate.collapsed>:not(#climateToggle){display:none}
 #climate button:hover,button[aria-expanded=true],.menu button:hover{background:#e3e9da}
 .art{width:25px;height:25px;stroke-width:1.5}
-#tools{bottom:var(--m);right:var(--m);display:flex;gap:12px}
-.round{width:44px;height:44px;border-radius:50%}
+#dock{bottom:var(--m);right:var(--m);display:flex;gap:8px;align-items:center;z-index:2}
+.round{position:relative;width:44px;height:44px;border-radius:50%}
 .round:hover{background:#fff;transform:translateY(-3px)}
 .round.on{color:#fff;background:#216961}
-#guide{bottom:var(--m);left:var(--m);background:#0f3647a8;backdrop-filter:blur(12px);border:1px solid #e1ffff40;border-radius:24px;color:#fffef4;min-height:42px;display:flex;gap:17px;padding:0 17px;font-size:12px;box-shadow:0 4px 16px #06344722}
-#guide:hover{background:#123f50e0}
-#guide span{display:flex;align-items:center;gap:4px}kbd{border:1px solid #fff9;border-radius:5px;font:500 11px Arial;padding:2px 4px;min-width:17px}
-#guide svg{height:17px;width:17px}
+.round .nav-dot{display:none;position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#d9564a;box-shadow:0 0 0 2px #fffaf0}
+.round.has-checkin .nav-dot{display:block}
+.round[aria-pressed=true]{background:#216961;color:#fffaf0}
+kbd{border:1px solid #fff9;border-radius:5px;font:500 11px Arial;padding:2px 4px;min-width:17px}
 .menu{display:none;border-radius:21px;padding:7px;min-width:148px;z-index:5;animation:appear .18s ease-out}
 .menu.shown{display:block}
 .menu button{justify-content:flex-start;gap:13px;width:100%;border-radius:14px;height:43px;padding:0 13px}
 .menu button.selected{background:#dbe7d8;color:#185d55}
 .menu button.selected:after{content:'✓';margin-left:auto}
-#help{left:var(--m);bottom:calc(var(--m) + 57px);padding:16px 21px;line-height:2.1;font-size:13px;max-width:calc(100vw - 28px)}
-#help b{font-size:16px}#help strong{display:inline-block;width:100px}
 #hud .marker{width:38px;height:38px;border-radius:50%;transform:translate(-50%,-100%);color:#20544f;box-shadow:0 0 0 5px #fffbe341,0 3px 14px #48230366;display:none;align-items:center;justify-content:center}
 .marker:after{position:absolute;top:calc(100% + 8px);content:'';width:8px;height:8px;background:#fffbe8;transform:rotate(45deg);box-shadow:0 2px 5px #25160277}
 .marker:hover{background:#fff;box-shadow:0 0 0 7px #fffbe35f}
-#hud #tip,#hud #toast{pointer-events:none;border-radius:18px;background:#143b42df;padding:8px 14px;color:#fffced;font-size:13px;white-space:nowrap;display:none;z-index:4}
+#tip,#toast{position:absolute;pointer-events:none;border-radius:18px;background:#143b42df;padding:8px 14px;color:#fffced;font-size:13px;white-space:nowrap;display:none;z-index:4}
 #toast{bottom:92px;left:50%;transform:translateX(-50%)}
 #tip{transform:translate(-50%,-100%)}
 #wait{position:fixed;inset:0;display:grid;place-items:center;background:#266a7c;color:#fffbeb;font:20px serif;letter-spacing:4px;z-index:9;transition:opacity .4s;pointer-events:none}
 @keyframes appear{from{opacity:0;transform:translateY(-5px)}}
-@media(max-width:870px){#guide span:nth-child(n+3){display:none}}
 @media(max-width:680px){
-#hud{--m:13px;--size:43px}#climate .down,#guide span:nth-child(n+2){display:none}
-#climate button{padding:0 7px;gap:4px;font-size:12px}#climate .art{width:21px}#climate{padding:0 2px}#guide{padding:0 11px;gap:4px}#tools{gap:8px}.round{width:41px;height:41px}}
+#hud{--m:13px;--size:43px}#climate .down{display:none}
+#climate button{padding:0 7px;gap:4px;font-size:12px}#climate .art{width:21px}#climate{padding:0 2px}#dock{gap:5px}.round{width:38px;height:38px}}
 @media(max-width:390px){#climate button{font-size:0;gap:0;padding:0 11px}}
-
-@media(max-width:680px){#guide span:first-child{display:none}#guide{padding:0 12px}}
 #pad{touch-action:none;display:none;bottom:76px;left:20px;width:86px;height:86px;border-radius:50%;background:#1735375c;border:1px solid #fff9}
 #pad i{width:36px;height:36px;border-radius:50%;border:2px solid #fff9;background:#fffde0bd}
 @media(pointer:coarse){#pad.active{display:grid;place-items:center}}
-@media(max-width:500px){#tools .round{width:37px;height:37px}}
+@media(max-width:500px){#dock{gap:4px}#dock .round{width:33px;height:33px}#dock .round svg{width:18px;height:18px}}
 #hud #plunge{position:absolute;left:50%;transform:translateX(-50%);bottom:83px;padding:10px 19px;border-radius:24px;color:#f6fbf2;background:#143c45da;box-shadow:0 2px 8px #09343733;border:1px solid #ffffff70;font-size:14px;white-space:nowrap;cursor:pointer;pointer-events:auto}
 #hud #plunge[hidden]{display:none}
 #hud #plunge:hover{background:#166565}
@@ -63,7 +61,7 @@ button:hover{color:#17605e}button:active{transform:scale(.94)}button:focus-visib
 <body>
 <canvas id="view" tabindex="0" aria-label="栖风岛 3D 互动场景"></canvas>
 <div id="hud">
-<div class="paper" id="climate"><button id="season" aria-label="季节"></button><i class="sep"></i><button id="weather" aria-label="天气"></button><i class="sep"></i><button id="time" aria-label="时间"></button></div>
+<div class="paper" id="climate"><button id="season" aria-label="季节"></button><i class="sep"></i><button id="weather" aria-label="天气"></button><i class="sep"></i><button id="time" aria-label="时间"></button><i class="sep"></i><button id="climateToggle" aria-label="隐藏气候栏" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
 <div id="pad"><i></i></div><aside id="map" aria-label="小岛地图">
  <div class="chartBar">
   <button id="foldMap" aria-controls="mapBody"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg></button>
@@ -107,42 +105,82 @@ button:hover{color:#17605e}button:active{transform:scale(.94)}button:focus-visib
   <i id="mapArrow" hidden></i>
  </div>
 </aside>
-<div id="crosshair"></div><div id="tools"></div>
-<button id="guide" aria-controls="help" aria-label="漫游指南" title="操作指南"><span><kbd>F</kbd> 第一人称</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span><span><kbd>Space</kbd> / <kbd>Ctrl</kbd> 升降或跳蹲</span><span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M5 10h14M12 2v8"/></svg> 拖动旋转</span><span><svg viewBox="0 0 24 24"><path d="m8 5 4-4 4 4M8 19l4 4 4-4"/><rect x="9" y="8" width="6" height="8" rx="3"/></svg> 滚轮缩放</span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 2.8q-1 .5-1 2M12 17h.01"/></svg></button>
 <div class="menu" id="options"></div>
-<div id="help" class="menu" aria-label="漫游指南">
-  <header><b>漫游指南</b><button id="helpClose" aria-label="关闭指南">×</button></header>
-  <nav><button aria-pressed="true">漫游</button><button aria-pressed="false">和 Miya 一起</button><button aria-pressed="false">岛上生活</button></nav>
-  <section>
-    <p><strong>去哪里</strong><span>点门、地图地名或室内平面图。</span></p>
-    <p><strong>视角</strong><span>拖动环顾，滚轮缩放。<kbd>R</kbd> 回到初始视角。</span></p>
-    <p><strong>全景与步行</strong><span><kbd>F</kbd> 切换　<kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 快跑</span></p>
-    <p><strong>第一人称</strong><span><kbd>G</kbd> 鼠标环顾，左键互动，<kbd>Esc</kbd> 释放鼠标。</span></p>
-    <p><strong>跳跃与下蹲</strong><span>步行时按空格跳跃，按住 Ctrl 蹲下。在空中和深水里，用这两个键升降。</span></p>
-    <p><strong>地图</strong><span><kbd>N</kbd> 展开或收起　橙色箭头是视角，粉色 M 是 Miya。跟拍时点地名让她步行前往。</span></p>
-    <p><strong>摄影</strong><span><kbd>P</kbd> 调色和运镜　<kbd>H</kbd> 隐藏或显示界面</span></p>
-  </section>
-  <section hidden>
-    <p><strong>跟拍</strong><span>点左上角「呼唤miya」会把她叫到身边；按 <kbd>M</kbd> 进入或退出跟拍。右键 Miya 打开的菜单里也有「跟拍」和「跟着我」。</span></p>
-    <p><strong>散步</strong><span>选「去哪里」让她沿路走，或点击地面。按住 Shift 加速，空格停下。</span></p>
-    <p><strong>同行</strong><span>选「跟着我」回到步行视角，她会跟着你走。出海时她在码头等你。</span></p>
-    <p><strong>互动</strong><span>点她的头或身体会有不同反应，双击打开输入框，右键弹出菜单。播放时可以用 WASD 打断。</span></p>
-    <p><strong>形象</strong><span>点左上角头像换头像、头像框和壁纸。在背包的「服装」里试穿，确认后同步到桌面。</span></p>
-  </section>
-  <section hidden>
-    <p><strong>活动与食篮</strong><span><kbd>L</kbd> 打开岛上生活，去菜园采摘或回厨房做饭。</span></p>
-    <p><strong>听泉后院</strong><span>从客厅后门去池塘听泉，沿右侧木阶上山，转角向左走到望海平台。</span></p>
-    <p><strong>南湾码头</strong><span>上船后用 WS 进退、AD 转向，空格刹船。海钓时等鱼漂下沉再按空格。</span></p>
-    <p><strong>放置物品</strong><span>打开物品卡片，点「放置」后选择地面或桌面。按住拖动，单击旋转，按 Esc 取消放置。照片也能替换壁画。</span></p>
-    <p><strong>书房电脑</strong><span>点左上角头像打开形象弹窗，在「壁纸」里选择「设为书房电脑壁纸」。</span></p>
-    <p><strong>随身物品</strong><span>点书房窗边的背包整理物品，点卧室床边的衣橱换装。也可以从顶部「背包」直接打开。</span></p>
-    <p><strong>音乐与出行</strong><span>客厅的唱片机可以点歌，码头的红邮筒能打开旅行地图。</span></p>
-    <p><strong>家装</strong><span><kbd>B</kbd> 选室内风格，按住花盆、茶杯或书本拖动，单击旋转。</span></p>
-  </section>
+<div id="dock" role="toolbar" aria-label="小岛功能">
+ <button class="round" id="bookCalendar" data-book="calendar" title="日记" aria-label="日记"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><i class="nav-dot" aria-hidden="true"></i></button>
+ <button class="round" id="bookBackpack" data-book="backpack" title="背包" aria-label="背包"><svg viewBox="0 0 24 24"><path d="M5 8a7 7 0 0 1 14 0v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></button>
+ <button class="round" id="bookBadges" data-book="badges" title="成就" aria-label="成就"><svg viewBox="0 0 24 24"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a2 2 0 0 0 0 4h.5"/><path d="M17 6h3a2 2 0 0 1 0 4h-.5"/></svg></button>
+ <button class="round" id="isleButton" title="岛上生活 (L)" aria-label="岛上生活" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="m3 10 2 10h14l2-10M2 10h20M7 10l4-7m6 7-4-7M9 14v2m6-2v2"/></svg></button>
+ <button class="round" id="systemButton" title="系统" aria-label="系统" aria-controls="systemPanel" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 </div>
 <button id="door" class="marker"><svg viewBox="0 0 24 24"><path d="M3 21h18M6 21V4h12v17M6 4l8-2v20l-8-1M11 13v1"/></svg></button>
-<button id="plunge" hidden>潜水</button><div id="tip"></div><div id="toast"></div>
+<button id="plunge" hidden>潜水</button>
 </div>
+<aside id="systemPanel" class="menu" hidden aria-label="系统">
+  <header><b>系统</b><button id="systemClose" aria-label="关闭系统">×</button></header>
+  <nav class="systemTabs" role="tablist" aria-label="系统分类">
+    <button type="button" role="tab" data-system-tab="av" aria-selected="true">图形和音频设置</button>
+    <button type="button" role="tab" data-system-tab="keys" aria-selected="false">操作按键绑定</button>
+    <button type="button" role="tab" data-system-tab="help" aria-selected="false">帮助</button>
+  </nav>
+  <div class="systemBody">
+    <section data-system-panel="av" role="tabpanel">
+      <h4>图形</h4>
+      <div class="sysRow"><span>画风</span><div class="sysSeg" id="sysToon"><button type="button" data-toon="0">写实</button><button type="button" data-toon="1">三渲二</button></div></div>
+      <div class="sysRow"><label for="sysQuality">画质</label><select id="sysQuality"><option value="0">流畅</option><option value="1">高清</option><option value="2">极致</option></select></div>
+      <div class="sysRow"><span>动态分辨率</span><button type="button" class="sysToggle" id="sysAutoRes" aria-pressed="true">开启</button></div>
+      <div class="sysRow"><span>全屏显示</span><button type="button" class="sysToggle" id="sysFullscreen" aria-pressed="false">切换全屏</button></div>
+      <div class="sysRow"><span>视角</span><button type="button" class="sysToggle" id="sysResetView">恢复默认视角</button></div>
+      <h4>音频</h4>
+      <div class="sysRow"><span>环境音与音乐</span><button type="button" class="sysToggle" id="sysSound" aria-pressed="false">关闭</button></div>
+      <div class="sysRow"><span>背景旋律</span><button type="button" class="sysToggle" id="sysMelody" aria-pressed="true">开启</button></div>
+      <div class="sysRow"><label for="sysVolume">主音量</label><span class="sysRange"><input type="range" id="sysVolume" min="0" max="100" step="1" value="100"><output id="sysVolumeOut">100%</output></span></div>
+    </section>
+    <section data-system-panel="keys" role="tabpanel" hidden>
+      <p class="sysHint">点击右侧按键后按下新按键完成绑定。按 Esc 取消，按 Backspace 恢复该项默认。</p>
+      <div id="keyList" class="keyList"></div>
+      <button type="button" id="keyReset" class="sysWide">恢复默认按键</button>
+    </section>
+    <section data-system-panel="help" role="tabpanel" hidden>
+      <nav class="helpChapters"><button type="button" aria-pressed="true">漫游</button><button type="button" aria-pressed="false">和 Miya 一起</button><button type="button" aria-pressed="false">岛上生活</button></nav>
+      <div class="helpBody">
+        <section>
+          <p><strong>去哪里</strong><span>点门、地图地名或室内平面图。</span></p>
+          <p><strong>视角</strong><span>拖动环顾，滚轮缩放。<kbd>R</kbd> 回到初始视角。</span></p>
+          <p><strong>全景与第一人称</strong><span><kbd>G</kbd> 切换　<kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 快跑</span></p>
+          <p><strong>操作模式</strong><span>点一下场景就进去：界面藏起来，鼠标交给视角，右下角的地图留着。<kbd>Esc</kbd> 一下就把鼠标还回来，界面也跟着回来。</span></p>
+          <p><strong>互动</strong><span>操作模式里左键点物品或 Miya，右键弹出圆盘：鼠标转向哪一格就选中哪一格，松开右键执行，底下那个是「关闭」。双击 Miya 说话，输入框开着时点上别处就收掉。</span></p>
+          <p><strong>准星</strong><span>锁着鼠标时用准星挑东西；圆盘开着的时候视角不动。</span></p>
+          <p><strong>跳跃与下蹲</strong><span>步行时按空格跳跃，按住 Ctrl 蹲下。在空中和深水里，用这两个键升降。</span></p>
+          <p><strong>地图</strong><span><kbd>M</kbd> 展开或收起　橙色箭头是视角，粉色 M 是 Miya。跟拍时点地名让她步行前往。</span></p>
+          <p><strong>气候栏</strong><span>左下角选择季节、天气和时间，<kbd>C</kbd> 隐藏或显示。</span></p>
+          <p><strong>日记 · 背包 · 成就</strong><span><kbd>J</kbd> 日记　<kbd>B</kbd> 背包　<kbd>K</kbd> 成就。</span></p>
+          <p><strong>摄影</strong><span><kbd>P</kbd> 调色和运镜　<kbd>H</kbd> 隐藏或显示界面</span></p>
+          <p><strong>系统</strong><span>右下角的齿轮打开系统页面，可调整图形与音频、修改按键绑定，或查看这份帮助。</span></p>
+        </section>
+        <section hidden>
+          <p><strong>跟拍</strong><span>点左上角「呼唤miya」会把她叫到身边；按 <kbd>F</kbd> 进入或退出跟拍。右键 Miya 打开的菜单里也有「跟拍」和「跟着我」。</span></p>
+          <p><strong>散步</strong><span>选「去哪里」让她沿路走，或点击地面。按住 Shift 加速，空格停下。</span></p>
+          <p><strong>同行</strong><span>选「跟着我」回到步行视角，她会跟着你走。出海时她在码头等你。</span></p>
+          <p><strong>互动</strong><span>点她的头或身体会有不同反应，双击打开输入框，右键弹出菜单。播放时可以用 WASD 打断。</span></p>
+          <p><strong>形象</strong><span>点左上角头像换头像、头像框和壁纸。在背包的「服装」里试穿，确认后同步到桌面。</span></p>
+        </section>
+        <section hidden>
+          <p><strong>活动与食篮</strong><span><kbd>L</kbd> 打开岛上生活，去菜园采摘或回厨房做饭。</span></p>
+          <p><strong>听泉后院</strong><span>从客厅后门去池塘听泉，沿右侧木阶上山，转角向左走到望海平台。</span></p>
+          <p><strong>南湾码头</strong><span>上船后用 WS 进退、AD 转向，空格刹船。海钓时等鱼漂下沉再按空格。</span></p>
+          <p><strong>放置物品</strong><span>打开物品卡片，点「放置」后选择地面或桌面。按住拖动挪位置，旋转和收起来在操作模式的右键圆盘里，按 Esc 取消放置。照片也能替换壁画。</span></p>
+          <p><strong>书房电脑</strong><span>点左上角头像打开形象弹窗，在「壁纸」里选择「设为书房电脑壁纸」。</span></p>
+          <p><strong>随身物品</strong><span>操作模式里点书房窗边的背包整理物品，点卧室床边的衣橱换装。也可以从右下角「背包」直接打开。</span></p>
+          <p><strong>音乐与出行</strong><span>操作模式里点客厅的唱片机可以点歌，码头的红邮筒能打开旅行地图。</span></p>
+          <p><strong>家装</strong><span>在成长页的「木屋装饰」里选室内风格，按住花盆、茶杯或书本拖动，单击旋转。</span></p>
+        </section>
+      </div>
+    </section>
+  </div>
+</aside>
+<!-- 提示和回执挂在 body 上：隐藏界面的时候也要看得见。 -->
+<div id="crosshair"></div><div id="tip"></div><div id="toast"></div>
 <div id="wait">栖风岛 · 正在靠岸</div>
 <script type="module">
 const wait=document.getElementById('wait');

@@ -262,8 +262,7 @@ const avatarLargeFrameEl = el('avatar-large-frame');
 const nameEl = el('name');
 const levelEl = el('level');
 const unlockedEl = el('unlocked-badges');
-const bookNavEl = el('book-nav');
-const diaryBtn = bookNavEl?.querySelector('[data-book="calendar"]');
+const islandFrameEl = el('island');
 const badgeDetailEl = el('badge-detail');
 const badgeGroupsEl = el('badge-groups');
 const calGridEl = el('cal-grid');
@@ -413,9 +412,7 @@ function openSheet(name) {
   const section = name === 'guide' ? 'backpack' : name;
   const book = !['music', 'travel'].includes(name);
   sheetEl.dataset.bookPage = String(book);
-  for (const b of el('book-nav').children) {
-    b.setAttribute('aria-pressed', String(b.dataset.book === section));
-  }
+  syncDockPressed(book ? section : '');
   if (book) refreshJournal(name);
   for (const btn of tabsEl.querySelectorAll('.tab')) {
     btn.setAttribute('aria-selected', String(btn.dataset.tab === name));
@@ -425,12 +422,8 @@ function openSheet(name) {
   }
   sheetTitleEl.textContent = book ? SHEET_TITLE[section] : SHEET_TITLE[name];
   sheetEl.dataset.sheet = name;
-  const tabIcon =
-    tabsEl.querySelector('[data-tab="' + name + '"] :is(.icon,svg)') ||
-    bookNavEl?.querySelector('[data-book="' + section + '"] :is(.icon,svg)') ||
-    bookNavEl?.querySelector(':is(.icon,svg)');
-  const symbol = { music: 'music', travel: 'globe', backpack: 'bag' }[name];
-  el('sheet-stamp').replaceChildren(symbol ? iconSvg(symbol) : (tabIcon || document.createElement('span')).cloneNode(true));
+  const symbol = { music: 'music', travel: 'globe', guide: 'bag', backpack: 'bag', calendar: 'calendar', badges: 'trophy' }[name] || section;
+  el('sheet-stamp').replaceChildren(iconSvg(symbol));
   el('sheet-caption').textContent = book ? '小岛手账' : (name === 'travel' ? '南湾邮局' : '');
   sheetEl.hidden = false;
   el('sheet-body').scrollTop = 0;
@@ -444,8 +437,17 @@ function openSheet(name) {
   if (name === 'calendar') void checkinToday();
 }
 
+/** 岛屿 iframe 里的日记 / 背包 / 成就按钮跟着浮层状态按下或抬起。 */
+function syncDockPressed(section) {
+  const doc = islandFrameEl?.contentDocument;
+  if (!doc) return;
+  for (const b of doc.querySelectorAll('#dock [data-book]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.book === section));
+  }
+}
+
 function closeSheet() {
-  for(const b of el('book-nav').children)b.setAttribute('aria-pressed','false');
+  syncDockPressed('');
   currentSheet = '';
   for (const btn of tabsEl.querySelectorAll('.tab')) {
     btn.setAttribute('aria-selected', 'false');
@@ -457,13 +459,6 @@ function closeSheet() {
 }
 
 
-el('book-nav').onclick=e=>{
-  const next=e.target.closest('button')?.dataset.book;
-  if(!next)return;
-  if(next===currentSheet)return closeSheet();
-  if(next==='backpack')return showShelf('all');
-  openSheet(next);
-};
 function showShelf(category){
   backpackCategory=category;
   renderBackpackTabs();
@@ -1182,9 +1177,25 @@ let lastView = null;
 const islandHome = setupIsland({closeSheet, showToast, recent:()=> (journalDays[dateKey(Date.now())]||[]).slice(-3).join('、')});
 window.addEventListener('island-activity', ({detail}) => {
   if (detail === 'wardrobe') void islandHome.openCloset();
-  else if(detail==='backpack')showShelf('all');
+  else if (detail === 'backpack') { if (currentSheet === 'backpack') closeSheet(); else showShelf('all'); }
+  else if (detail === 'calendar' || detail === 'badges') { if (currentSheet === detail) closeSheet(); else openSheet(detail); }
   else if(detail==='guide')openSheet('guide');
   else if (['music','travel'].includes(detail)) openSheet(detail);
+});
+// 面板打开后焦点在小岛外层窗口，快捷键仍要能再次按下关闭（或切换）面板。
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.target instanceof Element && e.target.matches('input,select,textarea,[contenteditable]')) return;
+  const scene = islandHome.scene();
+  if (!scene?.keyCode) return;
+  for (const [action, id] of [['diary', 'bookCalendar'], ['backpack', 'bookBackpack'], ['badges', 'bookBadges']]) {
+    if (e.code !== scene.keyCode(action)) continue;
+    const button = islandFrameEl?.contentDocument?.getElementById(id);
+    if (!button) return;
+    e.preventDefault();
+    button.click();
+    return;
+  }
 });
 const turntable = setupTurntable({openSheet, closeSheet, closeItem, showToast, formatSeconds});
 
@@ -2379,16 +2390,31 @@ async function load() {
 load();
 window.pet?.onGrowthData?.((view) => render(view));
 
-diaryBtn?.addEventListener('mouseenter', preloadTodayCardImage);
+/** 日记按钮在岛屿 iframe 里：悬停时预载今天的卡片图。 */
+function bindDiaryHover() {
+  const diary = islandFrameEl?.contentDocument?.getElementById('bookCalendar');
+  if (!diary || diary.dataset.hoverBound) return;
+  diary.dataset.hoverBound = '1';
+  diary.addEventListener('mouseenter', preloadTodayCardImage);
+}
 
 /** 日记按钮的红点：今天还没打卡时亮着。 */
 function syncDiaryDot() {
   const canCheckin = Boolean(lastView?.checkin?.canCheckin);
-  if (!diaryBtn) return;
-  diaryBtn.classList.toggle('has-checkin', canCheckin);
-  diaryBtn.title = canCheckin ? '日记 · 今日待打卡' : '日记';
-  diaryBtn.setAttribute('aria-label', canCheckin ? '日记（今日待打卡）' : '日记');
+  const doc = islandFrameEl?.contentDocument;
+  const diary = doc?.getElementById('bookCalendar');
+  if (diary) {
+    diary.classList.toggle('has-checkin', canCheckin);
+    diary.title = canCheckin ? '日记 · 今日待打卡' : '日记';
+    diary.setAttribute('aria-label', canCheckin ? '日记（今日待打卡）' : '日记');
+  }
+  try {
+    islandFrameEl?.contentWindow?.dispatchEvent(new CustomEvent('island-book-checkin', { detail: canCheckin }));
+  } catch {}
+  bindDiaryHover();
 }
+window.addEventListener('island-ready', () => { bindDiaryHover(); syncDiaryDot(); });
+islandFrameEl?.addEventListener('load', () => { bindDiaryHover(); syncDiaryDot(); });
 
 /** 今天还没打卡就打一次，并把今天的卡片翻出来。 */
 async function checkinToday() {

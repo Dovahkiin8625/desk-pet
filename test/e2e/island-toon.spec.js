@@ -33,19 +33,45 @@ test('小岛 · 右下角三渲二按钮切换赛璐珞风格', async () => {
     const island = page.frames().find(f => f.url().includes('/island/index.html'));
     await island.waitForFunction(() => !!window.island?.status);
 
-    // 按钮在小岛右下角那一排工具里，默认是写实风格。
-    const toon = island.locator('#toon');
-    await expect(toon).toBeVisible();
+    // 画风开关在右下角系统按钮打开的系统页面里，默认是写实风格。
+    const systemButton = island.locator('#systemButton');
+    await expect(systemButton).toBeVisible();
     expect(await island.evaluate(() => window.island.status.toon)).toBe(false);
+    // 固定春日下午。缩小整帧后比较色彩，避免把移动的花瓣、浪花当成风格变化。
+    for (const [id, label] of [['season', '春日'], ['weather', '晴朗'], ['time', '午后']]) {
+      await island.click('#' + id);
+      await island.locator('#options').getByText(label, { exact: true }).click();
+    }
+    await systemButton.click();
+    await expect(island.locator('#systemPanel')).toBeVisible();
+    const toon = island.locator('#sysToon [data-toon="1"]');
+    const realistic = island.locator('#sysToon [data-toon="0"]');
+    await expect(toon).toBeVisible();
+    const sample = () => island.evaluate(async () => {
+      const thumb = document.createElement('canvas');
+      thumb.width = 48;
+      thumb.height = 32;
+      const ctx = thumb.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      await new Promise(requestAnimationFrame);
+      ctx.drawImage(document.getElementById('view'), 0, 0, thumb.width, thumb.height);
+      return Array.from(ctx.getImageData(0, 0, thumb.width, thumb.height).data);
+    });
+    const original = await sample();
+    const difference = pixels => pixels.reduce((sum, v, i) => sum + Math.abs(v - original[i]), 0) / pixels.length;
     await toon.click();
     await expect.poll(() => island.evaluate(() => window.island.status.toon)).toBe(true);
-    await expect(toon).toHaveClass(/\bon\b/);
+    await expect(toon).toHaveAttribute('aria-pressed', 'true');
     await expect(island.locator('#toast')).toContainText('三渲二');
+    const change = difference(await sample());
+    expect(change).toBeGreaterThan(5);
 
-    // 再点一次回到写实，材质上的 define 也要跟着摘干净。
-    await toon.click();
+    // 切回写实，确认画面随选择一起恢复。
+    await realistic.click();
     await expect.poll(() => island.evaluate(() => window.island.status.toon)).toBe(false);
-    await expect(toon).not.toHaveClass(/\bon\b/);
+    await expect(toon).toHaveAttribute('aria-pressed', 'false');
+    await expect(realistic).toHaveAttribute('aria-pressed', 'true');
+    expect(difference(await sample())).toBeLessThan(change * .6);
     // 着色器一旦编译失败，岛上的木屋、树、岩石会整体消失，画面只剩水面。
     expect(errors.filter(e => /Shader Error|redefinition|not compiled/i.test(e))).toEqual([]);
   } finally {

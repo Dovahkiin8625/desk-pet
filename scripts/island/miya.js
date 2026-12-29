@@ -10,7 +10,7 @@ let resident=V()
 resident.set(-3.96,walkFloor(-3.96,4.89)+.051,4.89)
 
 const roamingStops=[2,0,3,4,0,1,8,9,10,8,11,12,0,1,5,6,7,1]
-let oldCamera,miyaFocus,miyaMarker,miyaTarget,fittingPending,dancePending,danceReady
+let oldCamera,miyaFocus,miyaMarker,miyaTarget,dancePending,danceReady,chatShown=false
 let lastTap=0,lastTapX=0,lastTapY=0
 function residentY(x,z){
  let h=walkFloor(x,z)
@@ -52,25 +52,31 @@ function visitStop(i,mode='go'){
  if(!requestWalk(x,z,i,mode)){if(mode==='go')toast('这段路暂时走不通');return false}
  return true
 }
-// The fitting view lives at the armoire: frame it first, then let Miya walk
-// over before the try-on camera takes the stage.
-function summonToWardrobe(){
- if(fittingPending)return
- const keepMiya=miya.active,view=keepMiya?null:currentPose()
- switchPlace(wardrobeFit.place)
- fittingPending={view,keepMiya}
- if(!requestWalk(wardrobeFit.x,wardrobeFit.z)){
-  endTrip('stay')
-  resident.set(wardrobeFit.x,residentY(wardrobeFit.x,wardrobeFit.z),wardrobeFit.z)
- }
- if(!miya.points.length)startFittingAtWardrobe()
+// The fitting view lives at the armoire. Move there at once: Miya teleports
+// beside the armoire, and an explorer leaving the try-on view stays there.
+function wardrobeView(){
+ const v=currentPose()
+ v.yaw=wardrobeFit.viewYaw;v.pitch=wardrobeFit.viewPitch;v.lift=0;v.walk=true;v.place=wardrobeFit.place
+ v.eyes.set(wardrobeFit.viewX,0,wardrobeFit.viewZ);v.standing=walkFloor(wardrobeFit.viewX,wardrobeFit.viewZ)
+ v.focus.set(0,0,0)
+ return v
 }
-// 点到 Miya 身上了吗？轮廓外的留白不算。
-function miyaHit(x,y){
+function summonToWardrobe(){
+ const keepMiya=miya.active
+ switchPlace(wardrobeFit.place)
+ const view=keepMiya?null:wardrobeView()
+ endTrip('stay')
+ resident.set(wardrobeFit.x,residentY(wardrobeFit.x,wardrobeFit.z),wardrobeFit.z)
+ beginFitting(keepMiya,view)
+}
+// 点到 Miya 身上了吗？轮廓外的留白不算。准星锁定时只认她本身：轮廓中心未必落在像素上，
+// 放宽到命中的模型面就够，不然站姿两腿之间的缝会让准星点击落空。
+function miyaHit(x,y,tolerant=false){
  if(!rig)return null
  if(picked(x,y)!==miyaTarget)return null
  const hit=caster.intersectObject(rig.figure,false)[0]
- if(!hit||rig.alpha(hit.uv.x,hit.uv.y)<=42)return null
+ if(!hit)return null
+ if(!tolerant&&rig.alpha(hit.uv.x,hit.uv.y)<=42)return null
  return hit
 }
 // 头顶那一段是头，其余是身体：跟桌面上的命中区一个意思。
@@ -98,7 +104,18 @@ function miyaTapAt(x,y,hit){
  miyaTap(miyaZone(hit))
 }
 function openChat(){
- closeMenu();keys.clear();parent.dispatchEvent(new Event('island-chat'))
+ closeMenu();keys.clear()
+ // 要说话了：鼠标还给人家，界面也一起叫回来，别让聊天框卡在黑幕后面。
+ aiming(false);cleanUI(false)
+ chatShown=true
+ parent.dispatchEvent(new Event('island-chat'))
+}
+// 输入框开着的时候，岛上点别的地方就把它收掉。
+function dismissChat(){
+ if(!chatShown)return false
+ chatShown=false
+ parent.dispatchEvent(new Event('island-chat-close'))
+ return true
 }
 function moveToTap(x,y){
  const obj=picked(x,y)
@@ -174,18 +191,18 @@ function stepResident(dt){
    return
  }
  // 轮盘（以及从轮盘打开的目的地面板）还开着时，Miya 停在原地等选择。
- const holding=$('mWheel')?.classList.contains('shown')||$('mPlaces')?.classList.contains('shown')
+ const holding=$('mWheel')?.classList.contains('shown')||$('oWheel')?.classList.contains('shown')||$('mPlaces')?.classList.contains('shown')
  let m=miya,p=resident,x=p.x,z=p.z,dx=0,dz=0,direct=false
  if(!holding){
   if(m.active){
-   let sx=keys.has('KeyD')-keys.has('KeyA')+stickX,sz=keys.has('KeyS')-keys.has('KeyW')+stickZ
+   let sx=isDown('right')-isDown('left')+stickX,sz=isDown('back')-isDown('forward')+stickZ
    let angle=m.angle
    dx=sx*cos(angle)+sz*sin(angle);dz=sz*cos(angle)-sx*sin(angle)
   }
   let len=hypot(dx,dz);direct=len>.07
   if(direct){
    if(m.mode!=='keys'){endTrip('keys')}
-   let speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?2.46:1.24
+   let speed=isDown('run')?2.46:1.24
    // Give a reversing step time to pivot instead of sliding backwards at
    // running speed. Input starts immediately, and releasing it never coasts.
    let aligned=(dx*sin(m.angle+rig.yaw)+dz*cos(m.angle+rig.yaw))/max(.001,len)
@@ -203,7 +220,7 @@ function stepResident(dt){
    }
    if(m.mode==='follow')followExplorer(dt)
    if(m.next<m.points.length){
-    let fast=m.mode==='follow'?m.hurry:m.active&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))
+    let fast=m.mode==='follow'?m.hurry:m.active&&isDown('run')
     let rate=fast?2.46:m.mode==='auto'?1.09:1.24
     if(inside(p.x,p.z)||p.z< -14.5)rate*=.84
     m.pace=mix(m.pace,rate,1-exp(-dt*9))
@@ -220,7 +237,6 @@ function stepResident(dt){
      endTrip(auto?'auto':follow?'follow':'stay')
      if(auto)m.pause=4.9+Math.random()*4
      if(!auto&&!follow&&m.active)chime(784,.37)
-     if(fittingPending)startFittingAtWardrobe()
      if(dance)danceReady=true
     }
    }
@@ -368,7 +384,7 @@ function watchResident(fitting=false){
  if(miya.active||busyView()||meal||route)return
  if(lockedLook)aiming(false)
  closeMenu();setStudio(false);clearPointer();keys.clear()
- if(!record)cleanUI(false)
+ if(!record&&!actionMode())cleanUI(false)
  oldCamera=currentPose();orbiting=false;swingSeat=false;autoSwim=null;pristine=false;focusPick=false
  if(!fitting&&miya.mode==='follow')endTrip()
  miya.active=true;miya.angle=abs(resident.x+4)<1.4&&resident.z>0&&resident.z<7?.078:.215;miya.pitch=.188;miya.radius=3.95;miya.boom=3.95;miya.steerUntil=0;miya.turnTo=null
@@ -378,7 +394,7 @@ function watchResident(fitting=false){
  $('pad').classList.add('active');watchingCamera(.016,false)
  if(!miya.points.length&&!rig.show)miya.greet='wave'
  canvas.focus()
- if(!fitting){aiming(true);try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}}
+ if(!fitting)startLook()
 }
 function leaveResident(){
  if(!miya.active)return
@@ -387,7 +403,7 @@ function leaveResident(){
  closeMenu();clearPointer();keys.clear()
  document.body.classList.remove('withMiya');parent.dispatchEvent(new Event('island-camera'))
  if(miya.mode==='keys')endTrip()
- cleanUI(false)
+ if(!actionMode())cleanUI(false)
  loadView(oldCamera)
 }
 function panMiya(dx,dy){
@@ -426,6 +442,7 @@ function actionBoard(anchor=$('mAct')){
  const box=$('mActions'),shown=box.classList.contains('shown')
  closeMenu()
  if(shown)return
+ aiming(false);cleanUI(false)
  open=anchor;open.setAttribute('aria-expanded','true')
  const miyaActs=rig.look.groups
  if(!miyaActs.length){toast('这套衣服还没有表演动作');closeMenu();return}
@@ -448,14 +465,17 @@ function actionBoard(anchor=$('mAct')){
  }
  $('mActClose').onclick=()=>{closeMenu();canvas.focus()}
  box.classList.add('shown')
+ menuPanel=true
 }
 function openPlaces(anchor=$('mTo')){
  const board=$('mPlaces'),shown=board.classList.contains('shown')
  closeMenu();if(shown)return
+ aiming(false);cleanUI(false)
  open=anchor;open.setAttribute('aria-expanded','true')
  board.innerHTML=stops.map(([title,label],i)=>'<button data-stop="'+i+'"><img src="'+thumbnails[[1,2,1,6,6,5,3,4,8,10,9,11,12][i]]+'" alt=""><span>'+title+'<small>'+label+'</small></span></button>').join('')
  board.querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>{closeMenu();visitStop(+b.dataset.stop);canvas.focus()})
  board.classList.add('shown')
+ menuPanel=true
  board.scrollTop=0
  if(miya.goal>=0){
   const current=board.querySelector('[data-stop="'+miya.goal+'"]')
@@ -488,40 +508,21 @@ const wheelIcons={
  call:'<svg viewBox="0 0 24 24"><circle cx="7.5" cy="5.5" r="2.4"/><path d="M7.5 9 6 14.4h3.6L11 20"/><path d="M14.5 5.5H21m0 0-2.8-2.8M21 5.5l-2.8 2.8"/></svg>',
  follow:'<svg viewBox="0 0 24 24"><rect x="2.6" y="6.4" width="18.8" height="12.6" rx="3.4"/><circle cx="12" cy="12.7" r="3.5"/><path d="M8.6 6.4 10 4h4l1.4 2.4"/></svg>'
 }
-const wheelItems=[
- ['places','去哪里'],['acts','动作'],['chat','聊天'],['wander','散步'],
- ['call','跟着我'],['follow','跟拍']
-]
 // 右键 Miya 打开的轮盘：它留在原地，不跟着 Miya 跑。
-function openWheel(x,y){
- const wheel=$('mWheel')
- wheel.style.left=clamp(x,104,innerWidth-104)+'px'
- wheel.style.top=clamp(y,104,innerHeight-104)+'px'
- const follow=wheel.querySelector('[data-wheel="follow"]')
- follow.querySelector('span').textContent=miya.active?'离开跟拍':'跟拍'
- follow.setAttribute('aria-label',miya.active?'离开跟拍':'跟拍 Miya')
- wheel.classList.add('shown')
+function miyaWheelItems(){
+ return[
+  {key:'places',label:'去哪里',icon:wheelIcons.places,panel:true,run:()=>openPlaces($('mTo'))},
+  {key:'acts',label:'动作',icon:wheelIcons.acts,panel:true,run:()=>actionBoard($('mAct'))},
+  {key:'chat',label:'聊天',icon:wheelIcons.chat,run:()=>openChat()},
+  {key:'wander',label:'散步',icon:wheelIcons.wander,run:()=>doWander()},
+  {key:'call',label:'跟着我',icon:wheelIcons.call,run:()=>doCall()},
+  {key:'follow',label:miya.active?'离开跟拍':'跟拍',icon:wheelIcons.follow,run:()=>doFollow()}
+ ]
 }
+function openMiyaWheel(x,y){openWheel('mWheel',x,y,miyaWheelItems())}
 function buildWheel(){
- const items=wheelItems.map(([key,label],i)=>{
-  const angle=i*360/wheelItems.length
-  return '<button data-wheel="'+key+'" style="--a:'+angle.toFixed(2)+'deg;--i:'+i+'" title="'+label+'" aria-label="'+label+'">'+wheelIcons[key]+'<span>'+label+'</span></button>'
- }).join('')
- $('hud').insertAdjacentHTML('beforeend','<div id="mWheel" class="menu" aria-label="Miya 菜单"><button id="mWheelHub" title="收起" aria-label="收起菜单"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'+items+'</div>')
- const wheel=$('mWheel')
- wheel.querySelector('#mWheelHub').onclick=()=>{closeMenu();canvas.focus()}
- wheel.querySelectorAll('[data-wheel]').forEach(button=>{
-  button.onclick=()=>{
-   const key=button.dataset.wheel
-   closeMenu()
-   if(key==='places')openPlaces(button)
-   else if(key==='acts')actionBoard(button)
-   else if(key==='chat')openChat()
-   else if(key==='wander')doWander()
-   else if(key==='call')doCall()
-   else if(key==='follow')doFollow()
-  }
- })
+ // 圆盘挂在 body 上：隐藏界面的时候它也要看得见。
+ wheelNode('mWheel')
 }
 function setupMiya(){
  rig=buildResident();rig.base.position.copy(resident);resident=rig.base.position
@@ -536,7 +537,7 @@ function setupMiya(){
  buildCameraLimits()
  $('hud').insertAdjacentHTML('beforeend','<button id="mFollow" hidden>同行中　结束跟随 ×</button>'+
  '<div id="mDock"><div class="mReadout"><b id="mStatus"></b><span>点地或 WASD 移动　·　Shift 快跑　·　拖动环顾　·　滚轮缩放</span></div>'+
- '<div class="mRow"><button id="mTo" aria-controls="mPlaces" aria-expanded="false">'+activityIcon('sprout')+'去哪里</button><button id="mAct" title="动作 (J)" aria-controls="mActions" aria-expanded="false"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M9 5l12-3v15a4 3.3 0 1 1-2-2.8V7L11 9v10a4 3.3 0 1 1-2-2.8z"/></svg>动作</button><button id="chat" title="和 Miya 聊天" aria-label="和 Miya 聊天">聊天</button><button id="mWander">自由散步</button><button id="mCall">跟着我</button><button id="mHold">停下</button><button id="mExit" title="退出跟拍 (Esc)" aria-label="退出跟拍">×</button></div></div><div class="menu" id="mPlaces"></div><div class="menu" id="mActions" aria-label="Miya 动作"></div>')
+ '<div class="mRow"><button id="mTo" aria-controls="mPlaces" aria-expanded="false">'+activityIcon('sprout')+'去哪里</button><button id="mAct" title="动作" aria-controls="mActions" aria-expanded="false"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M9 5l12-3v15a4 3.3 0 1 1-2-2.8V7L11 9v10a4 3.3 0 1 1-2-2.8z"/></svg>动作</button><button id="chat" title="和 Miya 聊天" aria-label="和 Miya 聊天">聊天</button><button id="mWander">自由散步</button><button id="mCall">跟着我</button><button id="mHold">停下</button><button id="mExit" title="退出跟拍 (Esc)" aria-label="退出跟拍">×</button></div></div><div class="menu" id="mPlaces"></div><div class="menu" id="mActions" aria-label="Miya 动作"></div>')
  buildWheel()
  $('chat').onclick=openChat
  $('mAct').onclick=()=>actionBoard()
@@ -547,10 +548,10 @@ function setupMiya(){
  $('mWander').onclick=doWander
  $('mTo').onclick=()=>openPlaces()
  addEventListener('keydown',e=>{
+  if(systemIsOpen())return
   if(e.code==='Escape'){closeMenu();return}
   if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||e.target.matches('input,select')||busyView()||meal||route)return
-  if(e.code==='KeyJ'&&miya.active){e.preventDefault();actionBoard()}
-  if(e.code==='KeyM'){e.preventDefault();window.island?.toggleFollow()}
+  if(keyIs(e,'follow')){e.preventDefault();window.island?.toggleFollow()}
  })
 }
 

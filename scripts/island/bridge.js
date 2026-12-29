@@ -24,12 +24,6 @@ function beginFitting(keepMiya,view){
   if(wait?.outfit)void window.island.preview(wait.outfit);
   return true;
 }
-function startFittingAtWardrobe(){
-  if(!fittingPending)return;
-  const {view,keepMiya}=fittingPending;
-  fittingPending=null;
-  beginFitting(keepMiya,view);
-}
 window.island={
   get replyAnchor(){
     // 跟拍时镜头就是以 Miya 为中心。自由行走时按玩家和她的实际距离判断。
@@ -43,7 +37,22 @@ window.island={
     return {x:rect.left+rect.width*(1+head.x)/2,y:rect.top+rect.height*(1-head.y)/2};
   },
   walkTo(index){return miya.active&&visitStop(index)},
+  // 外层窗口（成长页）在焦点离开小岛时要按同一套按键开关面板。
+  keyCode(action){return keyCode(action)},
   beginPlacement, isPlaced, removePlacement, studyWallpaper,
+  // 输入框开没开：外面告诉场景，场景才知道该不该收掉它。
+  setChatShown(open){chatShown=!!open},
+  // 摆好的物件在屏幕上的位置：外面点得到才算真的摆好了。
+  placedScreen(src){
+    const o=placedItems.get(src)
+    if(!o)return null
+    const v=o.move.getWorldPosition(new T.Vector3())
+    v.y+=.3
+    v.project(camera)
+    if(v.z< -1||v.z>1||abs(v.x)>1||abs(v.y)>1)return null
+    const rect=canvas.getBoundingClientRect()
+    return {x:rect.left+rect.width*(1+v.x)/2,y:rect.top+rect.height*(1-v.y)/2}
+  },
   async openDecor(index){
     const pane=$('decor');
     if(!pane)return;
@@ -136,13 +145,6 @@ window.island={
     clearTrial();
     if(!open){
       fittingWait=null;
-      if(fittingPending){
-        const {view,keepMiya}=fittingPending;
-        fittingPending=null;
-        endTrip('stay');
-        if(keepMiya)watchResident();
-        else if(view)loadView(view);
-      }
       if(!miya.fitting)return;
       document.body.classList.remove('is-fitting');
       camera.clearViewOffset();
@@ -152,7 +154,7 @@ window.island={
       return;
     }
     if(busyView()||meal||route||record)return false;
-    if(miya.fitting||fittingPending)return true;
+    if(miya.fitting)return true;
     if(hypot(resident.x-wardrobeFit.x,resident.z-wardrobeFit.z)>1.2){
       summonToWardrobe();
       return true;
@@ -186,7 +188,7 @@ window.island={
 addEventListener('pagehide',()=>{clearTrial();rig.look.release();rig.frames.dispose();});
 canvas.addEventListener('pointerdown',e=>{
   // A click outside the closet dismisses it without also sending Miya there.
-  if(miya.fitting||fittingPending)e.stopImmediatePropagation();
+  if(miya.fitting)e.stopImmediatePropagation();
   parent.dispatchEvent(new Event('island-focus'));
 },true);
 restoreFurnishings()

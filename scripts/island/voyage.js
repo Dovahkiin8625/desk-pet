@@ -38,10 +38,10 @@ function boatClear(x,z,angle){
 }
 function steerBoat(dt){
  const v=voyage
- let turn=clamp(keys.has('KeyA')-keys.has('KeyD')+v.side-stickX,-1,1)
- let gas=clamp(keys.has('KeyW')-keys.has('KeyS')+v.lift-stickZ,-1,1)
- if(keys.has('Space'))v.speed*=exp(-9*dt)
- else v.speed=mix(v.speed,gas*(gas>=0?(keys.has('ShiftLeft')||keys.has('ShiftRight')?7.73:5.41):2.17),1-exp(-(gas?1.65:1.21)*dt))
+ let turn=clamp(isDown('left')-isDown('right')+v.side-stickX,-1,1)
+ let gas=clamp(isDown('forward')-isDown('back')+v.lift-stickZ,-1,1)
+ if(isDown('jump'))v.speed*=exp(-9*dt)
+ else v.speed=mix(v.speed,gas*(gas>=0?(isDown('run')?7.73:5.41):2.17),1-exp(-(gas?1.65:1.21)*dt))
  let next=v.angle+turn*1.54*dt
  if(boatClear(v.x,v.z,next))v.angle=next
  let step=dt*v.speed,dx=sin(v.angle),dz=cos(v.angle)

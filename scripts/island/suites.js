@@ -234,14 +234,19 @@ function setupThemes(){
   return '<button data-suite="'+i+'"'+(locked?' class="locked" disabled aria-disabled="true" title="达到 Lv.'+need+' 后解锁"':'')+'><i></i><span>'+n+'<small>'+(locked?'Lv.'+need+' 解锁':choices[i])+'</small></span></button>'
  }).join('')+'<button id="loungeView">去客厅看全貌</button>'
  $('hud').append(pane)
- tool('decorButton','室内风格 (B)','<path d="M5 11V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M5 19v2m14-2v2M7 15h10v-2a2.5 2.5 0 0 1 5 0v3a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-3a2.5 2.5 0 0 1 5 0Z"/>',()=>{
+ const decorButton=document.createElement('button')
+ decorButton.className='round';decorButton.id='decorButton';decorButton.title='室内风格'
+ decorButton.setAttribute('aria-label','室内风格')
+ decorButton.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 11V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M5 19v2m14-2v2M7 15h10v-2a2.5 2.5 0 0 1 5 0v3a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-3a2.5 2.5 0 0 1 5 0Z"/></svg>'
+ decorButton.onclick=()=>{
   if(pane.classList.contains('shown')){closeMenu();return}
   if(lockedLook)aiming(false)
   setStudio(false);pane.classList.add('shown')
   $('decorButton').setAttribute('aria-expanded','true')
   void refreshDecorRules()
- })
- $('decorButton').style.display='none'
+ }
+ decorButton.style.display='none'
+ $('hud').append(decorButton)
  const scope=document.createElement('select')
  scope.setAttribute('aria-label','布置范围')
  scope.innerHTML='<option value="">全屋</option>'+[2,3,4,5].map(z=>'<option value="'+z+'">'+names[z]+'</option>').join('')
@@ -302,7 +307,6 @@ function setupThemes(){
   switchPlace(2);pristine=false;eyes.set(-3.04,0,-1.378);yaw=.335;pitch=.248;aim()
  }
  $('decorClose').onclick=closeMenu
- addEventListener('keydown',e=>{if(e.code==='KeyB'&&!miya.active&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!route&&!record&&!busyView()&&!meal)$('decorButton').click()})
  syncDecorButtons()
  decorate(currentDecor())
 }

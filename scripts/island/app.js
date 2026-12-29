@@ -2,6 +2,16 @@ function movable(name,x,y,z,w,h,parent){
  const mesh=finish(parent);mesh.position.set(x,y,z)
  let o=hit(name+' · 按住拖动',x,y+h*.5,z,w,h,w,()=>{mesh.rotation.y+=PI/4;renderer.shadowMap.needsUpdate=true;chime(659)},mesh)
  o.h=h
+ o.home={x,y,z,rot:mesh.rotation.y}
+}
+// 归位：把拖乱的摆设放回它原来的地方。
+function homeObject(o){
+ if(!o?.home||!o.move)return
+ o.move.position.set(o.home.x,o.home.y,o.home.z)
+ o.move.rotation.y=o.home.rot
+ o.p.set(o.home.x,o.home.y+o.h*.5,o.home.z)
+ renderer.shadowMap.needsUpdate=true
+ chime(523)
 }
 let yaw=.5,pitch=.531,dist=58,focus=V(0,3.1,0),burst=0,lights=false
 function resize(){resizeOutput()}
@@ -53,6 +63,20 @@ function climate(){
  if(!autoDay)timeOfDay=phase
  setDayLight()
 }
+function syncClimateToggle(){
+ const hidden=$('climate').classList.contains('collapsed'),button=$('climateToggle')
+ button.title=(hidden?'显示':'隐藏')+'气候栏 ('+keyLabel(keyCode('climate'))+')'
+ button.setAttribute('aria-label',hidden?'显示气候栏':'隐藏气候栏')
+ button.setAttribute('aria-expanded',String(!hidden))
+}
+function toggleClimate(force){
+ const climateBar=$('climate')
+ const hidden=force===undefined?!climateBar.classList.contains('collapsed'):!!force
+ climateBar.classList.toggle('collapsed',hidden)
+ if(hidden&&$('options').classList.contains('shown'))closeMenu()
+ rememberIsland('climateHidden',hidden)
+ syncClimateToggle()
+}
 const overrides=new Set()
 let southern=false, liveWeather=0, weatherStatus='正在查询天气'
 function currentSeason(date){
@@ -73,6 +97,8 @@ season=currentSeason(new Date())
 weather=liveWeather
 phase=currentPhase(new Date().getHours())
 resize();reset();climate()
+$('climateToggle').onclick=()=>toggleClimate()
+toggleClimate(!!islandPrefs.climateHidden)
 addEventListener('resize',resize)
 
 
@@ -90,14 +116,7 @@ const art=[
  ['<path d="M6 17a8 8 0 0 1 16 0" stroke="#db8354" fill="#ffcf92"/><path d="M3 18h22M6 22h16" stroke="#64a59a"/>','<circle cx="14" cy="14" r="10.5" stroke="#638787" fill="#edf6ee"/><path d="M14 6v8l5 2" stroke="#366565" stroke-width="2.2"/><circle r="1.7" cx="14" cy="14" fill="#da9146" stroke="none"/>','<circle cx="14" cy="13" r="8" fill="#f08e57" stroke="#cf6b47"/><path d="M2 17h24M5 21h18M9 25h10" stroke="#a0766c"/>','<path d="M16 3A11 11 0 1 0 25 17Q12 19 16 3" stroke="#a67a44" fill="#f6cd77"/>']
 ]
 function redraw(){
- if($('fpsMode'))$('fpsMode').hidden=!walking
- const guides=$('guide').querySelectorAll('span')
- guides[0].innerHTML=walking?'<kbd>G</kbd> 鼠标环顾':'<kbd>F</kbd> 第一人称'
- guides[2].innerHTML='<kbd>Space</kbd> / <kbd>Ctrl</kbd> '+(!walking?'升降':place===7?'上浮下潜':'跳跃下蹲')
- guides[3].innerHTML=walking?'<kbd>Shift</kbd> 快跑':'<kbd>鼠标</kbd> 拖动旋转'
  $('pad').classList.toggle('active',walking)
- $('walk').classList.toggle('on',walking)
- $('walk').title=walking?'返回海岛全景 (F)':'落地漫游 (F)'
 
  fields.forEach((f,i)=>{
   let c=[season,weather,phase][i]
@@ -106,11 +125,14 @@ function redraw(){
  })
  $('door').title=place===0?'走进庭院':place===1?'进入客厅':'走到庭院'
 }
-let open=null
+let open=null,menuPanel=false
 function closeMenu(){
  open=null
+ menuPanel=false
  document.querySelectorAll('.shown').forEach(m=>m.classList.remove('shown'))
  document.querySelectorAll('[aria-expanded=true]').forEach(b=>b.setAttribute('aria-expanded','false'))
+ wheelClose()
+ resumeLook()
 }
 function menu(anchor,which,items,index,action){
  let same=anchor===open
@@ -137,21 +159,17 @@ function menu(anchor,which,items,index,action){
  m.classList.add('shown')
  if(which!=='help'){
   let r=anchor.getBoundingClientRect()
-  m.style.maxHeight=innerHeight-r.bottom-25+'px';m.style.overflow='auto'
-  m.style.top=r.bottom+14+'px'
+  m.style.overflow='auto'
+  if(which==='options'){
+   m.style.top='auto';m.style.bottom=innerHeight-r.top+14+'px';m.style.maxHeight=r.top-25+'px'
+  }else{
+   m.style.bottom='';m.style.maxHeight=innerHeight-r.bottom-25+'px';m.style.top=r.bottom+14+'px'
+  }
   m.style.left=clamp(which==='places'?r.left:r.left+r.width*.5-m.offsetWidth*.5,12,innerWidth-m.offsetWidth-12)+'px'
   m.scrollTop=0
   m.querySelector('.selected')?.scrollIntoView({block:'nearest'})
  }
 }
-$('guide').onclick=()=>menu($('guide'),'help')
-$('helpClose').onclick=()=>{closeMenu();canvas.focus()}
-const chapters=$('help').querySelectorAll('nav button')
-chapters.forEach((button,index)=>button.onclick=()=>{
- chapters.forEach((b,j)=>b.setAttribute('aria-pressed',String(index===j)))
- $('help').querySelectorAll('section').forEach((section,j)=>section.hidden=j!==index)
- $('help').scrollTop=0
-})
 fields.forEach((f,i)=>$(f).onclick=()=>menu($(f),'options',[...choices[i].map((n,j)=>svg(art[i][j])+n),'跟随现实'],overrides.has(f)?[season,weather,phase][i]:choices[i].length,j=>{
  if(j===choices[i].length){
    overrides.delete(f)
@@ -166,7 +184,7 @@ fields.forEach((f,i)=>$(f).onclick=()=>menu($(f),'options',[...choices[i].map((n
  if(i===2){phase=j;autoDay=false;studioSync()} manualLight=null
  climate();chime([523,659,784,880,1047,988][j])
 }))
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu,#climate,#guide,#decorButton,#isleButton,#mTo,#mAct'))closeMenu()})
+document.addEventListener('pointerdown',e=>{if(wheelOpen())return;if(!e.target.closest('.menu,#climate,#decorButton,#isleButton,#systemButton,#mTo,#mAct'))closeMenu()})
 addEventListener('resize',()=>{closeMenu();if(pristine)reset()})
 let timer
 function toast(s){
@@ -176,7 +194,11 @@ function toast(s){
 function switchPlace(n){
  if(miya.active)leaveResident()
  if(busyView()||meal)releaseActivity()
- if(!n&&lockedLook)aiming(false)
+ if(!n){
+  if(lockedLook)aiming(false)
+  // 回全景就没有第一人称可操作了：收起动作模式，别留下没有鼠标的隐藏界面。
+  if(actionMode())cleanUI(false)
+ }
  orbiting=false;focusPick=false;place=n;autoSwim=null
  clearPointer();pristine=true;reset();climate();redraw();studioSync();chime(659)
  canvas.animate([{opacity:.42},{opacity:1}],{duration:335})
@@ -203,22 +225,13 @@ function music(){
   surfMix={filter,gain,scale}
   lfo.connect(scale).connect(gain.gain);lfo.start();surf.connect(filter).connect(gain).connect(mixBus);surf.start()
  }
- audioOn=!audioOn;$('sound').classList.toggle('on',audioOn)
- $('sound').setAttribute('aria-pressed',String(audioOn))
+ audioOn=!audioOn
+ syncSystem()
  if(!audioOn){clearInterval(musicTimer);ctx.suspend();return}
  ctx.resume();chime(523)
  let i=0,notes=[392,440,523,0,659,587,0,440,392,330,294,0,330,0,0,0,262,330,392,0,494,523,587,0,523,392,330,0,294,0,0,0]
  musicTimer=setInterval(()=>{let f=notes[i++%notes.length];if(f&&backgroundMusic&&!parlor.playing&&!echoGame.active)chime(f,3.4)},845)
 }
-function tool(id,title,icon,fn){
- let b=document.createElement('button');b.className='round';b.id=id;b.title=title;b.setAttribute('aria-label',title)
- b.innerHTML='<svg viewBox="0 0 24 24">'+icon+'</svg>';b.onclick=fn;$('tools').append(b)
-}
-tool('walk','落地漫游','<circle cx="13" cy="4" r="2"/><path d="M6 13l2-4 4-1 4 4h3M12 8l-2 7-4 6m5-7 4 2 2 6"/>',()=>{switchPlace(walking?0:1);if(walking&&matchMedia('(pointer:fine)').matches)startLook()})
-tool('sound','环境音与音乐','<path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/>',music)
-tool('toon','三渲二 · 塞尔达风格 (T)','<circle cx="12" cy="7" r="3"/><path d="M3 19l5-6 3 3 4-5 6 8z"/>',()=>{setToon(!toonOn);$('toon').classList.toggle('on',toonOn);toast(toonOn?'三渲二 · 塞尔达风格':'写实风格')})
-tool('reset','恢复视角 (R)','<path d="M8 3H4q-1 0-1 1v4m13-5h4q1 0 1 1v4M3 16v4q0 1 1 1h4m8 0h4q1 0 1-1v-4"/><circle cx="12" cy="12" r="4"/>',()=>{pristine=true;reset()})
-tool('full','切换全屏','<path d="M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6"/>',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('当前浏览器不支持全屏')}})
 redraw()
 
 let stickX=0,stickZ=0
@@ -238,38 +251,41 @@ function clearPointer(){
  pointers.clear();drag=null;$('tip').style.display='none';canvas.style.cursor='';hover=null
 }
 addEventListener('keydown',e=>{
+ if(systemIsOpen())return
  if(placing&&e.code==='Escape'){cancelPlacement();return}
  if(e.altKey||e.metaKey||e.target.matches('input,select')&&e.code!=='Escape')return
- if(e.code==='Space'&&e.target.matches('button:focus-visible'))return
+ if(keyIs(e,'jump')&&e.target.matches('button:focus-visible'))return
  if(e.code==='Escape'&&e.repeat)return
  if(route&&e.code!=='Escape')return
  if(busyView()||meal){
   if(e.code==='Escape'){if(open)closeMenu();else leaveActivity();return}
-  if(e.code==='Space'){e.preventDefault();if(!e.repeat){if(castState)strike();else if(meal)stir()}}
-  if(castState||meal||!['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space'].includes(e.code))return
+  if(keyIs(e,'jump')){e.preventDefault();if(!e.repeat){if(castState)strike();else if(meal)stir()}}
+  if(castState||meal||!isMoveCode(e.code))return
+ }
+ // 动作模式：Esc 一下就把鼠标还回来，界面也一起叫回来。
+ if(e.code==='Escape'&&actionMode()&&!busyView()&&!meal&&!route){
+  closeMenu();aiming(false);cleanUI(false);canvas.focus();return
  }
  if(miya.active){
-  if(e.code==='Escape'&&document.body.classList.contains('clean')){cleanUI(false);return}
   if(e.code==='Escape'&&lockedLook){aiming(false);return}
   if(e.code==='Escape'&&miya.escLook>performance.now())return
   if(e.code==='Escape'){if(open)closeMenu();else leaveResident();canvas.focus();return}
-  if(e.code==='Space'){e.preventDefault();if(!e.repeat)endTrip();return}
-  if(e.code==='KeyR'){miya.turnTo=null;miya.angle=.078;miya.pitch=.188;miya.radius=3.95;miya.steerUntil=0;return}
-  if(e.code==='KeyF')return
-  if(e.code==='KeyG'&&!e.repeat){firstPerson();return}
+  if(keyIs(e,'jump')){e.preventDefault();if(!e.repeat)endTrip();return}
+  if(keyIs(e,'resetView')){miya.turnTo=null;miya.angle=.078;miya.pitch=.188;miya.radius=3.95;miya.steerUntil=0;return}
+  if(keyIs(e,'view')&&!e.repeat){firstPerson();return}
  }
- if(swingSeat&&['Space','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
+ if(swingSeat&&isMoveCode(e.code)){
   swingSeat=false;eyes.set(swingX-.88,0,swingZ);jumpTime=0
-  if(e.code==='Space'){e.preventDefault();return}
+  if(keyIs(e,'jump')){e.preventDefault();return}
  }
- if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey){switchPlace(walking?0:1);if(walking)startLook()}
- if(e.code==='KeyG'&&!e.repeat&&walking)firstPerson()
+ if(keyIs(e,'view')&&!e.repeat&&!e.ctrlKey){toggleView();return}
  if(e.code==='Escape'&&lockedLook)aiming(false)
- if(e.code==='Space'&&walking&&!e.repeat&&ground(eyes.x,eyes.z)>.03)jumpTime=.12
+ if(keyIs(e,'jump')&&walking&&!e.repeat&&ground(eyes.x,eyes.z)>.03)jumpTime=.12
  if(e.code==='Escape'){closeMenu();clearPointer();canvas.focus()}
- if(e.code==='KeyR'&&!e.ctrlKey){pristine=true;reset()}
- if(e.code==='KeyT'&&!e.repeat&&!e.ctrlKey)$('toon').click()
- if(['KeyW','KeyS','KeyA','KeyD','Space','ControlLeft','ControlRight','ShiftLeft','ShiftRight'].includes(e.code)){
+ if(keyIs(e,'resetView')&&!e.ctrlKey){pristine=true;reset()}
+ if(keyIs(e,'toon')&&!e.repeat&&!e.ctrlKey)toggleToon()
+ if(keyIs(e,'climate')&&!e.repeat&&!e.ctrlKey)toggleClimate()
+ if(isMoveCode(e.code)){
   e.preventDefault()
   keys.add(e.code)
  }
@@ -281,8 +297,10 @@ function cast(x,y){
  caster.setFromCamera(pointer,camera)
  return caster.ray
 }
+const reach=3.6
 function picked(x,y,skip){
  let ray=cast(x,y),best=Infinity,selected=null
+ let self=miya.active?resident:walking?{x:eyes.x,y:standing+1.1,z:eyes.z}:camera.position
  for(let o of targets){
  if(o===skip)continue
   if(!!o.marine!==submerged||miya.active&&o!==miyaTarget&&!o.host)continue
@@ -293,6 +311,8 @@ function picked(x,y,skip){
   bbox.min.copy(o.p).sub(o.r);bbox.max.copy(o.p).add(o.r)
   let p=ray.intersectBox(bbox,V())
   if(p){
+   let dx=self.x-clamp(self.x,bbox.min.x,bbox.max.x),dy=self.y-clamp(self.y,bbox.min.y,bbox.max.y),dz=self.z-clamp(self.z,bbox.min.z,bbox.max.z)
+   if(dx*dx+dy*dy+dz*dz>reach*reach)continue
    let d=p.distanceTo(camera.position)
    if(d<best&&(!walking||d<9||o.name==='扬帆')){
     if(walking&&d>1&&barriers.some(b=>{
@@ -341,20 +361,83 @@ function zoom(scale){
  dist=clamp(dist*scale,.64,place<2?max(93,78/camera.aspect):9)
 }
 function pinchDist(){let [a,b]=pointers.values();return hypot(a.x-b.x,a.y-b.y)}
+let wheelHint=0
 canvas.oncontextmenu=e=>{
  e.preventDefault()
- if(busyView()||meal||route)return
- if(miyaHit(e.clientX,e.clientY))openWheel(e.clientX,e.clientY)
- else closeMenu()
+ if(busyView()||meal||route||record)return
+ // 界面模式不弹圆盘；动作模式里按右键才是挑东西。
+ if(!actionMode()){
+  const now=performance.now()
+  if(now-wheelHint>4000){wheelHint=now;toast('先点一下场景进入操作模式，右键才弹圆盘')}
+ }
 }
-canvas.onwheel=e=>{e.preventDefault();if(busyView()||meal)return;zoom(exp(clamp(e.deltaY,-200,200)*.00136))}
+// 右键弹圆盘：视角停住，鼠标只用来挑格子。
+function openWheelAt(cx,cy){
+ const locked=document.pointerLockElement===canvas
+ const spot=locked?{x:innerWidth/2,y:innerHeight/2}:{x:cx,y:cy}
+ const obj=picked(spot.x,spot.y)
+ if(obj===miyaTarget){openMiyaWheel(spot.x,spot.y);return}
+ if(obj){openObjectWheel(spot.x,spot.y,obj);return}
+ closeMenu()
+}
+// 点一下场景就进动作模式：鼠标锁上了才藏界面，锁不上就保持界面。
+function enterAction(){
+ if(actionMode())return
+ if(!walking&&!miya.active){
+  // 全景不能把鼠标交给视角；点画面不藏界面，免得“界面没了鼠标还在”。
+  toast('按 G 进入第一人称后操作场景')
+  return
+ }
+ if(lockedLook&&lockHeld()){cleanUI(true);return}
+ cleanUI(true)
+ if(!startLook())cleanUI(false)
+}
+canvas.onwheel=e=>{
+ e.preventDefault();if(busyView()||meal)return
+ // 界面模式下滚轮也不操作场景，只能点 UI 或点画面进入操作模式。
+ if(!actionMode()&&!placing&&!focusPick&&!voyage.active)return
+ zoom(exp(clamp(e.deltaY,-200,200)*.00136))
+}
 canvas.onpointerdown=e=>{
  if(castState||meal)return
  if(voyage.active){
   drag={x:e.clientX,y:e.clientY,boat:true};canvas.setPointerCapture(e.pointerId);return
  }
- if(lockedLook){lookDown(e);return}
- if(e.pointerType==='mouse'&&e.button===0&&!placing&&!focusPick&&!record&&!$('studio').classList.contains('active')&&startLook())return
+ // 输入框开着的时候，岛上点哪儿都是把它收掉。
+ if(dismissChat())return
+ if(e.pointerType==='mouse'&&e.button===2){
+  // 动作模式里右键是圆盘；界面模式里右键还是用来平移视角。
+  if(actionMode()&&!busyView()&&!meal&&!route&&!record&&!placing){
+   e.preventDefault()
+   try{canvas.setPointerCapture(e.pointerId)}catch{}
+   openWheelAt(e.clientX,e.clientY)
+   return
+  }
+ }
+ // 圆盘开着的时候左键就是「就选这一项」。
+ if(e.pointerType==='mouse'&&e.button===0&&wheelOpen()){
+  e.preventDefault()
+  wheelConfirm()
+  return
+ }
+ // 界面模式只点 UI；全景下可以按住左键拖动视角，轻点画面才进操作模式。
+ if(!actionMode()&&!placing&&!focusPick&&!route){
+  if(e.button!==0)return
+  canvas.focus()
+  if(!walking)orbiting=false
+  drag={x:e.clientX,y:e.clientY,button:0,moved:false,ui:true,orbit:!walking}
+  try{canvas.setPointerCapture(e.pointerId)}catch{}
+  return
+ }
+ if(lockedLook){
+  // 界面模式里左键是「进操作模式」，不是互动。
+  if(!actionMode()){enterAction();return}
+  lookDown(e);return
+ }
+ // 操作模式里鼠标锁掉了（切程序、切窗口、浏览器拒了锁）：点一下把视角收回来。
+ if(actionMode()&&e.pointerType==='mouse'&&e.button===0&&(walking||miya.active)&&!busyView()&&!meal&&!route&&!record){
+  if(document.pointerLockElement!==canvas&&startLook())return
+ }
  let x=e.clientX,y=e.clientY
  if(route)return
  if(focusPick){setLensAt(x,y);return}
@@ -368,6 +451,23 @@ canvas.onpointermove=e=>{
  if(castState||meal)return
  if(voyage.active){
   if(drag?.boat){voyage.yaw-=(e.clientX-drag.x)*.005;voyage.tilt=clamp(voyage.tilt+(e.clientY-drag.y)*.021,-1.63,4.61);drag.x=e.clientX;drag.y=e.clientY}
+  return
+ }
+ if(wheelOpen()){wheelAim(e);return}
+ // 界面模式悬停不出提示、不碰场景；全景拖动转视角，摆放物品和摄影对焦除外。
+ if(!actionMode()&&!placing&&!focusPick){
+  if(drag?.ui){
+   if(!drag.moved&&hypot(e.clientX-drag.x,e.clientY-drag.y)>3)drag.moved=true
+   if(drag.orbit&&drag.moved){
+    let dx=e.clientX-(drag.lx??drag.x),dy=e.clientY-(drag.ly??drag.y)
+    yaw-=dx*.005;pitch=clamp(pitch+dy*.004,-1.12,1.52)
+    pristine=false;orbiting=false;canvas.style.cursor='grabbing'
+   }
+   drag.lx=e.clientX;drag.ly=e.clientY
+  }
+  $('tip').style.display='none'
+  if(!(drag?.ui&&drag.orbit&&drag.moved))canvas.style.cursor=''
+  hover=null
   return
  }
  if(lockedLook){lookMove(e);return}
@@ -401,11 +501,21 @@ canvas.onpointermove=e=>{
 canvas.onpointerleave=()=>{$('tip').style.display='none'}
 canvas.onpointerup=e=>{
  if(busyView()||meal){drag=null;return}
+ if(e.button===2){
+  if(wheelOpen()){wheelConfirm();return}
+ }
+ let d=drag;drag=null
+ if(d?.ui){
+  pointers.delete(e.pointerId)
+  if(e.button===0&&!d.moved&&!actionMode()&&!placing)enterAction()
+  canvas.style.cursor=actionMode()||placing?'grab':''
+  return
+ }
  if(lockedLook){lookUp();return}
  pointers.delete(e.pointerId)
- let d=drag;drag=null
  if(d&&!d.moved&&d.button===0){
   if(placing)confirmPlacement(e.clientX,e.clientY)
+  else if(!actionMode())enterAction()
   else{
    let onMiya=miyaHit(e.clientX,e.clientY)
    if(onMiya)miyaTapAt(e.clientX,e.clientY,onMiya)
@@ -422,7 +532,7 @@ canvas.onpointerup=e=>{
    }
   }
  }else if(d?.obj?.move&&d.moved){if(d.obj.collectible)saveFurnishings();else afterRelocation(d.obj);chime(523)}
- canvas.style.cursor='grab'
+ canvas.style.cursor=actionMode()||placing?'grab':''
 }
 canvas.onpointercancel=clearPointer
 function walkFloor(x,z){
@@ -454,9 +564,9 @@ function canStand(x,z){
  return true
 }
 function locomotion(delta){
- const ctrl=keys.has('ControlLeft')||keys.has('ControlRight'),run=(keys.has('ShiftLeft')||keys.has('ShiftRight'))&&!ctrl
+ const ctrl=isDown('crouch'),run=isDown('run')&&!ctrl
  let s=delta*(walking?(place===7?3.25:ctrl&&standing>.12?1.24:run?5.31:2.41):clamp(dist*.159,2.1,12))
- let x=keys.has('KeyD')-keys.has('KeyA'),z=keys.has('KeyS')-keys.has('KeyW'),y=(keys.has('Space')-ctrl)*delta*(walking?3.25:s/delta||0)
+ let x=isDown('right')-isDown('left'),z=isDown('back')-isDown('forward'),y=(isDown('jump')-ctrl)*delta*(walking?3.25:s/delta||0)
  if(x||y||z)pristine=false
  if(walking){x+=stickX;z+=stickZ}
  let stride=s/max(1,hypot(x,z));x*=stride;z*=stride
@@ -621,7 +731,7 @@ async function refreshWeather(){
  weatherStatus=next===null?'天气暂不可用，沿用当前场景':'实时天气 · '+local.name
  syncEnvironment()
 }
-prepareLife();seasonProps();installStudio();setupPlay();setupThemes();setupGames();setupMiya();redraw()
+prepareLife();seasonProps();installStudio();setupPlay();setupThemes();setupGames();setupMiya();setupSystem();redraw()
 const updateMap=setupMiniMap()
 let last=performance.now()/1000
 function render(){

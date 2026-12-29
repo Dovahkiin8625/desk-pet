@@ -7,7 +7,7 @@
 //
 // 藏品开出来的是哪几样取决于存档里的种子，所以这里的断言都拿
 // 「主进程里那份已解锁名单」当基准，不写死具体开了哪几样。
-import { openJournal, openIslandActivity } from './helpers/island.js';
+import { openJournal, openIslandActivity, bookButton, clickBook } from './helpers/island.js';
 import { test, expect, _electron as electron } from '@playwright/test';
 import { rm, mkdir, copyFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -195,7 +195,7 @@ test.describe('成长系统', () => {
 
       // 打卡按钮收起来了：没打卡时由日记按钮上的红点提示，点开日记会自动打卡。
       await expect(growth.locator('#checkin')).toHaveCount(0);
-      const diaryButton = growth.locator('[data-book="calendar"]');
+      const diaryButton = bookButton(growth, 'calendar');
       await expect(diaryButton).toBeVisible();
       await expect(diaryButton.locator('.nav-dot')).toHaveCount(1);
     } finally {
@@ -208,16 +208,16 @@ test.describe('成长系统', () => {
     try {
       const growth = await openGrowth(app, pet);
 
-      // 三块书签都在，没有旧的装扮页。
+      // 三块书签都在小岛右下角的 dock 里，没有旧的装扮页。
+      await waitForIsland(growth);
       expect(
-        await growth.locator('#book-nav button').evaluateAll((els) => els.map((e) => e.dataset.book)),
+        await growth.frameLocator('#island').locator('#dock [data-book]').evaluateAll((els) => els.map((e) => e.dataset.book)),
       ).toEqual(['calendar', 'backpack', 'badges']);
       await expect(growth.locator('#panel-collection')).toHaveCount(0);
       // 头图那条徽章带：没挑过的时候是空的。
       await expect(growth.locator('#unlocked-badges img')).toHaveCount(0);
 
       // 徽章 tab：五组基础徽章加上「小岛」，共 51 枚格子，未解锁的是灰章。
-      await waitForIsland(growth);
       await openJournal(growth,'badges');
       await expect(growth.locator('#panel-badges .badge-group')).toHaveCount(6);
       await expect(growth.locator('#panel-badges .badge')).toHaveCount(51);
@@ -496,12 +496,14 @@ test.describe('成长系统', () => {
     try {
       const growth = await openGrowth(app, pet);
 
-      // 控制台书签：日记、背包、成就；旧的装扮页没有了。
+      // 岛内 dock 书签：日记、背包、成就；旧的装扮页没有了。
+      await waitForIsland(growth);
+      const dock = growth.frameLocator('#island').locator('#dock');
       expect(
-        await growth.locator('#book-nav button').evaluateAll((els) => els.map((e) => e.dataset.book)),
+        await dock.locator('[data-book]').evaluateAll((els) => els.map((e) => e.dataset.book)),
       ).toEqual(['calendar', 'backpack', 'badges']);
       // 三个书签各自带着图标。
-      await expect(growth.locator('#book-nav button svg')).toHaveCount(3);
+      await expect(dock.locator('[data-book] svg')).toHaveCount(3);
       await expect(growth.locator('#panel-collection')).toHaveCount(0);
 
       // 小窝的尺寸不再固定：窗口可以拖拽改大小。
@@ -522,7 +524,7 @@ test.describe('成长系统', () => {
         { timeout: 15000 },
       );
       await expect(growth.locator('#checkin')).toHaveCount(0);
-      await expect(growth.locator('[data-book="calendar"]')).toBeVisible();
+      await expect(bookButton(growth, 'calendar')).toBeVisible();
 
       // 浮层页面：水平居中，四角都是圆的。
       await openIslandActivity(growth, 'backpack');
@@ -532,12 +534,11 @@ test.describe('成长系统', () => {
       });
       expect(Math.abs(geom.x + geom.w / 2 - geom.vw / 2)).toBeLessThan(2);
       expect(geom.radius).toBe('24px');
-      // 面板开着时，控制台书签还在最上面：点得到，才能直接换一块面板。
-      const tabHit = await growth.locator('[data-book="badges"]').evaluate((tab) => {
-        const b = tab.getBoundingClientRect();
-        return tab.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
-      });
-      expect(tabHit).toBe(true);
+      await growth.click('#sheet-close');
+      await expect(growth.locator('#sheet')).toBeHidden();
+      // 关掉浮层后，底部 dock 的书签可以直接换一块面板。
+      await clickBook(growth, 'badges');
+      await expect(growth.locator('#panel-badges')).toBeVisible();
       await growth.click('#sheet-close');
       await expect(growth.locator('#sheet')).toBeHidden();
 
@@ -669,7 +670,8 @@ test.describe('成长系统', () => {
       const growth = await openGrowth(app, pet);
 
       // 今天还没打卡：日记按钮上有红点。
-      const diary = growth.locator('[data-book="calendar"]');
+      await waitForIsland(growth);
+      const diary = bookButton(growth, 'calendar');
       await expect(diary).toHaveClass(/has-checkin/);
       await expect(diary.locator('.nav-dot')).toBeVisible();
 
@@ -704,7 +706,8 @@ test.describe('成长系统', () => {
       const growth = await openGrowth(app, pet);
 
       // 未打卡 → 日记按钮亮红点；点开日记自动打卡并弹出配图卡片。
-      const diary = growth.locator('[data-book="calendar"]');
+      await waitForIsland(growth);
+      const diary = bookButton(growth, 'calendar');
       await expect(diary).toHaveClass(/has-checkin/);
       await diary.click();
       await expect(growth.locator('#panel-calendar')).toBeVisible();

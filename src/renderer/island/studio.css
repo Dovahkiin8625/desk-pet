@@ -27,7 +27,13 @@
 #studio .sets button{width:44px;border:1px solid #ffffffab;color:#fff;font-weight:650;text-shadow:0 1px 4px #0009;background-size:cover}
 #studio footer{border-top:1px solid #204b431e;padding-top:11px;margin-top:13px}
 #studio footer button{height:40px}
-body.clean #hud{display:none}
+/* 动作模式：HUD 的零件全藏起来，但已经打开的面板要留着，
+   不然在场景里点开的东西就没有下文了。 */
+body.clean #hud>*{display:none}
+body.clean #hud>.menu.shown{display:block}
+body.clean #hud>#studio{display:none!important}
+/* 地图留着：藏起界面的时候也得看得见自己在哪儿。 */
+body.clean #hud>#map{display:block}
 body.upright{background:#101e22}
 body.upright canvas#view{width:min(100vw,56.25dvh);height:min(177.77778vw,100dvh);margin:auto}
 #reveal{position:fixed;display:none;right:12px;top:12px;border-radius:30px;font-size:13px;background:#143b42dc;color:white;padding:10px 15px}
@@ -37,19 +43,18 @@ body.filming #reveal{display:flex;top:16px;right:16px}
 body.filming #reveal:before{content:"";width:9px;height:9px;background:#f97562;border-radius:8px}
 #studio.active ~ #map,#hud:has(#studio.active) #map{display:none}
 @media (pointer:coarse){body.clean:not(.filming) #reveal{display:flex!important;opacity:.76!important}}
-@media(max-width:1010px){#guide span:nth-child(n+2){display:none}}
-@media(max-width:420px){#tools{gap:6px}#tools .round{width:36px;height:36px}}
-@media(max-height:520px){#studio{max-height:calc(100dvh - 100px);bottom:75px}#help{overflow:auto;max-height:calc(100dvh - 93px)}}
+@media(max-height:520px){#studio{max-height:calc(100dvh - 100px);bottom:75px}}
 
-#hud #crosshair{display:none;top:50%;left:50%;transform:translate(-50%,-50%);width:6px;height:6px;border:1px solid #0004;border-radius:99px;background:white;box-shadow:0 0 4px #0009;pointer-events:none}
-body.fps #hud #crosshair{display:block}body.fps #hud #crosshair.interact{width:12px;height:12px;border:2px solid #fff;background:#ffd45e90}
-body.fps #climate,body.fps #door,body.fps #guide,body.fps #tools,body.fps #plunge{display:none!important}
-body.fps #view{cursor:none!important}
-body.withMiya.fps #hud #mDock,body.withMiya.fps #isleButton{display:none!important}
-body.withMiya.fps #hud #crosshair{display:none!important}
-#tools [hidden]{display:none}
-@media(max-width:550px){#tools{gap:5px}#tools .round{width:34px;height:34px}#guide{min-height:34px;padding:0 9px}}
-@media(max-width:360px){#tools .round{width:31px;height:31px}#tools{gap:4px}}
+#crosshair{display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:6px;height:6px;border:1px solid #0004;border-radius:99px;background:white;box-shadow:0 0 4px #0009;pointer-events:none;z-index:6}
+body.fps #crosshair{display:block}body.fps #crosshair.interact{width:12px;height:12px;border:2px solid #fff;background:#ffd45e90}
+body.fps #climate,body.fps #door,body.fps #dock,body.fps #plunge{display:none!important}
+body.fps #view,body.clean #view{cursor:none!important}
+body.clean{cursor:none}
+body.withMiya.fps #hud #mDock,body.withMiya.fps #dock{display:none!important}
+body.withMiya.fps #crosshair{display:none!important}
+#dock [hidden]{display:none}
+@media(max-width:550px){#dock{gap:5px}#dock .round{width:34px;height:34px}}
+@media(max-width:360px){#dock .round{width:31px;height:31px}#dock{gap:4px}}
 
 
 #decor{right:var(--m);bottom:calc(var(--m) + 61px);width:min(309px,calc(100vw - 28px));padding:14px;max-height:calc(100dvh - 105px);overflow:auto}
@@ -66,23 +71,18 @@ body.withMiya.fps #hud #crosshair{display:none!important}
 #hud:has(#decor.shown) #map,#hud:has(#decor.shown) #door{display:none!important}
 
 
-@media(max-width:1170px){#guide span:nth-child(n+4){display:none}}
-@media(max-width:720px){#guide span:nth-child(n){display:none}}
-@media(max-height:680px){#help{overflow:auto;max-height:calc(100dvh - 104px);line-height:1.89}}
-#help{overscroll-behavior:contain}
 #places{scrollbar-width:thin}
-@media(max-width:680px){#help strong{width:76px}#help{max-height:calc(100dvh - 100px);overflow:auto;line-height:1.9}}
 
 
 @media(min-width:560px){#places.shown{display:grid;grid-template-columns:repeat(2,204px);column-gap:5px}#places button{padding:0 11px}}
 @media(max-width:559px){#places button{height:49px}#places img{height:35px}}
 
 
-#isleButton{left:var(--m);background:#fff9e9f5;padding:0 17px;gap:8px;color:#195952;font-weight:600;white-space:nowrap}
+#isleButton{color:#195952;font-weight:600;white-space:nowrap}
 #isleButton svg{width:22px;height:22px}
 #isleButton[aria-expanded=true]{background:#1c655e;color:#fff}
 #islePanel,.recipeCard{width:min(332px,calc(100vw - 28px));padding:16px;max-height:calc(100dvh - 142px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-#islePanel{top:calc(var(--m) + 63px);left:var(--m)}
+#islePanel{top:auto;left:auto;right:var(--m);bottom:calc(var(--m) + 61px)}
 #islePanel header,.recipeCard header{display:flex;align-items:center;justify-content:space-between;font-weight:650;letter-spacing:.7px;font-size:16px;margin-bottom:12px}
 #islePanel header button,.recipeCard header button{width:26px;height:26px;padding:0;background:#e2eadd;border-radius:50%;font-size:20px;justify-content:center}
 .playTiles{display:grid;grid-template-columns:1fr 1fr;gap:7px}
@@ -102,7 +102,7 @@ body.withMiya.fps #hud #crosshair{display:none!important}
 #quickPlay button{border-radius:19px;padding:8px 16px;font-weight:600;white-space:nowrap;font-size:13px;gap:6px}
 #quickPlay button:hover{background:#e3f4e4}
 #quickPlay svg{width:18px;height:18px}
-#hud:has(.menu.shown,.menu.active) #quickPlay,body.fps #quickPlay,body.fps #isleButton,body.doing :is(#guide,#map,#tools,#door,#pad,#plunge,#isleButton,#quickPlay){display:none!important}
+#hud:has(.menu.shown,.menu.active) #quickPlay,body.fps #quickPlay,body.fps #isleButton,body.doing :is(#dock,#map,#door,#pad,#plunge,#quickPlay){display:none!important}
 body.doing #hud #playHud{bottom:var(--m);z-index:3}
 body.doing #toast{bottom:171px}
 .recipeCard{border-radius:21px}
@@ -127,8 +127,7 @@ body:has(.recipeCard) #hud #playHud{right:var(--m);left:auto;transform:none;bott
 .rudder button:active{background:#ffd487}
 .barRail{height:6px;border-radius:6px;overflow:hidden;background:#ffffff45;margin:12px 0 3px}
 .barRail i{display:block;background:#ffda82;width:100%;height:100%;transform-origin:left}
-@media(max-width:880px){#isleButton{width:45px;padding:0}#isleButton span{display:none}}
-@media(max-width:766px){#isleButton{left:var(--m);top:var(--m);height:38px;width:38px}#islePanel{top:calc(var(--m) + 43px);max-height:calc(100dvh - 158px)}}
+@media(max-width:766px){#islePanel{max-height:calc(100dvh - 158px)}}
 @media(pointer:coarse),(max-width:780px){#hud #quickPlay{bottom:183px}.noticeBar .keysHint{display:none}.rudder{display:flex}.sailing #playHud{flex-direction:column;gap:0}.playBtns button{padding:10px 11px}}
 @media(max-width:550px){.recipeCard{max-height:49dvh;padding:12px}.recipe{padding:7px 5px}.noticeBar{padding:12px}.recipeCard header{margin-bottom:6px}body:has(.recipeCard) #hud #playHud{left:50%;transform:translateX(-50%);right:auto}}
 @media(max-height:480px){#hud #quickPlay{bottom:66px;left:74%}.recipeCard{max-height:calc(100dvh - 93px)}.recipe{padding:6px 5px}.noticeBar{padding:10px}.playBtns,.rudder{margin-top:6px}.rudder button{height:34px}}
@@ -137,7 +136,7 @@ body:has(.recipeCard) #hud #playHud{right:var(--m);left:auto;transform:none;bott
 /* Miya's walk controls share the paper navigation and stay out of photo captures. */
 #mPlaces img{object-fit:cover;background:#f1c7b2}
 #mFollow{top:calc(var(--m) + 61px);left:var(--m);border-radius:24px;padding:9px 14px;background:#154949ec;color:#fffef3;font-size:13px}
-#mFollow[hidden],body.fps #mFollow,body.doing #mFollow,#hud #mDock,body.withMiya :is(#guide,#tools,#door,#plunge,#quickPlay){display:none!important}
+#mFollow[hidden],body.fps #mFollow,body.doing #mFollow,#hud #mDock,body.withMiya :is(#door,#plunge,#quickPlay){display:none!important}
 body.withMiya #toast{bottom:calc(var(--m) + 46px)}
 .mReadout,.mRow{display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
 .mReadout{gap:16px;font-size:12px;color:#d2e7e2}
@@ -231,17 +230,50 @@ body.echoing #hud{visibility:hidden}
 #hud #mDock [aria-expanded=true]{color:#573818;background:#ffda97}
 #hud #mDock #mTo:not(.chosen):not([aria-expanded=true]){background:#f7f4e4}
 #places .place-note{grid-column:1/-1;padding:9px 10px;color:#507168;font-size:12px}
-#hud #help{width:419px;font-size:13px;line-height:1.7;max-height:calc(100dvh - var(--m) * 2 - 120px);
- padding:15px 17px;overflow:auto;background:#fffbf1f7}
-#help header,#help nav{display:flex;align-items:center;justify-content:space-between}
-#help header button{background:#e3ecdf;width:28px;height:28px;justify-content:center;padding:0;font-size:19px}
-#help nav{padding:3px;background:#e3ecdf;border-radius:20px;margin:11px 0}
-#help nav button{height:31px;justify-content:center;font-size:13px;white-space:nowrap}
-#help nav button[aria-pressed=true]{background:#1c655d;color:#fffef4}
-#help p{display:grid;grid-template-columns:85px 1fr;align-items:start;margin:0;padding:8px 0}
-#help p+p{border-top:1px solid #32605b16}
-#help strong{color:#215f55;width:auto}
-#help kbd{border-color:#295e5529;background:#eff0e6;font-weight:600;letter-spacing:.6px}
+#systemPanel{display:flex;flex-direction:column;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;width:min(600px,calc(100vw - 28px));max-height:calc(100dvh - 40px);padding:17px 20px 18px;border-radius:24px;background:#fffbf1f7;text-align:left;font-size:13px;overflow:hidden}
+#systemPanel[hidden]{display:none}
+#systemPanel header,#systemPanel .systemTabs{flex:0 0 auto}
+#systemPanel .systemBody{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#systemPanel button{width:auto;justify-content:center;gap:6px;padding:0 12px;height:34px;border-radius:14px}
+#systemPanel header{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:650}
+#systemPanel header button{background:#e3ecdf;width:28px;height:28px;justify-content:center;padding:0;font-size:19px;border-radius:50%}
+#systemPanel .systemTabs{display:flex;gap:3px;padding:3px;background:#e3ecdf;border-radius:20px;margin:12px 0}
+#systemPanel .systemTabs button{flex:1;height:33px;justify-content:center;font-size:13px;white-space:nowrap;border-radius:17px;min-width:0}
+#systemPanel .systemTabs button[aria-selected=true]{background:#1c655d;color:#fffef4}
+#systemPanel h4{margin:14px 0 6px;font-size:12px;color:#4a7068;letter-spacing:1px}
+#systemPanel h4:first-child{margin-top:4px}
+#systemPanel .sysRow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:4px 0;border-top:1px solid #32605b16}
+#systemPanel .sysRow:first-of-type{border-top:0}
+#systemPanel .sysRow>span:first-child,#systemPanel .sysRow>label{color:#215f55;font-weight:600}
+#systemPanel .sysSeg{display:flex;gap:4px;padding:3px;background:#e7eee2;border-radius:14px}
+#systemPanel .sysSeg button{height:29px;padding:0 14px;border-radius:11px;font-size:12px}
+#systemPanel .sysSeg button[aria-pressed=true]{background:#1c655d;color:#fff}
+#systemPanel select{background:#e7eee2;color:#21584d;border:1px solid #d0dbd0;border-radius:10px;padding:6px 9px;font:inherit}
+#systemPanel .sysToggle,#systemPanel .sysWide{background:#e3ebe1;color:#255550;border-radius:12px;height:33px;padding:0 14px;font-size:13px;justify-content:center}
+#systemPanel .sysToggle[aria-pressed=true]{background:#1c655d;color:#fff}
+#systemPanel .sysRange{display:flex;align-items:center;gap:8px}
+#systemPanel .sysRange input{accent-color:#1c655d}
+#systemPanel output{min-width:42px;text-align:right;font-variant-numeric:tabular-nums;color:#4a7068}
+#systemPanel .sysHint{margin:2px 0 10px;color:#53756a;line-height:1.6}
+#systemPanel .keyList{display:grid;gap:4px}
+#systemPanel .keyRow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px;padding:3px 0;border-top:1px solid #32605b16}
+#systemPanel .keyRow:first-child{border-top:0}
+#systemPanel .keyRow span{color:#215f55;font-weight:600}
+#systemPanel .keyRow button{background:#e7eee2;color:#214e48;border-radius:10px;min-width:92px;height:30px;padding:0 10px;font-size:12px;font-family:Arial,sans-serif}
+#systemPanel .keyRow button.listening{background:#1c655d;color:#fff}
+#systemPanel .sysWide{width:100%;margin-top:12px}
+#systemPanel .helpChapters{display:flex;gap:3px;padding:3px;background:#e3ecdf;border-radius:20px;margin:0 0 10px}
+#systemPanel .helpChapters button{flex:1;height:31px;justify-content:center;font-size:13px;white-space:nowrap}
+#systemPanel .helpChapters button[aria-pressed=true]{background:#1c655d;color:#fffef4}
+#systemPanel .helpBody p{display:grid;grid-template-columns:85px 1fr;align-items:start;margin:0;padding:8px 0;line-height:1.7}
+#systemPanel .helpBody p+p{border-top:1px solid #32605b16}
+#systemPanel .helpBody strong{color:#215f55;width:auto}
+#systemPanel .helpBody kbd{border-color:#295e5529;background:#eff0e6;font-weight:600;letter-spacing:.6px}
+@media(max-width:680px){
+ #systemPanel{padding:13px 14px;max-height:calc(100dvh - 24px)}
+ #systemPanel .systemTabs button{font-size:12px}
+ #systemPanel .helpBody p{grid-template-columns:76px 1fr}
+}
 #hud .menu{scrollbar-width:thin;scrollbar-color:#a6c2b6 transparent}
 #islePanel .playTiles [data-play=echo]{background:#dcedef;color:#226076}
 #islePanel .playTiles [data-play=peak]{background:#f6e6cb;color:#784a2c}
@@ -256,14 +288,10 @@ body.echoing #hud{visibility:hidden}
 }
 @media(max-height:510px){
  #hud #mPlaces.shown,#hud #mActions.shown{bottom:calc(var(--m) + 65px);max-height:calc(100dvh - 2 * var(--m) - 129px)}
- #hud #help{padding:11px 15px}
- #help p{padding:6px 0}
+ #systemPanel .helpBody p{padding:6px 0}
 }
 @media(min-width:681px) and (max-width:880px){
- @hud #isleButton{top:var(--m);left:var(--m);width:auto;height:var(--size);padding:0 13px}
- #hud #isleButton span{display:inline}
  #hud #climate button{padding:0 9px}
- #hud #islePanel{top:calc(var(--m) + 63px)}
 }
 @media(max-height:770px){
  #hud #islePanel{width:min(663px,calc(100vw - 48px));padding:11px 13px}
@@ -303,27 +331,26 @@ body.echoing #hud{visibility:hidden}
 #placeBar:not([hidden]){position:fixed;top:86px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;width:max-content;max-width:90vw;z-index:99;padding:10px 14px;border-radius:16px;background:#fffaf1f5;color:#20504e;font-size:13px;box-shadow:0 4px 22px #1235}
 #placeBar button{border:0;background:#22675c;color:white;padding:8px 11px;border-radius:14px;cursor:pointer}
 
-/* Right-click on Miya: a radial wheel that stays where it was opened. */
-#hud #mWheel{position:absolute;left:0;top:0;width:0;height:0;min-width:0;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;pointer-events:none;z-index:7}
-#hud #mWheel:before{content:'';position:absolute;left:-94px;top:-94px;width:188px;height:188px;border-radius:50%;
+/* Right-click: a radial wheel that stays where it was opened.
+   The wheels live on the body, not inside #hud, so they survive the hidden-UI view. */
+:is(#mWheel,#oWheel){position:absolute;left:0;top:0;width:0;height:0;min-width:0;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;pointer-events:none;z-index:7}
+:is(#mWheel,#oWheel):before{content:'';position:absolute;left:-94px;top:-94px;width:188px;height:188px;border-radius:50%;
  background:radial-gradient(circle,rgba(11,42,49,.62),rgba(11,42,49,.26) 56%,rgba(11,42,49,0) 74%);
  box-shadow:inset 0 0 0 1px rgba(255,246,220,.2)}
-#hud #mWheel:after{content:'';position:absolute;left:-94px;top:-94px;width:188px;height:188px;border-radius:50%;
+:is(#mWheel,#oWheel):after{content:'';position:absolute;left:-94px;top:-94px;width:188px;height:188px;border-radius:50%;
  border:1px solid rgba(255,246,220,.18);border-top-color:rgba(255,222,151,.7)}
-#hud #mWheel.shown{animation:wheelIn .24s cubic-bezier(.2,.9,.3,1.25)}
-#hud #mWheel button{position:absolute;left:-26px;top:-26px;width:52px;height:52px;min-width:0;padding:0;gap:0;border-radius:50%;
+:is(#mWheel,#oWheel).shown{animation:wheelIn .24s cubic-bezier(.2,.9,.3,1.25)}
+:is(#mWheel,#oWheel) button{position:absolute;left:-26px;top:-26px;width:52px;height:52px;min-width:0;padding:0;gap:0;border-radius:50%;
  flex-direction:column;justify-content:center;pointer-events:auto;
  background:linear-gradient(165deg,#27595f,#12343b);border:1px solid rgba(255,246,220,.42);color:#fff4dc;
  box-shadow:0 8px 18px #05222b66,inset 0 1px 0 #ffffff33;
  transform:rotate(var(--a)) translateY(-86px) rotate(calc(-1 * var(--a)))}
-#hud #mWheel.shown button{animation:wheelFade .22s ease-out backwards;animation-delay:calc(var(--i) * 22ms)}
-#hud #mWheel button svg{width:19px;height:19px;stroke-width:1.7}
-#hud #mWheel button span{font-size:10px;line-height:1.1;margin-top:3px;letter-spacing:.5px;opacity:.94}
-#hud #mWheel button:hover{background:linear-gradient(165deg,#ffdfa2,#eeb261);color:#4a2c12;
+:is(#mWheel,#oWheel).shown button{animation:wheelFade .22s ease-out backwards;animation-delay:calc(var(--i) * 22ms)}
+:is(#mWheel,#oWheel) button svg{width:19px;height:19px;stroke-width:1.7}
+:is(#mWheel,#oWheel) button span{font-size:10px;line-height:1.1;margin-top:3px;letter-spacing:.5px;opacity:.94}
+:is(#mWheel,#oWheel) button:hover,:is(#mWheel,#oWheel) button.chosen{background:linear-gradient(165deg,#ffdfa2,#eeb261);color:#4a2c12;
  transform:rotate(var(--a)) translateY(-90px) rotate(calc(-1 * var(--a))) scale(1.08)}
-#hud #mWheel button:active{transform:rotate(var(--a)) translateY(-86px) rotate(calc(-1 * var(--a))) scale(.95)}
-#hud #mWheel #mWheelHub{left:-13px;top:-13px;width:26px;height:26px;background:rgba(14,44,50,.55);
- border:1px solid rgba(255,246,220,.3);box-shadow:0 4px 12px #05222b44}
-#hud #mWheel #mWheelHub svg{width:12px;height:12px;stroke-width:2.2}
+:is(#mWheel,#oWheel) button:active{transform:rotate(var(--a)) translateY(-86px) rotate(calc(-1 * var(--a))) scale(.95)}
+:is(#mWheel,#oWheel) .wheelClose{border-color:rgba(255,246,220,.24);opacity:.86}
 @keyframes wheelIn{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
 @keyframes wheelFade{from{opacity:0}}

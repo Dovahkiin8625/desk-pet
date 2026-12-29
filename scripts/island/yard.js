@@ -121,6 +121,13 @@ function cascade(head,foot,width,offset,order=4){
     if(alpha<.025)discard;
     vec3 c=mix(vec3(.018,.22,.25),vec3(.21,.64,.66),body*.7+.3*channel);
     c=mix(c,vec3(.77,.95,.99),froth)+.38*sparkle;
+    if(toon>.5){
+     float stream=smoothstep(.48,.56,.58*body+.42*channel);
+     float white=smoothstep(.48,.61,froth+.18*breakup);
+     c=mix(vec3(.044,.39,.56),vec3(.21,.76,.78),stream);
+     c=mix(c,vec3(.84,1.,.99),white);
+     alpha=mix(alpha,mask*(.64+.32*white),.8);
+    }
     gl_FragColor=vec4(c*tint,alpha);
     #include <colorspace_fragment>
    }`})
@@ -153,11 +160,15 @@ function pool(x,y,z,w,d,center,ledge=false){
     float foam=churn*smoothstep(.26,.57,fleck+.35*churn+.18*ripple);
     float glint=smoothstep(.82,.99,ripple)*smoothstep(.45,.73,swash+.21*fleck);
     vec3 c=mix(vec3(.018,.25,.24),vec3(.125,.655,.57),swash+.04*ripple);
+    if(toon>.5){
+     c=mix(vec3(.028,.34,.41),vec3(.103,.54,.53),smoothstep(.43,.55,swash));
+     foam=smoothstep(.34,.55,foam);
+    }
     c=mix(c,skyColor*.93,fr);
     c+=glint*(.13+.63*exp(-d))+.27*smoothstep(.68,.79,swash+.094*ripple);
     c=mix(c,vec3(.89,1.,.99),foam);
     float edge=ledge>.5?1.-smoothstep(.35,.51,length(q-.5)+.08*(fleck-.5)):1.;
-    gl_FragColor=vec4(c*tint,edge*(.46+.26*fr+.5*foam+.16*glint));
+    gl_FragColor=vec4(c*tint,edge*(.46+.12*toon+.26*fr+.5*foam+.16*glint));
     #include <colorspace_fragment>
    }`})
  const mesh=new T.Mesh(new T.PlaneGeometry(w,d,48,32).rotateX(-PI/2).translate(x,y,z),mat)

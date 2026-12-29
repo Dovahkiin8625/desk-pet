@@ -80,6 +80,15 @@ function removePlacement(src){
  }
  saveFurnishings()
 }
+// 收起放在岛上的那件收藏：只动它自己，墙上挂着的同一张图不受影响。
+function storeObject(o){
+ const src=o?.src
+ if(!src||!placedItems.has(src))return false
+ discardObject(placedItems.get(src))
+ placedItems.delete(src)
+ saveFurnishings()
+ return true
+}
 function makeObject(src){
  const group=new T.Group(),h=.42
  const face=new T.Mesh(new T.PlaneGeometry(.4,.4),new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,alphaTest:.08}))

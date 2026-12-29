@@ -1,7 +1,7 @@
 // The scene's audio graph is created only on the first click of the music button.
 let brookTrack,mixBus,mixCapture,windTrack,rainTrack,fireTrack,eveningTrack,audioDelay=0,bellDelay=0,noiseSource
 function audioStage(){
- mixBus=ctx.createGain();mixBus.gain.value=.78
+ mixBus=ctx.createGain();mixBus.gain.value=.78*systemVolume/100
  mixBus.connect(ctx.destination)
  mixCapture=ctx.createMediaStreamDestination()
  mixBus.connect(mixCapture)

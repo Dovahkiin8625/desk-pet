@@ -148,7 +148,21 @@ const contactMat=new T.ShaderMaterial({
    col+=vec3(.15,.77,.87)*light*day*smoothstep(1.,10.,dist)*(.043+.148*up);
    col+=vec3(.0,.006,.011);
   }
-  float temp=tintShift,range=contrast,sat=1.04+.2*toon;
+  if(toon>.5&&dive<.5){
+   // Cool skylight in the shade, warm sun on the light planes.
+   float day=1.-night;
+   float value=dot(col,vec3(.26,.64,.1));
+   float shade=1.-smoothstep(.035,.32,value);
+   col+=vec3(.006,.015,.034)*shade*day*(1.-.65*insideView);
+   col+=vec3(.05,.024,.003)*smoothstep(.46,.91,value)*day*(1.-weatherCover);
+   // Keep the foreground clear when pulling back to the aerial camera.
+   float distanceFromIsland=z-max(0.,eye.y-7.)*1.96;
+   float air=smoothstep(5.,35.,distanceFromIsland)*(1.-smoothstep(55.,140.,z));
+   air*=mix(.155,.062,smoothstep(9.,27.,eye.y));
+   vec3 mist=mix(vec3(.34,.64,.84),vec3(.92,.5,.33),gold+.52*morning);
+   col=mix(col,mix(mist,vec3(.064,.112,.254),night),air*(1.-weatherCover));
+  }
+  float temp=tintShift,range=contrast,sat=1.04+.055*toon;
   vec3 lift=vec3(.0);
   if(toning==1.){sat=1.27;range*=1.078;lift=vec3(.0,.009,.015);col.g*=1.06;}
   if(toning==2.){temp+=.48;sat=.95;lift=vec3(.019,.008,.004);col+=.084*glow*warm;}
@@ -161,16 +175,20 @@ const contactMat=new T.ShaderMaterial({
   col=pow(max(.0*col,col/.245),vec3(range))*.245;
   vec3 shoulder=max(col-.718,0.);
   col=min(col,vec3(.718))+.282*(1.-exp(-shoulder*3.54));
-  // Ink lines from the depth buffer. Raw depth is linear in screen space on a
-  // plane, so its Laplacian only fires on silhouettes and creases.
+  // A signed depth Laplacian keeps ink on the object side of a silhouette.
+  // Suppress isolated one-pixel leaves and let distant contours fade into air.
   if(toon>.5){
    vec2 o=pixel*ink;
    float dc=texture2D(depth,st).x;
-   float lap=abs(texture2D(depth,st-vec2(o.x,0.)).x+texture2D(depth,st+vec2(o.x,0.)).x-2.*dc)
-            +abs(texture2D(depth,st-vec2(0.,o.y)).x+texture2D(depth,st+vec2(0.,o.y)).x-2.*dc);
-   float zc=zAt(st);
-   float line=smoothstep(.0012,.0045,lap*zc/.06)*(1.-smoothstep(90.,220.,zc));
-   col=mix(col,col*vec3(.3,.27,.36),line*.72);
+   vec4 delta=(vec4(texture2D(depth,st-vec2(o.x,0.)).x,texture2D(depth,st+vec2(o.x,0.)).x,
+                    texture2D(depth,st-vec2(0.,o.y)).x,texture2D(depth,st+vec2(0.,o.y)).x)-dc)*z/nearFar.x;
+   float edge=max(delta.x+delta.y,delta.z+delta.w);
+   float thin=max(min(delta.x,delta.y),min(delta.z,delta.w));
+   float line=smoothstep(.006,.036,edge)*(1.-.8*smoothstep(.012,.047,thin));
+   line*=1.-.58*smoothstep(8.,92.,z);
+   if(dive>.5)line*=1.-smoothstep(3.,12.,z*length(D));
+   line*=1.-clamp(abs(1.-focalDepth/z)*defocus,0.,1.);
+   col=mix(col,col*vec3(.22,.29,.41)+vec3(.006,.009,.017),line*.69);
   }
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>

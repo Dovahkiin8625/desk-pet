@@ -137,7 +137,7 @@ hit('海风秋千 · 坐下',swingX,H+1.18,swingZ,1.05,2.37,1.93,()=>{
 })
 function updateSwing(dt){
  if(!walking||route||hypot(eyes.x-swingX,eyes.z-swingZ)>.3)swingSeat=false
- if(swingSeat&&([...keys].some(k=>['Space','KeyW','KeyA','KeyS','KeyD'].includes(k))||abs(stickX)+abs(stickZ)>.16)){
+ if(swingSeat&&(isDown('jump')||isDown('forward')||isDown('back')||isDown('left')||isDown('right')||abs(stickX)+abs(stickZ)>.16)){
   swingSeat=false;eyes.set(swingX-.84,0,swingZ);jumpTime=0
  }
  for(let remaining=dt;remaining>0;remaining-=.04){

@@ -76,7 +76,7 @@ const echoGame=(()=>{
  $('echoExit').onclick=stop
  panel.oncancel=e=>{e.preventDefault();stop()}
  addEventListener('keydown',e=>{
-  if(!panel.open)return
+  if(systemIsOpen()||!panel.open)return
   e.stopImmediatePropagation()
   if(e.key==='Escape'){e.preventDefault();stop()}
   if(!e.repeat&&/^[1-5]$/.test(e.key)){e.preventDefault();tap(+e.key-1)}

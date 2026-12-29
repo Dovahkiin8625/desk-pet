@@ -1,5 +1,5 @@
 // 旅游页：地图、悬停卡片、点省出发。
-import { openIslandActivity } from './helpers/island.js';
+import { openIslandActivity, clickBook } from './helpers/island.js';
 import { test, expect, _electron as electron } from '@playwright/test';
 import { rm, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -202,7 +202,8 @@ test('日记的「旅行笔记」页里有旅行笔记', async () => {
       }),
     );
 
-    await growth.click('[data-book="calendar"]');
+    await clickBook(growth, 'calendar');
+    if (await growth.locator('#card-modal').isVisible()) await growth.click('#card-close');
     await growth.click('#diary-tabs .subtab[data-diary="notes"]');
     await growth.waitForSelector('.diary-note');
     const labels = await growth.$$eval('.diary-note .diary-note-body b', (els) =>

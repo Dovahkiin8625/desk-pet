@@ -62,7 +62,7 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
       await page.click('#closet-rail [data-id="'+other+'"]');
       await expect(page.locator('#fit-info')).toContainText('试穿中');
     }
-    // 打开衣橱先把画面切到衣橱，等 Miya 走过来后才开始试穿。
+    // 打开衣橱直接把画面切到衣橱，Miya 也会瞬间来到衣橱旁并开始试穿。
     await island.waitForFunction(() => !!window.island.status.fitting, null, { timeout: 90000 });
     await page.click('#fit-walk');
     for (let i = 0; i < 8; i++) {
@@ -139,6 +139,8 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
     await island.locator('#view').focus();
     await page.keyboard.press('Space');
     await page.keyboard.press('j');
+    await expect(island.locator('#mActions')).toBeHidden();
+    await island.click('#mAct');
     await expect(island.locator('#mActions')).toBeVisible();
     await island.locator('[data-act]').first().click();
     await island.waitForFunction(() => !!window.island.status.show);
@@ -148,7 +150,7 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
     await page.keyboard.up('d');
     expect(await island.evaluate(() => window.island.status.show)).toBe('');
     await island.click('#mActClose');
-    await page.keyboard.press('m');
+    await page.keyboard.press('f');
     await expect(page.locator('#mEnter')).toHaveAttribute('data-mode','leave');
     await island.evaluate(() => document.querySelector('#islandChart [data-place="8"]').click());
     // Walk the actual collision path in both directions. Allow a frame of
@@ -169,7 +171,7 @@ test('小岛 · 入口、八向试穿、动作打断与桌面可见性', async (
     await walk('d','x',3.38,1);
     await walk('s','z',-11.4,1);
     await expect(island.locator('#islandChart [data-place="8"]')).toBeVisible();
-    await page.keyboard.press('n');
+    await page.keyboard.press('m');
     await expect(island.locator('#mapBody')).toBeHidden();
     await island.click('#foldMap');
     await island.click('#islandChart [data-place="2"]');

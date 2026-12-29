@@ -20,7 +20,8 @@ function memory(detail){parent.dispatchEvent(new CustomEvent('island-memory',{de
 function islandPanel(){
  let panel=$('islePanel')
  if(panel.classList.contains('shown')){closeMenu();return}
- if(lockedLook)aiming(false)
+ // 岛上生活要用鼠标点：先把界面和鼠标一起叫回来。
+ cleanUI(false)
  setStudio(false);closeMenu()
  const groups=[
   ['田园生活',[['sprout','去菜园','采摘食材'],['fish','海钓','南湾码头'],['food','厨房烹饪','食谱 '+pantry.recipes.filter(n=>n>0).length+' / '+dishes.length]]],
@@ -134,13 +135,13 @@ function updateShortcuts(){
  if(mode==='food')$('quickMeal').onclick=openKitchen
 }
 function setupGames(){
- $('hud').insertAdjacentHTML('beforeend','<button id="isleButton" class="paper" title="岛上生活 (L)" aria-label="岛上生活" aria-expanded="false">'+activityIcon('basket')+'<span>岛上生活</span></button><aside class="menu" id="islePanel"></aside><div id="playHud"></div><div id="quickPlay"></div>')
+ $('hud').insertAdjacentHTML('beforeend','<aside class="menu" id="islePanel"></aside><div id="playHud"></div><div id="quickPlay"></div>')
  $('isleButton').onclick=islandPanel
  hit('鱼篓 · 去海钓',5.66,.85,19.9,.594,.649,.579,startFishing)
  $('plankton').onclick=()=>{$('plankton').classList.toggle('on',!!(U.seaGlow.value=1-U.seaGlow.value))}
  window.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey||route||record||e.repeat||e.target.matches('input,select'))return
-  if(e.code==='KeyL'&&!busyView()&&!meal)islandPanel()
+  if(systemIsOpen()||e.ctrlKey||e.altKey||e.metaKey||route||record||e.repeat||e.target.matches('input,select'))return
+  if(keyIs(e,'life')&&!busyView()&&!meal)islandPanel()
  })
 }
 

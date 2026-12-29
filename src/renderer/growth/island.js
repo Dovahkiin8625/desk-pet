@@ -149,18 +149,23 @@ export function setupIsland({closeSheet,showToast,recent}) {
   function hideChat(){
     if(inputOpen)void window.pet.closePanel();
     inputOpen=false;
+    scene()?.setChatShown?.(false);
   }
   window.addEventListener('island-camera',hideChat);
   window.addEventListener('island-chat',()=>{
     if(inputOpen)return hideChat();
     void window.pet.openPanel();
   });
+  // 岛上点了别的地方，就把输入框收掉。
+  window.addEventListener('island-chat-close',hideChat);
   window.pet.onIslandInputOpen(()=>{
     if(!$('sheet').hidden)closeSheet();
     inputOpen=true;
+    scene()?.setChatShown?.(true);
   });
   window.pet.onIslandInputClosed(()=>{
     inputOpen=false;
+    scene()?.setChatShown?.(false);
     focus();
   });
 

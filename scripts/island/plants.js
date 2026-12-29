@@ -43,7 +43,7 @@ for(let [name,list] of Object.entries(patches))for(let [key,arr] of Object.entri
  let tex=textures[key==='stem'?'flower':key]
  let mat=new T.MeshLambertMaterial({side:T.DoubleSide,alphaMap:tex,alphaTest:.165,vertexColors:true,alphaToCoverage:true})
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,U)
+  prepareLambert(s)
   s.vertexShader=shared+'varying vec3 world;\n'+s.vertexShader.replace('#include <begin_vertex>',`
   #include <begin_vertex>
   world=(instanceMatrix*vec4(position,1.)).xyz;
@@ -53,7 +53,7 @@ for(let [name,list] of Object.entries(patches))for(let [key,arr] of Object.entri
   mat2 turn=mat2(instanceMatrix[0].xz,instanceMatrix[2].xz);
   transformed.xz+=transpose(turn)*max(position.y,0.)*(vec2(.131,.067)*sway*(.68+gust)+.9*stepAway*normalize(away+vec2(.0001)));
   `)
-  s.fragmentShader=shared+'varying vec3 world;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+  s.fragmentShader='varying vec3 world;\n'+s.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec3 c=diffuseColor.rgb;
    vec2 detail=world.xz+world.y*vec2(.74,1.07);
@@ -62,6 +62,7 @@ for(let [name,list] of Object.entries(patches))for(let [key,arr] of Object.entri
    if(month==2.)c=mix(c,value*vec3(1.66,.77,.15),.86);
    if(month==3.&&world.y<4.52)c=mix(c,vec3(.82,.89,1.),smoothstep(.01,.55,value));
    c*=.891+.178*n(detail*12.)+.053*n(detail*51.);
+   if(toon>.5&&c.g>c.r&&c.g>c.b)c=meadow(c,world.xz);
    diffuseColor.rgb=c;`).replace('#include <opaque_fragment>',`
     outgoingLight=mix(outgoingLight,diffuseColor.rgb*mix(vec3(.86,.89,.735),vec3(.168,.23,.442),night),.39);
     outgoingLight+=diffuseColor.rgb*(.115-.114*night+.33*pow(max(.0,dot(normalize(world-cameraPosition),sunDir)),3.)*(1.-night));
@@ -104,7 +105,7 @@ scene.add(closeGrass)
  geometry.setIndex(idx);geometry.computeVertexNormals()
  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,U)
+  prepareLambert(s)
   s.vertexShader=shared+'varying vec3 blade;varying float tip;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     blade=(instanceMatrix*vec4(position,1.)).xyz;
@@ -118,12 +119,13 @@ scene.add(closeGrass)
     transformed.xz+=transpose(turn)*tip*tip*(.209*flatten*normalize(away+vec2(.0001))+(direction+vec2(wind*.45,0.))*(.76+gust));
     transformed.y*=1.-.54*flatten;
   `)
-  s.fragmentShader=shared+'varying vec3 blade;varying float tip;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+  s.fragmentShader='varying vec3 blade;varying float tip;\n'+s.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
     vec3 c=diffuseColor.rgb;
     if(month==1.)c*=vec3(.55,.9,1.17);
     if(month==2.)c*=vec3(1.33,.655,.47);
     if(month==3.)c=mix(c,vec3(.794,.862,.944),.38+tip*.59);
+    if(toon>.5)c=meadow(c,blade.xz);
     diffuseColor.rgb=c;
   `).replace('#include <opaque_fragment>',`
     float rim=pow(max(0.,dot(normalize(blade-cameraPosition),sunDir)),3.);
@@ -213,7 +215,7 @@ scene.add(closeGrass)
  let innerLeaves=leaves.clone()
  innerLeaves.defines={CORE:1}
  leaves.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,U)
+  prepareLambert(s)
   s.vertexShader=shared+'attribute float kind; varying float vein; varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     vein=kind;
@@ -224,11 +226,12 @@ scene.add(closeGrass)
     transformed*=1.-.76*smoothstep(5.,10.,length(wp-cameraPosition));
     #endif
   `)
-  s.fragmentShader=shared+'varying float vein; varying vec3 wp;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+  s.fragmentShader='varying float vein; varying vec3 wp;\n'+s.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
     if(month==1.)diffuseColor.rgb*=vec3(.62,1.09,1.21);
     if(month==2.)diffuseColor.rgb*=vec3(1.68,.75,.39);
     if(month==3.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.75,.84,.91),.74);
+    if(toon>.5)diffuseColor.rgb=meadow(diffuseColor.rgb,wp.xz);
   `).replace('#include <opaque_fragment>',`
     #ifndef CORE
     float line=1.-smoothstep(0.,.085+fwidth(vein),abs(vein));

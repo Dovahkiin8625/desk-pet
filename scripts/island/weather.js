@@ -56,6 +56,7 @@ vec3 paintedSky(vec3 d,bool mirror){
  if(d.y<-.0001)return haze;
  vec3 col=mix(haze,skyColor,pow(smoothstep(.0,.865,h),.52));
  col=mix(col,col*vec3(.68,.83,.95),smoothstep(.2,.94,h)*noon*.62);
+ col*=1.+toon*noon*(1.-glow)*(1.-overcast)*smoothstep(.015,.43,h)*vec3(-.23,.039,.036);
  col+=vec3(.15,.06,.013)*glow*pow(s,8.);
  if(!mirror && night>.03){
    vec2 m=d.xz/(1.+h)*293.;
@@ -80,15 +81,19 @@ vec3 paintedSky(vec3 d,bool mirror){
    vec2 a=d.xz*77.+vec2(clock*.062,h*77.);
    float fine=fb(a*.86+vec2(h*17.,.24*clock));
    vec2 bend=vec2(fine-.5,n(a*2.)-.5);
+   bend*=1.-toon*.66;
    vec4 cloud=texture2D(billows,q+bend*vec2(.004,.014)+vec2(.0,.003*sin(clock*.23)));
    vec3 normal=normalize(vec3(cloud.rg*2.-1.,.68));
    float ndl=dot(normal,vec3(dot(realSun.xz,vec2(d.z,-d.x)),.69,.19));
    float hlight=smoothstep(.01,.41,h);
    float shade=clamp(.43+.42*ndl+.32*hlight-.34*cloud.b+.26*(fine-.45),0.,1.);
-   shade=mix(shade,floor(5.*shade+.5)*.2,.37);
+   if(toon>.5){
+    shade=.16+.31*smoothstep(.29,.37,shade)+.42*smoothstep(.54,.62,shade);
+   }else shade=mix(shade,floor(5.*shade+.5)*.2,.37);
    vec3 bottom=mix(mix(vec3(.58,.747,.896),vec3(.644,.417,.516),glow),vec3(.081,.132,.267),night);
    vec3 top=mix(mix(vec3(1.,.998,.953),vec3(1.14,.797,.544),glow),vec3(.315,.403,.569),night);
    vec3 body=mix(bottom,top,smoothstep(.17,.84,shade));
+   body+=toon*sunInk*(1.-smoothstep(.03,.21,cloud.b))*.16*(1.-overcast);
    body+=sunInk*pow(s,6.)*(1.-cloud.b)*.28*(1.-overcast);
    float amount=cloud.a*smoothstep(.012,.071,h)*(1.-.93*smoothstep(.956,.994,s));
    float layer=smoothstep(.25,.72,high+.18*overcast);

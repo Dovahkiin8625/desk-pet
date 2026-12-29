@@ -57,9 +57,9 @@ function cloth(parent,fn,tex,nu=18,nv=20,repeatU=1,repeatV=1,roughness=.5){
  geo.setIndex(idx);geo.computeVertexNormals()
  let mat=new T.MeshLambertMaterial({map:tex,side:T.DoubleSide})
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,U)
+  prepareLambert(s)
   s.vertexShader='varying vec3 spot;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n spot=(modelMatrix*vec4(position,1.)).xyz;')
-  s.fragmentShader=shared+'varying vec3 spot;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+  s.fragmentShader='varying vec3 spot;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
    float grainNoise=texture2D(grain,spot.xz*.56+spot.y*.32).g;
    vec3 clothShade=vec3(.28,.21,.095)*(1.-night)+lit*vec3(.33,.128,.024);
    outgoingLight+=diffuseColor.rgb*clothShade;

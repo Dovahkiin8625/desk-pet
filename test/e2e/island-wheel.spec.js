@@ -3,8 +3,9 @@ import { mkdtemp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { seedGrowth } from './helpers/growth.js';
+import { focusGrowthWindow } from './helpers/island.js';
 
-test('小岛 · 点 Miya 的反应、双击输入框与右键轮盘', async () => {
+test('小岛 · 操作模式圆盘、双击输入框与 Miya 的反应', async () => {
   test.setTimeout(180000);
   const data = await mkdtemp(join(tmpdir(), 'island-wheel-'));
   let app;
@@ -23,47 +24,86 @@ test('小岛 · 点 Miya 的反应、双击输入框与右键轮盘', async () =
     await expect.poll(() => !!find('growth')).toBe(true);
     const page = find('growth');
     await page.waitForFunction(() => !!document.getElementById('island')?.contentWindow?.island, null, { timeout: 90000 });
+    await focusGrowthWindow(app, page);
     const island = page.frames().find(f => f.url().includes('/island/index.html'));
     const frame = await page.locator('#island').boundingBox();
     const show = () => island.evaluate(() => window.island.status.show);
-    const status = () => island.evaluate(() => window.island.status);
     const wheelShown = () => island.evaluate(() => document.getElementById('mWheel').classList.contains('shown'));
-    const anchor = () => island.evaluate(() => window.island.replyAnchor);
     const at = p => ({ x: frame.x + p.x, y: frame.y + p.y });
+    const size = () => island.evaluate(() => ({ w: innerWidth, h: innerHeight }));
 
-    // 跟拍时 Miya 在画面中央：竖着扫一遍，头和身体要给不同的反应。
+    // 跟拍时 Miya 在画面中央。
     await island.evaluate(() => window.island.followMode('camera'));
     await expect.poll(() => island.evaluate(() => window.island.status.following)).toBe(true);
     await expect(island.locator('#mDock')).toBeHidden();
-    const head = await island.evaluate(() => window.island.replyAnchor);
-    expect(head).not.toBeNull();
-    const seen = new Map();
-    for (let dy = 0; dy <= 200 && seen.size < 2; dy += 20) {
-      const p = at({ x: head.x, y: head.y + dy });
-      await page.mouse.click(p.x, p.y);
-      await page.waitForTimeout(450);
-      const clip = await show();
-      if (clip) seen.set(clip, p);
+
+    // 跟拍会直接把鼠标交给视角、藏起界面；没锁上时点一下空处进操作模式。
+    await expect.poll(() => island.evaluate(() => !!window.island.replyAnchor), { timeout: 30000 }).toBe(true);
+    if (!(await island.evaluate(() => document.body.classList.contains('clean') && !!document.pointerLockElement))) {
+      await page.mouse.click(at({ x: 20, y: 400 }).x, at({ x: 20, y: 400 }).y);
     }
-    expect([...seen.keys()].sort()).toEqual(['act-greet', 'act-hair']);
+    await expect.poll(() => island.evaluate(() => document.body.classList.contains('clean'))).toBe(true);
+    await expect.poll(() => island.evaluate(() => !!document.pointerLockElement)).toBe(true);
+    // 藏起界面的时候地图留着。
+    expect(await island.evaluate(() => getComputedStyle(document.getElementById('map')).display)).not.toBe('none');
 
-    // 双击弹出输入框。
-    const body = seen.get('act-hair');
-    await page.waitForTimeout(600);
-    await page.mouse.click(body.x, body.y, { clickCount: 2 });
+    // Esc 一下：鼠标还回来，界面也一起回来。
+    await page.keyboard.press('Escape');
+    await expect.poll(() => island.evaluate(() => document.body.classList.contains('clean'))).toBe(false);
+    await expect.poll(() => island.evaluate(() => !!document.pointerLockElement)).toBe(false);
+    await page.mouse.click(at({ x: 20, y: 400 }).x, at({ x: 20, y: 400 }).y);
+    await expect.poll(() => island.evaluate(() => document.body.classList.contains('clean'))).toBe(true);
+    await expect.poll(() => island.evaluate(() => !!document.pointerLockElement)).toBe(true);
+
+    // 浏览器抢走指针锁的时候（真按 Esc 时按键根本送不到页面），界面也得回来。
+    await island.evaluate(() => document.exitPointerLock());
+    await expect.poll(() => island.evaluate(() => document.body.classList.contains('clean'))).toBe(false);
+    await page.mouse.click(at({ x: 20, y: 400 }).x, at({ x: 20, y: 400 }).y);
+    await expect.poll(() => island.evaluate(() => document.body.classList.contains('clean'))).toBe(true);
+    await expect.poll(() => island.evaluate(() => !!document.pointerLockElement)).toBe(true);
+
+    // 操作模式里，准星对着 Miya 双击打开聊天输入框；说话时鼠标和界面一起回来。
+    await expect.poll(() => island.evaluate(() => document.getElementById('crosshair').classList.contains('interact')), { timeout: 30000 }).toBe(true);
+    // 双击要紧凑：中间不能等太久，不然第二下就过了双击窗口。
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.down();
+    await page.mouse.up();
     await expect.poll(() => app.evaluate(() => globalThis.__e2ePanel?.isOpen?.())).toBe(true);
+    await expect.poll(() => island.evaluate(() => document.body.classList.contains('clean'))).toBe(false);
+    await expect.poll(() => island.evaluate(() => !!document.pointerLockElement)).toBe(false);
+    // 岛上点别的地方，输入框自己收掉。
+    await page.mouse.click(at({ x: 120, y: 700 }).x, at({ x: 120, y: 700 }).y);
+    await expect.poll(() => app.evaluate(() => globalThis.__e2ePanel?.isOpen?.())).toBe(false);
 
-    // 右键弹出轮盘。
-    await page.mouse.click(body.x, body.y, { button: 'right' });
+    // 重新点画面进操作模式，右键弹出圆盘：按住右键挑格子，松开才执行。
+    await page.mouse.click(at({ x: 20, y: 400 }).x, at({ x: 20, y: 400 }).y);
+    await expect.poll(() => island.evaluate(() => document.body.classList.contains('clean'))).toBe(true);
+    await expect.poll(() => island.evaluate(() => !!document.pointerLockElement)).toBe(true);
+    const view = await size();
+    const mid = { x: view.w / 2, y: view.h / 2 };
+    await page.mouse.move(at(mid).x, at(mid).y, { steps: 2 });
+    await page.mouse.down({ button: 'right' });
     await expect.poll(wheelShown).toBe(true);
     const labels = await island.evaluate(() => [...document.querySelectorAll('#mWheel [data-wheel]')].map(b => b.textContent.trim()));
     expect(labels.slice(0, 5)).toEqual(['去哪里', '动作', '聊天', '散步', '跟着我']);
     expect(['跟拍', '离开跟拍']).toContain(labels[5]);
     expect(labels).not.toContain('停下');
 
-    // 轮盘打开动作面板：右上角有关闭按钮，选动作后面板保持打开。
-    await island.click('#mWheel [data-wheel="acts"]');
+    // 鼠标转向「动作」那一格：它就亮起来。
+    const act = await island.evaluate(() => {
+      const b = document.querySelector('#mWheel [data-wheel="acts"]');
+      const a = parseFloat(b.style.getPropertyValue('--a')) * Math.PI / 180;
+      return { x: Math.sin(a) * 60, y: -Math.cos(a) * 60 };
+    });
+    await page.mouse.move(at(mid).x + act.x, at(mid).y + act.y, { steps: 6 });
+    await expect.poll(() => island.evaluate(() => !!document.querySelector('#mWheel [data-wheel="acts"].chosen'))).toBe(true);
+    await page.mouse.up({ button: 'right' });
+
+    // 轮盘打开动作面板：鼠标交还、界面回来，右上角有关闭按钮，选动作后面板保持打开。
     await expect(island.locator('#mActions')).toBeVisible();
+    await expect.poll(() => island.evaluate(() => document.body.classList.contains('clean'))).toBe(false);
+    await expect.poll(() => island.evaluate(() => !!document.pointerLockElement)).toBe(false);
     await expect(island.locator('#mActions #mActClose')).toBeVisible();
     await island.locator('#mActions [data-act]:not([disabled])').first().click();
     await expect.poll(() => island.evaluate(() => window.island.status.show)).toBeTruthy();
@@ -71,19 +111,28 @@ test('小岛 · 点 Miya 的反应、双击输入框与右键轮盘', async () =
     await island.click('#mActions #mActClose');
     await expect(island.locator('#mActions')).toBeHidden();
 
-    // 轮盘里的「跟拍」才把镜头交给 Miya。
-    await island.evaluate(() => window.island.followMode('leave'));
-    await island.evaluate(() => window.island.followMode('companion'));
-    await expect.poll(() => island.evaluate(() => window.island.status.mode)).toBe('follow');
-    await expect.poll(anchor, { timeout: 30000 }).not.toBeNull();
-    const near = await anchor();
-    const spot = at({ x: near.x, y: near.y + 60 });
-    await page.mouse.click(spot.x, spot.y, { button: 'right' });
+    // 面板关上以后留在界面模式，鼠标不再被锁。
+    await expect.poll(() => island.evaluate(() => document.body.classList.contains('clean'))).toBe(false);
+    await expect.poll(() => island.evaluate(() => !!document.pointerLockElement)).toBe(false);
+
+    // 轮盘打开去哪面板：同样交还鼠标、界面回来。
+    await page.mouse.click(at({ x: 20, y: 400 }).x, at({ x: 20, y: 400 }).y);
+    await expect.poll(() => island.evaluate(() => document.body.classList.contains('clean'))).toBe(true);
+    await expect.poll(() => island.evaluate(() => !!document.pointerLockElement)).toBe(true);
+    await page.mouse.move(at(mid).x, at(mid).y, { steps: 2 });
+    await page.mouse.down({ button: 'right' });
     await expect.poll(wheelShown).toBe(true);
-    expect((await status()).following).toBe(false);
-    await island.evaluate(() => document.querySelector('#mWheel [data-wheel="follow"]').click());
-    await expect.poll(() => island.evaluate(() => window.island.status.following)).toBe(true);
-    await expect(island.locator('#mDock')).toBeHidden();
+    const place = await island.evaluate(() => {
+      const b = document.querySelector('#mWheel [data-wheel="places"]');
+      const a = parseFloat(b.style.getPropertyValue('--a')) * Math.PI / 180;
+      return { x: Math.sin(a) * 60, y: -Math.cos(a) * 60 };
+    });
+    await page.mouse.move(at(mid).x + place.x, at(mid).y + place.y, { steps: 6 });
+    await expect.poll(() => island.evaluate(() => !!document.querySelector('#mWheel [data-wheel="places"].chosen'))).toBe(true);
+    await page.mouse.up({ button: 'right' });
+    await expect(island.locator('#mPlaces')).toBeVisible();
+    await expect.poll(() => island.evaluate(() => document.body.classList.contains('clean'))).toBe(false);
+    await expect.poll(() => island.evaluate(() => !!document.pointerLockElement)).toBe(false);
   } finally {
     await app?.close();
   }

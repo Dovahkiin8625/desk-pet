@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { seedGrowth } from './helpers/growth.js';
+import { clickBook } from './helpers/island.js';
 
 test('小岛 · 手账尺寸、墙画、放置与显示器', async () => {
   test.setTimeout(60000);
@@ -42,7 +43,7 @@ test('小岛 · 手账尺寸、墙画、放置与显示器', async () => {
 
     let firstSize;
     for(const tab of ['calendar','backpack','badges']){
-      await page.click('[data-book="'+tab+'"]');
+      await clickBook(page, tab);
       await expect(page.locator('#sheet')).toBeVisible();
       const dims=await page.locator('#sheet').evaluate(n=>[n.offsetWidth,n.offsetHeight]);
       if(!firstSize)firstSize=dims;
@@ -55,7 +56,7 @@ test('小岛 · 手账尺寸、墙画、放置与显示器', async () => {
     await page.click('.study-wallpaper');
     await page.waitForFunction(()=>localStorage.getItem('miya.study.wallpaper'));
     await page.keyboard.press('Escape');
-    await page.click('[data-book="backpack"]');
+    await clickBook(page, 'backpack');
     const record=page.locator('.trinket-slot[data-kind="record"]').first();
     await record.click();
     await page.click('#item-close');
@@ -70,7 +71,7 @@ test('小岛 · 手账尺寸、墙画、放置与显示器', async () => {
     const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('miya.island.furnishings.v1')||'{}'));
     await expect.poll(async()=> (await stored()).walls?.length).toBe(1);
     await visit('庭院');
-    await page.click('[data-book="backpack"]');
+    await clickBook(page, 'backpack');
     await record.click();
     await page.click('#display-item');
     const box=await island.locator('#view').boundingBox();
@@ -88,7 +89,7 @@ test('小岛 · 手账尺寸、墙画、放置与显示器', async () => {
     await refreshed.locator('#houseChart [data-place="3"]').evaluate(btn => btn.click());
     await refreshed.locator('#view').evaluate(async canvas=>{await Promise.all(canvas.getAnimations().map(animation=>animation.finished))});
     await page.screenshot({path:test.info().outputPath('study.png')});
-    await page.click('[data-book="backpack"]');
+    await clickBook(page, 'backpack');
     await record.click();
     await page.click('#remove-item');
     expect((await stored()).objects).toHaveLength(0);
