@@ -14,10 +14,10 @@ import {
   sortBackpackKeys,
 } from '../../src/shared/backpack.js';
 
-test('背包分七类', () => {
+test('背包分九类', () => {
   assert.deepEqual(
     BACKPACK_CATEGORIES.map((c) => c.label),
-    ['全部', '唱片', '照片', '小玩意', '笔记', '服装', '木屋装饰'],
+    ['全部', '食材', '食物', '唱片', '照片', '小玩意', '笔记', '服装', '木屋装饰'],
   );
 });
 
@@ -97,16 +97,22 @@ test('整理按分类分组，同类按得到的时间', () => {
   const items = [
     { category: 'trinket', id: 't2' },
     { category: 'record', id: 'r2' },
+    { category: 'dish', id: 'd1' },
     { category: 'trinket', id: 't1' },
     { category: 'record', id: 'r1' },
+    { category: 'food', id: 'tomato' },
   ];
   const foundAt = new Map([
     [backpackKey('trinket', 't1'), 10],
     [backpackKey('trinket', 't2'), 20],
     [backpackKey('record', 'r1'), 30],
     [backpackKey('record', 'r2'), 40],
+    [backpackKey('dish', 'd1'), 50],
+    [backpackKey('food', 'tomato'), 60],
   ]);
   assert.deepEqual(sortBackpackKeys(items, foundAt), [
+    'food:tomato',
+    'dish:d1',
     'record:r1',
     'record:r2',
     'trinket:t1',

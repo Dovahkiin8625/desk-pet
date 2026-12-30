@@ -2,44 +2,44 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>栖风岛 · 海上小屋</title>
+<title>栖风岛 · 海上小屋</title><link rel="stylesheet" href="/src/renderer/ui/theme.css">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
-body{margin:0;overflow:hidden;background:#439dbe;font:14px "Microsoft YaHei UI","PingFang SC",sans-serif;color:#264847}
+body{margin:0;overflow:hidden;background:#439dbe;font:14px "Microsoft YaHei UI","PingFang SC",sans-serif;color:var(--dp-text)}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:0}
 svg{display:block;width:21px;height:21px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 button{color:inherit;cursor:pointer;font:inherit;font-weight:500;border:0;background:none;display:flex;align-items:center;justify-content:center;padding:0;gap:8px;transition:background .17s,transform .17s}
-button:hover{color:#17605e}button:active{transform:scale(.94)}button:focus-visible{outline:3px solid #ffcf70}
+button:hover{color:var(--dp-accent-ink)}button:active{transform:scale(.94)}button:focus-visible{outline:3px solid var(--dp-accent-strong)}
 #hud{position:fixed;inset:0;pointer-events:none;--m:clamp(18px,2.2vw,38px);--size:50px}
 #hud>*{pointer-events:auto;position:absolute}
-.paper,.round,.menu,.marker{background:rgba(255,252,240,.94);border:1px solid #fffce9dd;box-shadow:0 4px 18px #062f4229,0 1px 3px #14353a20,inset 0 0 0 1px #8163380a;backdrop-filter:blur(14px)}
+.paper,.round,.menu,.marker{background:color-mix(in srgb,var(--dp-bg) 94%,transparent);border:1px solid var(--dp-border-soft);box-shadow:0 4px 18px var(--dp-shadow),0 1px 3px var(--dp-shadow),inset 0 0 0 1px color-mix(in srgb,var(--dp-text) 4%,transparent);backdrop-filter:blur(14px)}
 .paper{height:var(--size);border-radius:40px;display:flex;align-items:center;top:var(--m)}
-.sep{height:17px;width:1px;background:#b5b9a7aa}
-.down{width:13px;height:13px;stroke-width:2;color:#617974}
+.sep{height:17px;width:1px;background:var(--dp-border)}
+.down{width:13px;height:13px;stroke-width:2;color:var(--dp-text-soft)}
 #climate{left:var(--m);bottom:var(--m);top:auto;right:auto;padding:0 5px;z-index:2}
 #climate button{padding:0 15px;height:39px;border-radius:27px}
 #climate button#climateToggle{padding:0;width:39px;border-radius:50%}
 #climate.collapsed{width:var(--size);padding:0;justify-content:center}
 #climate.collapsed>:not(#climateToggle){display:none}
-#climate button:hover,button[aria-expanded=true],.menu button:hover{background:#e3e9da}
+#climate button:hover,button[aria-expanded=true],.menu button:hover{background:var(--dp-surface-hover)}
 .art{width:25px;height:25px;stroke-width:1.5}
 #dock{bottom:var(--m);right:var(--m);display:flex;gap:8px;align-items:center;z-index:2}
 .round{position:relative;width:44px;height:44px;border-radius:50%}
-.round:hover{background:#fff;transform:translateY(-3px)}
-.round.on{color:#fff;background:#216961}
-.round .nav-dot{display:none;position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#d9564a;box-shadow:0 0 0 2px #fffaf0}
+.round:hover{background:var(--dp-surface-hover);transform:translateY(-3px)}
+.round.on{color:var(--dp-accent-ink);background:var(--dp-accent)}
+.round .nav-dot{display:none;position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:var(--dp-danger);box-shadow:0 0 0 2px var(--dp-surface)}
 .round.has-checkin .nav-dot{display:block}
-.round[aria-pressed=true]{background:#216961;color:#fffaf0}
-kbd{border:1px solid #fff9;border-radius:5px;font:500 11px Arial;padding:2px 4px;min-width:17px}
+.round[aria-pressed=true]{background:var(--dp-accent);color:var(--dp-accent-ink)}
+kbd{border:1px solid var(--dp-border);border-radius:5px;font:500 11px Arial;padding:2px 4px;min-width:17px}
 .menu{display:none;border-radius:21px;padding:7px;min-width:148px;z-index:5;animation:appear .18s ease-out}
 .menu.shown{display:block}
 .menu button{justify-content:flex-start;gap:13px;width:100%;border-radius:14px;height:43px;padding:0 13px}
-.menu button.selected{background:#dbe7d8;color:#185d55}
+.menu button.selected{background:var(--dp-accent-soft);color:var(--dp-accent-ink)}
 .menu button.selected:after{content:'✓';margin-left:auto}
-#hud .marker{width:38px;height:38px;border-radius:50%;transform:translate(-50%,-100%);color:#20544f;box-shadow:0 0 0 5px #fffbe341,0 3px 14px #48230366;display:none;align-items:center;justify-content:center}
-.marker:after{position:absolute;top:calc(100% + 8px);content:'';width:8px;height:8px;background:#fffbe8;transform:rotate(45deg);box-shadow:0 2px 5px #25160277}
-.marker:hover{background:#fff;box-shadow:0 0 0 7px #fffbe35f}
-#tip,#toast{position:absolute;pointer-events:none;border-radius:18px;background:#143b42df;padding:8px 14px;color:#fffced;font-size:13px;white-space:nowrap;display:none;z-index:4}
+#hud .marker{width:38px;height:38px;border-radius:50%;transform:translate(-50%,-100%);color:var(--dp-text);box-shadow:0 0 0 5px color-mix(in srgb,var(--dp-surface) 25%,transparent),0 3px 14px var(--dp-shadow-strong);display:none;align-items:center;justify-content:center}
+.marker:after{position:absolute;top:calc(100% + 8px);content:'';width:8px;height:8px;background:color-mix(in srgb,var(--dp-bg) 94%,transparent);transform:rotate(45deg);box-shadow:0 2px 5px var(--dp-shadow-strong)}
+.marker:hover{background:var(--dp-surface-hover);box-shadow:0 0 0 7px color-mix(in srgb,var(--dp-surface) 37%,transparent)}
+#tip,#toast{position:absolute;pointer-events:none;border-radius:18px;background:var(--dp-surface-2);border:1px solid var(--dp-border);box-shadow:0 6px 18px var(--dp-shadow-strong);padding:8px 14px;color:var(--dp-text);font-size:13px;white-space:nowrap;display:none;z-index:4}
 #toast{bottom:92px;left:50%;transform:translateX(-50%)}
 #tip{transform:translate(-50%,-100%)}
 #wait{position:fixed;inset:0;display:grid;place-items:center;background:#266a7c;color:#fffbeb;font:20px serif;letter-spacing:4px;z-index:9;transition:opacity .4s;pointer-events:none}
@@ -48,13 +48,13 @@ kbd{border:1px solid #fff9;border-radius:5px;font:500 11px Arial;padding:2px 4px
 #hud{--m:13px;--size:43px}#climate .down{display:none}
 #climate button{padding:0 7px;gap:4px;font-size:12px}#climate .art{width:21px}#climate{padding:0 2px}#dock{gap:5px}.round{width:38px;height:38px}}
 @media(max-width:390px){#climate button{font-size:0;gap:0;padding:0 11px}}
-#pad{touch-action:none;display:none;bottom:76px;left:20px;width:86px;height:86px;border-radius:50%;background:#1735375c;border:1px solid #fff9}
-#pad i{width:36px;height:36px;border-radius:50%;border:2px solid #fff9;background:#fffde0bd}
+#pad{touch-action:none;display:none;bottom:76px;left:20px;width:86px;height:86px;border-radius:50%;background:color-mix(in srgb,var(--dp-text) 36%,transparent);border:1px solid color-mix(in srgb,var(--dp-surface) 60%,transparent)}
+#pad i{width:36px;height:36px;border-radius:50%;border:2px solid color-mix(in srgb,var(--dp-surface) 60%,transparent);background:color-mix(in srgb,var(--dp-surface) 74%,transparent)}
 @media(pointer:coarse){#pad.active{display:grid;place-items:center}}
 @media(max-width:500px){#dock{gap:4px}#dock .round{width:33px;height:33px}#dock .round svg{width:18px;height:18px}}
-#hud #plunge{position:absolute;left:50%;transform:translateX(-50%);bottom:83px;padding:10px 19px;border-radius:24px;color:#f6fbf2;background:#143c45da;box-shadow:0 2px 8px #09343733;border:1px solid #ffffff70;font-size:14px;white-space:nowrap;cursor:pointer;pointer-events:auto}
+#hud #plunge{position:absolute;left:50%;transform:translateX(-50%);bottom:83px;padding:10px 19px;border-radius:24px;color:var(--dp-text);background:color-mix(in srgb,var(--dp-bg) 86%,transparent);box-shadow:0 2px 8px var(--dp-shadow);border:1px solid var(--dp-border);font-size:14px;white-space:nowrap;cursor:pointer;pointer-events:auto}
 #hud #plunge[hidden]{display:none}
-#hud #plunge:hover{background:#166565}
+#hud #plunge:hover{background:var(--dp-surface-hover)}
 @media(max-width:720px){#hud #plunge{bottom:125px}}
 </style><link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./map.css">
 </head>
@@ -166,7 +166,7 @@ kbd{border:1px solid #fff9;border-radius:5px;font:500 11px Arial;padding:2px 4px
           <p><strong>形象</strong><span>点左上角头像换头像、头像框和壁纸。在背包的「服装」里试穿，确认后同步到桌面。</span></p>
         </section>
         <section hidden>
-          <p><strong>活动与食篮</strong><span><kbd>L</kbd> 打开岛上生活，去菜园采摘或回厨房做饭。</span></p>
+          <p><strong>岛上生活</strong><span><kbd>L</kbd> 打开岛上生活：去菜园、花房、码头或珊瑚浅海采食材，再回厨房挑两到三样下锅。</span></p>
           <p><strong>听泉后院</strong><span>从客厅后门去池塘听泉，沿右侧木阶上山，转角向左走到望海平台。</span></p>
           <p><strong>南湾码头</strong><span>上船后用 WS 进退、AD 转向，空格刹船。海钓时等鱼漂下沉再按空格。</span></p>
           <p><strong>放置物品</strong><span>打开物品卡片，点「放置」后选择地面或桌面。按住拖动挪位置，旋转和收起来在操作模式的右键圆盘里，按 Esc 取消放置。照片也能替换壁画。</span></p>

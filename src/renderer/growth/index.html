@@ -57,6 +57,7 @@
           <div><button id="fit-prev" aria-label="上一个方向">‹</button><span id="fit-facing">正面</span><button id="fit-next" aria-label="下一个方向">›</button></div>
           <button id="fit-walk" aria-pressed="false">看走姿</button>
         </div>
+        <label id="fit-spin" hidden>旋转<input id="fit-angle" type="range" min="0" max="359" step="1" value="0" aria-label="旋转试穿角色"></label>
         <footer><small id="fit-info"></small><b id="fit-name"></b><span id="fit-detail"></span>
           <button id="wear" disabled>穿上</button>
         </footer>
@@ -73,7 +74,6 @@
         </header>
 
         <div id="sheet-body">
-          <section id="panel-guide" class="panel" hidden></section>
           <section id="panel-music" class="panel" role="tabpanel" hidden>
             <div class="record-info">
               <div class="sleeve"><div class="vinyl"></div><img id="album-cover" alt=""></div>
@@ -290,6 +290,11 @@
         <button type="button" id="hang-item" class="item-wear" hidden>替换壁画</button>
         <button type="button" id="remove-item" class="item-wear" hidden>收回</button>
         <button type="button" id="display-item" class="item-wear" hidden>放置</button>
+        </div>
+        <div class="food-actions" id="food-actions" hidden>
+          <button type="button" id="discard-food" class="item-wear">丢掉</button>
+          <button type="button" id="serve-cat" class="item-wear">分给小猫</button>
+          <button type="button" id="serve-miya" class="item-wear">端给 Miya</button>
         </div>
         <button type="button" id="item-wear" class="item-wear" hidden>穿上</button>
         <button id="item-close" type="button" title="关闭">×</button>

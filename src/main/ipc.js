@@ -63,6 +63,10 @@ export function registerIpc({
   setGrowthTrashItem,
   setGrowthRestoreItem,
   setGrowthPurgeItem,
+  gatherGrowthFood,
+  cookGrowthFood,
+  serveGrowthFood,
+  discardGrowthFood,
   addRecordToPlaylist,
   startTravelProvince,
   startTravelBlindBox,
@@ -205,6 +209,11 @@ export function registerIpc({
   ipcMain.handle('pet:growthTrashItem', (_e, key) => setGrowthTrashItem?.(key));
   ipcMain.handle('pet:growthRestoreItem', (_e, key) => setGrowthRestoreItem?.(key));
   ipcMain.handle('pet:growthPurgeItem', (_e, key) => setGrowthPurgeItem?.(key));
+  // 小岛与背包里的食材、食物：采到、下锅、端出去、丢掉。
+  ipcMain.handle('pet:growthFoodGather', (_e, id, opts) => gatherGrowthFood?.(id, opts));
+  ipcMain.handle('pet:growthFoodCook', (_e, parts) => cookGrowthFood?.(parts));
+  ipcMain.handle('pet:growthFoodServe', (_e, uid, who) => serveGrowthFood?.(uid, who));
+  ipcMain.handle('pet:growthFoodDiscard', (_e, key) => discardGrowthFood?.(key));
   // 背包里的唱片加进音乐播放器的歌单。
   ipcMain.handle('pet:growthAddRecordToPlaylist', (_e, key) => addRecordToPlaylist?.(key));
   // 成长页「旅游」里点了省份：随机解锁那个省的一个地方，待多久看离家多远。

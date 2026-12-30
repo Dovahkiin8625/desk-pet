@@ -136,6 +136,9 @@ function buildResident(look=initialLook){
  const base=new T.Group()
  base.add(figure);scene.add(base)
  const sockets={head:V(),handR:V(),handL:V(),footR:V(),footL:V()}
+ const actor3d=resident3D(base,sockets)
+ void actor3d.select(look)
+ figure.visible=!actor3d.enabled
  const contacts=gaitContacts()
  let version=0
  async function wear(next,confirm){
@@ -150,12 +153,13 @@ function buildResident(look=initialLook){
    catch(e){clips.dispose();throw e}
   }
   if(show&&(!clips.video[show]||!next.acts?.[show]))cancelAct()
-  if(action==='step')clips.bank.warm(direction,Math.round(foot*32)%32)
+  if(action==='step'&&!next.runtime3d)clips.bank.warm(direction,Math.round(foot*32)%32)
   if(action!=='step'&&!clips.video[action]){action='rest';elapsed=0}
-  if(frames.video[action])clips.resume(action,frames.video[action].currentTime)
-  if(show)clips.cue(show,repeatShow)
+  if(!next.runtime3d&&frames.video[action])clips.resume(action,frames.video[action].currentTime)
+  if(show&&!next.runtime3d)clips.cue(show,repeatShow)
   const oldFrames=frames,oldLook=look
   frames=clips;look=next
+  void actor3d.select(look)
   cloth.map=castShadow.material.map=frames.texture
   oldFrames.dispose()
   oldLook.release()
@@ -164,12 +168,13 @@ function buildResident(look=initialLook){
  const pad=shadeSpot(.93,.46,base),soles=[shadeSpot(.28,.22,base),shadeSpot(.28,.22,base)]
  const castShadow=new T.Mesh(new T.PlaneGeometry(w,h,4,14),new T.MeshBasicMaterial({map:frames.texture,color:0x100d20,transparent:true,depthWrite:false,side:T.DoubleSide}))
  castShadow.material.forceSinglePass=true;castShadow.frustumCulled=false;castShadow.renderOrder=-1
+ castShadow.visible=!actor3d.enabled
  base.add(castShadow)
  let action='rest',elapsed=0,foot=.25,direction=0,sign=1,run=0,grade=0
  let angle=0,stride=1.16,stand=false,settleFrom=0,settleTo=0,lastHeading=0
  let show='',repeatShow=false
  function perform(key,loop=false){
-  if(!look.acts?.[key]||!frames.cue(key,loop,true))return false
+  if(!look.acts?.[key]||(!actor3d.enabled&&!frames.cue(key,loop,true)))return false
   show=key;repeatShow=loop
   action=key;elapsed=0;angle=direction=0
   return true
@@ -228,9 +233,9 @@ function buildResident(look=initialLook){
    foot=next%1
    // Anticipate a change of sector while the old one is still visible.
    const target=(Math.round(aim/segment)+8)%8
-   if(target!==direction){
+   if(!actor3d.outfit&&target!==direction){
     frames.bank.warm(target,Math.round(foot*32)%32)
-   }else if(prior===direction&&!start){
+   }else if(!actor3d.outfit&&prior===direction&&!start){
     const gap=deltaAngle(aim-direction*segment)
     if(abs(gap)>.306)frames.bank.warm((direction+(gap<0?7:1))%8,Math.round(foot*32)%32)
    }
@@ -246,7 +251,9 @@ function buildResident(look=initialLook){
     if(elapsed>.245)steer(0,dt,12.5)
     if((stand&&!direction)||arriving){action='rest';elapsed=0;angle=direction=0;waitForGesture=5.9}
    }
-   if(show){
+   if(show&&actor3d.enabled){
+    if(!repeatShow&&elapsed>=3.2){cancelAct();waitForGesture=8}
+   }else if(show){
     const v=frames.video[show]
     const failed=frames.opaque||!v||v.error||v.readyState<2&&elapsed>8
     if(failed||(!repeatShow&&v.ended&&elapsed>.14)){
@@ -279,6 +286,18 @@ function buildResident(look=initialLook){
    base.dispatchEvent({type:'footfall',foot:landed?'left':'right',point:point.clone(),heading,run})
   }
   const fit=miya.fitting
+  const use3d=actor3d.pose(dt,!fit&&look.acts[show||action]?.id,stepping,run,heading,foot,elapsed)
+  figure.visible=castShadow.visible=!use3d
+  if(use3d){
+   if(!frames.suspended){
+    for(const video of Object.values(frames.video))video.pause()
+    frames.suspended=true
+   }
+   pad.position.y=.009;pad.material.opacity=.39
+   for(const sole of soles)sole.visible=false
+   return
+  }
+  frames.suspended=false
   if(fit){
    fit.phase=(fit.phase+dt*1.06)%1
    fit.frames.paint('step',fit.dir,fit.phase,!fit.moving,false)
@@ -333,7 +352,7 @@ function buildResident(look=initialLook){
   }
   castShadow.material.opacity=(indoor?.079:.262)*(1-.6*cloud)*(1-.66*night)*(1-.79*smooth(.51,.91,abs(gx0)+abs(gz0)))
  }
- return {base,figure,pose,sockets,wear,perform,cancelAct,loopAct,get show(){return show},get frames(){return frames},get look(){return look},get action(){return action},get direction(){return direction},
+ return {base,figure,pose,sockets,actor3d,wear,perform,cancelAct,loopAct,get show(){return show},get frames(){return frames},get look(){return look},get action(){return action},get direction(){return direction},
   get yaw(){return angle},get clip(){return action==='step'},get face(){return direction},get phase(){return foot},get speedBlend(){return run},get incline(){return grade},
   alpha(u,v){return frames.alpha(u,v)}}
 }

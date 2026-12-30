@@ -28,6 +28,7 @@ export async function loadPetModel(manifest) {
 
 /** 销毁模型并显式释放纹理，避免多次切换后显存持续增长。 */
 export function disposePetModel(model) {
+  if (model?.__kind === 'miya3d') return model.release();
   if (!model) return 0;
   // Spine 模型走 pixi 7，纹理不在 Live2D 那套里。
   if (model.__kind === 'spine') {

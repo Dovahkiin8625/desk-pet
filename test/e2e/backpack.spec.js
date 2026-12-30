@@ -59,17 +59,18 @@ test('背包：分类页签、唱片能放、整理能存住', async () => {
 
     // 页签齐了。
     const tabs = growth.locator('#backpack-tabs .backpack-tab');
-    await expect(tabs).toHaveCount(7);
+    await expect(tabs).toHaveCount(8);
     await expect(tabs.nth(0)).toContainText('全部');
-    await expect(tabs.nth(1)).toContainText('唱片');
-    await expect(tabs.nth(2)).toContainText('照片');
-    await expect(tabs.nth(3)).toContainText('小玩意');
-    await expect(tabs.nth(4)).toContainText('服装');
-    await expect(tabs.nth(5)).toContainText('木屋装饰');
-    await expect(tabs.nth(6)).toContainText('生活图鉴');
+    await expect(tabs.nth(1)).toContainText('食材');
+    await expect(tabs.nth(2)).toContainText('食物');
+    await expect(tabs.nth(3)).toContainText('唱片');
+    await expect(tabs.nth(4)).toContainText('照片');
+    await expect(tabs.nth(5)).toContainText('小玩意');
+    await expect(tabs.nth(6)).toContainText('服装');
+    await expect(tabs.nth(7)).toContainText('木屋装饰');
 
     // 唱片页里是那两张。
-    await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
+    await growth.locator('#backpack-tabs .backpack-tab', { hasText: '唱片' }).click();
     await expect(growth.locator('#trinket-shelf .trinket-slot')).toHaveCount(4);
 
     // 点开一张唱片：封面在前，听唱片的片子在后，还有能放的声音。
@@ -110,7 +111,7 @@ test('背包：垃圾桶能丢能拿，内置的丢不干净', async () => {
 
     await openIslandActivity(growth, 'backpack');
     await growth.waitForSelector('#trinket-shelf .trinket-slot');
-    await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
+    await growth.locator('#backpack-tabs .backpack-tab', { hasText: '唱片' }).click();
     const slots = growth.locator('#trinket-shelf .trinket-slot');
     await expect(slots).toHaveCount(4);
 
@@ -127,7 +128,7 @@ test('背包：垃圾桶能丢能拿，内置的丢不干净', async () => {
     // 拿回来：垃圾桶空了，背包里又是一件。
     await rows.first().locator('.trash-btn').first().click();
     await expect(growth.locator('#trash-list .trash-row')).toHaveCount(0);
-    await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
+    await growth.locator('#backpack-tabs .backpack-tab', { hasText: '唱片' }).click();
     await expect(slots).toHaveCount(4);
   } finally {
     await app.close();
@@ -145,7 +146,7 @@ test('唱片：自己就放、能换背景、能加进音乐播放器的歌单',
     await app.evaluate(() => globalThis.__e2eGrowth.apply({ level: 3 }));
     const growth = await openGrowth(app, pet);
     await openIslandActivity(growth, 'backpack');
-    await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
+    await growth.locator('#backpack-tabs .backpack-tab', { hasText: '唱片' }).click();
     await growth.locator('#trinket-shelf .trinket-slot').first().click();
 
     // 打开就自己放起来了。
@@ -184,6 +185,64 @@ test('唱片：自己就放、能换背景、能加进音乐播放器的歌单',
   }
 });
 
+test('背包：食材与食物不进垃圾桶，菜能端给 Miya，食材能丢掉', async () => {
+  const dir = USER_DATA;
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dir, { recursive: true });
+
+  const { app, pet } = await launch(dir);
+  try {
+    await app.evaluate(() => globalThis.__e2eGrowth.apply({ level: 3 }));
+    const growth = await openGrowth(app, pet);
+
+    // 两份番茄、一份海带，下一锅：意外新菜。
+    const dish = await growth.evaluate(async () => {
+      await window.pet.growthFoodGather('tomato');
+      await window.pet.growthFoodGather('tomato');
+      await window.pet.growthFoodGather('kelp');
+      const cooked = await window.pet.growthFoodCook([{ id: 'tomato' }, { id: 'kelp' }]);
+      return cooked?.dish?.name || '';
+    });
+    expect(dish).toBe('番茄海带沙拉');
+
+    await openIslandActivity(growth, 'backpack');
+    const tabs = growth.locator('#backpack-tabs .backpack-tab');
+    const slots = growth.locator('#trinket-shelf .trinket-slot');
+
+    // 食材：按份数显示，没有垃圾桶按钮；打开只有「丢掉」。
+    await tabs.filter({ hasText: '食材' }).click();
+    await expect(slots).toHaveCount(1);
+    await expect(slots.first().locator('.count')).toHaveText('×1');
+    await expect(growth.locator('#trinket-shelf .trinket-trash')).toHaveCount(0);
+    await slots.first().click();
+    await expect(growth.locator('#food-actions')).toBeVisible();
+    await expect(growth.locator('#serve-miya')).toBeHidden();
+    await expect(growth.locator('#serve-cat')).toBeHidden();
+    await growth.click('#item-close');
+
+    // 食物：小猫不吃纯蔬菜的菜，菜还在；端给 Miya，菜没了。
+    await tabs.filter({ hasText: '食物' }).click();
+    await expect(slots).toHaveCount(1);
+    await slots.first().click();
+    await growth.click('#serve-cat');
+    await expect(growth.locator('.miya-toast')).toContainText('小猫闻了闻');
+    await expect(growth.locator('#item-modal')).toBeVisible();
+    await growth.click('#serve-miya');
+    await expect(growth.locator('.miya-toast')).toContainText('亲密度 +6');
+    await expect(slots).toHaveCount(0);
+
+    // 丢掉最后一份番茄。
+    await tabs.filter({ hasText: '食材' }).click();
+    await slots.first().click();
+    await growth.click('#discard-food');
+    await growth.locator('.miya-confirm button', { hasText: '丢掉' }).click();
+    await expect(slots).toHaveCount(0);
+  } finally {
+    await app.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('唱片：声音能拖进度，背景片正放完倒放', async () => {
   const dir = USER_DATA;
   await rm(dir, { recursive: true, force: true });
@@ -194,7 +253,7 @@ test('唱片：声音能拖进度，背景片正放完倒放', async () => {
     await app.evaluate(() => globalThis.__e2eGrowth.apply({ level: 3 }));
     const growth = await openGrowth(app, pet);
     await openIslandActivity(growth, 'backpack');
-    await growth.locator('#backpack-tabs .backpack-tab').nth(1).click();
+    await growth.locator('#backpack-tabs .backpack-tab', { hasText: '唱片' }).click();
     await growth.locator('#trinket-shelf .trinket-slot').first().click();
 
     // 声音：能拖进度条（资源要支持区间请求，否则整段被当成不可 seek）。

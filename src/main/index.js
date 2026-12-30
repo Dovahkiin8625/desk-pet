@@ -1,3 +1,4 @@
+import { miyaOutfit } from '../shared/miyaOutfits.js';
 import { fetchWeather as islandWeather } from './assistant/weather.js';
 import { app, screen, dialog, BrowserWindow, shell, globalShortcut, nativeTheme, Menu } from 'electron';
 import { join, dirname, basename, extname } from 'node:path';
@@ -1193,6 +1194,7 @@ async function outfitInfosOf(modelId) {
     return {
       id: o.id,
       source: o.source,
+      runtime3d: miyaOutfit(entry.id, o.id, o.runtime3d),
       dir: `${entry.id}/${o.dir || o.id}`,
       clipBase: isMod ? MOD_OUTFITS_URL_PREFIX : entry.base || '/assets/models',
     };
@@ -2242,7 +2244,9 @@ app.whenReady().then(async () => {
     // 样式表是页面加载时一起拉下来的，列出来了却没样式比不列更糟。
     listThemes: () => themes.map((t) => ({ ...t })),
     saveSettings: (patch) => {
-      const next = persist(patch);
+      // 服装必须走 switchOutfitTo 的等级校验和桌面回执。
+      const { outfitId: ignoredOutfit, ...preferences } = patch || {};
+      const next = persist(preferences);
       // 缩放/透明度改完必须立刻广播给宠物窗口，
       // 否则「改了设置没反应」——落盘是 300ms 之后的事，生效是现在。
       broadcastSettings(next);
@@ -2475,6 +2479,11 @@ app.whenReady().then(async () => {
       broadcastGrowth();
       return r;
     },
+    // 小岛与背包里的食材、食物：采到、下锅、端出去、丢掉。
+    gatherGrowthFood: (id, opts) => growth?.gatherFood?.(id, opts),
+    cookGrowthFood: (parts) => growth?.cookFood?.(parts),
+    serveGrowthFood: (uid, who) => growth?.serveFood?.(uid, who),
+    discardGrowthFood: (key) => growth?.discardFood?.(key),
     setGrowthWallpaper: (id) => setGrowthWallpaper(id),
     // 背包里的唱片加进音乐播放器的歌单。
     addRecordToPlaylist: async (key) => {
@@ -2698,7 +2707,6 @@ app.whenReady().then(async () => {
     getPetWindow: () => win,
     getPersonaName: () => currentPersonaName(),
     getBackgroundColor: () => themeBackgroundColor(),
-    shareMeal: () => growth?.shareMeal(),
     chat: (text, context) => assistant?.chat(text, context),
     speakIsland: text => assistant?.speakIsland(text),
     environment: async () => {
@@ -2724,7 +2732,7 @@ app.whenReady().then(async () => {
         if (!outfit || !ref) return { ...item, ready: false };
         const clips = await readOutfitClips(entry, outfit, outfitCtx());
         const root = ref.clipBase + '/' + ref.dir;
-        return { ...item, root, avatar:outfitAssetUrl(entry,outfit,'avatar'),
+        return { ...item, root, runtime3d:ref.runtime3d, avatar:outfitAssetUrl(entry,outfit,'avatar'),
           ready:await hasIslandGait(entry,outfit,outfitCtx()), clips };
       }));
     },

@@ -232,7 +232,7 @@ hit('池塘 · 喂锦鲤',-2.14,pondY,-13.55,5.47,.18,3.96,()=>{
 finish(yard,false)
 
 // Raised beds with a climbing-vine frame and individual harvest cycles.
-const harvestNames=['番茄','卷心菜','南瓜']
+const cropIds=['tomato','cabbage','pumpkin']
 for(let j=0;j<3;j++){
  let X=-9.54+j*1.45,Z=-13.21
  for(let k=0;k<3;k++){
@@ -270,11 +270,7 @@ for(let j=0;j<3;j++){
    ell(x,y,v,.083,.079,.083,k>10?0xffb731:k%2?0xf8431f:0xda2b18,12,0,9)
    ell(x,y+.075,v,.052,.018,.046,0x598627,5,0,6)
   }
-  else if(j===1)for(let k=0;k<8;k++){
-   let a=k*2.4,r=k*.024
-   ell(X+r*cos(a),H+.592-r*.33,z+r*sin(a),.128,.174,.076,k<3?0xcde873:0x87c756,5,-a,9)
-  }
-  else{
+  else if(j===2){
    for(let k=0;k<10;k++){
     let a=k*TAU/10
     ell(X+.122*cos(a),H+.444,z+.122*sin(a),.144,.183,.081,k%2?0xff9720:0xe9790b,0,-a,9)
@@ -282,12 +278,21 @@ for(let j=0;j<3;j++){
    cyl(X,H+.576,z,.037,.14,0x677537,.026)
   }
  }
- let group=finish(yard),crop={group,time:-99},name=harvestNames[j]
+ let group=finish(yard),id=cropIds[j],name=ingredientById(id).name,crop={group,time:-99,busy:false,name}
  group.geometry.translate(-X,-H-.28,-Z);group.position.set(X,H+.28,Z)
+ if(j===1)for(let i=0;i<5;i++){
+  let z=Z-1.396+i*.683
+  propMesh('cabbage-head').then(head=>{
+   head.scale.setScalar(.62);head.position.set(0,.14,z-Z);head.rotation.y=i*1.7
+   head.castShadow=true;group.add(head);renderer.shadowMap.needsUpdate=true
+  })
+ }
  crops.push(crop)
  let action=hit('采摘'+name,X,H+.657,Z,1.11,j?.84:2.16,3.78,()=>{
+  if(crop.busy)return
   if(now-crop.time<32){toast(name+'正在生长');return}
-  memory("采摘了"+name);crop.time=now;pantry[produceKeys[j]]++;savePantry();chime(659);chime(988);toast(name+' +1 · 已放入食篮')
+  crop.busy=true
+  gatherFood(id,'采摘了',X,H+.75,Z).then(ok=>{crop.busy=false;if(ok)crop.time=now})
  })
  crop.action=action
 }
@@ -417,7 +422,7 @@ function updateYard(dt){
  for(let [j,c] of crops.entries()){
   let t=now-c.time
   c.group.visible=t>=8;c.group.scale.y=smooth(8,32,t)
-  c.action.name=t>=32?'采摘'+harvestNames[j]:harvestNames[j]+' · 生长中'
+  c.action.name=t>=32?'采摘'+c.name:c.name+' · 生长中'
   if(t>=0&&t<32+dt&&(t<dt*2||t>=32||Math.floor(t/4)!==Math.floor((t-dt)/4)))renderer.shadowMap.needsUpdate=true
  }
  let feed=smooth(0.,2.,feedUntil-now)*smooth(9.,6.,feedUntil-now)

@@ -23,7 +23,7 @@ const MODEL_DIR = join(ROOT, 'assets', 'models', MODEL_ID);
 const OUT_DIR = join(ROOT, 'mods', 'outfits', MODEL_ID);
 
 /** 随程序一起装的衣服。其余的做成服装包。 */
-const BUNDLED_OUTFITS = ['default', 'ivory_sweater_2'];
+const BUNDLED_OUTFITS = ['default', 'ivory_sweater_2', 'ivory_sweater'];
 
 /** 服装包里要带的素材目录。 */
 const ASSET_DIRS = ['webm', 'preview'];

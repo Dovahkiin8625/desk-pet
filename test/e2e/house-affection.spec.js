@@ -71,7 +71,7 @@ test('背包页：只摆已经翻出来的小玩意', async () => {
     await expect(growth.locator('#affection-tip-count')).toHaveText('小玩意 1 / 32');
 
     await openIslandActivity(growth, 'backpack');
-    await growth.locator('#backpack-tabs .backpack-tab').nth(3).click();
+    await growth.locator('#backpack-tabs .backpack-tab', { hasText: '小玩意' }).click();
     await growth.waitForSelector('#trinket-shelf .trinket-slot');
 
     // 背包里只摆已经翻出来的那些（数量是全背包的：外加一级就有的那套衣服）。

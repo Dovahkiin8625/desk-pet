@@ -67,15 +67,18 @@ test('打开家页有冷却，不会一直加', async () => {
   assert.equal(second.gained, 0);
 });
 
-test('小岛用餐每天只增加一次亲密度，重启也保留',async()=>{
-  const dir=await tempDir();
-  const {g}=makeGrowth(dir);
+test('端菜给 Miya 会加亲密度，菜从背包里消失', async () => {
+  const dir = await tempDir();
+  const { g } = makeGrowth(dir);
   await g.init();
-  assert.equal(await g.shareMeal(),1);
-  assert.equal(await g.shareMeal(),0);
-  const next=makeGrowth(dir);
-  await next.g.init();
-  assert.equal(await next.g.shareMeal(),0);
-  next.advance(86400000);
-  assert.equal(await next.g.shareMeal(),1);
+  await g.gatherFood('kelp');
+  await g.gatherFood('silver', { size: 'l' });
+  const cooked = await g.cookFood([{ id: 'kelp' }, { id: 'silver' }]);
+  assert.equal(cooked.ok, true);
+  assert.equal(cooked.dish.name, '海带银纹汤');
+  const before = g.state().affection.points;
+  const served = await g.serveFood(cooked.dish.uid, 'miya');
+  assert.equal(served.heart, 16);
+  assert.equal(g.state().affection.points, before + 16);
+  assert.equal(g.view().food.dishes.length, 0);
 });

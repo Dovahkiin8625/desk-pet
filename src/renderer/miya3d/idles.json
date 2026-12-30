@@ -1,0 +1,188 @@
+[
+ {
+  "key": "idle41",
+  "source": "mt_idle41_j.hkx",
+  "duration": 4.0,
+  "number": 41
+ },
+ {
+  "key": "idle42",
+  "source": "mt_idle42_j.hkx",
+  "duration": 4.0,
+  "number": 42
+ },
+ {
+  "key": "idle46",
+  "source": "mt_idle46_j.hkx",
+  "duration": 4.0,
+  "number": 46
+ },
+ {
+  "key": "idle47",
+  "source": "mt_idle47_j.hkx",
+  "duration": 4.333333492279053,
+  "number": 47
+ },
+ {
+  "key": "idle51",
+  "source": "mt_idle51_j.hkx",
+  "duration": 3.6666667461395264,
+  "number": 51
+ },
+ {
+  "key": "idle54",
+  "source": "mt_idle54_j.hkx",
+  "duration": 42.0,
+  "number": 54
+ },
+ {
+  "key": "idle56",
+  "source": "mt_idle56_d.hkx",
+  "duration": 43.0,
+  "number": 56
+ },
+ {
+  "key": "idle59",
+  "source": "mt_idle59_j.hkx",
+  "duration": 4.333333492279053,
+  "number": 59
+ },
+ {
+  "key": "idle62",
+  "source": "mt_idle62_j.hkx",
+  "duration": 3.3333332538604736,
+  "number": 62
+ },
+ {
+  "key": "idle63",
+  "source": "mt_idle63_d.hkx",
+  "duration": 30.83333396911621,
+  "number": 63
+ },
+ {
+  "key": "idle67",
+  "source": "mt_idle67_j.hkx",
+  "duration": 38.5,
+  "number": 67
+ },
+ {
+  "key": "idle68",
+  "source": "mt_idle68_j.hkx",
+  "duration": 4.0,
+  "number": 68
+ },
+ {
+  "key": "idle74",
+  "source": "mt_idle74_d.hkx",
+  "duration": 57.66666793823242,
+  "number": 74
+ },
+ {
+  "key": "idle77",
+  "source": "mt_idle77_j.hkx",
+  "duration": 1.3333333730697632,
+  "number": 77
+ },
+ {
+  "key": "idle84",
+  "source": "mt_idle84_d.hkx",
+  "duration": 48.5,
+  "number": 84
+ },
+ {
+  "key": "idle85",
+  "source": "mt_idle85_d.hkx",
+  "duration": 41.46666717529297,
+  "number": 85
+ },
+ {
+  "key": "idle88",
+  "source": "mt_idle88_j.hkx",
+  "duration": 2.3333332538604736,
+  "number": 88
+ },
+ {
+  "key": "idle91",
+  "source": "mt_idle91_j.hkx",
+  "duration": 4.0,
+  "number": 91
+ },
+ {
+  "key": "idle93",
+  "source": "mt_idle93_j.hkx",
+  "duration": 4.0,
+  "number": 93
+ },
+ {
+  "key": "idle95",
+  "source": "mt_idle95_j.hkx",
+  "duration": 3.6666667461395264,
+  "number": 95
+ },
+ {
+  "key": "idle97",
+  "source": "mt_idle97_j.hkx",
+  "duration": 4.0,
+  "number": 97
+ },
+ {
+  "key": "idle98",
+  "source": "mt_idle98_d.hkx",
+  "duration": 45.20000076293945,
+  "number": 98
+ },
+ {
+  "key": "idle101",
+  "source": "mt_idle101_j.hkx",
+  "duration": 4.0,
+  "number": 101
+ },
+ {
+  "key": "idle102",
+  "source": "mt_idle102_j.hkx",
+  "duration": 4.666666507720947,
+  "number": 102
+ },
+ {
+  "key": "idle107",
+  "source": "mt_idle107_j.hkx",
+  "duration": 3.6666667461395264,
+  "number": 107
+ },
+ {
+  "key": "idle110",
+  "source": "mt_idle110_j.hkx",
+  "duration": 4.0,
+  "number": 110
+ },
+ {
+  "key": "idle111",
+  "source": "mt_idle111_j.hkx",
+  "duration": 3.6666667461395264,
+  "number": 111
+ },
+ {
+  "key": "idle114",
+  "source": "mt_idle114_j.hkx",
+  "duration": 3.0,
+  "number": 114
+ },
+ {
+  "key": "idle126",
+  "source": "mt_idle126_j.hkx",
+  "duration": 3.3333332538604736,
+  "number": 126
+ },
+ {
+  "key": "idle129",
+  "source": "mt_idle129_j.hkx",
+  "duration": 4.0,
+  "number": 129
+ },
+ {
+  "key": "idle135",
+  "source": "mt_idle135_j.hkx",
+  "duration": 4.0,
+  "number": 135
+ }
+]

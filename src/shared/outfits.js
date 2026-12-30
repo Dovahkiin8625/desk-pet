@@ -33,6 +33,7 @@ export function normalizeOutfit(raw, { id, dir }) {
     id: typeof cfg.id === 'string' && cfg.id ? cfg.id : id,
     name: typeof cfg.name === 'string' && cfg.name ? cfg.name : id,
     dir: dir || id,
+    ...(Object.hasOwn(cfg, 'runtime3d') ? { runtime3d: cfg.runtime3d } : {}),
     style: typeof cfg.style === 'string' ? cfg.style : '',
     unlockLevel: Math.max(1, Math.floor(Number(cfg.unlockLevel)) || 1),
     // 「设为默认」的那一套：默认服装只有一套，标记写在它自己的配置里。

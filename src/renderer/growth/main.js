@@ -1,4 +1,4 @@
-import { bindTheme } from '../ui/theme.js';
+import { applyThemeToFrame, bindTheme } from '../ui/theme.js';
 import { initPersonaName, personaText } from '../ui/persona.js';
 import { hydrateIcons, iconSvg, setIcon } from '../ui/icons.js';
 import { retiredBadge, BADGE_TIERS, monthGrid, dateKey } from '../../shared/growth.js';
@@ -6,6 +6,7 @@ import { cardImageUrl } from '../../shared/cardImage.js';
 import { preloadCardImage } from './cardImageCache.js';
 import { BADGE_IMG, BADGE_GROUPS } from './badges.js';
 import { BACKPACK_CATEGORIES, sortBackpackKeys } from '../../shared/backpack.js';
+import { INGREDIENTS, RECIPES } from '../../shared/food.js';
 import { setupTurntable } from './turntable.js';
 import { setupIsland } from './island.js';
 
@@ -33,14 +34,16 @@ try{
   const data=JSON.parse(localStorage.getItem(journalKey));
   if(data && typeof data==='object'&&!Array.isArray(data))journalDays=data;
 }catch{}
-window.addEventListener('island-memory',({detail})=>{
+/** 记一笔今天的小岛回忆。 */
+function remember(detail){
   const day=dateKey(Date.now());
   const list=journalDays[day]??=[];
   if(list.includes(detail))return;
   list.push(detail);
-  if(detail==='一起用餐')window.pet.islandMeal().then(n=>{if(n)showToast('一起用餐 · 亲密度 +1')}).catch(()=>showToast('亲密度暂未保存',false));
   try{localStorage.setItem(journalKey,JSON.stringify(journalDays));}catch{showToast('日记暂时只能保存在本次小岛里',false)}
-});
+  if(lastView)renderBadges(lastView);
+}
+window.addEventListener('island-memory',({detail})=>remember(detail));
 function journalRow(parent,label,hint='',click){
   const row=document.createElement(click?'button':'div');
   row.className='journal-row';
@@ -197,32 +200,13 @@ function renderTodayCard(view){
   node.appendChild(card);
 }
 function refreshJournal(name){
-  const guide=islandHome.scene()?.guide;
   if(name==='calendar'){
     showDay(dateKey(Date.now()));
     if(lastView)renderCalendar(lastView);
     if(diaryTab==='notes')renderDiaryNotes();
   }
-  if(!guide)return;
-  const {fish,recipes,food}=guide;
-  if(name==='guide'){
-    const node=el('panel-guide');
-    node.replaceChildren();
-    journalRow(node,'生活图鉴','返回背包  ›',()=>showShelf('all'));
-    journalRow(node,'食篮',food.map(([n,c])=>n+' '+c).join('　'));
-    for(const [title,rows] of [['南湾鱼类',fish],['海风食谱',recipes]]){
-      const group=document.createElement('section');
-      group.className='journal-list';
-      journalRow(group,title,rows.filter(r=>r[1]).length+' / '+rows.length);
-      for(const [n,c,hint] of rows)journalRow(group,n+(hint?'　'+hint:''),c?c+' 次':'待发现');
-      node.append(group);
-    }
-  }
-  if(name==='badges'){
-    // 小岛成就已并入 badge-groups 的「小岛」分组，由 renderBadges 统一渲染。
-    // 小岛 iframe 可能比成长页晚就绪：打开时再算一次，分组才能补上。
-    if(lastView)renderBadges(lastView);
-  }
+  // 听泉八音的成绩记在小岛自己的存储里：打开成就时再算一次。
+  if(name==='badges'&&lastView)renderBadges(lastView);
 }
 const el = (id) => document.getElementById(id);
 
@@ -325,6 +309,10 @@ const itemNameEl = el('item-name');
 const itemWordEl = el('item-word');
 const itemDateEl = el('item-date');
 const itemWearEl = el('item-wear');
+const foodActionsEl = el('food-actions');
+const serveMiyaEl = el('serve-miya');
+const serveCatEl = el('serve-cat');
+const discardFoodEl = el('discard-food');
 const itemToolsEl = el('item-tools');
 const itemCoverToggleEl = el('item-cover-toggle');
 const itemPlaylistEl = el('item-playlist');
@@ -341,7 +329,7 @@ const sheetCloseEl = el('sheet-close');
 let openedItem = null;
 
 initPersonaName();
-bindTheme(window.pet);
+bindTheme(window.pet, () => applyThemeToFrame(islandFrameEl));
 hydrateIcons();
 
 // 标题栏那个 ✕：关掉这一扇窗。
@@ -351,7 +339,6 @@ el('win-close')?.addEventListener('click', () => {
 
 const tabsEl = document.querySelector('.tabs');
 const panels = {
-  guide: el('panel-guide'),
   badges: el('panel-badges'),
   music: el('panel-music'),
   travel: el('panel-travel'),
@@ -409,7 +396,7 @@ function openSheet(name) {
   islandHome.closeActivity();
   islandHome.closeCloset();
   currentSheet = name;
-  const section = name === 'guide' ? 'backpack' : name;
+  const section = name;
   const book = !['music', 'travel'].includes(name);
   sheetEl.dataset.bookPage = String(book);
   syncDockPressed(book ? section : '');
@@ -422,7 +409,7 @@ function openSheet(name) {
   }
   sheetTitleEl.textContent = book ? SHEET_TITLE[section] : SHEET_TITLE[name];
   sheetEl.dataset.sheet = name;
-  const symbol = { music: 'music', travel: 'globe', guide: 'bag', backpack: 'bag', calendar: 'calendar', badges: 'trophy' }[name] || section;
+  const symbol = { music: 'music', travel: 'globe', backpack: 'bag', calendar: 'calendar', badges: 'trophy' }[name] || section;
   el('sheet-stamp').replaceChildren(iconSvg(symbol));
   el('sheet-caption').textContent = book ? '小岛手账' : (name === 'travel' ? '南湾邮局' : '');
   sheetEl.hidden = false;
@@ -588,12 +575,29 @@ function badgeGroupsOf(list) {
   return out;
 }
 
+/** 小岛成就的进度：钓到几种鱼、学会几道菜、岛上留下过哪些回忆。 */
+function islandGoals(view) {
+  const food = view?.food || {};
+  const caught = food.caught || {};
+  const cooked = food.recipes || {};
+  const fishes = INGREDIENTS.filter((i) => i.kind === 'fish');
+  const memories = new Set(Object.values(journalDays).flat());
+  return [
+    ['南湾钓手', 'island-0', fishes.filter((i) => caught[i.id] > 0).length, fishes.length],
+    ['海风大厨', 'island-1', RECIPES.filter((r) => cooked[r.id] > 0).length, RECIPES.length],
+    ['听泉八音', 'island-2', Number(localStorage.getItem('island.echo.best')) || 0, 8],
+    ['四季同行', 'island-3', ['春日','盛夏','金秋','冬雪'].filter(n => memories.has('岛上 · ' + n)).length, 4],
+    ['山海之间', 'island-4', ['登上望海山顶','驾驶小船','看见蓝眼泪'].filter(n => memories.has(n)).length, 3],
+    ['一起生活', 'island-5', ['和小猫散步','一起听歌','给 Miya 端菜','分菜给小猫'].filter(n => memories.has(n)).length, 4],
+  ];
+}
+
 /** 徽章 tab：按组分区，未解锁的灰章。 */
 function renderBadges(view) {
-  const guide = islandHome.scene()?.guide;
+  const goals = islandGoals(view);
   const list = (view?.achievements||[]).filter(a=>!retiredBadge(a)||a.unlocked)
     .map(a=>retiredBadge(a)?{...a,group:'往日纪念'}:a);
-  const sig = `${badgeGroupsOf(list).join('|')}#${list.map((a) => `${a.id}:${a.unlocked ? 1 : 0}`).join(',')}#${pickedIds.join(',')}#${guide ? 'island' : ''}`;
+  const sig = `${badgeGroupsOf(list).join('|')}#${list.map((a) => `${a.id}:${a.unlocked ? 1 : 0}`).join(',')}#${pickedIds.join(',')}#${goals.map((g) => g[2]).join(',')}`;
   if (sig === badgesSig) return;
   badgesSig = sig;
 
@@ -631,45 +635,32 @@ function renderBadges(view) {
   }
 
   /** 小岛成就：并入成就目录，作为「小岛」分组排在最后。 */
-  if (guide) {
-    const {fish, recipes} = guide;
-    const memories = new Set(Object.values(journalDays).flat());
-    const goals = [
-      ['南湾钓手', 'island-0', fish.filter(r => r[1]).length, fish.length],
-      ['海风大厨', 'island-1', recipes.filter(r => r[1]).length, recipes.length],
-      ['听泉八音', 'island-2', Number(localStorage.getItem('island.echo.best')) || 0, 8],
-      ['四季同行', 'island-3', ['春日','盛夏','金秋','冬雪'].filter(n => memories.has('岛上 · ' + n)).length, 4],
-      ['山海之间', 'island-4', ['登上望海山顶','驾驶小船','看见蓝眼泪'].filter(n => memories.has(n)).length, 3],
-      ['一起生活', 'island-5', ['和小猫散步','一起听歌','一起用餐'].filter(n => memories.has(n)).length, 3],
-    ];
+  const box = document.createElement('details');
+  box.className = 'badge-group';
+  box.dataset.group = '小岛';
+  box.open = !collapsed.has('小岛');
 
-    const box = document.createElement('details');
-    box.className = 'badge-group';
-    box.dataset.group = '小岛';
-    box.open = !collapsed.has('小岛');
+  const unlocked = goals.filter(g => g[2] >= g[3]).length;
+  const title = document.createElement('summary');
+  title.className = 'badge-group-title';
+  title.textContent = `小岛　${unlocked} / ${goals.length}`;
+  box.appendChild(title);
 
-    const unlocked = goals.filter(g => g[2] >= g[3]).length;
-    const title = document.createElement('summary');
-    title.className = 'badge-group-title';
-    title.textContent = `小岛　${unlocked} / ${goals.length}`;
-    box.appendChild(title);
-
-    const grid = document.createElement('div');
-    grid.className = 'badge-grid';
-    for (const [index, [titleText, imgId, count, total]] of goals.entries()) {
-      const cell = document.createElement('div');
-      cell.className = count >= total ? 'badge' : 'badge locked';
-      cell.dataset.badge = imgId;
-      cell.title = titleText + ' · ' + (count >= total ? '已达成' : count + ' / ' + total);
-      const img = document.createElement('img');
-      img.src = '/assets/badges/' + imgId + '.png';
-      img.alt = titleText;
-      cell.appendChild(img);
-      grid.appendChild(cell);
-    }
-    box.appendChild(grid);
-    badgeGroupsEl.appendChild(box);
+  const grid = document.createElement('div');
+  grid.className = 'badge-grid';
+  for (const [index, [titleText, imgId, count, total]] of goals.entries()) {
+    const cell = document.createElement('div');
+    cell.className = count >= total ? 'badge' : 'badge locked';
+    cell.dataset.badge = imgId;
+    cell.title = titleText + ' · ' + (count >= total ? '已达成' : count + ' / ' + total);
+    const img = document.createElement('img');
+    img.src = '/assets/badges/' + imgId + '.png';
+    img.alt = titleText;
+    cell.appendChild(img);
+    grid.appendChild(cell);
   }
+  box.appendChild(grid);
+  badgeGroupsEl.appendChild(box);
 }
 
 /**
@@ -1179,7 +1170,6 @@ window.addEventListener('island-activity', ({detail}) => {
   if (detail === 'wardrobe') void islandHome.openCloset();
   else if (detail === 'backpack') { if (currentSheet === 'backpack') closeSheet(); else showShelf('all'); }
   else if (detail === 'calendar' || detail === 'badges') { if (currentSheet === detail) closeSheet(); else openSheet(detail); }
-  else if(detail==='guide')openSheet('guide');
   else if (['music','travel'].includes(detail)) openSheet(detail);
 });
 // 面板打开后焦点在小岛外层窗口，快捷键仍要能再次按下关闭（或切换）面板。
@@ -1454,7 +1444,7 @@ function askConfirm(message, okText = '确定', cancelText = '再想想') {
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(0, 0, 0, 0.35);
+      background: var(--dp-scrim);
     `;
     const box = document.createElement('div');
     box.style.cssText = `
@@ -1487,7 +1477,7 @@ function askConfirm(message, okText = '确定', cancelText = '再想想') {
     okBtn.type = 'button';
     okBtn.textContent = okText;
     okBtn.style.cssText =
-      'padding: 6px 14px; border-radius: 999px; border: none; background: var(--dp-accent, #7aa2f7); color: #fff; cursor: pointer;';
+      'padding: 6px 14px; border-radius: 999px; border: none; background: var(--dp-accent); color: var(--dp-accent-ink); cursor: pointer;';
     okBtn.addEventListener('click', () => done(true));
 
     row.append(cancelBtn, okBtn);
@@ -1754,7 +1744,7 @@ function renderBackpack(view) {
   backpackOrder = Array.isArray(bp.order) ? [...bp.order] : [];
   syncBackpackOrder();
   if (backpackCountEl) {
-    const available = backpackItems.filter((it) => it.category !== 'note');
+    const available = backpackItems.filter((it) => it.category !== 'note' && it.category !== 'food' && it.category !== 'dish');
     const got = available.filter((it) => it.unlocked && !it.trashed).length;
     sheetEl.classList.toggle('small-pack', got <= 6);
     backpackCountEl.textContent = `${got} / ${available.length}`;
@@ -1770,7 +1760,7 @@ function renderBackpack(view) {
 /** 背包列表的标记：格子画出来的东西变了才重画。 */
 function backpackSignature() {
   return backpackItems
-    .map((it) => `${it.key}:${it.unlocked ? 1 : 0}:${it.trashed ? 1 : 0}:${it.equipped ? 1 : 0}`)
+    .map((it) => `${it.key}:${it.unlocked ? 1 : 0}:${it.trashed ? 1 : 0}:${it.equipped ? 1 : 0}:${it.count || 0}`)
     .join(',');
 }
 
@@ -1785,16 +1775,15 @@ function syncBackpackOrder() {
   }
 }
 
-/** 分类页签：各类东西，外加图鉴与垃圾桶。 */
+/** 分类页签：各类东西，外加垃圾桶。 */
 function renderBackpackTabs() {
   if (!backpackTabsEl) return;
   const trashCount = backpackItems.filter((it) => it.trashed).length;
   const cats = [
     ...BACKPACK_CATEGORIES.filter((c) => c.id !== 'note'),
-    { id: 'guide', label: '生活图鉴' },
     ...(trashCount ? [{ id: TRASH_CATEGORY, label: '恢复旧藏品' }] : []),
   ];
-  const activeId = currentSheet === 'guide' ? 'guide' : backpackCategory;
+  const activeId = backpackCategory;
   const bar = backpackTabsEl;
   bar.replaceChildren();
   for (const cat of cats) {
@@ -1805,7 +1794,6 @@ function renderBackpackTabs() {
     btn.setAttribute('aria-selected', String(cat.id === activeId));
     btn.textContent = cat.label;
     btn.addEventListener('click', () => {
-      if (cat.id === 'guide') return openSheet(cat.id);
       backpackCategory = cat.id;
       renderBackpackTabs();
       renderBackpackShelf();
@@ -1841,10 +1829,12 @@ function renderBackpackShelf() {
   gallery.replaceChildren();
   if(!gallery.hidden)showPhotos(gallery,photos);
   const inTrash = backpackCategory === TRASH_CATEGORY;
-  el('pack-hint').textContent = inTrash ? '可还原到背包' : backpackCategory === 'record' ? '点击试听，可带去岛上听' : '按住拖动可整理物品';
+  el('pack-hint').textContent = inTrash ? '可还原到背包' : backpackCategory === 'record' ? '点击试听，可带去岛上听' : backpackCategory === 'dish' ? '点开一道菜，端给 Miya 或分给小猫' : '按住拖动可整理物品';
   if (backpackEmptyEl) {
     backpackEmptyEl.hidden = list.length > 0;
     const emptyHints = {
+      food: '菜园、柑橘花房、南湾和潮池都能采到食材，带去厨房下锅。',
+      dish: '去小岛的厨房挑两到三样食材下锅，做好的菜会收在这里。',
       record: '从 2 级开始收集唱片，先去听听《潮汐来信》吧。',
       photo: '从 2 级开始，升级就能收到 Miya 的照片。',
       trinket: '多陪陪 Miya，好感度提升时，她会发现新的小玩意。',
@@ -1897,6 +1887,13 @@ function renderBackpackShelf() {
     img.draggable = false;
     slot.appendChild(img);
 
+    if (it.count) {
+      const count = document.createElement('span');
+      count.className = 'count';
+      count.textContent = '×' + it.count;
+      slot.appendChild(count);
+    }
+
     const name = document.createElement('span');
     name.className = 'name';
     name.textContent = it.label;
@@ -1926,16 +1923,18 @@ function renderBackpackShelf() {
     });
     cell.appendChild(slot);
 
-    const trash = document.createElement('button');
-    trash.type = 'button';
-    trash.className = 'trinket-trash';
-    trash.title = '收进垃圾桶';
-    trash.appendChild(iconSvg('trash'));
-    trash.addEventListener('click', async () => {
-      const res = await window.pet?.growthTrashItem?.(it.key);
-      if (!res?.ok) showToast('收不进垃圾桶', false);
-    });
-    cell.appendChild(trash);
+    if (it.category !== 'food' && it.category !== 'dish') {
+      const trash = document.createElement('button');
+      trash.type = 'button';
+      trash.className = 'trinket-trash';
+      trash.title = '收进垃圾桶';
+      trash.appendChild(iconSvg('trash'));
+      trash.addEventListener('click', async () => {
+        const res = await window.pet?.growthTrashItem?.(it.key);
+        if (!res?.ok) showToast('收不进垃圾桶', false);
+      });
+      cell.appendChild(trash);
+    }
 
     trinketShelfEl.appendChild(cell);
   }
@@ -2050,7 +2049,8 @@ function openItem(it) {
   display.onclick=()=>start(false);
   el('hang-item').hidden=it.category!=='photo';
   el('hang-item').onclick=()=>start(true);
-  el('remove-item').hidden=!scene?.isPlaced(it.image);
+  const isFood = it.category === 'food' || it.category === 'dish';
+  el('remove-item').hidden=isFood||!scene?.isPlaced(it.image);
   el('remove-item').onclick=()=>{scene.removePlacement(it.image);closeItem();showToast('已收回收藏')};
   const isRecord = it.category === 'record';
   itemCardEl?.classList.toggle('item-card--wide', it.category === 'photo');
@@ -2098,6 +2098,12 @@ function openItem(it) {
     itemWearEl.dataset.outfitId = isOutfit ? it.id : '';
     itemWearEl.dataset.styleIndex = isDecor ? String(it.styleIndex ?? 0) : '';
   }
+  if (foodActionsEl) {
+    foodActionsEl.hidden = !isFood;
+    serveMiyaEl.hidden = it.category !== 'dish';
+    serveCatEl.hidden = it.category !== 'dish';
+    serveMiyaEl.textContent = '端给 ' + (lastView?.personaName || personaText('{name}'));
+  }
   itemModalEl.hidden = false;
 }
 
@@ -2118,6 +2124,43 @@ function closeItem() {
   clearItemVideo();
   itemModalEl.hidden = true;
 }
+
+/** 把一道菜端出去：给 Miya，或者分给小猫。 */
+async function serveFood(who) {
+  const it = openedItem;
+  if (!it) return;
+  const res = await window.pet?.growthFoodServe?.(it.id, who);
+  if (openedItem !== it) return;
+  if (!res?.ok) {
+    showToast(res?.reason === 'refused' ? '小猫闻了闻，走开了' : '端不出去', false);
+    return;
+  }
+  const name = lastView?.personaName || personaText('{name}');
+  closeItem();
+  remember(who === 'cat' ? '分菜给小猫' : '给 Miya 端菜');
+  if (who === 'cat') showToast(`小猫吃得很香 · 亲密度 +${res.heart}`);
+  else showToast(res.heart > 0 ? `${name} 尝了「${it.label}」· 亲密度 +${res.heart}` : `${name} 尝了「${it.label}」· 一言难尽`);
+}
+
+/** 丢掉一份食材或一道菜。 */
+async function discardFood() {
+  const it = openedItem;
+  if (!it) return;
+  if (!(await askConfirm(`丢掉${it.count > 1 ? '一份' : ''}「${it.label}」？`, '丢掉'))) return;
+  if (openedItem !== it) return;
+  const res = await window.pet?.growthFoodDiscard?.(it.key);
+  if (openedItem !== it) return;
+  if (!res?.ok) {
+    showToast('丢不掉', false);
+    return;
+  }
+  closeItem();
+  showToast(it.count > 1 ? '丢掉了一份' : '丢掉了');
+}
+
+serveMiyaEl?.addEventListener('click', () => void serveFood('miya'));
+serveCatEl?.addEventListener('click', () => void serveFood('cat'));
+discardFoodEl?.addEventListener('click', () => void discardFood());
 
 /** 秒 → 分:秒。 */
 function formatSeconds(value) {
@@ -2414,7 +2457,7 @@ function syncDiaryDot() {
   bindDiaryHover();
 }
 window.addEventListener('island-ready', () => { bindDiaryHover(); syncDiaryDot(); });
-islandFrameEl?.addEventListener('load', () => { bindDiaryHover(); syncDiaryDot(); });
+islandFrameEl?.addEventListener('load', () => { applyThemeToFrame(islandFrameEl); bindDiaryHover(); syncDiaryDot(); });
 
 /** 今天还没打卡就打一次，并把今天的卡片翻出来。 */
 async function checkinToday() {

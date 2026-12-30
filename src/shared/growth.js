@@ -19,6 +19,7 @@ import {
 } from './growthConfig.js';
 import { collectibleKey, isUnlocked, unlockedKeys } from './unlocks.js';
 import { defaultBackpack, sanitizeBackpack } from './backpack.js';
+import { defaultFood, sanitizeFood } from './food.js';
 import { defaultTravelState, sanitizeTravelState } from './travel.js';
 
 /** 外观、主题、徽章与动作的配置都在 assets 下的清单里，这里转出去。 */
@@ -200,6 +201,8 @@ export function defaultGrowthState(now) {
     affection: defaultAffection(),
     /** 背包：解锁表与玩家自己排的顺序。 */
     backpack: defaultBackpack(),
+    /** 食材柜：采回来的食材与做好的菜。 */
+    food: defaultFood(),
     /** 旅游：正在进行的行程、点亮的省与旅行笔记。 */
     travel: defaultTravelState(now),
   };
@@ -281,6 +284,7 @@ export function sanitizeGrowthState(raw, now, extraBackpackKeys = []) {
     lastDate: typeof n.lastDate === 'string' ? n.lastDate : '',
   };
   out.backpack = sanitizeBackpack(src.backpack, extraBackpackKeys);
+  out.food = sanitizeFood(src.food);
   out.travel = sanitizeTravelState(src.travel, now);
   out.achievements =
     src.achievements && typeof src.achievements === 'object' ? { ...src.achievements } : {};

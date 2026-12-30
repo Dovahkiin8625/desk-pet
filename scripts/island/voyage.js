@@ -96,8 +96,14 @@ finish(floatGroup,false)
 let linePoints=new T.BufferAttribute(new Float32Array(3*25),3)
 let nylon=new T.Line(new T.BufferGeometry().setAttribute('position',linePoints),new T.LineBasicMaterial({color:0xfff8db,transparent:true,opacity:.83}))
 nylon.frustumCulled=false;tackle.add(nylon)
-let hooked=[3,4,2].map(i=>{let f=fishForms[i].clone();tackle.add(f);return f})
-const catchNames=['银纹鱼','桃花鲷','金鳞鱼']
+const catchIds=['silver','bream','gold']
+const catchNames=catchIds.map(id=>ingredientById(id).name)
+const hookedScale={s:.5,m:.66,l:.84}
+const hooked={}
+for(const id of catchIds)foodMesh(id).then(mesh=>{
+ const pivot=new T.Group();pivot.visible=false;pivot.add(mesh);tackle.add(pivot);hooked[id]=pivot
+}).catch(()=>{})
+function setCastPhase(c,mode){if(castState!==c)return;c.phase=mode;c.elapsed=0;activityBar()}
 function startFishing(){
  if(!voyage.active)dockWalk()
  activityStart();voyage.speed=voyage.lift=voyage.side=0
@@ -112,8 +118,8 @@ function startFishing(){
   }
   if(open){a=q;break}
  }
- castState={phase:'cast',elapsed:0,x,z,a,wait:2.24+2.32*Math.random(),species:-1}
- tackle.visible=true;hooked.forEach(f=>f.visible=false)
+ castState={phase:'cast',elapsed:0,x,z,a,wait:2.24+2.32*Math.random(),species:-1,size:'m',saving:false,note:''}
+ tackle.visible=true;for(const id in hooked)hooked[id].visible=false
  camera.fov=camera.aspect<1?64:51;camera.updateProjectionMatrix()
  activityBar()
 }
@@ -125,6 +131,7 @@ function strike(){
  if(c.phase==='bite'){
    let r=Math.random()
    c.species=r<(voyage.active?.32:.09)?2:r<.58?1:0
+   c.size=Math.random()<.5?'s':Math.random()<.7?'m':'l'
    c.phase='reel'
    splashAt(floatGroup.position.x,floatGroup.position.z,1.18)
    chime(784)
@@ -135,13 +142,17 @@ function fishFrame(dt){
  let c=castState;c.elapsed+=dt
  let {x,z,a,phase:mode,elapsed:s}=c,dx=sin(a),dz=cos(a),v=voyage
  const level=v.active?seaY(x,z)*.364+.25:jetY
- function next(mode){c.phase=mode;c.elapsed=0;activityBar()}
+ function next(mode){setCastPhase(c,mode)}
  if(mode==='cast'&&s>.76){next('wait');splashAt(x+5.25*dx,z+5.25*dz,.58)}
  if(mode==='wait'&&s>c.wait){next('bite');chime(1109,.35);chime(1397,.51);splashAt(x+5.25*dx,z+5.25*dz,.82)}
  if(mode==='bite'&&s>2.48)next('miss')
- if(mode==='reel'&&s>1.15){
-  pantry.fish++;pantry.species[c.species]++
-  savePantry();memory('钓到了'+catchNames[c.species]);next('land');chime(988)
+ if(mode==='reel'&&s>1.15&&!c.saving){
+  c.saving=true
+  const name=catchNames[c.species]
+  parent.pet.growthFoodGather(catchIds[c.species],{size:c.size}).then(res=>{
+   if(res?.ok){memory('钓到了'+name);setCastPhase(c,'land');chime(988)}
+   else{c.note='鱼没带回来';toast(res?.reason==='full'?'鱼已经带不下了':'背包暂时打不开');setCastPhase(c,'miss')}
+  }).catch(()=>{c.note='鱼没带回来';toast('背包暂时打不开');setCastPhase(c,'miss')})
  }
  let reel=mode==='land'?1:mode==='reel'?smooth(0,1,s/1.15):0
  let cast=mode==='cast'?smooth(0,1,s/.76):1
@@ -161,9 +172,12 @@ function fishFrame(dt){
  floatGroup.visible=!reel&&mode!=='early'&&mode!=='miss'
  nylon.visible=floatGroup.visible||reel>0
  if(reel>0){
-  const fish=hooked[c.species];fish.visible=true;fish.scale.setScalar(.833)
-  fish.position.set(u,y-.32,w);fish.rotation.order='YXZ';fish.rotation.set(0,a+.107*sin(s*7),1.232+.104*sin(s*8))
-  fish.children[1].rotation.y=.451*sin(14*s)
+  const fish=hooked[catchIds[c.species]]
+  if(fish){
+   const k=hookedScale[c.size],mesh=fish.children[0]
+   fish.visible=true;fish.position.set(u,y,w);fish.rotation.order='YXZ';fish.rotation.set(0,a+.107*sin(s*7),.18+.104*sin(s*8))
+   mesh.scale.setScalar(k);mesh.position.set(.17*k,-.47*k,0);mesh.rotation.z=-1.232
+  }
  }
  if(floatGroup.visible)end.y+=.223
  for(let j=0;j<=24;j++){

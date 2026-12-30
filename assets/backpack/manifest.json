@@ -5,6 +5,14 @@
       "label": "全部"
     },
     {
+      "id": "food",
+      "label": "食材"
+    },
+    {
+      "id": "dish",
+      "label": "食物"
+    },
+    {
       "id": "record",
       "label": "唱片"
     },

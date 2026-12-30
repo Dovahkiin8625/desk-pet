@@ -70,7 +70,8 @@ function discardObject(o){
  const index=targets.indexOf(o)
  if(index>=0)targets.splice(index,1)
  o.move.removeFromParent()
- o.move.traverse(m=>{m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose()})
+ for(const m of o.parts){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}
+ renderer.shadowMap.needsUpdate=true
 }
 function removePlacement(src){
  const o=placedItems.get(src)
@@ -91,19 +92,29 @@ function storeObject(o){
 }
 function makeObject(src){
  const group=new T.Group(),h=.42
- const face=new T.Mesh(new T.PlaneGeometry(.4,.4),new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,alphaTest:.08}))
  const foot=new T.Mesh(new T.BoxGeometry(.32,.027,.14),new T.MeshStandardMaterial({color:0xb4874d}))
- face.position.y=.223;foot.position.y=.014;group.add(foot,face);island.add(group)
- new T.TextureLoader().load(src,map=>{
-   if(!group.parent){map.dispose();return}
-   map.colorSpace=T.SRGBColorSpace
-   const a=map.image.width/map.image.height
-   face.scale.set(min(1,a),min(1,1/a),1)
-   face.position.y=.023+.2*face.scale.y
-   face.material.map=map;face.material.needsUpdate=true
- },undefined,()=>toast('收藏图片加载失败'))
- const o={src,name:'收藏 · 拖动移动，点击旋转',collectible:true,move:group,p:V(),r:V(.2,h/2,.16),h}
- o.click=()=>{group.rotation.y+=PI/4;saveFurnishings()}
+ foot.position.y=.014;foot.receiveShadow=true;group.add(foot);island.add(group)
+ const o={src,name:'收藏 · 拖动移动，点击旋转',collectible:true,move:group,p:V(),r:V(.2,h/2,.16),h,parts:[foot],ready:false}
+ o.click=()=>{group.rotation.y+=PI/4;saveFurnishings();renderer.shadowMap.needsUpdate=true}
+ function picture(){
+  const face=new T.Mesh(new T.PlaneGeometry(.4,.4),new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,alphaTest:.08}))
+  face.position.y=.223;group.add(face);o.parts.push(face)
+  new T.TextureLoader().load(src,map=>{
+    if(!group.parent){map.dispose();return}
+    map.colorSpace=T.SRGBColorSpace
+    const a=map.image.width/map.image.height
+    face.scale.set(min(1,a),min(1,1/a),1)
+    face.position.y=.023+.2*face.scale.y
+    face.material.map=map;face.material.needsUpdate=true;o.ready=true
+  },undefined,()=>toast('收藏图片加载失败'))
+ }
+ const id=src.match(/^\/assets\/backpack\/trinkets\/([\w-]+)\.png$/)?.[1]
+ const model=id&&trinketMesh(id).then(mesh=>{
+  if(!group.parent)return
+  mesh.scale.setScalar(.36);mesh.position.y=.027;mesh.castShadow=true;group.add(mesh);o.ready=true
+  renderer.shadowMap.needsUpdate=true
+ })
+ if(model)model.catch(picture);else picture()
  return o
 }
 function installObject(o){

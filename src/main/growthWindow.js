@@ -5,7 +5,7 @@ import { appIconPath } from './appIcon.js';
 
 // 岛上直接渲染服装素材。首帧就绪后才隐藏桌宠，退出或最小化还原原有可见性。
 export function createGrowthWindowController({
-  rootDir, getPetWindow, getPersonaName, getBackgroundColor, wardrobe, decor, chat, speakIsland, shareMeal, environment, onReady,
+  rootDir, getPetWindow, getPersonaName, getBackgroundColor, wardrobe, decor, chat, speakIsland, environment, onReady,
 }) {
   let win, ready=false, hiddenPet;
   const isOpen = () => !!win && !win.isDestroyed();
@@ -24,7 +24,6 @@ export function createGrowthWindowController({
   // 只接受面板实际提交过的原文。岛内页面负责补充场景或直接处理导航。
   const submissions = new Map();
   let nextSubmission = 0;
-  ipcMain.handle('island:meal', event => isOpen() && event.sender === win.webContents ? shareMeal() : 0);
   ipcMain.handle('island:chat', async (event, id, context) => {
     if (!isOpen() || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame) return;
     const submission = submissions.get(id);

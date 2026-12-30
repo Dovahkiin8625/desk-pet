@@ -26,27 +26,34 @@ export function setupIsland({closeSheet,showToast,recent}) {
     focus();
   };
   const poses=['正面','右前','右侧','右后','背面','左后','左侧','左前'];
-  let direction=0, moving=false, ticket=0, previewing='';
+  let direction=0, angle=0, moving=false, ticket=0, previewing='';
   function pose(){
-    $('fit-facing').textContent=poses[direction];
+    $('fit-angle').value=angle;
+    $('fit-facing').textContent=angle%45?angle+'°':poses[direction];
     $('fit-walk').textContent=moving?'看站姿':'看走姿';
     $('fit-walk').setAttribute('aria-pressed',String(moving));
-    scene()?.pose(direction,moving);
+    scene()?.pose(direction,moving,angle);
   }
-  $('fit-prev').onclick=()=>{direction=(direction+7)%8;pose();};
-  $('fit-next').onclick=()=>{direction=(direction+1)%8;pose();};
+  $('fit-angle').oninput=e=>{angle=e.target.valueAsNumber;direction=Math.round(angle/45)%8;pose()};
+  $('fit-prev').onclick=()=>{direction=(direction+7)%8;angle=direction*45;pose();};
+  $('fit-next').onclick=()=>{direction=(direction+1)%8;angle=direction*45;pose();};
   $('fit-walk').onclick=()=>{moving=!moving;pose();};
   async function preview(item){
     if(closet.hidden||previewing===item.id)return;
     previewing=item.id;
     const current=++ticket;
     const allowed=item.ready&&(item.unlocked||item.equipped);
+    $('fit-spin').hidden=true;
+    angle=direction*45;
     $('fit-controls').hidden=!allowed;
     $('fit-info').textContent=!allowed?'当前装扮':item.id===scene().outfit?'当前装扮':'正在试穿…';
     try{
       const ok=await scene().preview(allowed?item:null);
       if(ticket!==current||!allowed)return;
       if(!ok)throw Error('无法试穿');
+      const three=scene().character3d.outfit===item.id;
+      $('fit-spin').hidden=!three;
+      if(three)$('fit-detail').textContent='自由旋转 · 站姿与走姿预览';
       $('fit-info').textContent=item.id===scene().outfit?'当前装扮':'试穿中 · 尚未保存';
       pose();
     }catch(e){
@@ -70,7 +77,10 @@ export function setupIsland({closeSheet,showToast,recent}) {
     void preview(item);
     $('fit-name').textContent=item.name;
     const count=item.clips?.filter(c=>!c.id.startsWith('move-')&&c.id!=='idle-1').length||0;
-    $('fit-detail').textContent=item.ready?'八向步行  ·  '+count+' 个动作':'请在素材工具中处理并部署小岛步态';
+    const preview3d=item.runtime3d&&scene()?.character3d.outfit===item.id;
+    $('fit-detail').textContent=!item.ready?'请在素材工具中处理并部署小岛步态':
+      !item.unlocked&&!item.equipped?'达到对应等级后可试穿':
+      preview3d?'自由旋转 · 站姿与走姿预览':'八向步行  ·  '+count+' 个动作';
     const active=id===scene()?.outfit && item.equipped;
     submit.disabled=pending||active||!item.unlocked||!item.ready;
     submit.textContent=pending?'正在换装…':!item.unlocked?'Lv.'+item.unlockLevel+' 解锁':!item.ready?'等待步态包':active?'已穿上':'穿上并同步到桌面';
@@ -112,8 +122,11 @@ export function setupIsland({closeSheet,showToast,recent}) {
       if(!ok)throw Error('服装素材加载失败，已保留当前装扮');
       catalog.forEach(item=>item.equipped=item.id===id);
       return {ok:true};
-    }catch(e){return {ok:false,error:e.message};}
-    finally{pending=false;render();}
+    }catch(e){
+      selected=scene()?.outfit;
+      previewing='';
+      return {ok:false,error:e.message};
+    }finally{pending=false;render();}
   }
   submit.onclick=async()=>{
     const result=await equip(selected);
@@ -128,7 +141,7 @@ export function setupIsland({closeSheet,showToast,recent}) {
     }
     hideChat();closeSheet();
     if(!scene().fitting(true)){showToast('请先结束当前活动或拍摄',false);return;}
-    direction=0; moving=false; pose();
+    direction=angle=0; moving=false; pose();
     closet.hidden=false;
     updateCamera();
     selected=outfitId||scene().outfit;

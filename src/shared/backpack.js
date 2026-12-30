@@ -199,16 +199,17 @@ export function grantBackpackUnlocks(state, level, now = 0) {
   return { unlocked, unlockLevels, granted };
 }
 
-/** 整理背包时的顺序：先按分类（唱片→照片→小玩意→笔记→服装→木屋装饰），同类按得到的时间。 */
+/** 整理背包时的顺序：先按分类（食材→食物→唱片→照片→小玩意→笔记→服装→木屋装饰），同类按得到的时间。 */
 export function sortBackpackKeys(items, foundAt) {
-  const order = { record: 0, photo: 1, trinket: 2, note: 3, outfit: 4, decor: 5 };
+  const order = { food: 0, dish: 1, record: 2, photo: 3, trinket: 4, note: 5, outfit: 6, decor: 7 };
+  const keyOf = (it) => it.key || backpackKey(it.category, it.id);
   return [...items]
     .sort((a, b) => {
       const cat = (order[a.category] ?? 9) - (order[b.category] ?? 9);
       if (cat) return cat;
-      const ta = Number(foundAt?.get(backpackKey(a.category, a.id))) || 0;
-      const tb = Number(foundAt?.get(backpackKey(b.category, b.id))) || 0;
+      const ta = Number(foundAt?.get(keyOf(a))) || 0;
+      const tb = Number(foundAt?.get(keyOf(b))) || 0;
       return ta - tb;
     })
-    .map((it) => backpackKey(it.category, it.id));
+    .map(keyOf);
 }

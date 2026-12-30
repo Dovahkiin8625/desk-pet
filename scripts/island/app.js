@@ -300,7 +300,7 @@ function cast(x,y){
 const reach=3.6
 function picked(x,y,skip){
  let ray=cast(x,y),best=Infinity,selected=null
- let self=miya.active?resident:walking?{x:eyes.x,y:standing+1.1,z:eyes.z}:camera.position
+ let self=miya.active?resident:walking?{x:eyes.x,y:standing+1.1+(submerged?lift:0),z:eyes.z}:camera.position
  for(let o of targets){
  if(o===skip)continue
   if(!!o.marine!==submerged||miya.active&&o!==miyaTarget&&!o.host)continue
@@ -748,7 +748,7 @@ function render(){
    if(orbiting)yaw+=moveDt*.123
    locomotion(moveDt);aim()
  }
- stepResident(miya.active?moveDt:delta);updateSwing(delta);updateReticle();tickWorld(delta);brightFootprints();updateShortcuts();updateYard(delta);updateMap();
+ stepResident(miya.active?moveDt:delta);updateSwing(delta);updateGrove();updateFood(delta);updateReticle();tickWorld(delta);brightFootprints();updateShortcuts();updateYard(delta);updateMap();
  if(parlor.playing)parlor.disc.rotation.y-=delta*3.49;
  doorPosition();animateAir(delta);updateCoast(delta);swayBoat(delta)
  for(let i=ripples.length-1;i>=0;i--){
@@ -768,6 +768,7 @@ function render(){
  record?.capture?.()
  requestAnimationFrame(render)
 }
+await rig.actor3d.ready
 render();$('wait').style.opacity='0'
 
 

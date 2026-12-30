@@ -36,6 +36,13 @@ import {
 } from '../shared/affection.js';
 import { TRINKETS } from '../shared/trinkets.js';
 import {
+  cookFood as cookFoodState,
+  discardFood as discardFoodState,
+  foodItems,
+  gatherFood as gatherFoodState,
+  serveDish as serveDishState,
+} from '../shared/food.js';
+import {
   BACKPACK_CATEGORIES,
   BACKPACK_ITEMS,
   addToTrash,
@@ -58,6 +65,12 @@ import { WALLPAPERS } from '../shared/wallpaper.js';
 const FILE = 'growth.json';
 /** 结算心跳：成长系统自带的唯一定时器（60 秒）。 */
 const TICK_MS = 60 * 1000;
+/** 端一道菜给 Miya 的基础经验：心意值之外另给这么多。 */
+const SERVE_EXP = 4;
+
+/** 食材与菜各有一件：编号在这里发。 */
+const newUid = () =>
+  Date.now().toString(36) + Math.floor(Math.random() * 36 ** 4).toString(36).padStart(4, '0');
 
 /**
  * 成长系统的运行时：读盘、结算、升级事件、给界面看的视图。
@@ -205,13 +218,39 @@ export function createGrowth(opts = {}) {
     return { gained: r.gained };
   }
 
-  /** 打开一次家页：好感度加一点，冷却期内不加。 */
-  async function shareMeal() {
-    const today = dateKey(now());
-    if (!isEnabled() || state.affection?.mealDay === today) return 0;
-    const result = grantAffection(state, 1, now());
-    await commit({...result.state, affection:{...result.state.affection, mealDay:today}});
-    return 1;
+  /** 采到一样食材：鱼带大小，其余按份数。 */
+  async function gatherFood(id, opts = {}) {
+    const r = gatherFoodState(state.food, id, { uid: newUid(), size: opts?.size, at: now() });
+    if (!r.ok) return { ok: false, reason: r.reason };
+    await commit({ ...state, food: r.food });
+    return { ok: true };
+  }
+
+  /** 下锅：食材从柜子里扣掉，出锅的菜放进背包。 */
+  async function cookFood(parts) {
+    const r = cookFoodState(state.food, parts, { uid: newUid(), at: now() });
+    if (!r.ok) return { ok: false, reason: r.reason };
+    await commit({ ...state, food: r.food });
+    return { ok: true, dish: r.dish, firstTime: r.firstTime };
+  }
+
+  /** 把一道菜端给 Miya，或者分给小猫。 */
+  async function serveFood(uid, who) {
+    const r = serveDishState(state.food, uid, who);
+    if (!r.ok) return { ok: false, reason: r.reason };
+    const t = now();
+    const fed = grantAffection({ ...state, food: r.food }, r.heart, t);
+    const gained = who === 'miya' ? grantExp(fed.state, SERVE_EXP + r.heart, t) : { state: fed.state, gained: 0 };
+    await commit(gained.state);
+    return { ok: true, dish: r.dish, heart: r.heart, exp: gained.gained };
+  }
+
+  /** 丢掉一样食材或一道菜。 */
+  async function discardFood(key) {
+    const r = discardFoodState(state.food, key);
+    if (!r.ok) return { ok: false, reason: r.reason };
+    await commit({ ...state, food: r.food });
+    return { ok: true };
   }
 
   async function visitHouse() {
@@ -294,6 +333,7 @@ export function createGrowth(opts = {}) {
       unlockedCount: Object.keys(s.unlocked || {}).length,
       affection: affectionView(),
       backpack: backpackView(),
+      food: state.food,
     };
   }
 
@@ -358,10 +398,12 @@ export function createGrowth(opts = {}) {
     });
     const runtime = [...travelNoteItems(state.travel), ...travelPhotoItems(state.travel)];
     const runtimeKeys = new Set(runtime.map((it) => it.key));
+    const food = foodItems(state.food);
+    const foodKeys = new Set(food.map((it) => it.key));
     const trash = new Set(state.backpack?.trash || []);
-    return [...builtin, ...runtime, ...outfitItems()].map((it) => ({
+    return [...builtin, ...runtime, ...outfitItems(), ...food].map((it) => ({
       ...it,
-      builtin: !runtimeKeys.has(it.key),
+      builtin: !runtimeKeys.has(it.key) && !foodKeys.has(it.key),
       trashed: trash.has(it.key),
     }));
   }
@@ -405,6 +447,7 @@ export function createGrowth(opts = {}) {
     const known = new Set([
       ...BACKPACK_ITEMS.map((it) => backpackKey(it.category, it.id)),
       ...outfitKeys(),
+      ...foodItems(state.food).map((it) => it.key),
     ]);
     const order = (Array.isArray(keys) ? keys : [])
       .filter((key) => typeof key === 'string' && known.has(key));
@@ -421,6 +464,7 @@ export function createGrowth(opts = {}) {
   async function throwToTrash(key) {
     const item = backpackItems().find((it) => it.key === key);
     if (!item) return { ok: false, reason: 'unknown' };
+    if (item.category === 'food' || item.category === 'dish') return { ok: false, reason: 'food' };
     if (!item.unlocked) return { ok: false, reason: 'locked' };
     if (item.trashed) return { ok: false, reason: 'trashed' };
     state = { ...state, backpack: addToTrash(state.backpack, key) };
@@ -721,7 +765,10 @@ export function createGrowth(opts = {}) {
     update,
     checkin,
     recordQuiz,
-    shareMeal,
+    gatherFood,
+    cookFood,
+    serveFood,
+    discardFood,
     visitHouse,
     recordQuizAsked,
     unlockedActionIds,

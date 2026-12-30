@@ -43,11 +43,11 @@ async function loadCostume(outfit){
       media[key+'.webm']=outfit.root+'/'+c.file.split('/').map(encodeURIComponent).join('/');
       if(key==='rest')continue;
       const label=c.label.replace(/^.*?（(.+)）$/,'$1');
-      acts[key]={label};
+      acts[key]={label,id:c.id};
       if(c.semantic&&!semantics[c.semantic])semantics[c.semantic]=key;
       groups[actionGroup(c.id)][1].push([key,label]);
     }
-    return {id:outfit.id,media,acts,clips,semantics,release,groups:groups.filter(g=>g[1].length),
+    return {id:outfit.id,runtime3d:outfit.runtime3d,media,acts,clips,semantics,release,groups:groups.filter(g=>g[1].length),
       strides:[1.13,1.11,1.035,1.042,1.12,1.02,1.02,1.17],
       gait:dirs.map(d=>d.gait), gestures:['rest',...Object.keys(acts)]};
   }catch(e){ release();throw e; }

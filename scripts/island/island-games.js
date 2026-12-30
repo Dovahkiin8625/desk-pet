@@ -12,10 +12,10 @@ const activityIcons={
  food:'<path d="M4 10h16v7q0 3-3 3H7q-3 0-3-3zM2 13h2m16 0h2M3 7h18M10 5q2-4 4 0"/>',
  pet:'<path d="M4 11V4l5 3h6l5-3v7q3 10-8 10T4 11ZM8 12v1m8-1v1m-5 3 1 1 1-1"/>',
  moon:'<path d="M16 3a8 8 0 0 0 5 12A9 9 0 1 1 16 3Zm-1 6h4m-2-2v4"/>',
- sprout:'<path d="M12 21v-7Q2 15 3 6q9 0 9 8m0-3Q12 3 21 3q0 9-9 8Z"/>'
+ sprout:'<path d="M12 21v-7Q2 15 3 6q9 0 9 8m0-3Q12 3 21 3q0 9-9 8Z"/>',
+ shell:'<path d="M12 3C6.5 3 3 8 3 13q0 2 2 2h14q2 0 2-2c0-5-3.5-10-9-10Zm0 0v12M7.5 5.5 9 15M16.5 5.5 15 15M4.5 9.5 6 15M19.5 9.5 18 15"/>'
 }
 const activityIcon=k=>'<svg viewBox="0 0 24 24">'+activityIcons[k]+'</svg>'
-const foodCount=()=>Object.keys(foodLabels).map(k=>'<span>'+foodLabels[k]+' <b>'+pantry[k]+'</b></span>').join('')
 function memory(detail){parent.dispatchEvent(new CustomEvent('island-memory',{detail}))}
 function islandPanel(){
  let panel=$('islePanel')
@@ -24,18 +24,16 @@ function islandPanel(){
  cleanUI(false)
  setStudio(false);closeMenu()
  const groups=[
-  ['田园生活',[['sprout','去菜园','采摘食材'],['fish','海钓','南湾码头'],['food','厨房烹饪','食谱 '+pantry.recipes.filter(n=>n>0).length+' / '+dishes.length]]],
+  ['田园生活',[['sprout','去菜园','采摘食材'],['fish','海钓','南湾码头'],['shell','去赶海','珊瑚浅海'],['food','厨房烹饪','自由下锅']]],
   ['出门探索',[['boat','驾驶小船','海上漫游'],['mail','南湾邮局','旅行地图'],['moon','蓝眼泪','切换到晴夜']]],
   ['休闲时光',[['vinyl','唱片机',parlor.playing?'正在播放':'去客厅'],['echo','听泉挑战','记住旋律'],['pet',catTrip.follow?'小猫回家':'呼唤小猫',catTrip.follow?'同行中':'一起散步']]]
  ]
  panel.innerHTML='<header>岛上生活<button aria-label="关闭">×</button></header>'+groups.map(([name,items])=>
-   '<h4>'+name+'</h4><div class="playTiles">'+items.map(([k,title,sub])=>'<button data-play="'+k+'">'+activityIcon(k)+'<b>'+title+'</b><small>'+sub+'</small></button>').join('')+'</div>').join('')+
-   '<button id="lifeGuide">食篮与生活图鉴　›</button>'
- $('lifeGuide').onclick=()=>hostActivity('guide')
+   '<h4>'+name+'</h4><div class="playTiles">'+items.map(([k,title,sub])=>'<button data-play="'+k+'">'+activityIcon(k)+'<b>'+title+'</b><small>'+sub+'</small></button>').join('')+'</div>').join('')
  panel.querySelector('header button').onclick=closeMenu
  let actions={
   echo:echoGame.start,
-  vinyl:()=>{visitPlayer();hostActivity('music')},mail:()=>{switchPlace(6);hostActivity('travel')},boat:boardSkiff,fish:startFishing,food:openKitchen,sprout:()=>{switchPlace(10);startLook()},pet:callCat,moon:()=>{
+  vinyl:()=>{visitPlayer();hostActivity('music')},mail:()=>{switchPlace(6);hostActivity('travel')},boat:boardSkiff,fish:startFishing,food:openKitchen,sprout:()=>{switchPlace(10);startLook()},shell:()=>{switchPlace(7);pitch=.48;pristine=false;aim();startLook()},pet:callCat,moon:()=>{
    memory('看见蓝眼泪')
    overrides.add('time');overrides.add('weather')
    phase=3;weather=0;autoDay=false;manualLight=null;U.seaGlow.value=1
@@ -77,7 +75,7 @@ function activityBar(){
  const bind=(key,fn)=>{let b=$(key);if(b)b.onclick=fn}
  if(c){
   let phase=c.phase,bite=phase==='bite',land=phase==='land',over=['early','miss','land'].includes(phase)
-  let text={cast:'抛竿入水',wait:'静候鱼漂下沉…',bite:'咬钩了！快收线',miss:'鱼脱钩了',early:'收得太早了',reel:'正在收线',land:'钓到了'+catchNames[c.species]+' · 鲜鱼 +1'}[phase]
+  let text={cast:'抛竿入水',wait:'静候鱼漂下沉…',bite:'咬钩了！快收线',miss:c.note||'鱼脱钩了',early:'收得太早了',reel:'正在收线',land:'钓到了'+catchNames[c.species]+'（'+sizeById(c.size).name+'）'}[phase]
   bar.innerHTML='<div class="noticeBar '+(bite?'bite':'')+'"><strong aria-live="polite">'+text+'</strong>'+(bite?progress('strikeMeter'):'')+
     '<div class="playBtns">'+act('quitPlay',atSea?'继续驾驶':'收竿')+(land?act('cookNow','去厨房'):'')+act('reel',over?'再钓一次':bite?'收线 · 空格':'提竿 · 空格',true)+'</div></div>'
   $('reel').disabled=phase==='cast'||phase==='reel'
@@ -92,20 +90,25 @@ function activityBar(){
     b.onlostpointercapture=()=>voyage[f]=0
   }
  }else if(meal){
-  let m=meal,pick=m.phase==='pick',boiling=m.phase==='boil'
-  if(pick){
-   bar.innerHTML='<div class="recipeCard"><header>海风小厨房'+act('quitPlay','×')+'</header><div class="foodCount">'+foodCount()+'</div>'+dishes.map(([name,need],i)=>'<button class="recipe" data-dish="'+i+'" '+(canCook(i)?'':'disabled')+'><span><b>'+name+'</b><small>'+Object.entries(need).map(([k,n])=>foodLabels[k]+' × '+n).join('　')+'</small></span><span>'+(canCook(i)?'开火':'缺食材')+'</span></button>').join('')+'<div class="playBtns">'+act('goVeg','去菜园')+act('goFish','去海钓',true)+'</div></div>'
-   bar.querySelectorAll('[data-dish]').forEach(b=>b.onclick=()=>beginMeal(+b.dataset.dish))
+  const m=meal
+  if(m.phase==='pick'){
+   const top=bar.querySelector('.recipeCard')?.scrollTop||0
+   bar.innerHTML=kitchenCard(act)
+   bar.querySelector('.recipeCard').scrollTop=top
+   for(const b of bar.querySelectorAll('[data-part]'))b.onclick=()=>togglePart(pantryParts.get(b.dataset.part))
+   const fire=$('lightFire')
+   if(fire)fire.disabled=m.parts.length<POT_MIN
+   bind('lightFire',beginMeal);bind('goVeg',()=>switchPlace(10));bind('goFish',startFishing);bind('goReef',()=>switchPlace(7))
+  }else if(m.phase==='boil'){
+   bar.innerHTML='<div class="noticeBar"><strong aria-live="polite">炖煮中…</strong>'+progress('stewMeter')+'<div class="playBtns">'+act('quitPlay','取消 · 保留食材')+act('stirPot','搅拌加速 · '+m.turns+'/3',true)+'</div></div>'
+   bind('stirPot',stir)
   }else{
-   bar.innerHTML='<div class="noticeBar"><strong aria-live="polite">'+dishes[m.id][0]+(boiling?' · 炖煮中':' · 出锅啦！')+'</strong>'+(boiling?progress('stewMeter'):'<small>已完成 '+pantry.recipes[m.id]+' 次 · 已收入食谱</small>')+'<div class="playBtns">'+act('quitPlay',boiling?'取消 · 保留食材':'和 Miya 一起吃')+(boiling?act('stirPot','搅拌加速 · 0/3',true):act('moreDish','再做一道',true))+'</div></div>'
+   const d=m.dish
+   bar.innerHTML='<div class="noticeBar"><strong aria-live="polite">'+d.name+' · '+DISH_KINDS[d.kind]+'</strong><small>用了 '+partsText(d.parts)+' · 心意 '+d.heart+' · 已收进背包</small><div class="playBtns">'+act('quitPlay','收锅')+act('openPack','去背包')+act('moreDish','再做一道',true)+'</div></div>'
+   bind('openPack',()=>hostActivity('backpack'));bind('moreDish',openKitchen)
   }
-  if(!pick&&!boiling)bind('quitPlay',()=>{
-    memory('一起用餐');memory('分享了'+dishes[m.id][0])
-    leaveActivity();toast('Miya：这道'+dishes[m.id][0]+'真好吃！')
-  })
-  bind('stirPot',stir);bind('moreDish',openKitchen);bind('goVeg',()=>switchPlace(10));bind('goFish',startFishing)
  }else bar.replaceChildren()
- if(!meal||['pick','boil'].includes(meal.phase))bind('quitPlay',leaveActivity)
+ bind('quitPlay',leaveActivity)
  canvas.focus()
 }
 function updateShortcuts(){

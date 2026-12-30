@@ -111,6 +111,23 @@ for(let i=0;i<12;i++){
  let x=rand(-2,12),z=rand(26.22,33.41)
  if(hypot(x-6.11,z-26.33)>1.76)kelp(x,ground(x,z)-.04,z,rand(.46,.87))
 }
+// 潮池：礁石边的蛤蜊、海螺和海带，捡走以后过一阵又会长出来。
+const tideSpots=[]
+for(const [id,x,z] of [['kelp',6.52,27.72],['clam',5.35,27.85],['conch',8.2,27.1],['clam',7.6,25.4],['conch',4.7,25.2],['kelp',4.3,26.6]]){
+ let y=ground(x,z)
+ lump(x,y+.03,z,.3,.055,.27,0x7f8a86,20,0,.116,x*3)
+ const name=ingredientById(id).name
+ const spot={id,name,time:-99,busy:false,mesh:null}
+ spot.action=hit('捡起'+name,x,y+.2,z,.56,.44,.56,()=>{
+  if(spot.busy)return
+  if(now-spot.time<45){toast(name+'还没长出来');return}
+  spot.busy=true
+  gatherFood(id,'捡到了',x,y+.14,z).then(ok=>{spot.busy=false;if(ok)spot.time=now})
+ })
+ spot.action.marine=true
+ tideSpots.push(spot)
+ foodMesh(id).then(mesh=>{mesh.scale.setScalar(.36);mesh.position.set(x,y+.085,z);mesh.rotation.y=x*5.3;reef.add(mesh);spot.mesh=mesh}).catch(()=>{})
+}
 finish(reef,false)
 for(let i=0;i<1749;i++){
  let a=i*2.41,r=rand(18,38),x=r*cos(a),z=r*sin(a),y=ground(x,z)
@@ -306,6 +323,11 @@ reef.add(plankton);plankton.frustumCulled=false
 seed=lagoonSeed
 function swim(){
  let time=now
+ for(const s of tideSpots){
+  const ready=now-s.time>=45
+  s.action.name=ready?'捡起'+s.name:s.name+' · 还没长出来'
+  if(s.mesh)s.mesh.visible=ready
+ }
  swimmers.forEach(({m,x,y,z,r,b,phase,rate})=>{
   let a=time*rate+phase,X=x+r*cos(a),Z=z+b*sin(a),floorY=ground(X,Z)
   m.visible=floorY< -1.24&&hypot(X-camera.position.x,Z-camera.position.z)<21.

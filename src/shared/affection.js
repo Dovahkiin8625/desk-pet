@@ -52,7 +52,6 @@ export function sanitizeAffection(raw) {
   return {
     points: Math.max(0, Math.floor(Number(raw.points)) || 0),
     focus: Math.max(0, Math.floor(Number(raw.focus)) || 0),
-    ...(typeof raw.mealDay === 'string' ? {mealDay:raw.mealDay} : {}),
     lastVisitAt: Math.max(0, Math.floor(Number(raw.lastVisitAt)) || 0),
     found: found.filter((f) => (seen.has(f.id) ? false : seen.add(f.id))),
   };

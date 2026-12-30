@@ -155,7 +155,7 @@ body {
 
 .affection-chip:hover,
 .affection-chip:focus-visible {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--dp-surface-hover);
   outline: none;
 }
 
@@ -261,14 +261,14 @@ body {
   padding: 6px 4px;
   border: 1px solid transparent;
   border-radius: var(--nest-radius-sm);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--dp-surface);
   color: var(--nest-mute);
   font: inherit;
   cursor: pointer;
 }
 
 .appearance-pick:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--dp-surface-hover);
   color: var(--nest-ink);
 }
 
@@ -285,7 +285,7 @@ body {
   justify-content: center;
   overflow: hidden;
   border-radius: 8px;
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--dp-surface-2);
 }
 
 .appearance-pick .thumb img {
@@ -370,7 +370,7 @@ body {
 }
 
 #sheet-head button:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--dp-surface-hover);
   color: var(--nest-ink);
 }
 
@@ -432,7 +432,7 @@ body {
   overflow-x: auto;
   padding: 3px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.18);
+  background: var(--dp-surface);
   scrollbar-width: none;
 }
 
@@ -455,7 +455,7 @@ body {
 
 .backpack-tab:hover {
   color: var(--nest-ink);
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--dp-surface-hover);
 }
 
 .backpack-tab[aria-selected='true'] {
@@ -481,7 +481,7 @@ body {
 
 .backpack-tidy:hover {
   color: var(--nest-ink);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--dp-surface-hover);
 }
 
 .trinket-shelf {
@@ -517,7 +517,7 @@ body {
   height: 56px;
   object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 4px 8px var(--dp-shadow-strong));
 }
 
 .trinket-slot .name {
@@ -529,7 +529,7 @@ body {
 }
 
 .trinket-slot:hover {
-  background: rgba(255, 255, 255, 0.09);
+  background: var(--dp-surface-hover);
   color: var(--nest-ink);
   transform: translateY(-1px);
 }
@@ -573,7 +573,7 @@ body {
 
 .trinket-trash:hover {
   color: #fff;
-  background: rgba(215, 70, 70, 0.72);
+  background: var(--dp-danger);
 }
 
 .trinket-trash .dp-icon {
@@ -627,12 +627,12 @@ body {
 }
 
 .trash-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--dp-surface-hover);
 }
 
 .trash-btn--danger {
-  color: #e88989;
-  border-color: color-mix(in srgb, #e88989 40%, transparent);
+  color: var(--dp-danger);
+  border-color: color-mix(in srgb, var(--dp-danger) 40%, transparent);
 }
 
 /* ---- 成就 ---- */
@@ -746,12 +746,12 @@ body {
   height: 74%;
   object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 3px 6px var(--dp-shadow-strong));
 }
 
 .badge:hover {
   transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--dp-surface-hover);
 }
 
 .badge.locked {
@@ -794,7 +794,7 @@ body {
   gap: 3px;
   padding: 3px;
   border-radius: 9px;
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--dp-surface);
 }
 
 .subtab {
@@ -812,7 +812,7 @@ body {
 
 .subtab:hover {
   color: var(--nest-ink);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--dp-surface-hover);
 }
 
 .subtab[aria-selected='true'] {
@@ -840,7 +840,7 @@ body {
   padding: 6px;
   border: 1px solid var(--nest-line);
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.14);
+  background: var(--dp-surface);
   color: var(--nest-mute);
   font: inherit;
   cursor: pointer;
@@ -868,7 +868,7 @@ body {
 
 .wallpaper-cell:hover,
 .wallpaper-upload:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--dp-surface-hover);
   color: var(--nest-ink);
 }
 
@@ -946,7 +946,7 @@ body {
 
 .cal-head button:hover {
   color: var(--nest-ink);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--dp-surface-hover);
 }
 
 .cal-week {
@@ -970,7 +970,7 @@ body {
   align-items: center;
   justify-content: center;
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--dp-surface);
   color: var(--nest-mute);
   font-size: 12px;
 }
@@ -1075,7 +1075,7 @@ body {
 .travel-trip-bar {
   height: 5px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--dp-border);
   overflow: hidden;
 }
 
@@ -1113,8 +1113,8 @@ body {
 }
 
 .travel-trip-stop:hover {
-  color: #e88989;
-  border-color: color-mix(in srgb, #e88989 50%, transparent);
+  color: var(--dp-danger);
+  border-color: color-mix(in srgb, var(--dp-danger) 50%, transparent);
 }
 
 .travel-blindbox {
@@ -1174,7 +1174,7 @@ body {
   border: 1px solid var(--nest-line);
   border-radius: var(--nest-radius-sm);
   overflow: hidden;
-  background: #1c1712;
+  background: var(--dp-surface-sunken);
 }
 
 .travel-map-wrap::before {
@@ -1218,7 +1218,7 @@ body {
 }
 
 .travel-prov.current {
-  stroke: #fff;
+  stroke: var(--dp-bg);
   stroke-width: calc(var(--travel-stroke, 0.8) * 2);
 }
 
@@ -1227,7 +1227,7 @@ body {
   font-size: var(--travel-label, 10px);
   text-anchor: middle;
   paint-order: stroke;
-  stroke: rgba(20, 15, 11, 0.6);
+  stroke: var(--dp-bg);
   stroke-width: var(--travel-halo, 2px);
   pointer-events: none;
 }
@@ -1298,7 +1298,7 @@ body {
   padding: 3px 9px;
   border: 1px solid var(--nest-line);
   border-radius: 999px;
-  background: rgba(20, 15, 11, 0.55);
+  background: var(--dp-surface-2);
   color: var(--nest-mute);
   font-size: 11px;
   backdrop-filter: blur(6px);
@@ -1409,7 +1409,7 @@ body {
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--dp-surface);
   color: var(--nest-mute);
   font-size: 16px;
   line-height: 1;
@@ -1418,7 +1418,7 @@ body {
 
 #avatar-modal-close:hover {
   color: var(--nest-ink);
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--dp-surface-hover);
 }
 
 #avatar-side .appearance-grid {
@@ -1458,15 +1458,15 @@ body {
   height: 28px;
   border: none;
   border-radius: 50%;
-  background: rgba(20, 15, 11, 0.5);
-  color: #f4ecdc;
+  background: var(--dp-surface);
+  color: var(--dp-text);
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
 }
 
 #card-close:hover {
-  background: rgba(20, 15, 11, 0.75);
+  background: var(--dp-surface-hover);
 }
 
 .card-body {
@@ -1586,7 +1586,7 @@ body {
 
 .item-tool:hover {
   color: var(--nest-ink);
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--dp-surface-hover);
 }
 
 .item-player {
@@ -1614,7 +1614,7 @@ body {
   flex: 1;
   height: 5px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--dp-border);
   overflow: hidden;
 }
 
@@ -1657,15 +1657,15 @@ body {
   height: 28px;
   border: none;
   border-radius: 50%;
-  background: rgba(20, 15, 11, 0.5);
-  color: #f4ecdc;
+  background: var(--dp-surface);
+  color: var(--dp-text);
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
 }
 
 #item-close:hover {
-  background: rgba(20, 15, 11, 0.75);
+  background: var(--dp-surface-hover);
 }
 
 /* ---- 藏品大图 ---- */
@@ -1743,7 +1743,7 @@ body {
   padding: 5px 12px;
   border: 1px solid var(--nest-line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--dp-surface);
   color: var(--nest-ink);
   font: inherit;
   font-size: 12px;
@@ -1751,7 +1751,7 @@ body {
 }
 
 .preview-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--dp-surface-hover);
 }
 
 .preview-btn.primary {
@@ -1778,15 +1778,15 @@ body {
   height: 28px;
   border: none;
   border-radius: 50%;
-  background: rgba(20, 15, 11, 0.5);
-  color: #f4ecdc;
+  background: var(--dp-surface);
+  color: var(--dp-text);
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
 }
 
 #preview-close:hover {
-  background: rgba(20, 15, 11, 0.75);
+  background: var(--dp-surface-hover);
 }
 
 /* ---- 旅行笔记 ---- */
@@ -1812,15 +1812,15 @@ body {
   height: 28px;
   border: none;
   border-radius: 50%;
-  background: rgba(20, 15, 11, 0.5);
-  color: #f4ecdc;
+  background: var(--dp-surface);
+  color: var(--dp-text);
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
 }
 
 #note-close:hover {
-  background: rgba(20, 15, 11, 0.75);
+  background: var(--dp-surface-hover);
 }
 
 .note-scroll {
@@ -1933,7 +1933,7 @@ body {
 }
 
 .miya-toast.error {
-  color: #f2a0a0;
+  color: var(--dp-danger);
 }
 
 .miya-toast .toast-message {

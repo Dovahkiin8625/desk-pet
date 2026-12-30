@@ -90,7 +90,7 @@ const DEFAULT_REFRESH_MS = 3000;
  * @param {number} [opts.refreshIntervalMs] 定时刷新间隔
  * @param {Function} [opts.onRefresh] 定时刷新之后的回调（参数是新的可见矩形）
  */
-export function createSilhouette({ app, refreshIntervalMs = DEFAULT_REFRESH_MS, onRefresh } = {}) {
+export function createSilhouette({ app, snapshot, refreshIntervalMs = DEFAULT_REFRESH_MS, onRefresh } = {}) {
   // 可见矩形（画布坐标）：{x, y, width, height}。
   let rect = null;
   // alpha 掩膜：每个格子一个 alpha 值（0..255）。
@@ -124,8 +124,12 @@ export function createSilhouette({ app, refreshIntervalMs = DEFAULT_REFRESH_MS, 
     try {
       // 区域要按 PIXI 自己的算法算（generateTexture 内部也是这么算的），
       // 否则提取图像与区域的对应关系会差一个像素。
-      region = { ...app.stage.getLocalBounds(null, true) };
-      el = withoutFaceCulling(renderer, () => extract.canvas(app.stage));
+      const frame = snapshot?.();
+      if (frame) ({region, el} = frame);
+      else {
+        region = { ...app.stage.getLocalBounds(null, true) };
+        el = withoutFaceCulling(renderer, () => extract.canvas(app.stage));
+      }
     } catch (err) {
       console.warn('[miya] 轮廓测量失败：', err?.message || err);
       return null;

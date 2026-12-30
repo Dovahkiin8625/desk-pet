@@ -25,9 +25,10 @@ function beginFitting(keepMiya,view){
   return true;
 }
 window.island={
+  get character3d(){return {billboard:rig.figure.visible,visible:rig.actor3d.active,action:rig.actor3d.action,outfit:rig.actor3d.outfit,angle:miya.fitting?.angle}},
   get replyAnchor(){
     // 跟拍时镜头就是以 Miya 为中心。自由行走时按玩家和她的实际距离判断。
-    if(!walking || !rig.base.visible || !rig.figure.visible)return null;
+    if(!walking || !rig.base.visible || (!rig.figure.visible&&!rig.actor3d.active))return null;
     if(!miya.active && Math.hypot(eyes.x-resident.x,standing+lift-resident.y,eyes.z-resident.z)>5)return null;
     const head=rig.sockets.head.clone();
     head.y+=.21;
@@ -71,22 +72,16 @@ window.island={
   get furnishings(){
     return {
       screen:studyScreen.visible?studyScreen.userData.src:null,
-      objects:[...placedItems.values()].filter(o=>o.move.children[1].material.map).length,
+      objects:[...placedItems.values()].filter(o=>o.ready).length,
       walls:framesOnWall.filter(f=>f.mesh.visible).length
     }
   },
-  get guide(){return {
-    style:new Set(U.roomSchemes.value.toArray()).size>1?'分房布置':styles[U.roomSchemes.value.x],
-    fish:catchNames.map((label,i)=>[label,pantry.species[i]]),
-    recipes:dishes.map(([label,needs],i)=>[label,pantry.recipes[i],Object.entries(needs).map(([k,n])=>foodLabels[k]+' × '+n).join(' · ')]),
-    food:Object.entries(foodLabels).map(([k,label])=>[label,pantry[k]])
-  }},
   get context(){return [names[miya.active?islandLocation(resident.x,resident.z,resident.y):place],choices[0][season],choices[1][weather],choices[2][phase]].join(' · ')},
   get outfit(){return rig.look.id},
   get status(){return {
     position:walking?{x:eyes.x,y:standing,z:eyes.z}:null,
     following:miya.fitting?!miya.fitting.returnToView:miya.active,mode:miya.mode,action:rig.action,direction:rig.direction,
-    show:rig.show,frame:rig.frames.sample,fitting:miya.fitting?.frames.sample,season,weather,phase,decor:U.scheme.value,toon:toonOn}},
+    show:rig.show,frame:rig.frames.sample,fitting:miya.fitting&&rig.actor3d.active?[miya.fitting.dir,Math.floor(miya.fitting.phase*32)]:miya.fitting?.frames.sample,season,weather,phase,decor:U.scheme.value,toon:toonOn}},
   focus(){canvas.focus()},
   closeActivity(){
     if(placing)cancelPlacement();
@@ -125,8 +120,14 @@ window.island={
   async preview(outfit){
     const ticket=++previewRevision;
     clearTrial();
-    if(!outfit)return false;
+    if(!outfit||(!outfit.unlocked&&!outfit.equipped)){
+      await rig.actor3d.select(rig.look)
+      return false
+    }
     if(!miya.fitting){fittingWait={...(fittingWait||{}),outfit};return true}
+    const fitted=await rig.actor3d.select(outfit)
+    if(ticket!==previewRevision||!miya.fitting)return false
+    if(fitted)return true
     if(outfit.id===rig.look.id){miya.fitting.frames=rig.frames;return true;}
     const look=await loadCostume(outfit);
     if(ticket!==previewRevision){look.release();return false;}
@@ -145,6 +146,7 @@ window.island={
     clearTrial();
     if(!open){
       fittingWait=null;
+      void rig.actor3d.select(rig.look);
       if(!miya.fitting)return;
       document.body.classList.remove('is-fitting');
       camera.clearViewOffset();
@@ -161,8 +163,8 @@ window.island={
     }
     return beginFitting();
   },
-  pose(dir,moving){
-    if(miya.fitting)Object.assign(miya.fitting,{dir,moving});
+  pose(dir,moving,angle=dir*45){
+    if(miya.fitting)Object.assign(miya.fitting,{dir,moving,angle});
     else if(fittingWait)Object.assign(fittingWait,{dir,moving});
   },
 
@@ -175,14 +177,22 @@ window.island={
     return true;
   },
   async wear(outfit,confirm){
-    const next=await loadCostume(outfit);
-    let ok=false;
+    if(!outfit?.ready||(!outfit.unlocked&&!outfit.equipped))return false;
+    let ok=false,next;
     try{
+      next=await loadCostume(outfit);
       if(!validGait(next))throw Error('步态数据不完整');
       ok=await rig.wear(next,confirm);
       if(ok){closeMenu();miya.category=0;miya.greet='wave';}
       return ok;
-    }finally{ if(!ok)next.release(); }
+    }finally{
+      if(!ok){
+        next?.release();
+        previewRevision++;
+        clearTrial();
+        await rig.actor3d.select(rig.look);
+      }
+    }
   },
 };
 addEventListener('pagehide',()=>{clearTrial();rig.look.release();rig.frames.dispose();});

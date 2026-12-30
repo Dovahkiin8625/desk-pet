@@ -51,7 +51,6 @@ contextBridge.exposeInMainWorld('pet', {
   openPanel: () => ipcRenderer.invoke('pet:openPanel'),
   // 收起插件面板。
   closePanel: () => ipcRenderer.invoke('pet:closePanel'),
-  islandMeal: () => ipcRenderer.invoke('island:meal'),
   onIslandInputOpen: callback => ipcRenderer.on('island:inputOpen', () => callback()),
   onIslandInputClosed: callback => ipcRenderer.on('island:inputClosed', () => callback()),
   onIslandSubmit: callback => ipcRenderer.on('island:submit', (_, id, stop) => callback(id, stop)),
@@ -138,6 +137,11 @@ contextBridge.exposeInMainWorld('pet', {
   growthTrashItem: (key) => ipcRenderer.invoke('pet:growthTrashItem', key),
   growthRestoreItem: (key) => ipcRenderer.invoke('pet:growthRestoreItem', key),
   growthPurgeItem: (key) => ipcRenderer.invoke('pet:growthPurgeItem', key),
+  // 食材与食物：采到一样、下锅、端给 Miya 或分给小猫、丢掉。
+  growthFoodGather: (id, opts) => ipcRenderer.invoke('pet:growthFoodGather', id, opts),
+  growthFoodCook: (parts) => ipcRenderer.invoke('pet:growthFoodCook', parts),
+  growthFoodServe: (uid, who) => ipcRenderer.invoke('pet:growthFoodServe', uid, who),
+  growthFoodDiscard: (key) => ipcRenderer.invoke('pet:growthFoodDiscard', key),
   // 背包里的唱片加进音乐播放器的歌单。
   growthAddRecordToPlaylist: (key) => ipcRenderer.invoke('pet:growthAddRecordToPlaylist', key),
   // 成长页「旅游」里选定省份出发：去那个省待两个小时，随机解锁一个地点。

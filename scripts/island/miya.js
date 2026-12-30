@@ -74,6 +74,10 @@ function summonToWardrobe(){
 function miyaHit(x,y,tolerant=false){
  if(!rig)return null
  if(picked(x,y)!==miyaTarget)return null
+ if(rig.actor3d.active){
+  const point=caster.ray.closestPointToPoint(rig.sockets.head,V())
+  return {uv:{y:point.distanceTo(rig.sockets.head)<.225?1:.5}}
+ }
  const hit=caster.intersectObject(rig.figure,false)[0]
  if(!hit)return null
  if(!tolerant&&rig.alpha(hit.uv.x,hit.uv.y)<=42)return null
@@ -375,7 +379,9 @@ function watchingCamera(dt,held){
  }
  m.boom=min(size,mix(m.boom,size,1-exp(-dt*5.4)))
  let dist=max(m.boom,.58)
- const fov=clamp(2*Math.atan((m.fitting?1.12:1.32)/max(.4,dist))*180/PI,camera.aspect<1?52:43,103)
+ const fov=rig.actor3d.enabled
+  ?clamp(2*Math.atan((m.fitting?1.04:1.12)*maxLen/max(.58,dist)/(m.fitting?2.95:3.95))*180/PI,camera.aspect<1?42:31,103)
+  :clamp(2*Math.atan((m.fitting?1.12:1.32)/max(.4,dist))*180/PI,camera.aspect<1?52:43,103)
  if(abs(camera.fov-fov)>.02){camera.fov=fov;camera.updateProjectionMatrix()}
  let k=dist*cos(tilt)
  setCam(miyaFocus.x+sin(m.angle)*k,miyaFocus.y+dist*sin(tilt),miyaFocus.z+cos(m.angle)*k,miyaFocus.x,miyaFocus.y,miyaFocus.z)

@@ -2,7 +2,7 @@
 // horizon directions so planar surfaces, including tilted ones, stay clear.
 const closeBuffer=new T.WebGLRenderTarget(8,8,{
  colorSpace:T.SRGBColorSpace,samples:Math.min(4,renderer.capabilities.maxSamples),
- depthTexture:new T.DepthTexture(8,8,T.UnsignedIntType),generateMipmaps:true,
+ stencilBuffer:true,depthTexture:Object.assign(new T.DepthTexture(8,8,T.UnsignedInt248Type),{format:T.DepthStencilFormat}),generateMipmaps:true,
  minFilter:T.LinearMipmapLinearFilter
 })
 const screenPass=new T.Scene(),screenCamera=new T.OrthographicCamera(-1,1,1,-1,0,2)
@@ -207,6 +207,7 @@ function drawScene(){
  optics.lens.value=camera.projectionMatrix.elements[5]*.5
  renderer.setRenderTarget(closeBuffer)
  renderer.render(scene,camera)
+ rig?.actor3d.draw()
  renderer.setRenderTarget(null)
  renderer.render(screenPass,screenCamera)
 }

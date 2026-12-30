@@ -21,6 +21,7 @@ for(let i=0;i<23;i++){
 }
 for(let i=0;i<15;i++)flag(12.87+.421*i,-1.63+sin(i*.46)*.115,.379,rand(.69,.983))
 for(let i=0;i<6;i++)flag(16.56,-2.05-i*.331,1.38,.32)
+const citrusTrees=[]
 function orangeTree(x,z,s){
  const y=ground(x,z)-.13
  limb([[x,y,z],[x+.076,y+s,z],[x-.21,y+1.74*s,z-.116]],.117*s,.042*s,0x794d38)
@@ -39,7 +40,14 @@ function orangeTree(x,z,s){
    }
   }
  }
- hit('摘一颗柑橘',x,y+1.89*s,z,2.1*s,1.68*s,2.06*s,()=>{toast('剥开一颗柑橘，闻到了清甜的果香');chime(932)})
+ const tree={time:-99,busy:false}
+ tree.action=hit('摘一颗柑橘',x,y+1.89*s,z,2.1*s,1.68*s,2.06*s,()=>{
+  if(tree.busy)return
+  if(now-tree.time<40){toast('这棵树的柑橘还没熟');return}
+  tree.busy=true
+  gatherFood('citrus','采摘了',x,y+s,z).then(ok=>{tree.busy=false;if(ok)tree.time=now})
+ })
+ citrusTrees.push(tree)
 }
 for(let p of [[10.15,-6.31,.92],[10.09,-1.24,1.17],[14.91,1.73,.91],[18.14,.71,.76],[13.19,-10.81,.86],[20.39,-9.38,.84],[10.93,-10.36,.78],[7.03,-10.29,.81]])orangeTree(...p)
 const gx=16.56,gz=-6.53,ivory=0xfff4d4,sage=0x498278,copper=0xb17545
@@ -113,6 +121,9 @@ for(let j=0;j<4;j++){
  cyl(gx,y+.106,z,.097,.08,copper,.054)
 }
 finish(cape)
+function updateGrove(){
+ for(const t of citrusTrees)t.action.name=now-t.time>=40?'摘一颗柑橘':'柑橘树 · 生长中'
+}
 let swingSeat=false,swingAngle=0,swingSpeed=0
 const swingX=19.84,swingZ=-1.65
 for(let s of [-1,1]){

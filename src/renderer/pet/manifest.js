@@ -316,12 +316,12 @@ export async function loadManifest(modelId, registry, opts = {}) {
     const info = wanted ? await fetchOutfitInfo(wanted, entryId) : null;
     const candidates = [];
     if (info && typeof info.id === 'string') {
-      candidates.push({ id: info.id, dir: info.dir, clipBase: info.clipBase, source: info.source });
+      candidates.push({ id: info.id, dir: info.dir, clipBase: info.clipBase, source: info.source, runtime3d: info.runtime3d });
     }
     for (const o of await fetchOutfitInfos(entryId)) {
       if (!o || typeof o.id !== 'string') continue;
       if (candidates.some((c) => c.id === o.id)) continue;
-      candidates.push({ id: o.id, dir: o.dir, clipBase: o.clipBase, source: o.source });
+      candidates.push({ id: o.id, dir: o.dir, clipBase: o.clipBase, source: o.source, runtime3d: o.runtime3d });
     }
     // 防御性规整：内置的 avatar.json 由导入流程写好规整版，
     // 这条路径对的是手写的形象（或用户手改的注册表）。
@@ -366,6 +366,7 @@ export async function loadManifest(modelId, registry, opts = {}) {
       // 服装包（mod）在程序目录之外，clip 有自己的 URL 前缀。
       dir: chosen?.dir || '',
       clipBase: chosen?.clipBase,
+      runtime3d: chosen?.runtime3d,
       outfit: chosen?.id || '',
     };
   }
