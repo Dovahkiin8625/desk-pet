@@ -9,6 +9,7 @@ body.fps #map{bottom:var(--m);pointer-events:none}
 #mapLayer:after{content:"⇄";font-size:15px;line-height:1}
 #mapBody{position:relative;border-radius:16px;overflow:hidden;margin-top:4px}
 .chart{position:relative;background:radial-gradient(ellipse at 56% 44%,#c6f1d8 25%,#99dcd7 58%,#79becf)}
+body.withMiya .chart>svg{cursor:crosshair}
 .chart>svg{width:252px;height:auto}
 #houseChart{background:linear-gradient(135deg,#e3efcf,#c8dfbf)}
 .chart button{position:absolute;translate:-50% -50%;height:24px;padding:0 10px;font-size:12px;white-space:nowrap;border-radius:14px;font-weight:600;gap:4px;background:color-mix(in srgb,var(--dp-bg) 93%,transparent);box-shadow:0 1px 4px var(--dp-shadow)}

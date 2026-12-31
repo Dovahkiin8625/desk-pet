@@ -6,13 +6,6 @@ export function setupIsland({closeSheet,showToast,recent}) {
   const scene=()=>frame.contentWindow?.island;
   let catalog=[], selected='', pending=false;
   const focus=()=>scene()?.focus();
-  const follow=$('mEnter');
-  function updateCamera(){follow.dataset.mode='camera'}
-  follow.onclick=()=>{
-    closeCloset();closeSheet()
-    if(!scene()?.resetCamera())showToast('请先结束当前活动或拍摄',false)
-    focus()
-  }
   window.addEventListener('island-retry',e=>{
     const button=document.createElement('button')
     button.textContent='3D 形象加载失败，点击重试'
@@ -60,7 +53,6 @@ export function setupIsland({closeSheet,showToast,recent}) {
     ticket++;previewing='';
     scene()?.fitting(false);
     closet.hidden=true;
-    updateCamera();
     focus();
   }
   function select(id){
@@ -133,7 +125,6 @@ export function setupIsland({closeSheet,showToast,recent}) {
     if(!scene().fitting(true)){showToast('请先结束当前活动或拍摄',false);return;}
     direction=angle=0; moving=false; pose();
     closet.hidden=false;
-    updateCamera();
     selected=outfitId||scene().outfit;
     render();
     $('closet-close').focus();
@@ -227,8 +218,6 @@ export function setupIsland({closeSheet,showToast,recent}) {
   });
   window.addEventListener('island-ready',()=>{
     $('landing').hidden=true;
-    follow.disabled=false;
-    updateCamera();
     void window.pet.islandWindow('ready');
     void window.pet.growthVisitHouse();
     frame.contentWindow.addEventListener('keydown',e=>{

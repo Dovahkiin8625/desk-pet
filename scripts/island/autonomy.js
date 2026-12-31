@@ -52,7 +52,7 @@ function chooseActivity(){
 }
 function routineBlocked(){
  return !miya.active||miya.fitting||busyView()||route||record||filmPause||meal||placing||swingSeat||chatShown||
-  document.hidden||systemIsOpen()||wheelOpen()||open||$('studio').classList.contains('active')||
+  document.hidden||systemIsOpen()||open||$('studio').classList.contains('active')||
   parent.document.querySelector('#sheet:not([hidden]),#closet:not([hidden]),[id$="-modal"]:not([hidden])')
 }
 function dailyTick(dt){

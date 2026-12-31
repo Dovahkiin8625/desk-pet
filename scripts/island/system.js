@@ -4,10 +4,10 @@ const KEY_ACTIONS=[
  ['jump','跳跃 / 上升 / 确认'],['crouch','下蹲 / 下降'],['run','快跑'],
  ['view','全景 / 控制 Miya'],['resetView','恢复视角'],['map','展开 / 收起地图'],
  ['photo','摄影与画面'],['hideUI','隐藏 / 显示界面'],['toon','切换画风'],
- ['life','岛上生活'],['follow','与附近物品互动'],['climate','隐藏 / 显示气候栏'],
+ ['life','岛上生活'],['follow','与附近物品互动'],['chat','与 Miya 聊天'],['putAway','收回收藏 / 摆件归位'],['climate','隐藏 / 显示气候栏'],
  ['diary','日记'],['backpack','背包'],['badges','成就']
 ]
-const DEFAULT_KEYMAP={forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',crouch:'ControlLeft',run:'ShiftLeft',view:'KeyG',resetView:'KeyR',map:'KeyM',photo:'KeyP',hideUI:'KeyH',toon:'KeyT',life:'KeyL',follow:'KeyF',climate:'KeyC',diary:'KeyJ',backpack:'KeyB',badges:'KeyK'}
+const DEFAULT_KEYMAP={forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',crouch:'ControlLeft',run:'ShiftLeft',view:'KeyG',resetView:'KeyR',map:'KeyM',photo:'KeyP',hideUI:'KeyH',toon:'KeyT',life:'KeyL',follow:'KeyF',chat:'Enter',putAway:'Delete',climate:'KeyC',diary:'KeyJ',backpack:'KeyB',badges:'KeyK'}
 const KEYMAP_KEY='miya.island.keys.v2',AUDIO_KEY='miya.island.audio.v1'
 let keymap={...DEFAULT_KEYMAP},listeningAction=null,systemOpen=false,systemVolume=100
 try{

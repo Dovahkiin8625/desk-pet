@@ -1166,7 +1166,6 @@ let lastView = null;
 
 
 const openTheater = () => { closeSheet(); void window.pet.openTheater(); };
-el('theater').onclick = openTheater;
 el('stagePause').onclick=()=>window.pet.returnToIsland();
 let theaterVisible = false, resumeDeck = false;
 function syncTheater(){

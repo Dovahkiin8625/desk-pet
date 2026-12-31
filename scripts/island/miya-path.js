@@ -124,20 +124,3 @@ function residentPaths({n,step,size,X,Z,heights,edges,directions,nearest}){
  }
  return {routeTo,clear,valid:(x,z)=>!!edges[index(x,z)]}
 }
-function miyaClickPoint(x,y){
- const ray=cast(x,y)
- if(ray.direction.y>=-.009)return null
- const p=V()
- let distance=max(0,(ray.origin.y-10.2)/-ray.direction.y)
- const step=.085
- for(;distance<128;distance+=step){
-  ray.at(distance,p)
-  if(p.y<.14)return null
-  if(p.x< -16||p.x>24||p.z< -26||p.z>23)continue
-  const floor=walkFloor(p.x,p.z)
-  if(p.y>floor+.033)continue
-  if(floor<.19||pondRadius(p.x,p.z)<1)return null
-  return p
- }
- return null
-}

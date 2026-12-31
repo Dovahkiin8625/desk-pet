@@ -1,6 +1,6 @@
 import * as T from './three.module.min.js'
 const $=id=>document.getElementById(id), canvas=$('view'),V=(...a)=>new T.Vector3(...a),C=n=>new T.Color(n)
-// 动作模式：界面藏起来，只剩场景、准星和圆盘。
+// 动作模式：界面藏起来，只剩场景、准星和地图。
 function actionMode(){return document.body.classList.contains('clean')}
 const {sin,cos,sqrt,hypot,abs,floor,PI,pow,max,min,exp}=Math,TAU=2*PI
 let seed=32729

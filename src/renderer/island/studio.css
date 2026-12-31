@@ -159,7 +159,7 @@ body.withMiya #toast{bottom:calc(var(--m) + 46px)}
 @media(max-width:766px){#mFollow{left:calc(var(--m) + 48px);top:calc(var(--m) + var(--size) + 10px)}
  .mRow button{padding:0 12px;font-size:13px}
  body.withMiya #pad.active{bottom:calc(var(--m) + 107px)}}
-@media(max-width:510px){.mReadout span{font-size:0}.mReadout span:before{content:'点地移动 · 拖动环顾 · 双指缩放';font-size:11px}
+@media(max-width:510px){.mReadout span{font-size:0}.mReadout span:before{content:'WASD 移动 · 鼠标环顾 · Esc 解锁';font-size:11px}
  body.withMiya #hud #mDock{padding:10px 9px;gap:9px;border-radius:20px}
  .mRow button{padding:0 10px;font-size:12px;height:34px}.mRow #mExit{width:31px;height:31px}
  .mRow{gap:5px}#mTo svg{display:none}#mPlaces button{gap:6px;padding:0 6px}}
@@ -331,27 +331,3 @@ body.echoing #hud{visibility:hidden}
 
 #placeBar:not([hidden]){position:fixed;top:86px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;width:max-content;max-width:90vw;z-index:99;padding:10px 14px;border-radius:16px;background:color-mix(in srgb,var(--dp-bg) 96%,transparent);color:var(--dp-text);font-size:13px;box-shadow:0 4px 22px var(--dp-shadow-strong)}
 #placeBar button{border:0;background:var(--dp-accent);color:var(--dp-accent-ink);padding:8px 11px;border-radius:14px;cursor:pointer}
-
-/* Right-click: a radial wheel that stays where it was opened.
-   The wheels live on the body, not inside #hud, so they survive the hidden-UI view. */
-:is(#mWheel,#oWheel){position:absolute;left:0;top:0;width:0;height:0;min-width:0;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;pointer-events:none;z-index:7}
-:is(#mWheel,#oWheel):before{content:'';position:absolute;left:-94px;top:-94px;width:188px;height:188px;border-radius:50%;
- background:radial-gradient(circle,var(--dp-scrim),color-mix(in srgb,var(--dp-scrim) 42%,transparent) 56%,transparent 74%);
- box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dp-bg) 20%,transparent)}
-:is(#mWheel,#oWheel):after{content:'';position:absolute;left:-94px;top:-94px;width:188px;height:188px;border-radius:50%;
- border:1px solid color-mix(in srgb,var(--dp-bg) 18%,transparent);border-top-color:var(--dp-accent-strong)}
-:is(#mWheel,#oWheel).shown{animation:wheelIn .24s cubic-bezier(.2,.9,.3,1.25)}
-:is(#mWheel,#oWheel) button{position:absolute;left:-26px;top:-26px;width:52px;height:52px;min-width:0;padding:0;gap:0;border-radius:50%;
- flex-direction:column;justify-content:center;pointer-events:auto;
- background:var(--dp-bg);border:1px solid var(--dp-border);color:var(--dp-text);
- box-shadow:0 8px 18px var(--dp-shadow-strong);
- transform:rotate(var(--a)) translateY(-86px) rotate(calc(-1 * var(--a)))}
-:is(#mWheel,#oWheel).shown button{animation:wheelFade .22s ease-out backwards;animation-delay:calc(var(--i) * 22ms)}
-:is(#mWheel,#oWheel) button svg{width:19px;height:19px;stroke-width:1.7}
-:is(#mWheel,#oWheel) button span{font-size:10px;line-height:1.1;margin-top:3px;letter-spacing:.5px;opacity:.94}
-:is(#mWheel,#oWheel) button:hover,:is(#mWheel,#oWheel) button.chosen{background:var(--dp-accent);color:var(--dp-accent-ink);
- transform:rotate(var(--a)) translateY(-90px) rotate(calc(-1 * var(--a))) scale(1.08)}
-:is(#mWheel,#oWheel) button:active{transform:rotate(var(--a)) translateY(-86px) rotate(calc(-1 * var(--a))) scale(.95)}
-:is(#mWheel,#oWheel) .wheelClose{border-color:var(--dp-border-soft);opacity:.86}
-@keyframes wheelIn{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
-@keyframes wheelFade{from{opacity:0}}

@@ -131,7 +131,6 @@ function closeMenu(){
  menuPanel=false
  document.querySelectorAll('.shown').forEach(m=>m.classList.remove('shown'))
  document.querySelectorAll('[aria-expanded=true]').forEach(b=>b.setAttribute('aria-expanded','false'))
- wheelClose()
  resumeLook()
 }
 function menu(anchor,which,items,index,action){
@@ -184,7 +183,7 @@ fields.forEach((f,i)=>$(f).onclick=()=>menu($(f),'options',[...choices[i].map((n
  if(i===2){phase=j;autoDay=false;studioSync()} manualLight=null
  climate();chime([523,659,784,880,1047,988][j])
 }))
-document.addEventListener('pointerdown',e=>{if(wheelOpen())return;if(!e.target.closest('.menu,#climate,#decorButton,#isleButton,#systemButton,#mTo,#mAct'))closeMenu()})
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu,#climate,#decorButton,#isleButton,#systemButton,#mTo,#mAct'))closeMenu()})
 addEventListener('resize',()=>{closeMenu();if(pristine)reset()})
 let timer
 function toast(s){
@@ -294,6 +293,7 @@ addEventListener('keydown',e=>{
  if(keyIs(e,'toon')&&!e.repeat&&!e.ctrlKey)toggleToon()
  if(keyIs(e,'climate')&&!e.repeat&&!e.ctrlKey)toggleClimate()
  if(isMoveCode(e.code)){
+  if(miya.active&&!e.repeat&&!lockedLook&&!miya.station&&!placing&&!focusPick&&!record&&!miya.fitting&&!chatShown&&!open&&!$('studio').classList.contains('active')&&['forward','back','left','right'].some(k=>keyIs(e,k)))startLook()
   e.preventDefault()
   keys.add(e.code)
  }
@@ -371,31 +371,13 @@ function zoom(scale){
  dist=clamp(dist*scale,.64,place<2?max(93,78/camera.aspect):9)
 }
 function pinchDist(){let [a,b]=pointers.values();return hypot(a.x-b.x,a.y-b.y)}
-let wheelHint=0
-canvas.oncontextmenu=e=>{
- e.preventDefault()
- if(busyView()||meal||route||record)return
- // 界面模式不弹圆盘；动作模式里按右键才是挑东西。
- if(!actionMode()){
-  const now=performance.now()
-  if(now-wheelHint>4000){wheelHint=now;toast('先点一下场景进入操作模式，右键才弹圆盘')}
- }
-}
-// 右键弹圆盘：视角停住，鼠标只用来挑格子。
-function openWheelAt(cx,cy){
- const locked=document.pointerLockElement===canvas
- const spot=locked?{x:innerWidth/2,y:innerHeight/2}:{x:cx,y:cy}
- const obj=picked(spot.x,spot.y)
- if(obj===miyaTarget){openMiyaWheel(spot.x,spot.y);return}
- if(obj){openObjectWheel(spot.x,spot.y,obj);return}
- closeMenu()
-}
+canvas.oncontextmenu=e=>e.preventDefault()
 // 点一下场景就进动作模式：鼠标锁上了才藏界面，锁不上就保持界面。
 function enterAction(){
  if(actionMode())return
  if(!walking&&!miya.active){
   // 全景不能把鼠标交给视角；点画面不藏界面，免得“界面没了鼠标还在”。
-  toast('按 G 进入第一人称后操作场景')
+  toast('按 G 控制 Miya')
   return
  }
  if(lockedLook&&lockHeld()){cleanUI(true);return}
@@ -415,19 +397,10 @@ canvas.onpointerdown=e=>{
  }
  // 输入框开着的时候，岛上点哪儿都是把它收掉。
  if(dismissChat())return
- if(e.pointerType==='mouse'&&e.button===2){
-  // 动作模式里右键是圆盘；界面模式里右键还是用来平移视角。
-  if((miya.active||actionMode())&&!busyView()&&!meal&&!route&&!record&&!placing){
-   e.preventDefault()
-   try{canvas.setPointerCapture(e.pointerId)}catch{}
-   openWheelAt(e.clientX,e.clientY)
-   return
-  }
- }
- // 圆盘开着的时候左键就是「就选这一项」。
- if(e.pointerType==='mouse'&&e.button===0&&wheelOpen()){
-  e.preventDefault()
-  wheelConfirm()
+ // A scene press captures the mouse, never a destination. Keep photo
+ // framing, placement and touch gestures independent of pointer lock.
+ if(miya.active&&e.pointerType==='mouse'&&!lockedLook&&!placing&&!focusPick&&!route&&!record&&!miya.station&&!miya.fitting&&!$('studio').classList.contains('active')){
+  if(e.button===0)startLook()
   return
  }
  // 界面模式只点 UI；全景下可以按住左键拖动视角，轻点画面才进操作模式。
@@ -463,7 +436,6 @@ canvas.onpointermove=e=>{
   if(drag?.boat){voyage.yaw-=(e.clientX-drag.x)*.005;voyage.tilt=clamp(voyage.tilt+(e.clientY-drag.y)*.021,-1.63,4.61);drag.x=e.clientX;drag.y=e.clientY}
   return
  }
- if(wheelOpen()){wheelAim(e);return}
  // 界面模式悬停不出提示、不碰场景；全景拖动转视角，摆放物品和摄影对焦除外。
  if(!miya.active&&!actionMode()&&!placing&&!focusPick){
   if(drag?.ui){
@@ -511,9 +483,6 @@ canvas.onpointermove=e=>{
 canvas.onpointerleave=()=>{$('tip').style.display='none'}
 canvas.onpointerup=e=>{
  if(busyView()||meal){drag=null;return}
- if(e.button===2){
-  if(wheelOpen()){wheelConfirm();return}
- }
  let d=drag;drag=null
  if(d?.ui){
   pointers.delete(e.pointerId)
@@ -527,9 +496,7 @@ canvas.onpointerup=e=>{
   if(placing)confirmPlacement(e.clientX,e.clientY)
   else if(!miya.active&&!actionMode())enterAction()
   else{
-   let onMiya=miyaHit(e.clientX,e.clientY)
-   if(onMiya)miyaTapAt(e.clientX,e.clientY,onMiya)
-   else if(miya.active)moveToTap(e.clientX,e.clientY)
+   if(d.obj===miyaTarget&&miya.active)rig.actor3d.react('tap')
    else{
     // Miya's box can sit in front of a clickable prop without her pixels
     // being under the cursor; fall through to whatever is behind her.

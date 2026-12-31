@@ -1,4 +1,4 @@
-// First-person play uses relative mouse motion. Esc leaves the player in place.
+// Exploration uses relative mouse motion. Esc leaves the player in place.
 let velocityY=0,jumpTime=0,crouch=0,strideAngle=0,walkBob=0,lockedLook=false,grabbing=null,reticleTick=0,locking=false
 function resetMotion(){velocityY=jumpTime=crouch=walkBob=0}
 // 自己主动放的锁，和浏览器抢走的锁，要分开算。
@@ -18,7 +18,7 @@ function aiming(flag){
  lockedLook=flag;grabbing=null;clearPointer()
  document.body.classList.toggle('fps',flag)
  if(!flag)releaseLock()
- if(flag)toast('鼠标环顾 · 左键互动 · 右键圆盘 · Esc 交还鼠标')
+
 }
 // 请求失败（浏览器拒锁、手势过期等）：不能再留着“界面藏了、鼠标还在”的半截状态。
 function failLook(id){
@@ -26,14 +26,14 @@ function failLook(id){
  pendingLook=0;locking=false;clearLockTimer()
  if(lockedLook)aiming(false)
  if(lockNeedsUI())cleanUI(false)
+ if(miya.active)toast('点击场景控制视角 · Esc 解锁鼠标')
 }
 function lookLocked(){
  pendingLook=0;locking=false;clearLockTimer();lockOut=false
- // 圆盘自己抓的指针先留着，别急着退。
- if(wheelOpen())return
  if((!walking&&!miya.active)||!lockedLook){releaseLock();return}
  // 锁上了才真正进动作模式：界面藏起来、鼠标交给视角，两边同时发生。
  if(!actionMode())cleanUI(true)
+ toast('鼠标环顾 · '+keyLabel(keyCode('chat'))+' 聊天 · Esc 解锁鼠标')
 }
 function lookLost(){
  pendingLook=0;locking=false;clearLockTimer()
@@ -46,7 +46,7 @@ function lookLost(){
 function startLook(){
  // 指针锁偶尔会被浏览器拒掉（刚退出过锁、手势过期）：看真实状态，没锁上就再要一次。
  if(lockedLook&&lockHeld())return true
- if(locking||(!walking&&!miya.active)||route||busyView()||meal||miya.fitting||placing||record)return false
+ if(chatShown||miya.station||locking||(!walking&&!miya.active)||route||busyView()||meal||miya.fitting||placing||record)return false
  closeMenu();setStudio(false);canvas.focus();aiming(true)
  const id=++lockAttempt
  pendingLook=id;locking=true;clearLockTimer()
@@ -79,13 +79,10 @@ document.addEventListener('pointerlockchange',()=>{
  else lookLost()
 })
 document.addEventListener('pointerlockerror',()=>{
- // 圆盘的指针锁失败只影响圆盘本身；视角请求失败要同步把界面还回来。
  if(pendingLook)failLook(pendingLook)
 })
 function lookMove(e){
  if(!lockedLook||route||e.pointerType==='touch')return
- // 圆盘开着的时候视角不动，鼠标只用来挑格子。
- if(wheelOpen())return
  if(abs(e.movementX)>600||abs(e.movementY)>600)return
  if(miya.active){panMiya(e.movementX, e.movementY);pristine=false}
  else{
@@ -94,16 +91,11 @@ function lookMove(e){
  }
  if(grabbing)grabbing.moved=true
 }
-function centerPick(){return picked(innerWidth/2,innerHeight/2)}
+function centerPick(){return picked(innerWidth/2,innerHeight/2,miya.active?miyaTarget:null)}
 function lookDown(e){
  if(e.button!==0)return
  let cx=innerWidth/2,cy=innerHeight/2,o=centerPick()
- // 锁定视角时沿用同一套角色菜单。
- if(o===miyaTarget){
-  let hit=miyaHit(cx,cy,true)
-  if(hit)miyaTapAt(cx,cy,hit)
-  return
- }
+ if(o===miyaTarget){rig.actor3d.react('tap');return}
  if(o?.move)grabbing={o,moved:false}
  else if(o)o.click()
  else if(!submerged){
@@ -133,11 +125,6 @@ function setupPlay(){
   if(lockedLook)aiming(false)
   // 切走程序时鼠标锁会掉：动作模式也一起结束，别留一个没有鼠标的隐藏界面。
   if(lockNeedsUI())cleanUI(false)
- })
- // 切到别的程序再回来，指针锁会掉；动作模式里把它接回来，右键才照常。
- addEventListener('focus',()=>{
-  if(!actionMode()||lockedLook||record||busyView()||meal||route)return
-  setTimeout(()=>{if(actionMode()&&!lockedLook&&document.hasFocus())startLook()},160)
  })
 }
 function footInput(dt,water,y){

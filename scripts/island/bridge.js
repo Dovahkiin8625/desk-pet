@@ -162,4 +162,10 @@ rememberVisit()
 setInterval(rememberVisit,5000)
 parent.dispatchEvent(new Event('island-ready'));
 canvas.focus();
-
+// Chromium may require a user gesture on first entry. In that case the
+// first scene click captures the pointer without interacting or walking.
+function beginExploration(){
+ if(document.hasFocus()&&miya.active&&!open&&!systemIsOpen()&&!chatShown&&!actionMode()&&!$('studio').classList.contains('active'))startLook()
+}
+if(document.hasFocus())beginExploration()
+else window.addEventListener('focus',beginExploration,{once:true})

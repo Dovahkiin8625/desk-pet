@@ -53,17 +53,6 @@ function summonToWardrobe(){
  resident.set(wardrobeFit.x,residentY(wardrobeFit.x,wardrobeFit.z),wardrobeFit.z)
  beginFitting()
 }
-function miyaHit(x,y,tolerant=false){
- if(!rig)return null
- if(picked(x,y)!==miyaTarget)return null
- return rig.actor3d.active
-}
-function miyaTapAt(x,y){
- rig.actor3d.react('tap')
- if(miya.station)return leaveStation()
- endTrip()
- openWheel('mWheel',x,y,miyaWheelItems(),false)
-}
 function interactNearby(){
  let best=null,dist=2.4
  for(const obj of targets){
@@ -91,13 +80,6 @@ function dismissChat(){
  chatShown=false
  parent.dispatchEvent(new Event('island-chat-close'))
  return true
-}
-function moveToTap(x,y){
- if(miya.station)return
- const obj=picked(x,y)
- if(obj&&obj!==miyaTarget){endTrip();keys.clear();return obj.click()}
- let target=miyaClickPoint(x,y)
- if(!target||!requestWalk(target.x,target.z))toast('请选择可以落脚的地面')
 }
 function slideWalk(dx,dz){
  const map=walkingMap(),p=resident
@@ -128,10 +110,8 @@ function stepResident(dt){
    rig.pose(dt,0,0,0)
    return
  }
- // 轮盘（以及从轮盘打开的目的地面板）还开着时，Miya 停在原地等选择。
- const holding=$('mWheel')?.classList.contains('shown')||$('oWheel')?.classList.contains('shown')||$('mPlaces')?.classList.contains('shown')
  let m=miya,p=resident,x=p.x,z=p.z,dx=0,dz=0,direct=false
- if(!holding&&!systemIsOpen()&&!chatShown){
+ if(!systemIsOpen()&&!chatShown){
   if(m.active){
    let sx=isDown('right')-isDown('left')+stickX,sz=isDown('back')-isDown('forward')+stickZ
    let angle=m.angle
@@ -343,53 +323,6 @@ function panMiya(dx,dy){
  miya.turnTo=null;miya.passSign=false;miya.angle-=dx*.0055;miya.pitch=clamp(miya.pitch+dy*.004,-.09,1.05)
  miya.steerUntil=performance.now()+2800
 }
-function openPlaces(anchor=canvas){
- const board=$('mPlaces'),shown=board.classList.contains('shown')
- closeMenu();if(shown)return
- aiming(false);cleanUI(false)
- open=anchor;open.setAttribute('aria-expanded','true')
- board.innerHTML=stops.map(([title,label],i)=>'<button data-stop="'+i+'"><img src="'+thumbnails[[1,2,1,6,6,5,3,4,8,10,9,11,12][i]]+'" alt=""><span>'+title+'<small>'+label+'</small></span></button>').join('')
- board.querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>{closeMenu();visitStop(+b.dataset.stop);canvas.focus()})
- board.classList.add('shown')
- menuPanel=true
- board.scrollTop=0
- if(miya.goal>=0){
-  const current=board.querySelector('[data-stop="'+miya.goal+'"]')
-  current?.setAttribute('aria-current','location')
-  current?.scrollIntoView({block:'nearest'})
- }
-}
-function doWander(){
- endTrip('auto');miya.pause=0
- parent.dispatchEvent(new Event('island-follow'));canvas.focus()
-}
-function doStop(){
- endTrip()
- parent.dispatchEvent(new Event('island-follow'));canvas.focus()
-}
-const wheelIcons={
- places:'<svg viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-10.6A7 7 0 1 0 5 10.4C5 14.9 12 21 12 21z"/><circle cx="12" cy="10.2" r="2.5"/></svg>',
- acts:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M9 5l12-3v15a4 3.3 0 1 1-2-2.8V7L11 9v10a4 3.3 0 1 1-2-2.8z"/></svg>',
- chat:'<svg viewBox="0 0 24 24"><path d="M21 11.6c0 4.1-4 7.4-9 7.4a10 10 0 0 1-2.6-.3L4 20.6l1.3-3.7C3.7 15.5 3 13.6 3 11.6c0-4.1 4-7.4 9-7.4s9 3.3 9 7.4z"/></svg>',
- wander:'<svg viewBox="0 0 24 24"><ellipse cx="9" cy="7.5" rx="2.5" ry="3.6"/><ellipse cx="15.5" cy="15" rx="2.5" ry="3.6"/></svg>',
- call:'<svg viewBox="0 0 24 24"><circle cx="7.5" cy="5.5" r="2.4"/><path d="M7.5 9 6 14.4h3.6L11 20"/><path d="M14.5 5.5H21m0 0-2.8-2.8M21 5.5l-2.8 2.8"/></svg>',
- follow:'<svg viewBox="0 0 24 24"><rect x="2.6" y="6.4" width="18.8" height="12.6" rx="3.4"/><circle cx="12" cy="12.7" r="3.5"/><path d="M8.6 6.4 10 4h4l1.4 2.4"/></svg>'
-}
-// 右键 Miya 打开的轮盘：它留在原地，不跟着 Miya 跑。
-function miyaWheelItems(){
- return[
-  {key:'places',label:'去哪里',icon:wheelIcons.places,panel:true,run:()=>openPlaces(canvas)},
-  {key:'chat',label:'聊天',icon:wheelIcons.chat,run:()=>openChat()},
-  {key:'stop',label:'停下',icon:wheelIcons.follow,run:doStop},
-  {key:'closet',panel:true,label:'衣橱',icon:activityIcon('wardrobe'),run:()=>hostActivity('wardrobe')},
-  {key:'wander',label:'散步',icon:wheelIcons.wander,run:()=>doWander()},
- ]
-}
-function openMiyaWheel(x,y){openWheel('mWheel',x,y,miyaWheelItems())}
-function buildWheel(){
- // 圆盘挂在 body 上：隐藏界面的时候它也要看得见。
- wheelNode('mWheel')
-}
 function setupMiya(){
  rig=buildResident();rig.base.position.copy(resident);resident=rig.base.position
  rig.base.addEventListener('footfall',residentFootfall)
@@ -401,11 +334,19 @@ function setupMiya(){
  diamond.scale.y=1.6;diamond.position.y=.237;miyaMarker.add(diamond)
  scene.add(miyaMarker);miyaMarker.visible=false
  buildCameraLimits()
- $('hud').insertAdjacentHTML('beforeend','<div class="menu" id="mPlaces"></div>')
- buildWheel()
  addEventListener('keydown',e=>{
   if(systemIsOpen()||miya.station||miya.fitting||placing||route||busyView()||meal||record||!miya.active)return
   if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||e.target.matches('input,select,textarea'))return
+  if(keyIs(e,'chat')){
+   if(e.target.matches('button:focus-visible'))return
+   e.preventDefault();openChat();return
+  }
+  if(keyIs(e,'putAway')&&lockHeld()){
+   const item=centerPick()
+   if(item?.collectible){if(storeObject(item))toast('已收回收藏')}
+   else if(item?.move)homeObject(item)
+   return
+  }
   if(keyIs(e,'follow')){e.preventDefault();interactNearby()}
  })
 }

@@ -6,7 +6,7 @@ function setupMiniMap(){
   {x:116,z:100,scale:3.68,h:208,art:$('islandChart'),
    // Place, label, label centre and corresponding stop in Miya's walking graph.
    labels:[[9,'山顶',55,21,10],[8,'后院',146,36,8],[10,'菜园',37,59,9],[2,'木屋',35,93,1],
-    [1,'庭院',46,136,0],[11,'花房',215,58,11],[12,'秋千',219,111,12],[6,'码头',194,155,4],[7,'浅海',196,191,null]]},
+    [1,'庭院',46,136,0],[13,'樱花树',103,131,2],[14,'沙滩',119,180,3],[11,'花房',215,58,11],[12,'秋千',219,111,12],[6,'码头',194,155,4],[7,'浅海',196,191,null]]},
   {x:180,z:126,scale:16,h:156,art:$('houseChart'),
    labels:[[8,'后院',147,12,8],[5,'厨房',42,74,5,'food'],[2,'客厅',111,68,1,'vinyl'],
     [3,'书房',204,41,6,'backpack'],[4,'卧室',204,89,7,'wardrobe'],[1,'庭院',116,138,0]]}
@@ -14,13 +14,22 @@ function setupMiniMap(){
  let indoors,plan,folded,lastPlace,following,goal
  const poses=new WeakMap()
  for(const chart of charts){
+  chart.art.addEventListener('click',e=>{
+   if(!miya.active||e.target.closest('button')||busyView()||meal||route||record||placing||miya.fitting)return
+   const rect=chart.art.querySelector('svg').getBoundingClientRect()
+   const x=((e.clientX-rect.left)*252/rect.width-chart.x)/chart.scale
+   const z=((e.clientY-rect.top)*chart.h/rect.height-chart.z)/chart.scale
+   keys.clear();cancelRoutine()
+   if(!requestWalk(x,z))toast('请选择地图上可以步行到达的位置')
+   canvas.focus()
+  })
   for(const [id,name,x,y,stop,icon] of chart.labels){
    const button=document.createElement('button')
    button.dataset.place=id
    button.style.left=x+'px';button.style.top=y+'px'
    button.innerHTML=(icon?activityIcon(icon):'')+name
    button.onclick=()=>{
-    if(miya.active){if(stop!==null)visitStop(stop)}
+    if(miya.active){if(stop!==null){keys.clear();cancelRoutine();visitStop(stop)}}
     else {
      // Choosing a room while already indoors should restore the floor plan too.
      plan=id>=2&&id<=5
@@ -48,7 +57,7 @@ function setupMiniMap(){
    chart.labels.forEach(([id,name,,,stop],j)=>{
     const b=buttons[j]
     b.disabled=miya.active&&stop===null
-    b.title=b.disabled?'切到全景后可进入潜水活动':(miya.active?'带 Miya 去':'前往')+names[id]
+    b.title=b.disabled?'切到全景后可进入潜水活动':(miya.active?'带 Miya 去':'前往')+(names[id]||name)
     b.setAttribute('aria-label',b.title)
     b.classList.toggle('here',id===(indoors&&!plan?2:place))
     b.classList.toggle('destination',miya.active&&miya.goal===stop)
@@ -61,7 +70,10 @@ function setupMiniMap(){
  addEventListener('keydown',e=>{
   if(systemIsOpen())return
   if(keyIs(e,'map')&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,select,textarea')&&
-     !busyView()&&!meal&&!record&&!route&&!miya.fitting&&!open)toggle()
+     !busyView()&&!meal&&!record&&!route&&!miya.fitting&&!open){
+   if(lockedLook||actionMode()){cleanUI(false);folded=false;draw();canvas.focus()}
+   else toggle()
+  }
  })
  function mark(el,p,visible,angle){
   const chart=charts[+plan],x=chart.x+p.x*chart.scale,y=chart.z+p.z*chart.scale
