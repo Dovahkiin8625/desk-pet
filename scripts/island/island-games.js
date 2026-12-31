@@ -24,15 +24,18 @@ function islandPanel(){
  cleanUI(false)
  setStudio(false);closeMenu()
  const groups=[
+  ['自主生活',[['daily','现在开始','由 Miya 安排行程'],['automatic',routine.enabled?'闲置托管 · 开':'闲置托管 · 关','静置 60 秒后接管']]],
   ['田园生活',[['sprout','去菜园','采摘食材'],['fish','海钓','南湾码头'],['shell','去赶海','珊瑚浅海'],['food','厨房烹饪','自由下锅']]],
   ['出门探索',[['boat','驾驶小船','海上漫游'],['mail','南湾邮局','旅行地图'],['moon','蓝眼泪','切换到晴夜']]],
   ['小屋时光',[['sofa','沙发坐坐','客厅'],['tea','品茶','客厅'],['bed','躺下休息','卧室'],['theater','Miya 剧场','客厅投影']]],
   ['休闲时光',[['vinyl','唱片机',parlor.playing?'正在播放':'去客厅'],['echo','听泉挑战','记住旋律'],['pet',catTrip.follow?'小猫回家':'呼唤小猫',catTrip.follow?'同行中':'一起散步']]]
  ]
  panel.innerHTML='<header>岛上生活<button aria-label="关闭">×</button></header>'+groups.map(([name,items])=>
-   '<h4>'+name+'</h4><div class="playTiles">'+items.map(([k,title,sub])=>'<button data-play="'+k+'">'+activityIcon(({sofa:'pet',tea:'food',bed:'moon',theater:'vinyl'})[k]||k)+'<b>'+title+'</b><small>'+sub+'</small></button>').join('')+'</div>').join('')
+   '<h4>'+name+'</h4><div class="playTiles">'+items.map(([k,title,sub])=>'<button data-play="'+k+'">'+activityIcon(({daily:'pet',automatic:'moon',sofa:'pet',tea:'food',bed:'moon',theater:'vinyl'})[k]||k)+'<b>'+title+'</b><small>'+sub+'</small></button>').join('')+'</div>').join('')
  panel.querySelector('header button').onclick=closeMenu
  let actions={
+  daily:()=>{if(!startRoutine())toast('请先回到 Miya 身边并结束当前互动')},
+  automatic:()=>{routine.enabled=!routine.enabled;rememberIsland('autonomy',routine.enabled);toast(routine.enabled?'静置 60 秒后开始自主生活':'已关闭闲置托管')},
   ...Object.fromEntries(Object.keys(stations).map(id=>[id,()=>useStation(id)])),
   echo:echoGame.start,
   vinyl:()=>{visitPlayer();hostActivity('music')},mail:()=>{switchPlace(6);hostActivity('travel')},boat:boardSkiff,fish:startFishing,food:openKitchen,sprout:()=>{switchPlace(10);startLook()},shell:()=>{switchPlace(7);pitch=.48;pristine=false;aim();startLook()},pet:callCat,moon:()=>{

@@ -93,6 +93,8 @@ body.withMiya.fps #crosshair{display:none!important}
 .catchLog{font-size:11px;color:var(--dp-text-soft);margin:10px 0 1px}
 #hud #quickPlay,#hud #playHud{position:absolute;bottom:92px;left:50%;transform:translateX(-50%);display:flex;justify-content:center;gap:7px;pointer-events:none}
 #hud #quickPlay{bottom:144px}
+#routineStatus:not([hidden]){position:absolute;bottom:9%;left:50%;transform:translateX(-50%);padding:9px 17px;border-radius:22px;background:var(--dp-surface);color:var(--dp-text);pointer-events:auto;cursor:pointer}
+#hud:has(#routineStatus:not([hidden])) :is(#restBar,#quickPlay){display:none}
 #restBar:not([hidden]){position:absolute;left:50%;bottom:14%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
 #restBar button{background:var(--dp-surface);color:var(--dp-text);border-radius:18px;padding:9px 18px;pointer-events:auto;cursor:pointer}
 #hud:has(#restBar:not([hidden])) #quickPlay{display:none}

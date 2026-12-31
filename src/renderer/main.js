@@ -291,6 +291,7 @@ function withModelSoundMuted(fn) {
 function applyEmotion(event) {
   const rule = eventRule(event);
   emotionState = applyEvent(emotionState, event);
+  window.pet.reportMood?.(emotionState.mood);
   window.__pet.mood = emotionState.mood;
   window.__pet.emotion = emotionState.emotion;
   if (!rule?.express) return;
@@ -1074,6 +1075,7 @@ function registerChannels() {
     if (typeof moodDelta === 'number' && moodDelta !== 0) {
       emotionState = { ...emotionState, mood: clampMood(emotionState.mood + moodDelta) };
       window.__pet.mood = emotionState.mood;
+      window.pet.reportMood?.(emotionState.mood);
     }
     if (emotion) showEmotion(emotion);
     // 模型点名的动作放在最后播：它盖过情绪 clip，正是「模型自主决定」该有的优先级。
@@ -1356,6 +1358,7 @@ async function boot() {
     if (mood !== emotionState.mood) {
       emotionState = { ...emotionState, mood };
       window.__pet.mood = mood;
+      window.pet.reportMood?.(mood);
     }
     // 只在**等级变化**时换表情：否则每 30 秒就把同一张难过脸重播一遍。
     const level = boredomLevel(emotionState, now);

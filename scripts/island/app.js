@@ -259,7 +259,7 @@ function clearPointer(){
 }
 addEventListener('keydown',e=>{
  if(systemIsOpen())return
- if(miya.station&&(e.code==='Escape'||keyIs(e,'jump')||keyIs(e,'follow'))){e.preventDefault();e.stopImmediatePropagation();leaveStation();return}
+ if(miya.station&&!route&&(e.code==='Escape'||keyIs(e,'jump')||keyIs(e,'follow'))){e.preventDefault();e.stopImmediatePropagation();riseFromStation();return}
  if(placing&&e.code==='Escape'){cancelPlacement();return}
  if(e.altKey||e.metaKey||e.target.matches('input,select')&&e.code!=='Escape')return
  if(keyIs(e,'jump')&&e.target.matches('button:focus-visible'))return
@@ -279,7 +279,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Escape'&&miya.escLook>performance.now())return
   if(e.code==='Escape'){if(open)closeMenu();else endTrip();canvas.focus();return}
   if(keyIs(e,'jump')&&!swingSeat&&!busyView()){e.preventDefault();if(!e.repeat&&!miya.jump&&!miya.fitting){endTrip();miya.jump=.001}return}
-  if(keyIs(e,'resetView')){miya.turnTo=null;miya.angle=.078;miya.pitch=.188;miya.radius=3.95;miya.steerUntil=0;return}
+  if(keyIs(e,'resetView')){resetMiyaCamera();return}
   if(keyIs(e,'view')&&!e.repeat){toggleView();return}
  }
  if(swingSeat&&isMoveCode(e.code)){
@@ -363,7 +363,9 @@ function drop(o,x,y){
  return true
 }
 function zoom(scale){
- if(miya.active){miya.radius=clamp(miya.radius*scale,1.3,12);return}
+ if(miya.active){if(miya.photo)miya.photo.distance=clamp(miya.photo.distance*scale,.68,6)
+  else miya.radius=clamp(miya.radius*scale,1.3,12)
+  return}
  pristine=false
  if(walking){camera.fov=clamp(camera.fov*scale,40,98);camera.updateProjectionMatrix();return}
  dist=clamp(dist*scale,.64,place<2?max(93,78/camera.aspect):9)
@@ -739,7 +741,7 @@ async function refreshWeather(){
  weatherStatus=next===null?'天气暂不可用，沿用当前场景':'实时天气 · '+local.name
  syncEnvironment()
 }
-prepareLife();seasonProps();installStudio();setupPlay();setupThemes();setupGames();setupMiya();setupStations();setupSystem();redraw()
+prepareLife();seasonProps();installStudio();setupPlay();setupThemes();setupGames();setupMiya();setupStations();installRoutine();setupSystem();redraw()
 const updateMap=setupMiniMap()
 let last=performance.now()/1000
 let theaterPaused=false
@@ -758,7 +760,7 @@ function render(){
    if(orbiting)yaw+=moveDt*.123
    locomotion(moveDt);aim()
  }
- stepResident(miya.active?moveDt:delta);updateSwing(delta);updateGrove();updateFood(delta);updateReticle();tickWorld(delta);brightFootprints();updateShortcuts();updateYard(delta);updateMap();
+ stepResident(filmPause?0:miya.active?moveDt:delta);updateSwing(delta);updateGrove();updateFood(delta);updateReticle();tickWorld(delta);brightFootprints();updateShortcuts();updateYard(delta);updateMap();
  if(parlor.playing)parlor.disc.rotation.y-=delta*3.49;
  doorPosition();animateAir(delta);updateCoast(delta);swayBoat(delta)
  for(let i=ripples.length-1;i>=0;i--){

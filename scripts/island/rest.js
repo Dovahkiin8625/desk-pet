@@ -21,10 +21,16 @@ function setupStations(){
  bar.id='restBar';bar.hidden=true
  for(const [key,label] of [['tea','品茶'],['theater','打开剧场'],['exit','起身']]){
   const b=document.createElement('button');b.textContent=label;b.dataset.rest=key
-  b.onclick=()=>key==='exit'?leaveStation():useStation(key)
+  b.onclick=()=>key==='exit'?riseFromStation():useStation(key)
   bar.append(b)
  }
  $('hud').append(bar)
+}
+function riseFromStation(){
+ const st=miya.station
+ if(!st||st.leaving)return
+ st.leaving=true
+ $('restBar').hidden=true
 }
 function leaveStation(){
  const state=miya.station
@@ -36,10 +42,10 @@ function leaveStation(){
  rig.actor3d.release()
  canvas.focus()
 }
-function useStation(id){
+function useStation(id,autonomous=false){
  const station=stations[id]
  if(!station||miya.fitting||busyView()||route||meal||placing||record)return false
- if(!miya.active||station.room!==place)switchPlace(station.room)
+ if(!autonomous&&(!miya.active||station.room!==place))switchPlace(station.room)
  if(!miya.active)return false
  const [x,z]=station.exit
  const grid=walkingMap()
@@ -54,12 +60,14 @@ function useStation(id){
  endTrip();miya.jump=0;keys.clear();aiming(false);cleanUI(false);closeMenu()
  const lying=id==='bed'
  const target=lying?V(2.06,F+.934,-1.9):V(-4.08,F+([.735,.785,.834][U.roomSchemes.value.x]??.735),-5.32)
- miya.station={id,exit,target,lying,time:0}
+ const progress=miya.station?.lying===lying?miya.station.progress:0
+ miya.station={id,exit,target,lying,autonomous,time:0,progress,anchor:target.clone(),sit:0,recline:0}
+ miya.photo=null
  resident.copy(target);resident.y=F
  const bar=$('restBar');bar.hidden=false
  for(const b of bar.children)b.hidden=b.dataset.rest!=='exit'&&(lying||b.dataset.rest===id)
  canvas.focus()
- if(id==='theater')hostActivity('theater')
+
  return true
 }
 function updateStation(dt){
@@ -68,12 +76,23 @@ function updateStation(dt){
  if(['left','right','forward','back'].some(k=>isDown(k))||abs(stickX)+abs(stickZ)>.12){
   const held=[...keys];leaveStation();held.forEach(k=>keys.add(k));return false
  }
- st.time+=dt
+ st.progress=clamp(st.progress+(st.leaving?-dt:dt)/(st.lying?1.85:1.05),0,1)
+ if(st.leaving&&!st.progress){leaveStation();return false}
+ st.sit=smooth(0,st.lying?.43:1,st.progress)
+ st.recline=st.lying?smooth(.41,1,st.progress):0
+ const weight=st.lying?st.recline:st.sit
+ st.anchor.copy(st.target)
+ st.anchor.z+=st.lying?.83*(1-st.recline)+.19*(1-st.sit):.39*(1-st.sit)
+ st.anchor.y+=.23*(1-st.sit)+.045*sin(PI*st.recline)
+ if(st.progress===1){
+  st.time+=dt
+  if(st.id==='theater'&&!st.opened){st.opened=true;hostActivity('theater')}
+ }
  eyes.copy(resident);eyes.y=0;standing=F
  const p=st.target
- camera.fov=st.lying?51:43;camera.updateProjectionMatrix()
- if(st.lying)setCam(.68,F+2.48,-.61,p.x,p.y,p.z)
- else setCam(-2.99,F+1.63,-3.02,p.x,p.y+.19,p.z)
+ camera.fov=st.lying?54-3*weight:46-3*weight;camera.updateProjectionMatrix()
+ if(st.lying)setCam(.68,F+2.48,-.61,p.x,p.y+.45*(1-weight),p.z+.48*(1-weight))
+ else setCam(-2.99+.22*(1-weight),F+1.63,-3.02,p.x,p.y+.19+.24*(1-weight),p.z)
  rig.pose(dt,0,0,0)
  miyaTarget.p.copy(p)
  return true
@@ -107,17 +126,20 @@ function stationPose(h){
  const st=miya.station
  if(!st)return
  const bone=id=>h.getNormalizedBoneNode(id)
+ const {sit,recline}=st
+ const seated=sit-recline
  const breath=.018*sin(st.time*2.1)
+ bone('spine').rotation.x=.26*sin(PI*sit)+.15*sin(PI*recline)
  bone('chest').rotation.x=breath
- bone('head').rotation.x=st.lying?.12:.08+breath
+ bone('head').rotation.x=.08*seated+.12*recline+breath
  for(const side of ['left','right']){
-  const s=side==='left'?1:-1,tea=st.id==='tea'&&s<0
+  const s=side==='left'?1:-1,tea=st.id==='tea'&&s<0&&sit===1
   const lift=tea?smooth(.04,.91,.5-.5*cos(st.time*1.6)):0
-  bone(side+'UpperLeg').rotation.set(st.lying?-.11:-1.44,0,.06*s)
-  bone(side+'LowerLeg').rotation.x=st.lying?.18:1.48
-  bone(side+'Foot').rotation.x=st.lying?.29:.08
-  bone(side+'UpperArm').rotation.set(0,-s*(st.lying?.13:tea?.48+lift*.23:.32),-s*1.39)
-  bone(side+'LowerArm').rotation.y=-s*(st.lying?.11:.89)
+  bone(side+'UpperLeg').rotation.set(-.055-1.385*seated-.055*recline,0,.06*s)
+  bone(side+'LowerLeg').rotation.x=.1+1.38*seated+.08*recline
+  bone(side+'Foot').rotation.x=.08*sit+.21*recline
+  bone(side+'UpperArm').rotation.set(0,-s*(tea?.48+lift*.23:.13+.19*seated),-s*1.39)
+  bone(side+'LowerArm').rotation.y=-s*(.11+.78*seated)
   if(tea){
    bone('head').rotation.x+=.09*lift
    holdTea(bone,lift)

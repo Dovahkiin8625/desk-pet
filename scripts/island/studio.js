@@ -169,7 +169,9 @@ function installStudio(){
  <div id="filters" class="looks">${['原画','夏日','暖阳','电影','樱雾','月夜'].map((s,i)=>'<button data-look="'+i+'">'+s+'</button>').join('')}</div>
  ${slider('fov','视角',22,108,1,0)+slider('exposure','曝光',-1.6,1.6,.05,2)+slider('contrast','对比',.75,1.32,.01,2)+slider('tintShift','色温',-1,1,.02,2)+slider('bloom','泛光',0,1.5,.05,2)+slider('defocus','景深',0,1.5,.05,2)+slider('focalDepth','焦距',.3,95,.1,1)}
  <div class="pair"><button id="clickDepth">点选对焦</button><button id="clearLook">还原画面</button></div></section>
- <section id="pathTab" hidden><div class="pair"><button id="tall"></button><button id="spin"></button></div>
+ <section id="pathTab" hidden>
+ <div class="line">Miya 人像</div>
+ <div class="pair"><button id="lensFace">面部</button><button id="lensBust">半身</button><button id="lensFull">全身</button></div><div class="pair"><button id="tall"></button><button id="spin"></button></div>
  <div class="line">镜头序列 <span id="viewTotal"></span></div>
  <div class="pair"><button id="addView">＋ 保存机位</button><button id="undoView">撤销末位</button></div>
  <div class="sets" id="views"></div>
@@ -196,10 +198,19 @@ function installStudio(){
  })
  for(let b of $('filters').children)b.onclick=()=>{optics.toning.value=+b.dataset.look;studioSync()}
  for(let i of pane.querySelectorAll('input[type=range]'))i.oninput=()=>{
-  if(i.id==='fov'){pristine=false;camera.fov=+i.value;camera.updateProjectionMatrix()}
+  if(i.id==='fov'){pristine=false;camera.fov=+i.value;if(miya.photo)miya.photo.fov=camera.fov;camera.updateProjectionMatrix()}
   else if(i.id==='seconds'){routeSpeed=+i.value;studioSync()}
   else optics[i.id].value=+i.value
   i.nextElementSibling.textContent=(+i.value).toFixed(+i.dataset.digits)
+ }
+ for(const [id,height,distance,fov] of [['lensFace',1.48,.93,27],['lensBust',1.22,1.85,31],['lensFull',.82,3.95,32]]){
+  $(id).onclick=()=>{
+   if(!miya.active||miya.station||miya.fitting||meal||busyView()||route)return toast('请先回到站立或待机状态')
+   endTrip();keys.clear()
+   miya.photo={height,distance,fov}
+   miya.angle=rig.actor3d.yaw;miya.pitch=.055;miya.turnTo=null
+   miya.steerUntil=performance.now()+2500
+  }
  }
  $('shutterUI').onclick=()=>setStudio(false)
  $('clearLook').onclick=()=>{

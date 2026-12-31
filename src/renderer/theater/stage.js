@@ -75,6 +75,10 @@ async function load(){
 group.onchange=outfit.onchange=draw
 $('refresh').onclick=load
 $('mode').onchange=()=>video.loop=$('mode').selectedIndex===2
+video.onplaying=()=>{
+ if(video.currentTime<.12&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  video.animate([{opacity:.25},{opacity:1}],{duration:340})
+}
 video.onended=()=>step(1)
 $('next').onclick=()=>step(1)
 $('prev').onclick=()=>step(-1)

@@ -1182,6 +1182,7 @@ window.pet.onTheater(on=>{
   syncTheater();
 });
 window.addEventListener('island-ready',syncTheater);
+window.pet.onIslandMood(value=>islandFrameEl.contentWindow?.island?.setMood(value));
 const islandHome = setupIsland({closeSheet, showToast, recent:()=> (journalDays[dateKey(Date.now())]||[]).slice(-3).join('、')});
 window.addEventListener('island-activity', ({detail}) => {
   if (detail === 'theater') return openTheater();

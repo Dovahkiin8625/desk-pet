@@ -12,11 +12,14 @@ function beginFitting(){
   return true
 }
 window.island={
+  get settled(){return miya.station?.progress===1},
   get station(){return miya.station?.id||null},
+  setMood(value){if(Number.isFinite(value))routine.mood=value},
+  get daily(){return {active:routine.active,enabled:routine.enabled,task:routine.task,behavior:routine.behavior,mood:routine.mood}},
   get paused(){return theaterPaused},
   pauseTheater(on){
     if(theaterPaused===on)return
-    theaterPaused=on
+    theaterPaused=on;routine.idle=0
     if(on){
       keys.clear();aiming(false)
       if(audioOn)ctx.suspend()
@@ -38,7 +41,7 @@ window.island={
     const rect=canvas.getBoundingClientRect();
     return {x:rect.left+rect.width*(1+head.x)/2,y:rect.top+rect.height*(1-head.y)/2};
   },
-  walkTo(index){return miya.active&&visitStop(index)},
+  walkTo(index){cancelRoutine();return miya.active&&visitStop(index)},
   // 外层窗口（成长页）在焦点离开小岛时要按同一套按键开关面板。
   keyCode(action){return keyCode(action)},
   beginPlacement, isPlaced, removePlacement, studyWallpaper,

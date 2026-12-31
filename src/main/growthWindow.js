@@ -39,13 +39,19 @@ export function createGrowthWindowController({
     }
     return { ok: !!reply?.ok, message: reply?.message || '暂时没收到回复，请稍后重试' };
   });
+  let mood=0;
+  ipcMain.on('island:mood',(event,value)=>{
+    if(event.sender!==getPetWindow()?.webContents||!Number.isFinite(value))return;
+    mood=Math.max(-100,Math.min(100,value));
+    if(isOpen()&&ready)win.webContents.send('island:mood',mood);
+  });
   ipcMain.handle('island:environment', event =>
     isOpen() && event.sender === win.webContents ? environment() : null);
   ipcMain.handle('island:wardrobe', event=>isOpen() && event.sender===win.webContents ? wardrobe() : []);
   ipcMain.handle('island:decor', event=>isOpen() && event.sender===win.webContents ? decor() : []);
   ipcMain.handle('island:window',(event,action)=>{
     if(!isOpen() || event.sender!==win.webContents)return;
-    if(action==='ready'){ ready=true; onReady?.(); enter(); }
+    if(action==='ready'){ ready=true; win.webContents.send('island:mood',mood); onReady?.(); enter(); }
     if(action==='minimize')win.minimize();
     if(action==='maximize')win.isMaximized()?win.unmaximize():win.maximize();
   });

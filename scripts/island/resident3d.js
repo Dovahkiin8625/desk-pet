@@ -1,6 +1,7 @@
 function resident3D(base,sockets){
  const pivot=new T.Group()
  const portraitScene=new T.Scene()
+ const sleepRotation=new T.Quaternion(-.5,-.5,-.5,.5)
  const cup=teaCup(),hipPoint=V()
  portraitScene.add(pivot,cup)
  function release(){
@@ -42,8 +43,9 @@ function resident3D(base,sockets){
    miyaEdge:{value:rim.color.clone().multiplyScalar(.7)},miyaKey:{value:key.color},miyaSky:{value:sky.color}
   },{castShadow:false,neutral:true})
   instance.poseModifier=h=>{
+   idleGesture(h)
    stationPose(h)
-   if(miya.station?.lying)instance.vrm.expressionManager?.setValue('blink',1)
+   if(miya.station?.lying)instance.vrm.expressionManager?.setValue('blink',smooth(.55,1,miya.station.recline))
   }
   instance.decorate=decorate
   instance.root.traverse(decorate)
@@ -96,10 +98,10 @@ function resident3D(base,sockets){
   const action=miya.jump?'jump':stepping?(run>.48?'run':'walk'):fit?'stand':'idle'
   const st=miya.station
   const state=st?.id||action
-  if(st?.lying)pivot.quaternion.set(.5,.5,.5,-.5)
+  if(st?.lying)pivot.quaternion.identity().slerp(sleepRotation,st.recline)
   else if(st)pivot.quaternion.identity()
   const changed=state!==previous
-  if(!previous&&!fit)pivot.rotation.y=heading
+  if(!previous&&!fit&&!st)pivot.rotation.y=heading
   if(stepping&&!fit){
    const a=heading-pivot.rotation.y
    pivot.rotation.y+=Math.atan2(sin(a),cos(a))*(1-exp(-dt*19))
@@ -117,9 +119,9 @@ function resident3D(base,sockets){
   const humanoid=model.vrm.humanoid
   if(st){
    humanoid.getNormalizedBoneNode('hips').getWorldPosition(hipPoint)
-   pivot.position.add(st.target).sub(hipPoint)
+   pivot.position.add(st.anchor).sub(hipPoint)
   }
-  cup.visible=st?.id==='tea'
+  cup.visible=st?.id==='tea'&&st.sit===1
   for(const [socket,joint] of [['head','head'],['handL','leftHand'],['handR','rightHand']])
    humanoid.getNormalizedBoneNode(joint).getWorldPosition(sockets[socket])
   if(cup.visible){
@@ -128,5 +130,5 @@ function resident3D(base,sockets){
   }
   return true
  }
- return {pose,select,draw,release,get enabled(){return !!wanted},get ready(){return ready},get outfit(){return displayed},get active(){return shown},get action(){return previous}}
+ return {pose,select,draw,release,get yaw(){return pivot.rotation.y},get enabled(){return !!wanted},get ready(){return ready},get outfit(){return displayed},get active(){return shown},get action(){return previous}}
 }

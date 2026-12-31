@@ -59,6 +59,8 @@ contextBridge.exposeInMainWorld('pet', {
   returnToIsland: () => ipcRenderer.invoke('theater:back'),
   openTheater: () => ipcRenderer.invoke('theater:open'),
   onTheater: cb => ipcRenderer.on('theater:active',(_,on)=>cb(on)),
+  reportMood: value => ipcRenderer.send('island:mood', value),
+  onIslandMood: cb => ipcRenderer.on('island:mood', (_, value) => cb(value)),
   islandWardrobe: () => ipcRenderer.invoke('island:wardrobe'),
   islandDecor: () => ipcRenderer.invoke('island:decor'),
   islandWindow: (action) => ipcRenderer.invoke('island:window', action),

@@ -114,6 +114,7 @@ function residentPace(p,dx,dz,dt){
  return miya.climb
 }
 function stepResident(dt){
+ if(dailyTick(dt))return
  if(updateStation(dt))return
  if(!miya.active||busyView()||route||meal||placing||swingSeat){
   rig.pose(dt,0,0,0);return
@@ -172,7 +173,7 @@ function stepResident(dt){
      const auto=m.mode==='auto'
      endTrip(auto?'auto':'stay')
      if(auto)m.pause=4.9+Math.random()*4
-     else chime(784,.37)
+     else if(!routine.active)chime(784,.37)
     }
    }
   }
@@ -247,7 +248,9 @@ function watchingCamera(dt,held){
  let here=islandLocation(p.x,p.z,p.y)
  if(here!==place){place=here;redraw()}
  miyaFocus.x=p.x;miyaFocus.z=p.z
- miyaFocus.y=mix(miyaFocus.y,p.y+.82,1-exp(-dt*14))
+ if(held||m.next<m.points.length||m.fitting)m.photo=null
+ const photo=m.photo
+ miyaFocus.y=mix(miyaFocus.y,p.y+(photo?.height??(.82+.16*stretchWeight())),1-exp(-dt*11))
  // Lift over the grasses on the crest above the sand, then ease down on the pier.
  const shore=m.next<m.points.length&&!held&&!drag&&performance.now()>m.steerUntil
   ?(1-smooth(1.1,3.8,hypot(p.x-signX,p.z-signZ)))*smooth(.08,.86,-cos(m.angle)):0
@@ -264,7 +267,7 @@ function watchingCamera(dt,held){
  const trailTilt=guided?onPath*max(0,.59-m.pitch):0
  m.extraPitch=mix(m.extraPitch||0,trailTilt+.221*shore,1-exp(-dt*6))
  let tilt=min(1.05,m.pitch+m.extraPitch)
- const maxLen=m.fitting?2.95:m.radius
+ const maxLen=m.fitting?2.95:photo?.distance??(m.radius+.49*stretchWeight())
  // Movement direction selects an animation. Only obstacles may redirect the boom.
  if(held||drag){m.turnTo=null;m.passSign=false}
  // The narrow path to the pier runs behind the board. Swing out over the
@@ -301,7 +304,7 @@ function watchingCamera(dt,held){
  }
  m.boom=min(size,mix(m.boom,size,1-exp(-dt*5.4)))
  let dist=max(m.boom,.58)
- const fov=clamp(2*Math.atan((m.fitting?1.04:1.12)*maxLen/max(.58,dist)/(m.fitting?2.95:3.95))*180/PI,camera.aspect<1?42:31,103)
+ const fov=photo?photo.fov:clamp(2*Math.atan((m.fitting?1.04:1.12)*maxLen/max(.58,dist)/(m.fitting?2.95:3.95))*180/PI,camera.aspect<1?42:31,103)
  if(abs(camera.fov-fov)>.02){camera.fov=fov;camera.updateProjectionMatrix()}
  let k=dist*cos(tilt)
  setCam(miyaFocus.x+sin(m.angle)*k,miyaFocus.y+dist*sin(tilt),miyaFocus.z+cos(m.angle)*k,miyaFocus.x,miyaFocus.y,miyaFocus.z)
@@ -321,6 +324,7 @@ function watchResident(){
  canvas.focus()
 }
 function resetMiyaCamera(){
+ miya.photo=null
  Object.assign(miya,{angle:.078,pitch:.188,radius:3.95,boom:3.95,turnTo:null,steerUntil:0})
  miyaFocus.copy(resident);miyaFocus.y+=.82
 }
