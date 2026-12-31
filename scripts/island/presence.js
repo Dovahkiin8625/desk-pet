@@ -1,0 +1,111 @@
+// Sample once per visible avatar update. All pose deltas are applied to
+// the freshly sampled normalized skeleton, before VRM updates the raw bones.
+function residentPresence(model){
+ const {humanoid,lookAt,expressionManager:face}=model.vrm
+ const bone=name=>humanoid.getNormalizedBoneNode(name)
+ const head=bone('head'),neck=bone('neck'),chest=bone('chest')
+ const direction=V(),eye=V(),rotation=new T.Quaternion()
+ const upper=['spine','chest','neck','head','leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm']
+  .map(bone).filter(Boolean).map(node=>({node,from:new T.Quaternion(),last:new T.Quaternion()}))
+ let time=0,dt=0,action='',lastAction='',transition=0,near=0
+ let nextBlink=2.3,blinkStart=-1,second=false,nextFocus=1.8,focusX=0,focusY=0
+ let yaw=0,pitch=0,eyeYaw=0,eyePitch=0,smile=0,blue=0,rest=0,blink=0
+ let response=0,duration=0,thinking=false,attention=0
+ const damp=(v,to,rate)=>mix(v,to,1-exp(-rate*dt))
+ function event(kind,length=0){
+  thinking=kind==='pending'
+  response=duration=kind==='reply'?clamp(length*.115,1.1,6):0
+  attention=kind==='tap'?2.1:0
+ }
+ function prepare(step,key,distance){
+  dt=step;time+=dt
+  action=key
+  near=1-smooth(6,12,distance)
+  if(action!==lastAction){
+   transition=['idle','walk','run'].includes(lastAction)&&['idle','walk','run'].includes(action) ? .23 :0
+   if(transition)for(const item of upper)item.from.copy(item.last)
+   lastAction=action
+  }
+  const breeze=model.strands.breeze
+  // The guide solver uses world axes, so turning the avatar leaves the
+  // direction of the sea breeze fixed. Sheltered rooms damp the gusts.
+  const wind=U.gust.value*(1-clamp(U.indoors.value))*(miya.fitting||miya.station?0:near)
+  breeze.set(wind*(2.2+.65*sin(2.6*time)),.12*wind*sin(3*time),-.85*wind)
+ }
+ function pose(){
+  const st=miya.station,fit=miya.fitting
+  const sleep=st?.recline||0,tea=st?.lift||0
+  const moving=action==='walk'||action==='run'||action==='jump'
+  const calm=!!st||phase===3
+  const greeting=routine.behavior==='wave'
+  const engaged=chatShown||attention>0||response>0||thinking
+  const mood=clamp(routine.mood/40,-1,1)
+  const quiet=fit||sleep>.02
+  if(fit){
+   yaw=pitch=eyeYaw=eyePitch=smile=blue=rest=response=attention=0
+   thinking=false;nextBlink=time+1.75;blinkStart=-1
+  }
+  if(time>=nextBlink){
+   blinkStart=time
+   const double=!second&&Math.random()<.13
+   nextBlink=time+(double ? .34 :2.6+Math.random()*3.2)
+   second=double
+  }
+  const age=time-blinkStart
+  const lid=smooth(0,.075,age)*(1-smooth(.13,.24,age))
+  blink=fit?0:max(lid,smooth(.46,.93,sleep))
+  // Alternate eye contact and brief glances. Eyes lead the slower head.
+  if(time>=nextFocus){
+   nextFocus=time+1.15+Math.random()*2.2
+   focusX=Math.random()<.45?0:(Math.random()-.5)*11
+   focusY=(Math.random()-.5)*5
+  }
+  let pan=0,tilt=0,interest=0
+  if(!quiet&&!moving&&near>0&&!st){
+   head.getWorldPosition(eye)
+   direction.copy(camera.position).sub(eye).applyQuaternion(head.getWorldQuaternion(rotation).invert())
+   pan=Math.atan2(direction.x,direction.z)
+   tilt=-Math.atan2(direction.y,hypot(direction.x,direction.z))
+   interest=near*(1-smooth(.85,1.6,abs(pan)))*(engaged ? .94 :miya.photo ? .84 :routine.active ? .08 :.54)
+  }
+  const nod=response>0 ? .055 *sin((duration-response)*5.6)*min(1,response*3):0
+  yaw=damp(yaw,clamp(pan,-.50,.50)*interest*.73,4.6)
+  pitch=damp(pitch,clamp(tilt,-.28,.28)*interest*.7+nod,5.2)
+  const breath=quiet||moving?0:sin(time*1.76)*.008
+  if(!quiet){
+   if(neck){neck.rotation.y+=yaw*.34;neck.rotation.x+=pitch*.32}
+   head.rotation.y+=yaw*(neck ? .66 :1)
+   head.rotation.x+=pitch*(neck ? .68 :1)-breath
+   head.rotation.z+=interest*(chatShown ? .069 :.023)*sin(time*1.45)
+   if(!st)chest.rotation.x+=breath
+  }
+  const weight=quiet||moving?0:near*(1-.82*blink)
+  const glance=engaged ? .2 :1
+  eyeYaw=damp(eyeYaw,weight*clamp((pan*interest-yaw)*140+(thinking?-11:focusX*glance),-22,22),17)
+  eyePitch=damp(eyePitch,weight*clamp((tilt*interest-pitch)*138+(thinking?-8:focusY*glance)+tea*13,-18,20),15)
+  if(lookAt){lookAt.yaw=eyeYaw;lookAt.pitch=eyePitch}
+  // Preset happy/sad expressions suppress blinking on this avatar. Use
+  // separate mouth and brow morphs so lids and smiles can move together.
+  const amount=quiet?0:near*(moving ? .48 :1)
+  smile=damp(smile,amount*clamp(.12+.29*mood+(greeting ? .36 :engaged ? .22 :miya.photo ? .13 :0),0,.62),5)
+  blue=damp(blue,amount*max(0,-mood)*.38,4)
+  rest=damp(rest,fit?0:calm ? .24 :.07,4)
+  const talking=response>0&&!quiet&&!moving&&!tea
+  const openMouth=talking ? .075 *(1+sin(response*14))*min(1,response*4):0
+  face.setValue('blink',blink)
+  face.setValue('happy_mouth',smile*(1-openMouth*3))
+  face.setValue('brow_happy',smile*.64)
+  face.setValue('sad_mouth',blue*.65)
+  face.setValue('brow_sad',blue)
+  face.setValue('brow_relaxed',rest)
+  face.setValue('aa',openMouth)
+  response=max(0,response-dt);attention=max(0,attention-dt)
+  transition=max(0,transition-dt)
+  for(const item of upper){
+   const q=item.node.quaternion
+   if(transition)q.slerp(item.from,smooth(0,.23,transition))
+   item.last.copy(q)
+  }
+ }
+ return {prepare,pose,event,get state(){return {yaw,eyeYaw,eyePitch,smile,blue,blink,wind:model.strands.breeze.length(),talking:response>0}}}
+}

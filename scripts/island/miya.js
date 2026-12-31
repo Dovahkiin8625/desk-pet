@@ -59,6 +59,7 @@ function miyaHit(x,y,tolerant=false){
  return rig.actor3d.active
 }
 function miyaTapAt(x,y){
+ rig.actor3d.react('tap')
  if(miya.station)return leaveStation()
  endTrip()
  openWheel('mWheel',x,y,miyaWheelItems(),false)

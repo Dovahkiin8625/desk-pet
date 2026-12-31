@@ -29,6 +29,8 @@ window.island={
       requestAnimationFrame(render)
     }
   },
+  react(kind,length){rig.actor3d.react(kind,length)},
+  get expression(){return rig.actor3d.expression},
   get character3d(){return {visible:rig.actor3d.active,action:rig.actor3d.action,outfit:rig.actor3d.outfit,angle:miya.fitting?.angle}},
   get replyAnchor(){
     // 跟拍时镜头就是以 Miya 为中心。自由行走时按玩家和她的实际距离判断。

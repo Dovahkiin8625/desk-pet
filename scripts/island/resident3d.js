@@ -10,7 +10,7 @@ function resident3D(base,sockets){
  let model=null,loading=null,version=0,wanted=null,ready=null,closed=false
  let elapsed=0,shown=false,previous='',displayed=null
  const center=V(),axis=V(0,1,0)
- let environment,sky,key,rim
+ let environment,sky,key,rim,presence
  // Keep the island's depth, camera and final weather pass. Only the resident
  // uses the factory light rig, so the island never gets extra light sources.
  function draw(){
@@ -42,10 +42,11 @@ function resident3D(base,sockets){
    miyaStyle:{value:V(0,.5,1)},miyaSun:{value:key.position},miyaBack:{value:rim.position},
    miyaEdge:{value:rim.color.clone().multiplyScalar(.7)},miyaKey:{value:key.color},miyaSky:{value:sky.color}
   },{castShadow:false,neutral:true})
+  presence=residentPresence(instance)
   instance.poseModifier=h=>{
    idleGesture(h)
    stationPose(h)
-   if(miya.station?.lying)instance.vrm.expressionManager?.setValue('blink',smooth(.55,1,miya.station.recline))
+   presence.pose()
   }
   instance.decorate=decorate
   instance.root.traverse(decorate)
@@ -111,6 +112,7 @@ function resident3D(base,sockets){
   if(changed||action!=='stand'&&elapsed>=1/rate-.001){
    if(changed)model.play(st?'stand':action)
    const step=changed?0:min(.13,elapsed)
+   presence.prepare(step,state,d)
    if(action==='jump')model.sample(action,miya.jump,miya.jump/1.6,step,changed)
    else if(stepping)model.sample(action,phase*model.duration,phase,step,changed)
    else model.update(step)
@@ -130,5 +132,5 @@ function resident3D(base,sockets){
   }
   return true
  }
- return {pose,select,draw,release,get yaw(){return pivot.rotation.y},get enabled(){return !!wanted},get ready(){return ready},get outfit(){return displayed},get active(){return shown},get action(){return previous}}
+ return {pose,select,draw,release,react:(kind,length)=>presence?.event(kind,length),get expression(){return presence?.state},get yaw(){return pivot.rotation.y},get enabled(){return !!wanted},get ready(){return ready},get outfit(){return displayed},get active(){return shown},get action(){return previous}}
 }

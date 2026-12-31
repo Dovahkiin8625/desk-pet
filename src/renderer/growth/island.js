@@ -191,6 +191,7 @@ export function setupIsland({closeSheet,showToast,recent}) {
     animation=requestAnimationFrame(positionBubble);
   }
   function showReply(text,kind){
+    scene()?.react(kind,text.length);
     clearTimeout(expiry);
     cancelAnimationFrame(animation);
     bubble.dataset.kind=kind;
