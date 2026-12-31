@@ -210,8 +210,9 @@
 #resident-controls #avatar-wrap:hover{box-shadow:0 0 0 4px var(--dp-surface-hover)}
 #resident-controls #title-row{display:flex;align-items:baseline;min-width:0;gap:4px;max-width:14em}
 #resident-controls #name{max-width:10em}
+#stagePause:not([hidden]){position:fixed;inset:52px 0 0;width:100%;z-index:1000;background:#201d2a80;color:white;font-size:16px;cursor:pointer;backdrop-filter:blur(4px)}
 #follow-switch{position:relative;flex:none}
-#mEnter{display:flex;align-items:center;gap:5px;flex:none;border:1px solid var(--dp-border);background:var(--dp-surface);color:var(--dp-accent-ink);padding:0 10px;height:29px;font-family:inherit;font-size:12px;font-weight:600;border-radius:20px;cursor:pointer;white-space:nowrap}
+#theater,#mEnter{display:flex;align-items:center;gap:5px;flex:none;border:1px solid var(--dp-border);background:var(--dp-surface);color:var(--dp-accent-ink);padding:0 10px;height:29px;font-family:inherit;font-size:12px;font-weight:600;border-radius:20px;cursor:pointer;white-space:nowrap}
 #mEnter svg{width:16px;height:16px}
 #mEnter:disabled{opacity:.54;cursor:wait}
 #mEnter:hover{background:var(--dp-surface-hover)}

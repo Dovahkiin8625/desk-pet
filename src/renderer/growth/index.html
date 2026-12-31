@@ -14,12 +14,14 @@
 <body>
   <div id="page" class="dp-window">
 
+    <button id="stagePause" hidden>剧场已打开 · 点击返回小岛</button>
     <header class="dp-window-head" id="island-head">
       <div id="resident-controls">
         <button id="avatar-wrap" aria-label="个人资料与形象" aria-haspopup="dialog" aria-controls="avatar-modal" title="个人资料 · 头像和头像框">
           <img id="avatar" alt=""><img id="avatar-frame" alt="" hidden>
         </button>
         <div id="title-row"><span id="name">{name}</span><span class="home-suffix"> 的小岛</span></div>
+        <button id="theater" title="查看舞蹈与演奏">▷ 剧场</button>
         <div id="follow-switch">
           <button id="mEnter" title="返回 Miya 身边并重置镜头" disabled>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8.5" cy="7" r="3"/><path d="M3.5 20c.8-4 2.8-6 5-6s4.2 2 5 6M16 5h5m0 0-2.5-2.5M21 5l-2.5 2.5"/></svg>

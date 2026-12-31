@@ -1,3 +1,4 @@
+import { createTheater } from './theater.js';
 import { miyaOutfit } from '../shared/miyaOutfits.js';
 import { fetchWeather as islandWeather } from './assistant/weather.js';
 import { app, screen, dialog, BrowserWindow, shell, globalShortcut, nativeTheme, Menu } from 'electron';
@@ -980,6 +981,7 @@ let petMotions = [];
 
 // 渲染层上报的当前形象的 clip 清单（提示词「你能做出的动作」按它列）。
 // 载荷已经由 sanitizeReportedClips 校验过。
+let theater;
 let petClips = [];
 
 // 切换请求序号：回执必须能对回具体的那一次请求（并发切换不能串台）。
@@ -2114,6 +2116,7 @@ function menuActions() {
     listMotions: () => petMotions,
     isActionUnlocked,
     isGrowthEnabled: () => settings?.growthEnabled !== false,
+    openTheater: () => theater?.open(),
     openGrowth: () => {
       if (settings?.growthEnabled === false) return;
       growthWindow?.open?.();
@@ -2702,6 +2705,27 @@ app.whenReady().then(async () => {
   });
 
   // 成长页窗口：等级、徽章墙、签到都在那儿。
+  theater = createTheater(ROOT, async () => {
+    const items = await listOutfits();
+    const info = await outfitInfosOf();
+    const entry = modelRegistry.find(m => m.id === settings.modelId) || modelRegistry[0];
+    if (!entry) return [];
+    return (await Promise.all(items.map(async item => {
+      const outfit = currentOutfits.find(o => o.id === item.id);
+      const ref = info.find(o => o.id === item.id);
+      if (!outfit || !ref) return [];
+      const clips = await readOutfitClips(entry, outfit, outfitCtx());
+      const unlocked = new Set(growth.unlockedForOutfit(clips));
+      return clips.filter(c => /^(dance-|sing)/.test(c.id) && !c.file.split('/').includes('..')).map(c => {
+        const owned = item.unlocked || item.equipped;
+        const allowed = owned && unlocked.has(c.id);
+        return {key:item.id+'/'+c.id, outfit:item.id, name:item.name, label:c.label || c.id,
+          kind:c.id.startsWith('dance-')?'舞蹈':'演奏', image:outfitAssetUrl(entry,outfit,'avatar'),
+          lock:allowed?'':owned?'动作未解锁':'Lv.'+item.unlockLevel+' 解锁服装',
+          url:allowed ? ref.clipBase+'/'+ref.dir+'/'+c.file.split('/').map(encodeURIComponent).join('/') : null};
+      });
+    }))).flat();
+  }, () => growthWindow?.window);
   growthWindow = createGrowthWindowController({
     rootDir: ROOT,
     getPetWindow: () => win,
@@ -2742,7 +2766,7 @@ app.whenReady().then(async () => {
           unlockLevel: it.unlockLevel,
           unlocked: it.unlocked,
         })),
-    onReady: () => panel?.hide(),
+    onReady: () => { panel?.hide(); theater.notify(); },
   });
 
   // 桌面助理：提醒、番茄钟、待办、天气、报时都在这边。

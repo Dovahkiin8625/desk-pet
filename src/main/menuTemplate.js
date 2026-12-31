@@ -82,6 +82,7 @@ export function menuTemplate(actions) {
   // 成长系统关着时没有进度可看，这一项也就没有意义。
   if (actions.isGrowthEnabled?.()) {
     items.push({ label: `${petName} 的小岛`, click: () => actions.openGrowth?.() });
+    if(actions.openTheater)items.push({label:petName + " 剧场",click:actions.openTheater});
   }
   items.push(buildMotionItem(actions));
   items.push({ type: 'separator' });

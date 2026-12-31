@@ -772,6 +772,7 @@ export function createGrowth(opts = {}) {
     visitHouse,
     recordQuizAsked,
     unlockedActionIds,
+    unlockedForOutfit: clips => isEnabled() ? unlockedIdsOf(state, clips) : clips.map(c => c.id),
     setBadgePicks,
     setBackpackOrder,
     backpackItem: (key) => backpackItems().find((it) => it.key === key) || null,

@@ -26,6 +26,7 @@ function endTrip(mode='stay'){
  miyaMarker.visible=false
 }
 function requestWalk(x,z,id=-1,mode='go'){
+ leaveStation()
  let course=walkingMap().routeTo(resident,x,z,1.19)
  if(!course.length){
   if(hypot(x-resident.x,z-resident.z)<.37){
@@ -58,6 +59,7 @@ function miyaHit(x,y,tolerant=false){
  return rig.actor3d.active
 }
 function miyaTapAt(x,y){
+ if(miya.station)return leaveStation()
  endTrip()
  openWheel('mWheel',x,y,miyaWheelItems(),false)
 }
@@ -90,6 +92,7 @@ function dismissChat(){
  return true
 }
 function moveToTap(x,y){
+ if(miya.station)return
  const obj=picked(x,y)
  if(obj&&obj!==miyaTarget){endTrip();keys.clear();return obj.click()}
  let target=miyaClickPoint(x,y)
@@ -111,6 +114,7 @@ function residentPace(p,dx,dz,dt){
  return miya.climb
 }
 function stepResident(dt){
+ if(updateStation(dt))return
  if(!miya.active||busyView()||route||meal||placing||swingSeat){
   rig.pose(dt,0,0,0);return
  }
@@ -395,7 +399,7 @@ function setupMiya(){
  $('hud').insertAdjacentHTML('beforeend','<div class="menu" id="mPlaces"></div>')
  buildWheel()
  addEventListener('keydown',e=>{
-  if(systemIsOpen()||miya.fitting||placing||route||busyView()||meal||record||!miya.active)return
+  if(systemIsOpen()||miya.station||miya.fitting||placing||route||busyView()||meal||record||!miya.active)return
   if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||e.target.matches('input,select,textarea'))return
   if(keyIs(e,'follow')){e.preventDefault();interactNearby()}
  })

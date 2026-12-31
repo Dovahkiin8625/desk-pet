@@ -1,6 +1,7 @@
 // Same-origin scene API. Only the outer window has access to desktop IPC.
 let previewRevision=0
 function beginFitting(){
+  leaveStation()
   watchResident()
   endTrip()
   miya.jump=0
@@ -11,6 +12,20 @@ function beginFitting(){
   return true
 }
 window.island={
+  get station(){return miya.station?.id||null},
+  get paused(){return theaterPaused},
+  pauseTheater(on){
+    if(theaterPaused===on)return
+    theaterPaused=on
+    if(on){
+      keys.clear();aiming(false)
+      if(audioOn)ctx.suspend()
+    }else{
+      if(audioOn)ctx.resume()
+      last=performance.now()/1000
+      requestAnimationFrame(render)
+    }
+  },
   get character3d(){return {visible:rig.actor3d.active,action:rig.actor3d.action,outfit:rig.actor3d.outfit,angle:miya.fitting?.angle}},
   get replyAnchor(){
     // 跟拍时镜头就是以 Miya 为中心。自由行走时按玩家和她的实际距离判断。
@@ -76,7 +91,7 @@ window.island={
   goToPlayer(){visitPlayer()},
   resetCamera(){
     if(miya.fitting||busyView()||meal||route||record||placing)return false
-    watchResident();resetMiyaCamera();canvas.focus();return true
+    leaveStation();watchResident();resetMiyaCamera();canvas.focus();return true
   },
   musicPlaying(active){parlor.playing=active;if(active)memory('一起听歌')},
   async preview(outfit){

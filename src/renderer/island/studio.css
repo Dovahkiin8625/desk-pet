@@ -93,6 +93,9 @@ body.withMiya.fps #crosshair{display:none!important}
 .catchLog{font-size:11px;color:var(--dp-text-soft);margin:10px 0 1px}
 #hud #quickPlay,#hud #playHud{position:absolute;bottom:92px;left:50%;transform:translateX(-50%);display:flex;justify-content:center;gap:7px;pointer-events:none}
 #hud #quickPlay{bottom:144px}
+#restBar:not([hidden]){position:absolute;left:50%;bottom:14%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
+#restBar button{background:var(--dp-surface);color:var(--dp-text);border-radius:18px;padding:9px 18px;pointer-events:auto;cursor:pointer}
+#hud:has(#restBar:not([hidden])) #quickPlay{display:none}
 #quickPlay button,.noticeBar,.recipeCard{background:color-mix(in srgb,var(--dp-bg) 96%,transparent);border:1px solid var(--dp-border-soft);color:var(--dp-text);box-shadow:0 4px 17px var(--dp-shadow);backdrop-filter:blur(12px);pointer-events:auto}
 #quickPlay button{border-radius:19px;padding:8px 16px;font-weight:600;white-space:nowrap;font-size:13px;gap:6px}
 #quickPlay button:hover{background:var(--dp-surface-hover)}

@@ -1,7 +1,11 @@
 function resident3D(base,sockets){
  const pivot=new T.Group()
  const portraitScene=new T.Scene()
- portraitScene.add(pivot)
+ const cup=teaCup(),hipPoint=V()
+ portraitScene.add(pivot,cup)
+ function release(){
+  pivot.quaternion.identity();cup.visible=false;previous=''
+ }
  let model=null,loading=null,version=0,wanted=null,ready=null,closed=false
  let elapsed=0,shown=false,previous='',displayed=null
  const center=V(),axis=V(0,1,0)
@@ -37,6 +41,10 @@ function resident3D(base,sockets){
    miyaStyle:{value:V(0,.5,1)},miyaSun:{value:key.position},miyaBack:{value:rim.position},
    miyaEdge:{value:rim.color.clone().multiplyScalar(.7)},miyaKey:{value:key.color},miyaSky:{value:sky.color}
   },{castShadow:false,neutral:true})
+  instance.poseModifier=h=>{
+   stationPose(h)
+   if(miya.station?.lying)instance.vrm.expressionManager?.setValue('blink',1)
+  }
   instance.decorate=decorate
   instance.root.traverse(decorate)
   pivot.add(instance.root)
@@ -86,7 +94,11 @@ function resident3D(base,sockets){
    phase=fit.phase
   }
   const action=miya.jump?'jump':stepping?(run>.48?'run':'walk'):fit?'stand':'idle'
-  const changed=action!==previous
+  const st=miya.station
+  const state=st?.id||action
+  if(st?.lying)pivot.quaternion.set(.5,.5,.5,-.5)
+  else if(st)pivot.quaternion.identity()
+  const changed=state!==previous
   if(!previous&&!fit)pivot.rotation.y=heading
   if(stepping&&!fit){
    const a=heading-pivot.rotation.y
@@ -95,17 +107,26 @@ function resident3D(base,sockets){
   elapsed+=dt
   const rate=d>14?8:d>7?15:stepping?30:24
   if(changed||action!=='stand'&&elapsed>=1/rate-.001){
-   if(changed)model.play(action)
+   if(changed)model.play(st?'stand':action)
    const step=changed?0:min(.13,elapsed)
    if(action==='jump')model.sample(action,miya.jump,miya.jump/1.6,step,changed)
    else if(stepping)model.sample(action,phase*model.duration,phase,step,changed)
    else model.update(step)
-   previous=action;elapsed=0
+   previous=state;elapsed=0
   }
   const humanoid=model.vrm.humanoid
+  if(st){
+   humanoid.getNormalizedBoneNode('hips').getWorldPosition(hipPoint)
+   pivot.position.add(st.target).sub(hipPoint)
+  }
+  cup.visible=st?.id==='tea'
   for(const [socket,joint] of [['head','head'],['handL','leftHand'],['handR','rightHand']])
    humanoid.getNormalizedBoneNode(joint).getWorldPosition(sockets[socket])
+  if(cup.visible){
+   cup.position.copy(sockets.handR).add(V(.052,.012,.033))
+   cup.rotation.x=-.26*(st.lift||0)
+  }
   return true
  }
- return {pose,select,draw,get enabled(){return !!wanted},get ready(){return ready},get outfit(){return displayed},get active(){return shown},get action(){return previous}}
+ return {pose,select,draw,release,get enabled(){return !!wanted},get ready(){return ready},get outfit(){return displayed},get active(){return shown},get action(){return previous}}
 }

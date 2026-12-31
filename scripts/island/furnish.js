@@ -151,6 +151,7 @@ function cancelPlacement(){
  if(restore&&!miya.active)watchResident()
 }
 function beginPlacement(src,wall){
+ leaveStation()
  if(!src||busyView()||meal||route||record||miya.fitting)return false
  if(miya.active){endTrip();keys.clear()}
  cancelPlacement();closeMenu();setStudio(false);clearPointer()

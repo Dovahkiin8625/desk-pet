@@ -14,6 +14,7 @@
     "plugin:new": "node scripts/project/new-plugin.mjs",
     "sync:miya": "node scripts/sync-miya.mjs",
     "test:miya": "node scripts/check-miya3d.mjs",
+    "test:miya-life": "node scripts/check-miya3d.mjs --life",
     "build:island": "node scripts/build-island.mjs",
     "build:room3d": "node scripts/build-room3d.mjs",
     "test": "npm run test:unit && npm run test:e2e",

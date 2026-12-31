@@ -564,7 +564,10 @@ export function unlockedActionIds(state, clips, isBuiltin = null) {
   const builtin =
     typeof isBuiltin === 'function'
       ? isBuiltin(list)
-      : list.length > 0 && list.every((c) => isBuiltinMiyaClip(c.id));
+      // Older Miya outfits can still report idle-2. A retired idle should
+      // not turn the entire built-in dance catalogue into imported clips.
+      : list.some(c => isBuiltinMiyaClip(c.id)) &&
+        list.every(c => isBuiltinMiyaClip(c.id) || (c.id === 'idle-2' && c.semantic === 'idle'));
   if (!builtin) return list.map((c) => c.id);
 
   const free = new Set(freeIdleClipIds(list));

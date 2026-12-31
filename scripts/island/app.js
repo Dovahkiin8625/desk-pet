@@ -192,6 +192,7 @@ function toast(s){
  timer=setTimeout(()=>$('toast').style.display='none',1900)
 }
 function switchPlace(n){
+ leaveStation()
  if(miya.active)leaveResident()
  if(busyView()||meal)releaseActivity()
  if(!n){
@@ -258,6 +259,7 @@ function clearPointer(){
 }
 addEventListener('keydown',e=>{
  if(systemIsOpen())return
+ if(miya.station&&(e.code==='Escape'||keyIs(e,'jump')||keyIs(e,'follow'))){e.preventDefault();e.stopImmediatePropagation();leaveStation();return}
  if(placing&&e.code==='Escape'){cancelPlacement();return}
  if(e.altKey||e.metaKey||e.target.matches('input,select')&&e.code!=='Escape')return
  if(keyIs(e,'jump')&&e.target.matches('button:focus-visible'))return
@@ -737,10 +739,12 @@ async function refreshWeather(){
  weatherStatus=next===null?'天气暂不可用，沿用当前场景':'实时天气 · '+local.name
  syncEnvironment()
 }
-prepareLife();seasonProps();installStudio();setupPlay();setupThemes();setupGames();setupMiya();setupSystem();redraw()
+prepareLife();seasonProps();installStudio();setupPlay();setupThemes();setupGames();setupMiya();setupStations();setupSystem();redraw()
 const updateMap=setupMiniMap()
 let last=performance.now()/1000
+let theaterPaused=false
 function render(){
+ if(theaterPaused)return
  let stamp=performance.now()/1000,step=stamp-last
  let moveDt=min(.075,step);last=stamp
  let delta=filmPause?0:moveDt*filmRate
