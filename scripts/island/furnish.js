@@ -146,14 +146,16 @@ const placeBar=document.createElement('div')
 placeBar.id='placeBar';placeBar.hidden=true;document.body.append(placeBar)
 function cancelPlacement(){
  if(placing?.object)discardObject(placing.object)
+ const restore=placing?.restore
  placing=null;placeBar.hidden=true;canvas.style.cursor='grab'
+ if(restore&&!miya.active)watchResident()
 }
 function beginPlacement(src,wall){
  if(!src||busyView()||meal||route||record||miya.fitting)return false
- if(miya.active)leaveResident()
+ if(miya.active){endTrip();keys.clear()}
  cancelPlacement();closeMenu();setStudio(false);clearPointer()
  if(lockedLook)aiming(false)
- placing={src,wall}
+ placing={src,wall,restore:miya.active}
  placeBar.replaceChildren()
  function control(label,action){
    const b=document.createElement('button');b.textContent=label;b.onclick=action;placeBar.append(b)

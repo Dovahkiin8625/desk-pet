@@ -137,7 +137,7 @@ body:has(.recipeCard) #hud #playHud{right:var(--m);left:auto;transform:none;bott
 /* Miya's walk controls share the paper navigation and stay out of photo captures. */
 #mPlaces img{object-fit:cover;background:var(--dp-surface)}
 #mFollow{top:calc(var(--m) + 61px);left:var(--m);border-radius:24px;padding:9px 14px;background:color-mix(in srgb,var(--dp-bg) 92%,transparent);border:1px solid var(--dp-border-soft);box-shadow:0 4px 17px var(--dp-shadow);color:var(--dp-text);font-size:13px}
-#mFollow[hidden],body.fps #mFollow,body.doing #mFollow,#hud #mDock,body.withMiya :is(#door,#plunge,#quickPlay){display:none!important}
+#mFollow[hidden],body.fps #mFollow,body.doing #mFollow,#hud #mDock,body.withMiya :is(#door,#plunge),body.is-fitting #quickPlay{display:none!important}
 body.withMiya #toast{bottom:calc(var(--m) + 46px)}
 .mReadout,.mRow{display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
 .mReadout{gap:16px;font-size:12px;color:var(--dp-text-soft)}

@@ -21,9 +21,9 @@
         </button>
         <div id="title-row"><span id="name">{name}</span><span class="home-suffix"> 的小岛</span></div>
         <div id="follow-switch">
-          <button id="mEnter" title="呼唤 Miya 过来" disabled>
+          <button id="mEnter" title="返回 Miya 身边并重置镜头" disabled>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8.5" cy="7" r="3"/><path d="M3.5 20c.8-4 2.8-6 5-6s4.2 2 5 6M16 5h5m0 0-2.5-2.5M21 5l-2.5 2.5"/></svg>
-            <span id="mEnter-label">呼唤miya</span>
+            <span id="mEnter-label">镜头归位</span>
           </button>
         </div>
       </div>
@@ -90,7 +90,6 @@
               <button id="next-track" title="下一首" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7Z"/></svg></button>
               <label title="音量"><svg viewBox="0 0 24 24"><path d="M4 9h4l6-5v16l-6-5H4zM18 8q4 4 0 8"/></svg><input type="range" id="loudness" min="0" max="100" value="44" aria-label="唱片音量"></label>
             </div>
-            <button id="dance" type="button">邀请 Miya 跳舞</button>
             <div class="track-head">唱片架 <span id="record-count"></span></div>
             <div id="tracks"></div>
           </section>

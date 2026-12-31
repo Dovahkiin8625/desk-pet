@@ -91,11 +91,6 @@ export function setupTurntable({ openSheet, closeSheet, closeItem, showToast, fo
   $('seek').oninput = e => {
     if (Number.isFinite(audio.duration)) audio.currentTime = audio.duration * e.target.value / 1000;
   };
-  $('dance').onclick = () => {
-    if (!scene()?.dance()) return showToast('请先结束当前活动，或换上有舞蹈动作的服装', false);
-    if (audio.paused) void play();
-    closeSheet();
-  };
   $('take-record').onclick = () => {
     const track = queue.find(it => it.key === $('take-record').dataset.key);
     if (!track) return;

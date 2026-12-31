@@ -146,7 +146,7 @@ function menu(anchor,which,items,index,action){
   if(which==='places'&&miya.active){
    const note=document.createElement('div')
    note.className='place-note'
-   note.textContent='切换视角会退出跟拍。想让 Miya 走过去，请用「去哪里」。'
+   note.textContent='选择地点可快速抵达，点击地图可让 Miya 步行前往。'
    m.append(note)
   }
   items.forEach((name,i)=>{
@@ -200,7 +200,13 @@ function switchPlace(n){
   if(actionMode())cleanUI(false)
  }
  orbiting=false;focusPick=false;place=n;autoSwim=null
- clearPointer();pristine=true;reset();climate();redraw();studioSync();chime(659)
+ clearPointer();pristine=true;reset()
+ if(n&&n!==7&&!placing){
+  endTrip();miya.jump=0
+  resident.set(eyes.x,residentY(eyes.x,eyes.z),eyes.z)
+  watchResident();miya.angle=walkStarts[n][2];resetMotion()
+ }
+ climate();redraw();studioSync();chime(659)
  canvas.animate([{opacity:.42},{opacity:1}],{duration:335})
 }
 $('door').onclick=()=>{switchPlace(place===1?2:1);startLook()}
@@ -266,13 +272,13 @@ addEventListener('keydown',e=>{
  if(e.code==='Escape'&&actionMode()&&!busyView()&&!meal&&!route){
   closeMenu();aiming(false);cleanUI(false);canvas.focus();return
  }
- if(miya.active){
+ if(miya.active&&!busyView()){
   if(e.code==='Escape'&&lockedLook){aiming(false);return}
   if(e.code==='Escape'&&miya.escLook>performance.now())return
-  if(e.code==='Escape'){if(open)closeMenu();else leaveResident();canvas.focus();return}
-  if(keyIs(e,'jump')){e.preventDefault();if(!e.repeat)endTrip();return}
+  if(e.code==='Escape'){if(open)closeMenu();else endTrip();canvas.focus();return}
+  if(keyIs(e,'jump')&&!swingSeat&&!busyView()){e.preventDefault();if(!e.repeat&&!miya.jump&&!miya.fitting){endTrip();miya.jump=.001}return}
   if(keyIs(e,'resetView')){miya.turnTo=null;miya.angle=.078;miya.pitch=.188;miya.radius=3.95;miya.steerUntil=0;return}
-  if(keyIs(e,'view')&&!e.repeat){firstPerson();return}
+  if(keyIs(e,'view')&&!e.repeat){toggleView();return}
  }
  if(swingSeat&&isMoveCode(e.code)){
   swingSeat=false;eyes.set(swingX-.88,0,swingZ);jumpTime=0
@@ -303,7 +309,7 @@ function picked(x,y,skip){
  let self=miya.active?resident:walking?{x:eyes.x,y:standing+1.1+(submerged?lift:0),z:eyes.z}:camera.position
  for(let o of targets){
  if(o===skip)continue
-  if(!!o.marine!==submerged||miya.active&&o!==miyaTarget&&!o.host)continue
+  if(!!o.marine!==submerged)continue
   if(walking&&o.name.startsWith('木屋'))continue
   if(place>=2&&place!==6&&o.name.startsWith('走进'))continue
   if(walking&&o.name==='前往南湾码头')continue
@@ -395,7 +401,7 @@ function enterAction(){
 canvas.onwheel=e=>{
  e.preventDefault();if(busyView()||meal)return
  // 界面模式下滚轮也不操作场景，只能点 UI 或点画面进入操作模式。
- if(!actionMode()&&!placing&&!focusPick&&!voyage.active)return
+ if(!miya.active&&!actionMode()&&!placing&&!focusPick&&!voyage.active)return
  zoom(exp(clamp(e.deltaY,-200,200)*.00136))
 }
 canvas.onpointerdown=e=>{
@@ -407,7 +413,7 @@ canvas.onpointerdown=e=>{
  if(dismissChat())return
  if(e.pointerType==='mouse'&&e.button===2){
   // 动作模式里右键是圆盘；界面模式里右键还是用来平移视角。
-  if(actionMode()&&!busyView()&&!meal&&!route&&!record&&!placing){
+  if((miya.active||actionMode())&&!busyView()&&!meal&&!route&&!record&&!placing){
    e.preventDefault()
    try{canvas.setPointerCapture(e.pointerId)}catch{}
    openWheelAt(e.clientX,e.clientY)
@@ -421,7 +427,7 @@ canvas.onpointerdown=e=>{
   return
  }
  // 界面模式只点 UI；全景下可以按住左键拖动视角，轻点画面才进操作模式。
- if(!actionMode()&&!placing&&!focusPick&&!route){
+ if(!miya.active&&!actionMode()&&!placing&&!focusPick&&!route){
   if(e.button!==0)return
   canvas.focus()
   if(!walking)orbiting=false
@@ -455,7 +461,7 @@ canvas.onpointermove=e=>{
  }
  if(wheelOpen()){wheelAim(e);return}
  // 界面模式悬停不出提示、不碰场景；全景拖动转视角，摆放物品和摄影对焦除外。
- if(!actionMode()&&!placing&&!focusPick){
+ if(!miya.active&&!actionMode()&&!placing&&!focusPick){
   if(drag?.ui){
    if(!drag.moved&&hypot(e.clientX-drag.x,e.clientY-drag.y)>3)drag.moved=true
    if(drag.orbit&&drag.moved){
@@ -515,7 +521,7 @@ canvas.onpointerup=e=>{
  pointers.delete(e.pointerId)
  if(d&&!d.moved&&d.button===0){
   if(placing)confirmPlacement(e.clientX,e.clientY)
-  else if(!actionMode())enterAction()
+  else if(!miya.active&&!actionMode())enterAction()
   else{
    let onMiya=miyaHit(e.clientX,e.clientY)
    if(onMiya)miyaTapAt(e.clientX,e.clientY,onMiya)
@@ -768,7 +774,14 @@ function render(){
  record?.capture?.()
  requestAnimationFrame(render)
 }
-await rig.actor3d.ready
+while(!await rig.actor3d.ready){
+ await new Promise(resolve=>{
+  parent.dispatchEvent(new CustomEvent('island-retry',{detail:resolve}))
+ })
+ void rig.actor3d.select(rig.look)
+}
+watchResident()
+
 render();$('wait').style.opacity='0'
 
 

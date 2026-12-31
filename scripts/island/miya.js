@@ -4,14 +4,13 @@ const stops=[
  ['书房','窗边书桌',-.41,-4.69],['卧室','卧室门边',-.53,-2.96],['池塘','后院池边',-1.69,-10.44],
  ['菜园','向日葵旁',-7.31,-10.64],['山顶','望海平台',-2.14,-20.99],['花房','柑橘花房',16.56,-6.03],['秋千','海风秋千',18.37,-1.61]
 ]
-const miya={active:false,mode:'auto',angle:.078,pitch:.19,radius:3.95,goal:-1,next:0,points:[],pause:9.5,greet:false,pace:0,clock:0,passSign:false}
+const miya={active:false,mode:'stay',jump:0,angle:.078,pitch:.19,radius:3.95,goal:-1,next:0,points:[],pause:9.5,greet:false,pace:0,clock:0,passSign:false}
 let rig
 let resident=V()
 resident.set(-3.96,walkFloor(-3.96,4.89)+.051,4.89)
 
 const roamingStops=[2,0,3,4,0,1,8,9,10,8,11,12,0,1,5,6,7,1]
-let oldCamera,miyaFocus,miyaMarker,miyaTarget,dancePending,danceReady,chatShown=false
-let lastTap=0,lastTapX=0,lastTapY=0
+let oldCamera,miyaFocus,miyaMarker,miyaTarget,chatShown=false
 function residentY(x,z){
  let h=walkFloor(x,z)
  if(h===H+.093&&abs(x-gx)<2.27&&abs(z-gz)<2.65)return h+.012
@@ -23,14 +22,11 @@ function residentY(x,z){
  return h+(h===F?.036:pathDist(x,z)<.16?.069:.033)
 }
 function endTrip(mode='stay'){
- rig?.cancelAct()
- dancePending=danceReady=false
  Object.assign(miya,{mode,greet:false,points:[],next:0,goal:-1,pace:0,pause:0,passSign:false,turnTo:null})
  miyaMarker.visible=false
 }
 function requestWalk(x,z,id=-1,mode='go'){
- dancePending=danceReady=false
- let course=walkingMap().routeTo(resident,x,z,mode==='follow'?2.3:1.19)
+ let course=walkingMap().routeTo(resident,x,z,1.19)
  if(!course.length){
   if(hypot(x-resident.x,z-resident.z)<.37){
    endTrip(mode==='go'?'stay':mode);miya.pause=3;return true
@@ -38,7 +34,6 @@ function requestWalk(x,z,id=-1,mode='go'){
   return false
  }
  const passSign=course.some(p=>abs(p.x-signX)<1.18&&p.z<signZ&&p.z>signZ-1.26)
- rig.cancelAct()
  Object.assign(miya,{next:0,points:course,goal:id,mode,greet:false,passSign,turnTo:null})
  miyaMarker.visible=mode==='go'&&miya.active
  if(miyaMarker.visible){
@@ -52,60 +47,33 @@ function visitStop(i,mode='go'){
  if(!requestWalk(x,z,i,mode)){if(mode==='go')toast('这段路暂时走不通');return false}
  return true
 }
-// The fitting view lives at the armoire. Move there at once: Miya teleports
-// beside the armoire, and an explorer leaving the try-on view stays there.
-function wardrobeView(){
- const v=currentPose()
- v.yaw=wardrobeFit.viewYaw;v.pitch=wardrobeFit.viewPitch;v.lift=0;v.walk=true;v.place=wardrobeFit.place
- v.eyes.set(wardrobeFit.viewX,0,wardrobeFit.viewZ);v.standing=walkFloor(wardrobeFit.viewX,wardrobeFit.viewZ)
- v.focus.set(0,0,0)
- return v
-}
 function summonToWardrobe(){
- const keepMiya=miya.active
  switchPlace(wardrobeFit.place)
- const view=keepMiya?null:wardrobeView()
- endTrip('stay')
  resident.set(wardrobeFit.x,residentY(wardrobeFit.x,wardrobeFit.z),wardrobeFit.z)
- beginFitting(keepMiya,view)
+ beginFitting()
 }
-// 点到 Miya 身上了吗？轮廓外的留白不算。准星锁定时只认她本身：轮廓中心未必落在像素上，
-// 放宽到命中的模型面就够，不然站姿两腿之间的缝会让准星点击落空。
 function miyaHit(x,y,tolerant=false){
  if(!rig)return null
  if(picked(x,y)!==miyaTarget)return null
- if(rig.actor3d.active){
-  const point=caster.ray.closestPointToPoint(rig.sockets.head,V())
-  return {uv:{y:point.distanceTo(rig.sockets.head)<.225?1:.5}}
- }
- const hit=caster.intersectObject(rig.figure,false)[0]
- if(!hit)return null
- if(!tolerant&&rig.alpha(hit.uv.x,hit.uv.y)<=42)return null
- return hit
+ return rig.actor3d.active
 }
-// 头顶那一段是头，其余是身体：跟桌面上的命中区一个意思。
-function miyaZone(hit){
- return hit.uv.y>.8?'head':'body'
-}
-function miyaTap(zone='head'){
+function miyaTapAt(x,y){
  endTrip()
- miya.greet=false
- const semantic=rig.look.semantics||{}
- const key=zone==='body'?(semantic.tapBody||semantic.tapHead):(semantic.tapHead||semantic.tapBody)
- if(key&&rig.perform(key,false)){chime(zone==='body'?880:1046,.3);return}
- miya.greet=zone==='body'?'shy':'wave'
- chime(784,.37)
+ openWheel('mWheel',x,y,miyaWheelItems(),false)
 }
-// 双击弹出输入框，单击只摸一下：跟桌面上的判定一致。
-function miyaTapAt(x,y,hit){
- const now=performance.now()
- if(now-lastTap<500&&hypot(x-lastTapX,y-lastTapY)<32){
-  lastTap=0
-  openChat()
-  return
+function interactNearby(){
+ let best=null,dist=2.4
+ for(const obj of targets){
+  if(obj===miyaTarget||obj.marine||obj.name.startsWith('木屋'))continue
+  const pt=obj.p.clone().project(camera)
+  if(abs(pt.x)>1||abs(pt.y)>1||abs(pt.z)>1)continue
+  const d=hypot(max(0,abs(obj.p.x-resident.x)-obj.r.x),max(0,abs(obj.p.z-resident.z)-obj.r.z))
+  if(d>=dist||abs(obj.p.y-resident.y-.8)>obj.r.y+1.35)continue
+  if(picked((1+pt.x)*innerWidth/2,(1-pt.y)*innerHeight/2,miyaTarget)!==obj)continue
+  best=obj;dist=d
  }
- lastTap=now;lastTapX=x;lastTapY=y
- miyaTap(miyaZone(hit))
+ if(!best)return toast('请靠近可互动的物品')
+ endTrip();keys.clear();best.click()
 }
 function openChat(){
  closeMenu();keys.clear()
@@ -123,7 +91,7 @@ function dismissChat(){
 }
 function moveToTap(x,y){
  const obj=picked(x,y)
- if(obj?.host)return obj.click()
+ if(obj&&obj!==miyaTarget){endTrip();keys.clear();return obj.click()}
  let target=miyaClickPoint(x,y)
  if(!target||!requestWalk(target.x,target.z))toast('请选择可以落脚的地面')
 }
@@ -132,49 +100,6 @@ function slideWalk(dx,dz){
  if(map.clear(p.x,p.z,p.x+dx,p.z+dz)){p.x+=dx;p.z+=dz}
  else if(dx&&map.clear(p.x,p.z,p.x+dx,p.z))p.x+=dx
  else if(dz&&map.clear(p.x,p.z,p.x,p.z+dz))p.z+=dz
-}
-function followExplorer(dt){
- miya.timer-=dt
- if(miya.timer>0)return
- miya.timer=.41
- let atSea=voyage.active||castState||place===7||standing<.13
- if(!walking&&!atSea)return
- let x=atSea?6.26:eyes.x,z=atSea?18.21:eyes.z
- if(!atSea&&miya.meet&&hypot(eyes.x-miya.meet.x,eyes.z-miya.meet.z)<.76){
-  x=miya.meet.u;z=miya.meet.v
- }else miya.meet=null
- let gap=hypot(resident.x-x,resident.z-z)
- miya.hurry=gap>5.1&&!atSea
- let stop=atSea||miya.meet?.35:miya.next<miya.points.length?1.56:2.44
- if(gap<stop){if(miya.points.length)endTrip('follow');return}
- if(miya.next<miya.points.length){
-  let p=miya.points.at(-1)
-  if(hypot(x-p.x,z-p.z)<.47)return
- }
- requestWalk(x,z,-1,'follow')
-}
-function callMiya(){
- if(miya.active)leaveResident()
- if(!walking||submerged)switchPlace(1)
- endTrip('follow');miya.timer=0;miya.meet=null
- const x=eyes.x,z=eyes.z,map=walkingMap()
- for(let a of [-.24,.22,0,.43,-.43]){
-  let u=x-sin(yaw+a)*2.63,v=z-cos(yaw+a)*2.63
-  if(map.clear(x,z,u,v)&&abs(walkFloor(u,v)-standing)<.5){miya.meet={x,z,u,v};break}
- }
- pitch=max(.19,pitch)
- startLook()
- toast('Miya 会跟着你，出海时在码头等你')
- chime(660)
-}
-function miyaLabel(){
- if(rig.show)return (miya.repeat?'循环 · ':'表演 · ')+rig.look.acts[rig.show].label
- const m=miya
- if(m.mode==='follow')return '跟随中'
- if(m.mode==='auto'&&m.next===m.points.length)return '自由散步'
- if(m.mode==='keys')return '自由移动'
- if(m.next<m.points.length)return m.goal>=0?'前往'+stops[m.goal][0]:'前往目的地'
- return '原地休息'
 }
 // Smooth grade on either side of the centre, independent of the stair mesh.
 // The same effort must give the same cadence in direct and routed movement.
@@ -186,18 +111,21 @@ function residentPace(p,dx,dz,dt){
  return miya.climb
 }
 function stepResident(dt){
+ if(!miya.active||busyView()||route||meal||placing||swingSeat){
+  rig.pose(dt,0,0,0);return
+ }
  if(miya.fitting){
    watchingCamera(dt,false)
    // Leave the panel's width clear and keep the feet visible at short range.
    const extra=Math.min(324,innerWidth*.36)+18
    camera.setViewOffset(innerWidth,innerHeight,extra*.5,0,innerWidth,innerHeight)
-   rig.pose(dt,0,0,0,false)
+   rig.pose(dt,0,0,0)
    return
  }
  // 轮盘（以及从轮盘打开的目的地面板）还开着时，Miya 停在原地等选择。
  const holding=$('mWheel')?.classList.contains('shown')||$('oWheel')?.classList.contains('shown')||$('mPlaces')?.classList.contains('shown')
  let m=miya,p=resident,x=p.x,z=p.z,dx=0,dz=0,direct=false
- if(!holding){
+ if(!holding&&!systemIsOpen()&&!chatShown){
   if(m.active){
    let sx=isDown('right')-isDown('left')+stickX,sz=isDown('back')-isDown('forward')+stickZ
    let angle=m.angle
@@ -209,9 +137,9 @@ function stepResident(dt){
    let speed=isDown('run')?2.46:1.24
    // Give a reversing step time to pivot instead of sliding backwards at
    // running speed. Input starts immediately, and releasing it never coasts.
-   let aligned=(dx*sin(m.angle+rig.yaw)+dz*cos(m.angle+rig.yaw))/max(.001,len)
+   let aligned=(dx*sin(rig.heading)+dz*cos(rig.heading))/max(.001,len)
    speed*=mix(.26,1,smooth(-.86,.66,aligned))*residentPace(p,dx,dz,dt)
-   let n=Math.ceil(dt*speed/.046),amount=speed*dt/(n*max(1,len))
+   let n=max(1,Math.ceil(dt*speed/.046)),amount=speed*dt/(n*max(1,len))
    for(let j=0;j<n;j++)slideWalk(dx*amount,dz*amount)
   }else{
    if(m.mode==='keys')endTrip()
@@ -222,9 +150,9 @@ function stepResident(dt){
       if(!visitStop(i,'auto'))m.pause=1
      }
    }
-   if(m.mode==='follow')followExplorer(dt)
+
    if(m.next<m.points.length){
-    let fast=m.mode==='follow'?m.hurry:m.active&&isDown('run')
+    let fast=isDown('run')
     let rate=fast?2.46:m.mode==='auto'?1.09:1.24
     if(inside(p.x,p.z)||p.z< -14.5)rate*=.84
     m.pace=mix(m.pace,rate,1-exp(-dt*9))
@@ -237,11 +165,10 @@ function stepResident(dt){
      if(step>=d-.00001)m.next++
     }
     if(m.next>=m.points.length){
-     const auto=m.mode==='auto',follow=m.mode==='follow',dance=dancePending
-     endTrip(auto?'auto':follow?'follow':'stay')
+     const auto=m.mode==='auto'
+     endTrip(auto?'auto':'stay')
      if(auto)m.pause=4.9+Math.random()*4
-     if(!auto&&!follow&&m.active)chime(784,.37)
-     if(dance)danceReady=true
+     else chime(784,.37)
     }
    }
   }
@@ -257,18 +184,9 @@ function stepResident(dt){
  }
  p.y=mix(p.y,floorY,1-exp(-dt*28))
  if(m.active)watchingCamera(dt,direct)
- rig.pose(dt,d,p.x-x,p.z-z,m.greet,m.climb||1)
- if(danceReady){danceReady=false;playRandomDance()}
- if(rig.action===m.greet||!rig.frames.video[m.greet])m.greet=false
+ rig.pose(dt,d,p.x-x,p.z-z,m.climb||1)
  miyaTarget.p.copy(p);miyaTarget.p.y+=.79
  if(miyaMarker.visible){miyaMarker.scale.setScalar(.94+.145*sin(now*5));miyaMarker.rotation.y=now}
- let txt=miyaLabel()
- if($('mStatus').textContent!==txt)$('mStatus').textContent=txt
- $('mTo').classList.toggle('chosen',m.mode==='go')
- $('mWander').classList.toggle('chosen',m.mode==='auto')
- $('mHold').classList.toggle('chosen',m.mode==='stay'&&!rig.show)
- $('mAct').classList.toggle('chosen',!!rig.show)
- $('mFollow').hidden=m.mode!=='follow'||m.active
 }
 
 // A short third-person boom. Test blocking walls, tall scenery, door lintels and
@@ -379,28 +297,28 @@ function watchingCamera(dt,held){
  }
  m.boom=min(size,mix(m.boom,size,1-exp(-dt*5.4)))
  let dist=max(m.boom,.58)
- const fov=rig.actor3d.enabled
-  ?clamp(2*Math.atan((m.fitting?1.04:1.12)*maxLen/max(.58,dist)/(m.fitting?2.95:3.95))*180/PI,camera.aspect<1?42:31,103)
-  :clamp(2*Math.atan((m.fitting?1.12:1.32)/max(.4,dist))*180/PI,camera.aspect<1?52:43,103)
+ const fov=clamp(2*Math.atan((m.fitting?1.04:1.12)*maxLen/max(.58,dist)/(m.fitting?2.95:3.95))*180/PI,camera.aspect<1?42:31,103)
  if(abs(camera.fov-fov)>.02){camera.fov=fov;camera.updateProjectionMatrix()}
  let k=dist*cos(tilt)
  setCam(miyaFocus.x+sin(m.angle)*k,miyaFocus.y+dist*sin(tilt),miyaFocus.z+cos(m.angle)*k,miyaFocus.x,miyaFocus.y,miyaFocus.z)
 }
-function watchResident(fitting=false){
+function watchResident(){
  if(miya.active||busyView()||meal||route)return
  if(lockedLook)aiming(false)
  closeMenu();setStudio(false);clearPointer();keys.clear()
  if(!record&&!actionMode())cleanUI(false)
  oldCamera=currentPose();orbiting=false;swingSeat=false;autoSwim=null;pristine=false;focusPick=false
- if(!fitting&&miya.mode==='follow')endTrip()
+
  miya.active=true;miya.angle=abs(resident.x+4)<1.4&&resident.z>0&&resident.z<7?.078:.215;miya.pitch=.188;miya.radius=3.95;miya.boom=3.95;miya.steerUntil=0;miya.turnTo=null
  miyaFocus=resident.clone();miyaFocus.y+=.82
  walking=true;lift=0;resetMotion()
  document.body.classList.add('withMiya');parent.dispatchEvent(new Event('island-camera'))
  $('pad').classList.add('active');watchingCamera(.016,false)
- if(!miya.points.length&&!rig.show)miya.greet='wave'
  canvas.focus()
- if(!fitting)startLook()
+}
+function resetMiyaCamera(){
+ Object.assign(miya,{angle:.078,pitch:.188,radius:3.95,boom:3.95,turnTo:null,steerUntil:0})
+ miyaFocus.copy(resident);miyaFocus.y+=.82
 }
 function leaveResident(){
  if(!miya.active)return
@@ -416,64 +334,7 @@ function panMiya(dx,dy){
  miya.turnTo=null;miya.passSign=false;miya.angle-=dx*.0055;miya.pitch=clamp(miya.pitch+dy*.004,-.09,1.05)
  miya.steerUntil=performance.now()+2800
 }
-function choosePerformance(key){
- endTrip()
- if(rig.frames.opaque){toast('当前浏览器无法显示透明动作，请用 Chrome 或 Edge 打开');return}
- if(!rig.perform(key,miya.repeat))toast('这套衣服暂时没有这个动作')
- const box=$('mActions')
- if(box.classList.contains('shown')){
-  box.querySelectorAll('[data-act]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.act===key)))
- }else canvas.focus()
-}
-// Dance clips belong to the equipped outfit; the bridge asks for one after
-// Miya reaches the record player.
-function danceChoices(){
- return Array.from(rig.look.clips.entries()).filter(([id])=>id.startsWith('dance-')).map(([,key])=>key).filter(key=>key&&rig.look.acts[key])
-}
-function playRandomDance(){
- const key=pick(danceChoices())
- if(!key)return false
- choosePerformance(key)
- return true
-}
-function summonToPlayerDance(){
- if(!danceChoices().length)return false
- visitPlayer()
- if(!requestWalk(recordDanceSpot.x,recordDanceSpot.z)){toast('这段路暂时走不通');return false}
- if(miya.points.length)dancePending=true
- else playRandomDance()
- return true
-}
-function actionBoard(anchor=$('mAct')){
- const box=$('mActions'),shown=box.classList.contains('shown')
- closeMenu()
- if(shown)return
- aiming(false);cleanUI(false)
- open=anchor;open.setAttribute('aria-expanded','true')
- const miyaActs=rig.look.groups
- if(!miyaActs.length){toast('这套衣服还没有表演动作');closeMenu();return}
- const tabs=miyaActs.map(([title],i)=>'<button data-pick="'+i+'">'+title+'</button>').join('')
- box.innerHTML='<header class="mActHead"><nav aria-label="动作分类">'+tabs+'</nav><button id="mActClose" type="button" title="关闭动作面板" aria-label="关闭动作面板">×</button></header><section><div></div></section><footer><button id="mRepeat" aria-pressed="'+!!miya.repeat+'">↻　循环播放</button></footer>'
- const picks=box.querySelectorAll('[data-pick]')
- function display(i){
-  miya.category=i
-  picks.forEach((b,n)=>b.setAttribute('aria-pressed',n===i))
-  box.querySelector('section div').innerHTML=miyaActs[i][1].map(([key,label])=>
-   '<button data-act="'+key+'" aria-pressed="'+(rig.show===key)+'" '+(rig.frames.video[key]?'':'disabled')+'>'+escapeLabel(label)+'</button>').join('')
-  box.querySelector('section').scrollTop=0
-  box.querySelectorAll('[data-act]').forEach(el=>el.onclick=()=>choosePerformance(el.dataset.act))
- }
- picks.forEach((el,i)=>el.onclick=()=>display(i))
- display(miya.category<miyaActs.length?miya.category:0)
- $('mRepeat').onclick=()=>{
-  miya.repeat=!miya.repeat;rig.loopAct(miya.repeat)
-  $('mRepeat').setAttribute('aria-pressed',String(miya.repeat))
- }
- $('mActClose').onclick=()=>{closeMenu();canvas.focus()}
- box.classList.add('shown')
- menuPanel=true
-}
-function openPlaces(anchor=$('mTo')){
+function openPlaces(anchor=canvas){
  const board=$('mPlaces'),shown=board.classList.contains('shown')
  closeMenu();if(shown)return
  aiming(false);cleanUI(false)
@@ -493,18 +354,9 @@ function doWander(){
  endTrip('auto');miya.pause=0
  parent.dispatchEvent(new Event('island-follow'));canvas.focus()
 }
-function doCall(){
- callMiya()
- parent.dispatchEvent(new Event('island-follow'))
-}
 function doStop(){
  endTrip()
  parent.dispatchEvent(new Event('island-follow'));canvas.focus()
-}
-// 跟拍是唯一会把镜头交给 Miya 的按钮：其余几个都不动镜头。
-function doFollow(){
- if(miya.active){leaveResident();canvas.focus();return}
- watchResident()
 }
 const wheelIcons={
  places:'<svg viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-10.6A7 7 0 1 0 5 10.4C5 14.9 12 21 12 21z"/><circle cx="12" cy="10.2" r="2.5"/></svg>',
@@ -517,12 +369,11 @@ const wheelIcons={
 // 右键 Miya 打开的轮盘：它留在原地，不跟着 Miya 跑。
 function miyaWheelItems(){
  return[
-  {key:'places',label:'去哪里',icon:wheelIcons.places,panel:true,run:()=>openPlaces($('mTo'))},
-  {key:'acts',label:'动作',icon:wheelIcons.acts,panel:true,run:()=>actionBoard($('mAct'))},
+  {key:'places',label:'去哪里',icon:wheelIcons.places,panel:true,run:()=>openPlaces(canvas)},
   {key:'chat',label:'聊天',icon:wheelIcons.chat,run:()=>openChat()},
+  {key:'stop',label:'停下',icon:wheelIcons.follow,run:doStop},
+  {key:'closet',panel:true,label:'衣橱',icon:activityIcon('wardrobe'),run:()=>hostActivity('wardrobe')},
   {key:'wander',label:'散步',icon:wheelIcons.wander,run:()=>doWander()},
-  {key:'call',label:'跟着我',icon:wheelIcons.call,run:()=>doCall()},
-  {key:'follow',label:miya.active?'离开跟拍':'跟拍',icon:wheelIcons.follow,run:()=>doFollow()}
  ]
 }
 function openMiyaWheel(x,y){openWheel('mWheel',x,y,miyaWheelItems())}
@@ -533,7 +384,7 @@ function buildWheel(){
 function setupMiya(){
  rig=buildResident();rig.base.position.copy(resident);resident=rig.base.position
  rig.base.addEventListener('footfall',residentFootfall)
- miyaTarget=hit('Miya · 双击聊天',resident.x,resident.y+.79,resident.z,.54,1.58,.46,()=>{})
+ miyaTarget=hit('Miya · 互动',resident.x,resident.y+.79,resident.z,.54,1.58,.46,()=>{})
  miyaMarker=new T.Group()
  const halo=new T.Mesh(new T.RingGeometry(.234,.266,48),new T.MeshBasicMaterial({color:0xffdb87,transparent:true,opacity:.92,side:T.DoubleSide,depthWrite:false}))
  halo.rotation.x=-PI/2;miyaMarker.add(halo)
@@ -541,23 +392,11 @@ function setupMiya(){
  diamond.scale.y=1.6;diamond.position.y=.237;miyaMarker.add(diamond)
  scene.add(miyaMarker);miyaMarker.visible=false
  buildCameraLimits()
- $('hud').insertAdjacentHTML('beforeend','<button id="mFollow" hidden>同行中　结束跟随 ×</button>'+
- '<div id="mDock"><div class="mReadout"><b id="mStatus"></b><span>点地或 WASD 移动　·　Shift 快跑　·　拖动环顾　·　滚轮缩放</span></div>'+
- '<div class="mRow"><button id="mTo" aria-controls="mPlaces" aria-expanded="false">'+activityIcon('sprout')+'去哪里</button><button id="mAct" title="动作" aria-controls="mActions" aria-expanded="false"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M9 5l12-3v15a4 3.3 0 1 1-2-2.8V7L11 9v10a4 3.3 0 1 1-2-2.8z"/></svg>动作</button><button id="chat" title="和 Miya 聊天" aria-label="和 Miya 聊天">聊天</button><button id="mWander">自由散步</button><button id="mCall">跟着我</button><button id="mHold">停下</button><button id="mExit" title="退出跟拍 (Esc)" aria-label="退出跟拍">×</button></div></div><div class="menu" id="mPlaces"></div><div class="menu" id="mActions" aria-label="Miya 动作"></div>')
+ $('hud').insertAdjacentHTML('beforeend','<div class="menu" id="mPlaces"></div>')
  buildWheel()
- $('chat').onclick=openChat
- $('mAct').onclick=()=>actionBoard()
- $('mCall').onclick=doCall
- $('mFollow').onclick=()=>{endTrip();parent.dispatchEvent(new Event('island-follow'));toast('Miya 在这里等你')}
- $('mExit').onclick=()=>{leaveResident();canvas.focus()}
- $('mHold').onclick=doStop
- $('mWander').onclick=doWander
- $('mTo').onclick=()=>openPlaces()
  addEventListener('keydown',e=>{
-  if(systemIsOpen())return
-  if(e.code==='Escape'){closeMenu();return}
-  if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||e.target.matches('input,select')||busyView()||meal||route)return
-  if(keyIs(e,'follow')){e.preventDefault();window.island?.toggleFollow()}
+  if(systemIsOpen()||miya.fitting||placing||route||busyView()||meal||record||!miya.active)return
+  if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||e.target.matches('input,select,textarea'))return
+  if(keyIs(e,'follow')){e.preventDefault();interactNearby()}
  })
 }
-

@@ -48,7 +48,7 @@ function setupMiniMap(){
    chart.labels.forEach(([id,name,,,stop],j)=>{
     const b=buttons[j]
     b.disabled=miya.active&&stop===null
-    b.title=b.disabled?'退出跟拍后可潜水':(miya.active?'带 Miya 去':'前往')+names[id]
+    b.title=b.disabled?'切到全景后可进入潜水活动':(miya.active?'带 Miya 去':'前往')+names[id]
     b.setAttribute('aria-label',b.title)
     b.classList.toggle('here',id===(indoors&&!plan?2:place))
     b.classList.toggle('destination',miya.active&&miya.goal===stop)

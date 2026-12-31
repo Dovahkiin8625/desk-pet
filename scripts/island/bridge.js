@@ -1,34 +1,20 @@
 // Same-origin scene API. Only the outer window has access to desktop IPC.
-if(!await rig.frames.ready)throw Error('Miya 的站姿或待机片段不可用');
-let previewRevision=0,trial=null,fittingWait=null;
-function clearTrial(){
-  if(miya.fitting)miya.fitting.frames=rig.frames;
-  if(trial){
-    trial.frames.dispose();trial.look.release();trial=null;
-  }
-}
-// Start the try-on camera once Miya is at the armoire. The view saved by the
-// summoning side is restored when she was not being followed before.
-function beginFitting(keepMiya,view){
-  const returnToView=!miya.active&&!keepMiya;
-  watchResident(true);
-  if(!miya.active)return false;
-  if(!keepMiya&&view)oldCamera=view;
-  miya.angle=wardrobeFit.angle;miya.turnTo=null;miya.steerUntil=performance.now()+1200;miya.pitch=.2;
-  closeMenu();
-  document.body.classList.add('is-fitting');
-  keys.clear();
-  const wait=fittingWait;
-  fittingWait=null;
-  miya.fitting={returnToView,frames:rig.frames,dir:wait?.dir||0,moving:!!wait?.moving,phase:0};
-  if(wait?.outfit)void window.island.preview(wait.outfit);
-  return true;
+let previewRevision=0
+function beginFitting(){
+  watchResident()
+  endTrip()
+  miya.jump=0
+  miya.angle=wardrobeFit.angle;miya.turnTo=null;miya.steerUntil=performance.now()+1200;miya.pitch=.2
+  closeMenu();aiming(false);keys.clear()
+  document.body.classList.add('is-fitting')
+  miya.fitting={dir:0,moving:false,phase:0}
+  return true
 }
 window.island={
-  get character3d(){return {billboard:rig.figure.visible,visible:rig.actor3d.active,action:rig.actor3d.action,outfit:rig.actor3d.outfit,angle:miya.fitting?.angle}},
+  get character3d(){return {visible:rig.actor3d.active,action:rig.actor3d.action,outfit:rig.actor3d.outfit,angle:miya.fitting?.angle}},
   get replyAnchor(){
     // 跟拍时镜头就是以 Miya 为中心。自由行走时按玩家和她的实际距离判断。
-    if(!walking || !rig.base.visible || (!rig.figure.visible&&!rig.actor3d.active))return null;
+    if(!walking || !rig.base.visible || !rig.actor3d.active)return null;
     if(!miya.active && Math.hypot(eyes.x-resident.x,standing+lift-resident.y,eyes.z-resident.z)>5)return null;
     const head=rig.sockets.head.clone();
     head.y+=.21;
@@ -80,8 +66,7 @@ window.island={
   get outfit(){return rig.look.id},
   get status(){return {
     position:walking?{x:eyes.x,y:standing,z:eyes.z}:null,
-    following:miya.fitting?!miya.fitting.returnToView:miya.active,mode:miya.mode,action:rig.action,direction:rig.direction,
-    show:rig.show,frame:rig.frames.sample,fitting:miya.fitting&&rig.actor3d.active?[miya.fitting.dir,Math.floor(miya.fitting.phase*32)]:miya.fitting?.frames.sample,season,weather,phase,decor:U.scheme.value,toon:toonOn}},
+    following:miya.active,mode:miya.mode,action:rig.actor3d.action,fitting:miya.fitting?[miya.fitting.dir,Math.floor(miya.fitting.phase*32)]:null,season,weather,phase,decor:U.scheme.value,toon:toonOn}},
   focus(){canvas.focus()},
   closeActivity(){
     if(placing)cancelPlacement();
@@ -89,70 +74,31 @@ window.island={
     if(lockedLook)aiming(false);
   },
   goToPlayer(){visitPlayer()},
-  toggleFollow(){
-    if(placing)cancelPlacement();
-    if(miya.fitting||busyView()||meal||route||record)return false;
-    echoGame.stop();
-    if(miya.active)leaveResident();else watchResident();
-    return true;
-  },
-  // The header switch: camera follows Miya, Miya follows the explorer, or part.
-  followMode(mode){
-    if(placing)cancelPlacement();
-    if(miya.fitting||busyView()||meal||route||record)return false;
-    echoGame.stop();
-    if(mode==='companion')callMiya();
-    else if(mode==='leave'){
-      if(miya.mode==='follow')endTrip();
-      if(miya.active)leaveResident();
-      else {closeMenu();keys.clear();}
-    }else if(!miya.active)watchResident();
-    parent.dispatchEvent(new Event('island-follow'));
-    return true;
+  resetCamera(){
+    if(miya.fitting||busyView()||meal||route||record||placing)return false
+    watchResident();resetMiyaCamera();canvas.focus();return true
   },
   musicPlaying(active){parlor.playing=active;if(active)memory('一起听歌')},
-  dance(){
-    if(miya.fitting||route||record||meal||busyView())return false
-    return summonToPlayerDance()
-  },
-  // The fitting room only borrows the figure material. The equipped costume,
-  // desktop and game position remain intact until a switch is acknowledged.
   async preview(outfit){
-    const ticket=++previewRevision;
-    clearTrial();
-    if(!outfit||(!outfit.unlocked&&!outfit.equipped)){
-      await rig.actor3d.select(rig.look)
-      return false
-    }
-    if(!miya.fitting){fittingWait={...(fittingWait||{}),outfit};return true}
-    const fitted=await rig.actor3d.select(outfit)
-    if(ticket!==previewRevision||!miya.fitting)return false
-    if(fitted)return true
-    if(outfit.id===rig.look.id){miya.fitting.frames=rig.frames;return true;}
-    const look=await loadCostume(outfit);
-    if(ticket!==previewRevision){look.release();return false;}
-    const frames=localMiyaFrames(look);
-    const ready=await frames.ready;
-    if(ticket!==previewRevision||!ready||!miya.fitting){
-      frames.dispose();look.release();return false;
-    }
-    trial={frames,look};
-    miya.fitting.frames=frames;
-    return true;
+    const ticket=++previewRevision
+    if(!miya.fitting)return false
+    const allowed=outfit?.runtime3d&&(outfit.unlocked||outfit.equipped)
+    const ok=await rig.actor3d.select(allowed?outfit:rig.look)
+    return !!(allowed&&ok&&ticket===previewRevision&&miya.fitting)
   },
   fitting(open){
     if(open)echoGame.stop();
     previewRevision++;
-    clearTrial();
+
     if(!open){
-      fittingWait=null;
+
       void rig.actor3d.select(rig.look);
       if(!miya.fitting)return;
       document.body.classList.remove('is-fitting');
       camera.clearViewOffset();
-      const {returnToView}=miya.fitting;
+
       miya.fitting=null;
-      if(returnToView)leaveResident();
+      resetMiyaCamera();
       return;
     }
     if(busyView()||meal||route||record)return false;
@@ -165,37 +111,15 @@ window.island={
   },
   pose(dir,moving,angle=dir*45){
     if(miya.fitting)Object.assign(miya.fitting,{dir,moving,angle});
-    else if(fittingWait)Object.assign(fittingWait,{dir,moving});
-  },
-
-  perform(id){
-    const key=rig.look.clips.get(id);
-    if(!key||!rig.look.acts[key])return false;
-    watchResident();
-    if(!miya.active)return false;
-    choosePerformance(key);
-    return true;
   },
   async wear(outfit,confirm){
-    if(!outfit?.ready||(!outfit.unlocked&&!outfit.equipped))return false;
-    let ok=false,next;
-    try{
-      next=await loadCostume(outfit);
-      if(!validGait(next))throw Error('步态数据不完整');
-      ok=await rig.wear(next,confirm);
-      if(ok){closeMenu();miya.category=0;miya.greet='wave';}
-      return ok;
-    }finally{
-      if(!ok){
-        next?.release();
-        previewRevision++;
-        clearTrial();
-        await rig.actor3d.select(rig.look);
-      }
-    }
+    if(!outfit?.runtime3d||(!outfit.unlocked&&!outfit.equipped))return false
+    const ticket=++previewRevision
+    let ok=false
+    try{return ok=await rig.wear(outfit,confirm)}
+    finally{if(!ok&&ticket===previewRevision)await rig.actor3d.select(rig.look)}
   },
-};
-addEventListener('pagehide',()=>{clearTrial();rig.look.release();rig.frames.dispose();});
+}
 canvas.addEventListener('pointerdown',e=>{
   // A click outside the closet dismisses it without also sending Miya there.
   if(miya.fitting)e.stopImmediatePropagation();

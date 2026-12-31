@@ -60,7 +60,7 @@ import { DEFAULT_LLM, LLM_BASE_URLS } from '../shared/assistant.js';
 import { SUGGESTED_VOICES } from './assistant/tts/voices.js';
 import { buildTapVoicePayload } from '../shared/tapVoice.js';
 import { sanitizeMotions } from '../shared/motions.js';
-import { readOutfits, readOutfitClips, outfitAssetUrl, hasIslandGait } from './outfits.js';
+import { readOutfits, readOutfitClips, outfitAssetUrl } from './outfits.js';
 import { isSystemAction, sanitizeReportedClips } from '../shared/video.js';
 import { GIFT_CLIP_ID, giftLine } from '../shared/gifts.js';
 import { SYSTEM_ACCELS, inputFromAccelerator } from '../shared/hotkeys.js';
@@ -2730,10 +2730,8 @@ app.whenReady().then(async () => {
         const outfit = currentOutfits.find(o => o.id === item.id);
         const ref = info.find(o => o.id === item.id);
         if (!outfit || !ref) return { ...item, ready: false };
-        const clips = await readOutfitClips(entry, outfit, outfitCtx());
-        const root = ref.clipBase + '/' + ref.dir;
-        return { ...item, root, runtime3d:ref.runtime3d, avatar:outfitAssetUrl(entry,outfit,'avatar'),
-          ready:await hasIslandGait(entry,outfit,outfitCtx()), clips };
+        return { ...item, runtime3d:ref.runtime3d, avatar:outfitAssetUrl(entry,outfit,'avatar'),
+          ready:!!ref.runtime3d };
       }));
     },
     decor: () =>

@@ -70,15 +70,9 @@ function resumeLook(){
   startLook()
  },40)
 }
-function firstPerson(){
- if(lockedLook){aiming(false);return}
- startLook()
-}
-// G 键：小岛全景和第一人称来回切。
 function toggleView(){
- if(walking){switchPlace(0);return}
- switchPlace(1)
- if(matchMedia('(pointer:fine)').matches)startLook()
+ if(miya.active)switchPlace(0)
+ else{watchResident();resetMiyaCamera()}
 }
 document.addEventListener('pointerlockchange',()=>{
  if(lockHeld())lookLocked()
@@ -104,7 +98,7 @@ function centerPick(){return picked(innerWidth/2,innerHeight/2)}
 function lookDown(e){
  if(e.button!==0)return
  let cx=innerWidth/2,cy=innerHeight/2,o=centerPick()
- // 准星对着 Miya：头和身子给不同的反应，双击能叫她说话。
+ // 锁定视角时沿用同一套角色菜单。
  if(o===miyaTarget){
   let hit=miyaHit(cx,cy,true)
   if(hit)miyaTapAt(cx,cy,hit)

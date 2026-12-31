@@ -7,24 +7,18 @@ export function setupIsland({closeSheet,showToast,recent}) {
   let catalog=[], selected='', pending=false;
   const focus=()=>scene()?.focus();
   const follow=$('mEnter');
-  /** 现在处在哪种跟拍方式：跟拍（镜头跟着 Miya）、跟着我、离开。 */
-  function followMode(){
-    const status=scene()?.status;
-    if(!status)return '';
-    if(status.following)return 'camera';
-    return status.mode==='follow'?'companion':'leave';
-  }
-  function updateCamera(){
-    follow.dataset.mode=followMode();
-  }
-  window.addEventListener('island-camera',updateCamera);
-  window.addEventListener('island-follow',updateCamera);
+  function updateCamera(){follow.dataset.mode='camera'}
   follow.onclick=()=>{
-    closeCloset();
-    closeSheet();
-    if(!scene()?.followMode('companion'))showToast('请先结束当前活动或拍摄',false);
-    focus();
-  };
+    closeCloset();closeSheet()
+    if(!scene()?.resetCamera())showToast('请先结束当前活动或拍摄',false)
+    focus()
+  }
+  window.addEventListener('island-retry',e=>{
+    const button=document.createElement('button')
+    button.textContent='3D 形象加载失败，点击重试'
+    button.onclick=()=>{button.disabled=true;button.textContent='正在重试…';e.detail()}
+    $('landing').replaceChildren(button)
+  })
   const poses=['正面','右前','右侧','右后','背面','左后','左侧','左前'];
   let direction=0, angle=0, moving=false, ticket=0, previewing='';
   function pose(){
@@ -76,14 +70,10 @@ export function setupIsland({closeSheet,showToast,recent}) {
     for(const card of $('closet-rail').children)card.setAttribute('aria-pressed',String(card.dataset.id===id));
     void preview(item);
     $('fit-name').textContent=item.name;
-    const count=item.clips?.filter(c=>!c.id.startsWith('move-')&&c.id!=='idle-1').length||0;
-    const preview3d=item.runtime3d&&scene()?.character3d.outfit===item.id;
-    $('fit-detail').textContent=!item.ready?'请在素材工具中处理并部署小岛步态':
-      !item.unlocked&&!item.equipped?'达到对应等级后可试穿':
-      preview3d?'自由旋转 · 站姿与走姿预览':'八向步行  ·  '+count+' 个动作';
+    $('fit-detail').textContent=!item.ready?'暂未提供 3D 服装':!item.unlocked&&!item.equipped?'达到对应等级后可试穿':'自由旋转 · 站姿与走姿预览'
     const active=id===scene()?.outfit && item.equipped;
     submit.disabled=pending||active||!item.unlocked||!item.ready;
-    submit.textContent=pending?'正在换装…':!item.unlocked?'Lv.'+item.unlockLevel+' 解锁':!item.ready?'等待步态包':active?'已穿上':'穿上并同步到桌面';
+    submit.textContent=pending?'正在换装…':!item.unlocked?'Lv.'+item.unlockLevel+' 解锁':!item.ready?'暂无 3D 资源':active?'已穿上':'穿上并同步到桌面';
   }
   function render(){
     $('fit-count').textContent=catalog.length+' 套';
@@ -110,7 +100,7 @@ export function setupIsland({closeSheet,showToast,recent}) {
     try{
       catalog=await window.pet.islandWardrobe();
       const o=catalog.find(o=>o.id===id);
-      if(!o?.ready)throw Error('这套服装还没有步态包');
+      if(!o?.ready)throw Error('这套服装缺少 3D 资源');
       if(!o.unlocked&&!o.equipped)throw Error('需要达到 Lv.'+o.unlockLevel);
       select(id);
       const ok=await scene().wear(o,async()=>{
@@ -257,10 +247,10 @@ export function setupIsland({closeSheet,showToast,recent}) {
     catalog=await window.pet.islandWardrobe();
     const current=catalog.find(o=>o.equipped);
     window.islandStart=current?.ready?current:catalog.find(o=>o.ready&&o.unlocked);
-    if(!window.islandStart)throw Error('还没有可上岛的服装，请先在 miya-assets 部署八向步态');
-    if(current&&!current.ready)showToast('当前服装还没有步态，岛上暂用 '+window.islandStart.name);
+    if(!window.islandStart)throw Error('还没有可上岛的服装，请先部署 3D 服装');
+    if(current&&!current.ready)showToast('当前服装还没有 3D 资源，岛上暂用 '+window.islandStart.name);
     frame.src='/src/renderer/island/index.html';
   }
   boot().catch(e=>{$('landing').textContent=e.message;});
-  return {scene,focus,openCloset,closeActivity:()=>{hideChat();scene()?.closeActivity()},perform:id=>scene()?.perform(id),equip,closeCloset};
+  return {scene,focus,openCloset,closeActivity:()=>{hideChat();scene()?.closeActivity()},equip,closeCloset};
 }

@@ -60,7 +60,7 @@ function runWheelItem(item){
  if(item.panel&&lockedLook)aiming(false)
  item.run&&item.run()
 }
-function openWheel(id,x,y,items){
+function openWheel(id,x,y,items,grab=true){
  if(!items||!items.length)return
  const node=wheelNode(id)
  node.innerHTML=wheelMarkup(items)
@@ -80,7 +80,7 @@ function openWheel(id,x,y,items){
    if(item)runWheelItem(item)
   }
  })
- wheelGrab()
+ if(grab)wheelGrab()
 }
 function wheelClose(){
  const s=wheelState

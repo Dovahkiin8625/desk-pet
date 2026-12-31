@@ -2,9 +2,9 @@
 const KEY_ACTIONS=[
  ['forward','前进'],['back','后退'],['left','左移'],['right','右移'],
  ['jump','跳跃 / 上升 / 确认'],['crouch','下蹲 / 下降'],['run','快跑'],
- ['view','切换全景 / 第一人称'],['resetView','恢复视角'],['map','展开 / 收起地图'],
+ ['view','全景 / 控制 Miya'],['resetView','恢复视角'],['map','展开 / 收起地图'],
  ['photo','摄影与画面'],['hideUI','隐藏 / 显示界面'],['toon','切换画风'],
- ['life','岛上生活'],['follow','跟拍 Miya'],['climate','隐藏 / 显示气候栏'],
+ ['life','岛上生活'],['follow','与附近物品互动'],['climate','隐藏 / 显示气候栏'],
  ['diary','日记'],['backpack','背包'],['badges','成就']
 ]
 const DEFAULT_KEYMAP={forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',crouch:'ControlLeft',run:'ShiftLeft',view:'KeyG',resetView:'KeyR',map:'KeyM',photo:'KeyP',hideUI:'KeyH',toon:'KeyT',life:'KeyL',follow:'KeyF',climate:'KeyC',diary:'KeyJ',backpack:'KeyB',badges:'KeyK'}

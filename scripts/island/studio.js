@@ -238,9 +238,9 @@ function installStudio(){
  $('undoView').onclick=()=>{album.pop();$('views').lastElementChild?.remove();studioSync()}
  window.addEventListener('keydown',e=>{
   if(systemIsOpen()||e.ctrlKey||e.altKey||e.metaKey||e.repeat||busyView()||meal)return
-  if(keyIs(e,'photo')&&!miya.active&&!record&&!route){cleanUI(false);setStudio(!pane.classList.contains('active'))}
+  if(keyIs(e,'photo')&&!record&&!route){cleanUI(false);setStudio(!pane.classList.contains('active'))}
   if(keyIs(e,'hideUI')&&!record){if(route)stopFlight();else cleanUI(!document.body.classList.contains('clean'))}
-  if(e.code==='Escape'&&!miya.active){stopFlight();setStudio(false);focusPick=false}
+  if(e.code==='Escape'){stopFlight();setStudio(false);focusPick=false}
  })
  studioSync()
 }

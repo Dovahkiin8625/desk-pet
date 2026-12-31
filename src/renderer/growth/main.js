@@ -2417,7 +2417,6 @@ function render(view) {
     avatarLargeFrameEl.src = frame;
     avatarLargeFrameEl.hidden = !frame;
   }
-  el('dance').textContent = '邀请 ' + name + ' 跳舞';
   renderBackpack(view);
 
 }
