@@ -104,7 +104,8 @@ function dailyTick(dt){
  }
 }
 function stretchWeight(){
- return routine.behavior==='stretch'?smooth(0,.8,min(routine.elapsed,routine.remaining)):0
+ if(routine.behavior==='stretch')return smooth(0,.8,min(routine.elapsed,routine.remaining))
+ return rig.actor3d.stretch
 }
 function idleGesture(h){
  const {behavior,elapsed:t,remaining}=routine
@@ -119,6 +120,11 @@ function idleGesture(h){
   bone('rightLowerArm').z-=k*(1.22+.34*sin(8*t))
   bone('head').z+=k*.15
  }else{
+  stretchPose(id=>h.getNormalizedBoneNode(id),k,t)
+ }
+}
+function stretchPose(node,k,t){
+  const bone=id=>node(id).rotation
   for(const side of ['left','right']){
    const sign=side==='left'?1:-1
    bone(side+'UpperArm').z+=sign*k*2.45
@@ -126,7 +132,6 @@ function idleGesture(h){
   }
   bone('spine').z+=k*.13*sin(t*1.7)
   bone('head').x-=k*.18
- }
 }
 function installRoutine(){
  const b=document.createElement('button')

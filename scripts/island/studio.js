@@ -172,6 +172,7 @@ function installStudio(){
  <section id="pathTab" hidden>
  <div class="line">Miya 人像</div>
  <div class="pair"><button id="lensFace">面部</button><button id="lensBust">半身</button><button id="lensFull">全身</button></div><div class="pair"><button id="tall"></button><button id="spin"></button></div>
+ <div class="pair"><button id="brush">拨发</button><button id="turn">回眸</button><button id="reach">伸懒腰</button></div>
  <div class="line">镜头序列 <span id="viewTotal"></span></div>
  <div class="pair"><button id="addView">＋ 保存机位</button><button id="undoView">撤销末位</button></div>
  <div class="sets" id="views"></div>
@@ -211,6 +212,13 @@ function installStudio(){
    miya.angle=rig.actor3d.yaw;miya.pitch=.055;miya.turnTo=null
    miya.steerUntil=performance.now()+2500
   }
+ }
+ for(const id of ['brush','turn','reach'])$(id).onclick=()=>{
+  if(!miya.active||miya.station||miya.fitting||miya.jump||swingSeat||meal||busyView()||route||!rig.actor3d.active)return toast('请先回到站立或待机状态')
+  endTrip();keys.clear()
+  if(id==='reach'||!miya.photo)$(id==='reach'?'lensFull':'lensBust').click()
+  if(id==='reach')miya.photo.height=.98
+  rig.actor3d.react(id);setStudio(false);canvas.focus()
  }
  $('shutterUI').onclick=()=>setStudio(false)
  $('clearLook').onclick=()=>{

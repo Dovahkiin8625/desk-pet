@@ -40,7 +40,23 @@ try{
  console.log('wardrobe',items.map(o=>[o.id,o.unlocked,o.ready]))
  expect(await page.locator('#characterButton').count()).toBe(0)
  await check(start)
- if(process.argv.includes('--expression')){
+ if(process.argv.includes('--gestures')){
+  await frame.evaluate(()=>island.focus())
+  for(const id of ['brush','turn','reach']){
+   await page.keyboard.press('p')
+   await frame.click('[data-page="pathTab"]')
+   await frame.click('#'+id)
+   await frame.waitForFunction(id=>island.expression.gesture===id&&island.expression.age>1.32,id,{timeout:9000})
+   await page.screenshot({path:'tmp/miya-'+id+'.png'})
+   console.log(id,await frame.evaluate(()=>island.expression))
+   if(id!=='reach')await frame.waitForFunction(()=>!island.expression.gesture)
+  }
+  await page.keyboard.down('w')
+  await frame.waitForFunction(()=>!island.expression.gesture&&island.character3d.action==='walk')
+  await page.keyboard.up('w')
+  expect(errors).toEqual([])
+  console.log('idle gestures and takeover OK')
+ }else if(process.argv.includes('--expression')){
   await frame.evaluate(()=>island.focus())
   await page.keyboard.press('p')
   await frame.click('[data-page="pathTab"]')

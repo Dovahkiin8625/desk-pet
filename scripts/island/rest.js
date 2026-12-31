@@ -102,15 +102,18 @@ function updateStation(dt){
 function holdTea(bone,lift){
  const arm=bone('rightUpperArm'),fore=bone('rightLowerArm'),hand=bone('rightHand')
  const pos=node=>node.getWorldPosition(V())
- const a=pos(arm),b=pos(fore),c=pos(hand)
- const upper=a.distanceTo(b),lower=b.distanceTo(c)
  const target=pos(bone('hips')).add(V(-.19,.21,.32))
  target.lerp(pos(bone('head')).add(V(-.065,-.092,.145)),lift)
+ solveArm(arm,fore,hand,target,V(-.46,-1,.05))
+}
+function solveArm(arm,fore,hand,target,pole){
+ const pos=node=>node.getWorldPosition(V())
+ const a=pos(arm),b=pos(fore),c=pos(hand)
+ const upper=a.distanceTo(b),lower=b.distanceTo(c)
  const axis=target.clone().sub(a)
  const distance=clamp(axis.length(),abs(upper-lower)+.001,upper+lower-.002)
  axis.normalize()
  const along=(upper*upper+distance*distance-lower*lower)/(2*distance)
- const pole=V(-.46,-1,.05)
  pole.addScaledVector(axis,-pole.dot(axis)).normalize()
  const elbow=a.clone().addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(max(0,upper*upper-along*along)))
  function aimBone(joint,end,goal){

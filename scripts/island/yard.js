@@ -16,7 +16,8 @@ function pinwheel(x,z,h,size,angle,colors){
  ell(0,0,size*.23,.047,.047,.039,brass,13,0,10)
  let m=finish(hub,false)
  let rotor={m,s:rand(1.2,2.36),kick:0};rotors.push(rotor)
- hit('拨动小风车',x,y,z,size*2,size*2,.32,()=>{rotor.kick=12;chime(988)})
+ const prop=hit('拨动小风车',x,y,z,size*2,size*2,.32,()=>{rotor.kick=12;chime(988)})
+ prop.observe=true;prop.rotor=rotor
 }
 for(let [x,z,h,s,a] of [[-6.04,4.48,1.09,.295,1.03],[-6.52,4.25,.86,.217,.97],[-2.01,4.28,.96,.27,-.69],[.49,3.61,1.18,.309,.3],[3.97,7.48,1.03,.30,.4],[-8.63,2.68,1.2,.31,1.07]]){
  pinwheel(x,z,h,s,a,x<0?[0xf77d61,0xffe094,0x4abfc3,0xfff4d0]:[0xffafb6,0x64cec2,0xffc446,0x91a2ea])

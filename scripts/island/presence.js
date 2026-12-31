@@ -3,6 +3,7 @@
 function residentPresence(model){
  const {humanoid,lookAt,expressionManager:face}=model.vrm
  const bone=name=>humanoid.getNormalizedBoneNode(name)
+ const gesture=idleMotion(bone)
  const head=bone('head'),neck=bone('neck'),chest=bone('chest')
  const direction=V(),eye=V(),rotation=new T.Quaternion()
  const upper=['spine','chest','neck','head','leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm']
@@ -13,6 +14,7 @@ function residentPresence(model){
  let response=0,duration=0,thinking=false,attention=0
  const damp=(v,to,rate)=>mix(v,to,1-exp(-rate*dt))
  function event(kind,length=0){
+  if(gesture.play(kind))return
   thinking=kind==='pending'
   response=duration=kind==='reply'?clamp(length*.115,1.1,6):0
   attention=kind==='tap'?2.1:0
@@ -60,8 +62,9 @@ function residentPresence(model){
    focusX=Math.random()<.45?0:(Math.random()-.5)*11
    focusY=(Math.random()-.5)*5
   }
+  gesture.sample(dt,action==='idle'&&!quiet&&!st&&!engaged&&!routine.active&&near>.45&&!swingSeat&&!meal&&miya.mode==='stay',near)
   let pan=0,tilt=0,interest=0
-  if(!quiet&&!moving&&near>0&&!st){
+  if((!gesture.name||gesture.name==='turn'&&gesture.age>1.25)&&!quiet&&!moving&&near>0&&!st){
    head.getWorldPosition(eye)
    direction.copy(camera.position).sub(eye).applyQuaternion(head.getWorldQuaternion(rotation).invert())
    pan=Math.atan2(direction.x,direction.z)
@@ -79,6 +82,7 @@ function residentPresence(model){
    head.rotation.z+=interest*(chatShown ? .069 :.023)*sin(time*1.45)
    if(!st)chest.rotation.x+=breath
   }
+  gesture.hands()
   const weight=quiet||moving?0:near*(1-.82*blink)
   const glance=engaged ? .2 :1
   eyeYaw=damp(eyeYaw,weight*clamp((pan*interest-yaw)*140+(thinking?-11:focusX*glance),-22,22),17)
@@ -107,5 +111,5 @@ function residentPresence(model){
    item.last.copy(q)
   }
  }
- return {prepare,pose,event,get state(){return {yaw,eyeYaw,eyePitch,smile,blue,blink,wind:model.strands.breeze.length(),talking:response>0}}}
+ return {prepare,pose,event,get stretch(){return gesture.name==='reach'?smooth(0,.8,min(gesture.age,4.6-gesture.age)):0},get state(){return {gesture:gesture.name,age:gesture.age,subject:gesture.subject,yaw,eyeYaw,eyePitch,smile,blue,blink,wind:model.strands.breeze.length(),talking:response>0}}}
 }

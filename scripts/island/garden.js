@@ -34,7 +34,7 @@ function stoneLamp(x,z,s=1){
  cyl(x,y+2.07*s,z,.14*s,.36*s,c,.041*s,7,7)
  stamp(x,z,1,1,null)
  lanterns.push(V(x,y+1.53*s,z))
- hit('石灯 · 点亮或熄灭',x,y+s,z,s,2.48*s,s,toggleLights)
+ hit('石灯 · 点亮或熄灭',x,y+s,z,s,2.48*s,s,toggleLights).observe=true
 }
 stoneLamp(-1.04,5.18,.87);stoneLamp(4.15,4.73,.91)
 stoneLamp(-5.96,1.99,.79);stoneLamp(6.69,-.09,.67)
@@ -122,7 +122,7 @@ const frontRoot=V(-8.19,ground(-8.19,4.585),4.585)
 frontCherry.scale.setScalar(.67);frontCherry.rotation.y=1.21
 frontCherry.position.copy(frontRoot).sub(V(tx,H,tz).multiplyScalar(.67).applyAxisAngle(V(0,1,0),1.21))
 island.add(frontCherry)
-hit('轻摇门前樱树',frontRoot.x,H+3.24,frontRoot.z,3.89,4.83,3.72,()=>{burst=1;chime(784)})
+hit('轻摇门前樱树',frontRoot.x,H+3.24,frontRoot.z,3.89,4.83,3.72,()=>{burst=1;chime(784)}).observe=true
 const fieldShrubs=[]
 function bush(x,y,z,r){
  fieldShrubs.push([x,y,z,r])

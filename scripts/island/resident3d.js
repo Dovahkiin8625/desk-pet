@@ -132,5 +132,5 @@ function resident3D(base,sockets){
   }
   return true
  }
- return {pose,select,draw,release,react:(kind,length)=>presence?.event(kind,length),get expression(){return presence?.state},get yaw(){return pivot.rotation.y},get enabled(){return !!wanted},get ready(){return ready},get outfit(){return displayed},get active(){return shown},get action(){return previous}}
+ return {pose,select,draw,release,react:(kind,length)=>presence?.event(kind,length),get stretch(){return presence?.stretch||0},get expression(){return presence?.state},get yaw(){return pivot.rotation.y},get enabled(){return !!wanted},get ready(){return ready},get outfit(){return displayed},get active(){return shown},get action(){return previous}}
 }
