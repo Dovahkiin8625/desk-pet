@@ -159,6 +159,27 @@ function stopFlight(){
  if(record)movie()
  cleanUI(false)
 }
+function installPortraitChoices(library,presence){
+ const idle=$('idleClip'),face=$('portraitFace')
+ for(const item of library.list)idle.add(new Option('待机 '+item.number+' · '+item.duration.toFixed(1)+' 秒',item.key))
+ const labels={neutral:'自然',happy:'开心',angry:'生气',sad:'难过',relaxed:'放松',surprised:'惊讶',
+  blink:'闭眼',blinkLeft:'左眼眨眼',blinkRight:'右眼眨眼',blink_smile:'笑眼',blink_smile_L:'左笑眼',blink_smile_R:'右笑眼',
+  lookLeft:'向左看',lookRight:'向右看',lookUp:'向上看',lookDown:'向下看',
+  aa:'口型 A',ih:'口型 I',ou:'口型 U',ee:'口型 E',oh:'口型 O'}
+ for(const mood of ['happy','angry','sad','relaxed','surprised']){
+  labels['brow_'+mood]=labels[mood]+' · 眉'
+  labels[mood+'_eye']=labels[mood]+' · 眼'
+  labels[mood+'_mouth']=labels[mood]+' · 嘴'
+ }
+ for(const [id,label] of Object.entries(labels))if(presence.names.includes(id))face.add(new Option(label,id))
+ for(const id of presence.names)if(!labels[id])face.add(new Option(id,id))
+ idle.onchange=()=>library.select(idle.value)
+ face.onchange=()=>presence.selectFace(face.value)
+ $('resetActing').onclick=()=>{
+  idle.value=face.value=''
+  library.select('');presence.selectFace('')
+ }
+}
 function installStudio(){
  let slider=(id,label,lo,hi,step,digits)=>'<label>'+label+'<input type="range" id="'+id+'" min="'+lo+'" max="'+hi+'" step="'+step+'" data-digits="'+digits+'"><output></output></label>'
  let pane=document.createElement('aside')
@@ -172,6 +193,8 @@ function installStudio(){
  <section id="pathTab" hidden>
  <div class="line">Miya 人像</div>
  <div class="pair"><button id="lensFace">面部</button><button id="lensBust">半身</button><button id="lensFull">全身</button></div><div class="pair"><button id="tall"></button><button id="spin"></button></div>
+ <div class="pair"><select id="idleClip" aria-label="工厂待机"><option value="">自动轮播</option></select><select id="portraitFace" aria-label="模型表情"><option value="">自动表情</option></select></div>
+ <div class="pair"><button id="resetActing">恢复自动待机与表情</button></div>
  <div class="pair"><button id="brush">拨发</button><button id="turn">回眸</button><button id="reach">伸懒腰</button></div>
  <div class="line">镜头序列 <span id="viewTotal"></span></div>
  <div class="pair"><button id="addView">＋ 保存机位</button><button id="undoView">撤销末位</button></div>

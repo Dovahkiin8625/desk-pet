@@ -1,3 +1,4 @@
+import {repertoire} from '../../src/renderer/miya3d/repertoire.js'
 function resident3D(base,sockets){
  const pivot=new T.Group()
  const portraitScene=new T.Scene()
@@ -10,7 +11,7 @@ function resident3D(base,sockets){
  let model=null,loading=null,version=0,wanted=null,ready=null,closed=false
  let elapsed=0,shown=false,previous='',displayed=null
  const center=V(),axis=V(0,1,0)
- let environment,sky,key,rim,presence
+ let environment,sky,key,rim,presence,library
  // Keep the island's depth, camera and final weather pass. Only the resident
  // uses the factory light rig, so the island never gets extra light sources.
  function draw(){
@@ -42,8 +43,11 @@ function resident3D(base,sockets){
    miyaStyle:{value:V(0,.5,1)},miyaSun:{value:key.position},miyaBack:{value:rim.position},
    miyaEdge:{value:rim.color.clone().multiplyScalar(.7)},miyaKey:{value:key.color},miyaSky:{value:sky.color}
   },{castShadow:false,neutral:true})
-  presence=residentPresence(instance)
+  library=repertoire(instance,e=>{console.error(e);$('idleClip').value='';toast('待机加载失败，已恢复自动轮播')})
+  presence=residentPresence(instance,library)
+  installPortraitChoices(library,presence)
   instance.poseModifier=h=>{
+   library.blend()
    idleGesture(h)
    stationPose(h)
    presence.pose()
@@ -112,6 +116,7 @@ function resident3D(base,sockets){
   if(changed||action!=='stand'&&elapsed>=1/rate-.001){
    if(changed)model.play(st?'stand':action)
    const step=changed?0:min(.13,elapsed)
+   library.tick(step,routine.active||!!presence.gesture)
    presence.prepare(step,state,d)
    if(action==='jump')model.sample(action,miya.jump,miya.jump/1.6,step,changed)
    else if(stepping)model.sample(action,phase*model.duration,phase,step,changed)

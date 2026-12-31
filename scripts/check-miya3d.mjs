@@ -40,7 +40,37 @@ try{
  console.log('wardrobe',items.map(o=>[o.id,o.unlocked,o.ready]))
  expect(await page.locator('#characterButton').count()).toBe(0)
  await check(start)
- if(process.argv.includes('--gestures')){
+ if(process.argv.includes('--library')){
+  await frame.evaluate(()=>island.focus())
+  await page.keyboard.press('p')
+  await frame.click('[data-page="pathTab"]')
+  await frame.click('#lensFull')
+  const choices=id=>frame.locator(id+' option').evaluateAll(opts=>opts.map(o=>o.value).filter(Boolean))
+  const clips=await choices('#idleClip'),faces=await choices('#portraitFace')
+  console.log(clips.length,'clips',faces.length,'faces',faces)
+  expect(clips.length).toBe(31)
+  expect(faces.length).toBe(36)
+  await page.screenshot({path:'tmp/miya-library.png'})
+  for(const id of clips){
+   await frame.selectOption('#idleClip',id)
+   await frame.waitForFunction(id=>island.expression.idle===id,id,{timeout:6000})
+  }
+  console.log('all clips loaded')
+  await frame.click('#lensFace')
+  for(const id of faces){
+   await frame.selectOption('#portraitFace',id)
+   await frame.waitForFunction(id=>island.expression.face===id&&island.expression.value===1,id,{timeout:5000})
+   if(['happy','surprised','angry','blink_smile_L'].includes(id)){
+    await page.waitForTimeout(450)
+    await page.screenshot({path:'tmp/miya-'+id+'.png'})
+   }
+  }
+  await frame.click('#resetActing')
+  await frame.click('#shutterUI')
+  await frame.waitForFunction(()=>!island.expression.face&&!island.expression.selected&&island.expression.idle!=='idle135')
+  expect(errors).toEqual([])
+  console.log('all expressions and automatic playback OK')
+ }else if(process.argv.includes('--gestures')){
   await frame.evaluate(()=>island.focus())
   for(const id of ['brush','turn','reach']){
    await page.keyboard.press('p')
@@ -284,6 +314,9 @@ try{
  await desktop.screenshot({path:'tmp/3d-desktop.png'})
  await desktop.evaluate(()=>__pet.model.motion('jump'))
  await desktop.waitForFunction(()=>__pet.model.actor.action==='idle')
+ await desktop.evaluate(()=>{window.firstIdle=__pet.model.actor.clips.idle})
+ await desktop.waitForFunction(()=>__pet.model.actor.clips.idle!==window.firstIdle,null,{timeout:30000})
+ console.log('desktop rotated factory clip')
  await desktop.reload()
  await desktop.waitForFunction(()=>window.__pet?.modelLoaded&&__pet.model.__kind==='miya3d')
  await prefs.uncheck('#desktop3d')

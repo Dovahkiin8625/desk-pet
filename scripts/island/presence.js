@@ -1,6 +1,6 @@
 // Sample once per visible avatar update. All pose deltas are applied to
 // the freshly sampled normalized skeleton, before VRM updates the raw bones.
-function residentPresence(model){
+function residentPresence(model,library){
  const {humanoid,lookAt,expressionManager:face}=model.vrm
  const bone=name=>humanoid.getNormalizedBoneNode(name)
  const gesture=idleMotion(bone)
@@ -8,13 +8,17 @@ function residentPresence(model){
  const direction=V(),eye=V(),rotation=new T.Quaternion()
  const upper=['spine','chest','neck','head','leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm']
   .map(bone).filter(Boolean).map(node=>({node,from:new T.Quaternion(),last:new T.Quaternion()}))
+ let selectedFace=''
+ const names=face.expressions.map(e=>e.expressionName)
+ const directions={lookLeft:[18,0],lookRight:[-18,0],lookUp:[0,-14],lookDown:[0,14]}
  let time=0,dt=0,action='',lastAction='',transition=0,near=0
  let nextBlink=2.3,blinkStart=-1,second=false,nextFocus=1.8,focusX=0,focusY=0
  let yaw=0,pitch=0,eyeYaw=0,eyePitch=0,smile=0,blue=0,rest=0,blink=0
- let response=0,duration=0,thinking=false,attention=0
+ let frustration=0,response=0,duration=0,thinking=false,attention=0
  const damp=(v,to,rate)=>mix(v,to,1-exp(-rate*dt))
  function event(kind,length=0){
   if(gesture.play(kind))return
+  frustration=kind==='error'?1.7:0
   thinking=kind==='pending'
   response=duration=kind==='reply'?clamp(length*.115,1.1,6):0
   attention=kind==='tap'?2.1:0
@@ -62,7 +66,7 @@ function residentPresence(model){
    focusX=Math.random()<.45?0:(Math.random()-.5)*11
    focusY=(Math.random()-.5)*5
   }
-  gesture.sample(dt,action==='idle'&&!quiet&&!st&&!engaged&&!routine.active&&near>.45&&!swingSeat&&!meal&&miya.mode==='stay',near)
+  gesture.sample(dt,(gesture.name||library.base&&!library.selection)&&action==='idle'&&!quiet&&!st&&!engaged&&!routine.active&&near>.45&&!swingSeat&&!meal&&miya.mode==='stay',near)
   let pan=0,tilt=0,interest=0
   if((!gesture.name||gesture.name==='turn'&&gesture.age>1.25)&&!quiet&&!moving&&near>0&&!st){
    head.getWorldPosition(eye)
@@ -95,14 +99,39 @@ function residentPresence(model){
   blue=damp(blue,amount*max(0,-mood)*.38,4)
   rest=damp(rest,fit?0:calm ? .24 :.07,4)
   const talking=response>0&&!quiet&&!moving&&!tea
+  face.resetValues()
   const openMouth=talking ? .075 *(1+sin(response*14))*min(1,response*4):0
-  face.setValue('blink',blink)
-  face.setValue('happy_mouth',smile*(1-openMouth*3))
-  face.setValue('brow_happy',smile*.64)
+  const cheerful=smooth(.28,.58,smile)*(quiet?0:1)
+  face.setValue('blink',blink*(1-cheerful))
+  face.setValue('blink_smile',blink*cheerful)
+  const frown=quiet?0:smooth(0,1,frustration)
+  frustration=max(0,frustration-dt)
+  face.setValue('brow_angry',frown*.46)
+  face.setValue('angry_eye',frown*.29*(1-blink))
+  face.setValue('angry_mouth',frown*.35)
+  face.setValue('happy_mouth',smile*(1-openMouth*3)*(1-frown))
+  face.setValue('brow_happy',smile*.64*(1-frown))
   face.setValue('sad_mouth',blue*.65)
   face.setValue('brow_sad',blue)
   face.setValue('brow_relaxed',rest)
-  face.setValue('aa',openMouth)
+  face.setValue('happy_eye',smile*.45*(1-blink)*(1-frown))
+  face.setValue('sad_eye',blue*.55*(1-blink))
+  face.setValue('relaxed_eye',rest*.55*(1-blink))
+  face.setValue('relaxed_mouth',rest*.35)
+  const surprise=quiet||moving?0:smooth(1.25,1.92,attention)*.48
+  face.setValue('surprised_eye',surprise*(1-blink))
+  face.setValue('brow_surprised',surprise)
+  face.setValue('surprised_mouth',surprise*.45)
+  const vowel=['aa','ih','ou','ee','oh'][Math.floor((duration-response)*7)%5]
+  face.setValue(vowel,openMouth)
+  // Manual portrait expressions are exact VRM weights. Bone look-at has
+  // no morph binds, so steer the eyes through the VRM look-at controller.
+  if(selectedFace&&!st&&!fit&&!moving&&!routine.active){
+   face.resetValues()
+   const [x,y]=directions[selectedFace]||[0,0]
+   if(lookAt){lookAt.yaw=x;lookAt.pitch=y}
+   face.setValue(selectedFace,1)
+  }
   response=max(0,response-dt);attention=max(0,attention-dt)
   transition=max(0,transition-dt)
   for(const item of upper){
@@ -111,5 +140,5 @@ function residentPresence(model){
    item.last.copy(q)
   }
  }
- return {prepare,pose,event,get stretch(){return gesture.name==='reach'?smooth(0,.8,min(gesture.age,4.6-gesture.age)):0},get state(){return {gesture:gesture.name,age:gesture.age,subject:gesture.subject,yaw,eyeYaw,eyePitch,smile,blue,blink,wind:model.strands.breeze.length(),talking:response>0}}}
+ return {prepare,pose,event,names,selectFace(id){selectedFace=names.includes(id)?id:''},get gesture(){return gesture.name},get stretch(){return gesture.name==='reach'?smooth(0,.8,min(gesture.age,4.6-gesture.age)):0},get state(){return {idle:library.key,selected:library.selection,face:selectedFace,value:selectedFace?face.getValue(selectedFace):0,gesture:gesture.name,age:gesture.age,subject:gesture.subject,yaw,eyeYaw,eyePitch,smile,blue,blink,wind:model.strands.breeze.length(),talking:response>0}}}
 }

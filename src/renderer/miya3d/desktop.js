@@ -1,5 +1,6 @@
 import * as T from '../island/three.module.min.js'
 import {Miya} from './runtime.js'
+import {repertoire} from './repertoire.js'
 
 const labels={idle:'待机',stand:'站姿',walk:'行走',run:'跑步',jump:'跳跃'}
 export async function createDesktop(manifest,app,look){
@@ -10,6 +11,16 @@ export async function createDesktop(manifest,app,look){
  const camera=new T.OrthographicCamera(-1,1,1,-1,.01,20)
  camera.position.set(0,.87,4)
  const actor=await Miya.create({scene,quality:'desktop',look})
+ const library=repertoire(actor)
+ let reaction=0
+ actor.poseModifier=()=>{
+  library.blend()
+  const face=actor.vrm.expressionManager
+  const smile=.12+.35*reaction
+  face.setValue('happy_mouth',smile)
+  face.setValue('brow_happy',smile*.64)
+  face.setValue('happy_eye',smile*.4*(1-face.getValue('blink')))
+ }
  const model=new window.PIXI.Sprite(window.PIXI.Texture.EMPTY)
  model.__kind='miya3d'
  model.__naturalSize={w:300,h:560}
@@ -48,6 +59,7 @@ export async function createDesktop(manifest,app,look){
  model.getBounds=()=>window.__pet.contentRect||bounds()
  model.motion=async name=>{
   if(!Object.hasOwn(labels,name))return
+  if(name==='jump')reaction=1
   actor.play(name);due=0
  }
  function draw(){
@@ -71,6 +83,8 @@ export async function createDesktop(manifest,app,look){
   const interval=1000/rate
   due=(due&&now-due<interval?due:now)+interval
   if(actor.action==='jump'&&actor.time+dt>=actor.duration)actor.play('idle')
+  reaction=Math.max(0,reaction-dt*.6)
+  library.tick(dt)
   actor.update(dt);draw()
  }
  // Only read back when the host requests an alpha mask, never per frame.
