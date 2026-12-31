@@ -1,4 +1,4 @@
-import { createTheater } from './theater.js';
+import {createPetWardrobe} from './petWardrobe.js';
 import { miyaOutfit } from '../shared/miyaOutfits.js';
 import { fetchWeather as islandWeather } from './assistant/weather.js';
 import { app, screen, dialog, BrowserWindow, shell, globalShortcut, nativeTheme, Menu } from 'electron';
@@ -165,7 +165,7 @@ let growth = null;
 // 旅游系统：出发、路上讲两句、回来写笔记。
 let travel = null;
 // 「{人设名} 的小岛」窗口的控制器（窗口本身由它管着）。
-let growthWindow = null;
+let growthWindow = null, openPetWardrobe;
 
 // 调试控制台：宿主自己的模块（不是插件），右键菜单里进。
 let debugConsole = null;
@@ -981,7 +981,6 @@ let petMotions = [];
 
 // 渲染层上报的当前形象的 clip 清单（提示词「你能做出的动作」按它列）。
 // 载荷已经由 sanitizeReportedClips 校验过。
-let theater;
 let petClips = [];
 
 // 切换请求序号：回执必须能对回具体的那一次请求（并发切换不能串台）。
@@ -2116,7 +2115,6 @@ function menuActions() {
     listMotions: () => petMotions,
     isActionUnlocked,
     isGrowthEnabled: () => settings?.growthEnabled !== false,
-    openTheater: () => theater?.open(),
     openGrowth: () => {
       if (settings?.growthEnabled === false) return;
       growthWindow?.open?.();
@@ -2142,9 +2140,14 @@ function refreshTrayMenu() {
   tray.setContextMenu(trayMenu);
 }
 
+function miyaActive(){
+  return (modelRegistry.find(m=>m.id===settings.modelId)||modelRegistry[0])?.id==='miya';
+}
 function showContextMenu() {
   if (!win) return;
-  buildContextMenu(menuActions()).popup({ window: win });
+  const actions=menuActions();
+  if(miyaActive())actions.openPetWardrobe=openPetWardrobe;
+  buildContextMenu(actions).popup({ window: win });
 }
 
 /**
@@ -2705,27 +2708,21 @@ app.whenReady().then(async () => {
   });
 
   // 成长页窗口：等级、徽章墙、签到都在那儿。
-  theater = createTheater(ROOT, async () => {
-    const items = await listOutfits();
-    const info = await outfitInfosOf();
-    const entry = modelRegistry.find(m => m.id === settings.modelId) || modelRegistry[0];
-    if (!entry) return [];
-    return (await Promise.all(items.map(async item => {
-      const outfit = currentOutfits.find(o => o.id === item.id);
-      const ref = info.find(o => o.id === item.id);
-      if (!outfit || !ref) return [];
-      const clips = await readOutfitClips(entry, outfit, outfitCtx());
-      const unlocked = new Set(growth.unlockedForOutfit(clips));
-      return clips.filter(c => /^(dance-|sing)/.test(c.id) && !c.file.split('/').includes('..')).map(c => {
-        const owned = item.unlocked || item.equipped;
-        const allowed = owned && unlocked.has(c.id);
-        return {key:item.id+'/'+c.id, outfit:item.id, name:item.name, label:c.label || c.id,
-          kind:c.id.startsWith('dance-')?'舞蹈':'演奏', image:outfitAssetUrl(entry,outfit,'avatar'),
-          lock:allowed?'':owned?'动作未解锁':'Lv.'+item.unlockLevel+' 解锁服装',
-          url:allowed ? ref.clipBase+'/'+ref.dir+'/'+c.file.split('/').map(encodeURIComponent).join('/') : null};
-      });
-    }))).flat();
-  }, () => growthWindow?.window);
+  const wardrobeInventory = async () => {
+      const list = await listOutfits();
+      const info = await outfitInfosOf();
+      const entry = modelRegistry.find(m => m.id === settings.modelId) || modelRegistry[0];
+      if (!entry) return [];
+      return Promise.all(list.map(async item => {
+        const outfit = currentOutfits.find(o => o.id === item.id);
+        const ref = info.find(o => o.id === item.id);
+        if (!outfit || !ref) return { ...item, ready: false };
+        return { ...item, runtime3d:ref.runtime3d, avatar:outfitAssetUrl(entry,outfit,'avatar'),
+          ready:!!ref.runtime3d };
+      }));
+    };
+  openPetWardrobe=createPetWardrobe({rootDir:ROOT,inventory:wardrobeInventory,wear:switchOutfitTo,
+    island:()=>growthWindow?.window,enabled:miyaActive});
   growthWindow = createGrowthWindowController({
     rootDir: ROOT,
     getPetWindow: () => win,
@@ -2745,19 +2742,7 @@ app.whenReady().then(async () => {
         return local;
       }
     },
-    wardrobe: async () => {
-      const list = await listOutfits();
-      const info = await outfitInfosOf();
-      const entry = modelRegistry.find(m => m.id === settings.modelId) || modelRegistry[0];
-      if (!entry) return [];
-      return Promise.all(list.map(async item => {
-        const outfit = currentOutfits.find(o => o.id === item.id);
-        const ref = info.find(o => o.id === item.id);
-        if (!outfit || !ref) return { ...item, ready: false };
-        return { ...item, runtime3d:ref.runtime3d, avatar:outfitAssetUrl(entry,outfit,'avatar'),
-          ready:!!ref.runtime3d };
-      }));
-    },
+    wardrobe: wardrobeInventory,
     decor: () =>
       (growth?.view?.().backpack?.items || [])
         .filter((it) => it.category === 'decor')
@@ -2766,7 +2751,7 @@ app.whenReady().then(async () => {
           unlockLevel: it.unlockLevel,
           unlocked: it.unlocked,
         })),
-    onReady: () => { panel?.hide(); theater.notify(); },
+    onReady: () => { panel?.hide(); },
   });
 
   // 桌面助理：提醒、番茄钟、待办、天气、报时都在这边。

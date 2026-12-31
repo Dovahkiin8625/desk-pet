@@ -231,8 +231,9 @@ const train=[
 function breakerPhase(x,z,t){return .39*x+.79*z+1.68*t+.47*sin(.44*x-.17*z+.28*t)+.72*sin(.155*x+.087*z-.186*t)}
 function seaY(x,z,t=now){
  let power=U.surge.value,sw=0
+ const drift=.47*sin(.44*x-.17*z+.28*t)+.72*sin(.155*x+.087*z-.186*t)
  for(let [a,b,r,w,f] of train){
-  let h=sin(a*x+b*z+r*t+f+.47*sin(.44*x-.17*z+.28*t)+.72*sin(.155*x+.087*z-.186*t))
+  let h=sin(a*x+b*z+r*t+f+drift)
   sw+=w*(h+.19*h*h-.095)
  }
  return U.tide.value+(.27+.81*power)*sw*(.87+.17*sin(x*.18-z*.14-t*.31))+.014*sin(x*3.73-z*3.81+t*3.41)

@@ -4,7 +4,7 @@ function beginFitting(){
   leaveStation()
   watchResident()
   endTrip()
-  miya.jump=0
+  cancelJump()
   miya.angle=wardrobeFit.angle;miya.turnTo=null;miya.steerUntil=performance.now()+1200;miya.pitch=.2
   closeMenu();aiming(false);keys.clear()
   document.body.classList.add('is-fitting')
@@ -16,22 +16,9 @@ window.island={
   get station(){return miya.station?.id||null},
   setMood(value){if(Number.isFinite(value))routine.mood=value},
   get daily(){return {active:routine.active,enabled:routine.enabled,task:routine.task,behavior:routine.behavior,mood:routine.mood}},
-  get paused(){return theaterPaused},
-  pauseTheater(on){
-    if(theaterPaused===on)return
-    theaterPaused=on;routine.idle=0
-    if(on){
-      keys.clear();aiming(false)
-      if(audioOn)ctx.suspend()
-    }else{
-      if(audioOn)ctx.resume()
-      last=performance.now()/1000
-      requestAnimationFrame(render)
-    }
-  },
   react(kind,length){rig.actor3d.react(kind,length)},
   get expression(){return rig.actor3d.expression},
-  get character3d(){return {visible:rig.actor3d.active,action:rig.actor3d.action,outfit:rig.actor3d.outfit,angle:miya.fitting?.angle}},
+  get character3d(){return {shading:rig.actor3d.shading,visible:rig.actor3d.active,action:rig.actor3d.action,outfit:rig.actor3d.outfit,angle:miya.fitting?.angle}},
   get replyAnchor(){
     // 跟拍时镜头就是以 Miya 为中心。自由行走时按玩家和她的实际距离判断。
     if(!walking || !rig.base.visible || !rig.actor3d.active)return null;
@@ -82,11 +69,18 @@ window.island={
       walls:framesOnWall.filter(f=>f.mesh.visible).length
     }
   },
-  get context(){return [names[miya.active?islandLocation(resident.x,resident.z,resident.y):place],choices[0][season],choices[1][weather],choices[2][phase]].join(' · ')},
+  get context(){return [names[miya.active?islandLocation(resident.x,resident.z,resident.y):place],choices[0][season],choices[1][weather],choices[2][lightSlot]].join(' · ')},
+  editMode(group){
+    const actor=rig.actor3d
+    if(group==='face')actor.studio.editor.open()
+    else {actor.studio.editor.leave();actor.frameEditor('body')}
+  },
+  snapshot(){return rig.actor3d.studio.exportAppearance()},
+  async finishEdit(){await rig.actor3d.studio.ready();return this.snapshot()},
   get outfit(){return rig.look.id},
   get status(){return {
     position:walking?{x:eyes.x,y:standing,z:eyes.z}:null,
-    following:miya.active,mode:miya.mode,action:rig.actor3d.action,fitting:miya.fitting?[miya.fitting.dir,Math.floor(miya.fitting.phase*32)]:null,season,weather,phase,decor:U.scheme.value,toon:toonOn}},
+    following:miya.active,mode:miya.mode,action:rig.actor3d.action,fitting:miya.fitting?[miya.fitting.dir,Math.floor(miya.fitting.phase*32)]:null,season,weather,phase,lightSlot,decor:U.scheme.value,toon:toonOn}},
   focus(){canvas.focus()},
   closeActivity(){
     if(placing)cancelPlacement();
@@ -103,17 +97,22 @@ window.island={
     const ticket=++previewRevision
     if(!miya.fitting)return false
     const allowed=outfit?.runtime3d&&(outfit.unlocked||outfit.equipped)
-    const ok=await rig.actor3d.select(allowed?outfit:rig.look)
+    const ok=await rig.actor3d.select(allowed?outfit:rig.look,true)
     return !!(allowed&&ok&&ticket===previewRevision&&miya.fitting)
   },
   fitting(open){
-    if(open)echoGame.stop();
+    if(open){
+      echoGame.stop()
+      if(!rig.actor3d.studio)return false
+      rig.actor3d.studio.editor.beginSession()
+    }
     previewRevision++;
 
     if(!open){
 
-      void rig.actor3d.select(rig.look);
       if(!miya.fitting)return;
+      rig.actor3d.studio.editor.leave()
+      void rig.actor3d.select(rig.look,true);
       document.body.classList.remove('is-fitting');
       camera.clearViewOffset();
 
@@ -137,7 +136,7 @@ window.island={
     const ticket=++previewRevision
     let ok=false
     try{return ok=await rig.wear(outfit,confirm)}
-    finally{if(!ok&&ticket===previewRevision)await rig.actor3d.select(rig.look)}
+    finally{if(!ok&&ticket===previewRevision)await rig.actor3d.select(rig.look,true)}
   },
 }
 canvas.addEventListener('pointerdown',e=>{
@@ -165,7 +164,13 @@ canvas.focus();
 // Chromium may require a user gesture on first entry. In that case the
 // first scene click captures the pointer without interacting or walking.
 function beginExploration(){
- if(document.hasFocus()&&miya.active&&!open&&!systemIsOpen()&&!chatShown&&!actionMode()&&!$('studio').classList.contains('active'))startLook()
+ if(!document.hasFocus()||!miya.active||open||systemIsOpen()||chatShown||actionMode()||$('studio').classList.contains('active'))return
+ if(navigator.userActivation?.isActive){startLook();return}
+ // No activation yet. Follow motion only over the canvas until the first
+ // click or movement key grants a real pointer lock. Esc always opts out.
+ entryLook=true
+ canvas.style.cursor='none'
+ toast('点击场景锁定视角 · '+keyLabel(keyCode('chat'))+' 聊天 · Esc 解锁鼠标')
 }
 if(document.hasFocus())beginExploration()
 else window.addEventListener('focus',beginExploration,{once:true})

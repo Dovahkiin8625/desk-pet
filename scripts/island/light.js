@@ -1,20 +1,33 @@
 // Screen-space contact shading for the walking camera. Average opposite
 // horizon directions so planar surfaces, including tilted ones, stay clear.
 const closeBuffer=new T.WebGLRenderTarget(8,8,{
- colorSpace:T.SRGBColorSpace,samples:Math.min(4,renderer.capabilities.maxSamples),
+ colorSpace:T.SRGBColorSpace,samples:Math.min(2,renderer.capabilities.maxSamples),
  stencilBuffer:true,depthTexture:Object.assign(new T.DepthTexture(8,8,T.UnsignedInt248Type),{format:T.DepthStencilFormat}),generateMipmaps:true,
  minFilter:T.LinearMipmapLinearFilter
 })
 const screenPass=new T.Scene(),screenCamera=new T.OrthographicCamera(-1,1,1,-1,0,2)
 const optics={image:{value:closeBuffer.texture},depth:{value:closeBuffer.depthTexture},pixel:{value:new T.Vector2()},lens:{value:1},eye:{value:camera.position},orientation:{value:camera.matrixWorld},clock:U.clock,dive:U.dive,noiseMap:U.grain,nearFar:{value:new T.Vector2(camera.near,camera.far)},night:U.night}
 Object.assign(optics,{gold:U.evening,morning:U.sunrise,weatherCover:U.overcast,insideView:U.indoors,solar:U.realSun,quality:U.quality,flash:U.flash,exposure:{value:0},toning:{value:0},tintShift:{value:0},bloom:{value:.57},defocus:{value:0},focalDepth:{value:5},contrast:{value:1},surfaceTime:{value:9},toon:U.toon,ink:{value:1}})
+Object.assign(optics,{castDepth:{value:null},castVP:{value:new T.Matrix4()},castStrength:{value:0}})
 const contactMat=new T.ShaderMaterial({
- uniforms:optics,depthWrite:false,depthTest:false,
+ uniforms:optics,depthWrite:true,depthTest:true,depthFunc:T.AlwaysDepth,
  vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
  fragmentShader:`
  varying vec2 st;
  uniform vec2 pixel,nearFar;
- uniform sampler2D depth,image;
+ uniform sampler2D depth,image,castDepth;
+ uniform mat4 castVP;
+ uniform float castStrength;
+ float miyaOcclusion(vec3 world){
+  vec3 q=(castVP*vec4(world,1.)).xyz*.5+.5;
+  if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.))))return 0.;
+  float shade=0.;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+   float d=texture2D(castDepth,q.xy+vec2(x,y)/256.).r;
+   shade+=smoothstep(.0015,.004,q.z-d);
+  }
+  return shade*(castStrength/9.);
+ }
  uniform float lens,night,dive,clock,exposure,toning,tintShift,bloom,defocus,focalDepth,contrast,insideView,weatherCover,gold,morning,quality,flash,surfaceTime,toon,ink;
  uniform vec3 solar;
  uniform sampler2D noiseMap;
@@ -190,6 +203,11 @@ const contactMat=new T.ShaderMaterial({
    line*=1.-clamp(abs(1.-focalDepth/z)*defocus,0.,1.);
    col=mix(col,col*vec3(.22,.29,.41)+vec3(.006,.009,.017),line*.69);
   }
+  if(castStrength>0. && z<35.){
+   col*=1.-miyaOcclusion(eye+D*z)*vec3(1.,.92,.8);
+  }
+  // Transfer the world's depth so the factory character is still occluded.
+  gl_FragDepth=texture2D(depth,st).x;
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
  }`
@@ -198,6 +216,7 @@ screenPass.add(new T.Mesh(new T.PlaneGeometry(2,2),contactMat))
 function drawScene(){
  updateDetails()
  waterMirror()
+ rig?.actor3d.projectShadow()
 
  const w=canvas.width,h=canvas.height
  if(w!==closeBuffer.width||h!==closeBuffer.height){
@@ -207,7 +226,9 @@ function drawScene(){
  optics.lens.value=camera.projectionMatrix.elements[5]*.5
  renderer.setRenderTarget(closeBuffer)
  renderer.render(scene,camera)
- rig?.actor3d.draw()
  renderer.setRenderTarget(null)
  renderer.render(screenPass,screenCamera)
+ // Both looks use the transferred world depth. Applying the island's
+ // contact AO and projected silhouette to skin causes false self-shadowing.
+ rig?.actor3d.draw()
 }

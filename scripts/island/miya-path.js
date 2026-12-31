@@ -18,14 +18,16 @@ function residentObstacle(x,y,z){
  if(z< -11.2&&z> -14.63&&x> -5.78&&x<2.72&&pondRadius(x,z)<1.19)return true
  if(z> .73&&z<3.56&&min(abs(x+5.54),abs(x+2.51))<.26)return true
  if(z< -7.2&&z> -9.62&&abs(x+2.05)>.71&&abs(x+2.05)<1.29)return true
- if(z> .76&&z<1.28&&x> -2.63&&x<5.6||z>.66&&z<1.23&&x< -5.39&&x> -7.23)return true
  if(abs(x-4.32)<1.03&&abs(z-14.63)<.39||abs(x-swingX)<.94&&abs(z-swingZ)<1.56)return true
  if(abs(x-gx)<1.14&&abs(z-gz+2.07)<.53)return true
+ for(let [u,v,r] of miyaPillars)if((x-u)**2+(z-v)**2<r*r)return true
+ return false
+}
+function gardenRailAt(x,z){
  for(let [u,v,dx,dz,len] of gardenRails){
   let a=x-u,b=z-v,p=clamp(dx*a+dz*b,0,len)
   if((a-p*dx)**2+(b-p*dz)**2<.128)return true
  }
- for(let [u,v,r] of miyaPillars)if((x-u)**2+(z-v)**2<r*r)return true
  return false
 }
 let miyaMap
@@ -46,7 +48,7 @@ function afterRelocation(o){
  const next=miya.points.at(-1)
  if(next&&!requestWalk(next.x,next.z,miya.goal,miya.mode))endTrip(miya.mode==='auto'?'auto':'stay')
 }
-function residentPaths({n,step,size,X,Z,heights,edges,directions,nearest}){
+function residentPaths({n,step,size,X,Z,heights,edges,directions,nearest,airTop}){
  const cost=new Float32Array(size),parent=new Int32Array(size),heap=new Int32Array(size),rank=new Int32Array(size),f=new Float32Array(size),g=new Float32Array(size)
  const index=(x,z)=>Math.round((x-X(0))/step)+n*Math.round((z-Z(0))/step)
  for(let i=0;i<size;i++){
@@ -122,5 +124,12 @@ function residentPaths({n,step,size,X,Z,heights,edges,directions,nearest}){
   }
   return points
  }
- return {routeTo,clear,valid:(x,z)=>!!edges[index(x,z)]}
+ // Walking edges encode slope and diagonal restrictions. Air travel only
+ // needs the solid height and a separate test for a usable landing cell.
+ function clearance(x,z){
+  if(x< -15.8||x>24||z< -25||z>23)return Infinity
+  const i=index(x,z)
+  return edges[i]?-Infinity:airTop[i]
+ }
+ return {routeTo,clear,clearance,valid:(x,z)=>!!edges[index(x,z)]}
 }

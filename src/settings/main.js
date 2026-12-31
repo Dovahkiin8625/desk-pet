@@ -165,7 +165,6 @@ const autoLaunchBox = document.getElementById('autoLaunch');
 const clickThroughBox = document.getElementById('clickThrough');
 const edgeSnapBox = document.getElementById('edgeSnap');
 const dockEnabledBox = document.getElementById('dockEnabled');
-const desktop3dBox = document.getElementById('desktop3d');
 const debugModeBox = document.getElementById('debugMode');
 const devtoolsEnabledBox = document.getElementById('devtoolsEnabled');
 const systemError = document.getElementById('systemError');
@@ -2390,7 +2389,6 @@ const SYSTEM_TOGGLES = [
   [clickThroughBox, 'clickThrough'],
   [edgeSnapBox, 'edgeSnap'],
   [dockEnabledBox, 'dockEnabled'],
-  [desktop3dBox, 'desktop3d'],
   [debugModeBox, 'debugMode'],
   [devtoolsEnabledBox, 'devtoolsEnabled'],
 ].filter(([box]) => box);
@@ -2479,7 +2477,6 @@ async function init() {
     // 主题：只认**不是自己刚改的那次**广播——否则用户点完就被弹回去。
     if (typeof s.theme === 'string' && s.theme !== themeSent) setTheme(s.theme);
     if (typeof s.mode === 'string' && s.mode !== modeSent) setMode(s.mode);
-    if (typeof s.desktop3d === 'boolean') desktop3dBox.checked = s.desktop3d;
     if (typeof s.debugMode === 'boolean' && debugModeBox) debugModeBox.checked = s.debugMode;
     if (typeof s.devtoolsEnabled === 'boolean' && devtoolsEnabledBox) {
       devtoolsEnabledBox.checked = s.devtoolsEnabled;
@@ -2583,7 +2580,6 @@ async function init() {
   onScreenModelId = latest.modelId;
   setRangeValue(rangeFields.scale, latest.scale);
   setRangeValue(rangeFields.opacity, latest.opacity);
-  desktop3dBox.checked = Boolean(latest.desktop3d);
   if (debugModeBox) debugModeBox.checked = Boolean(latest.debugMode);
   if (devtoolsEnabledBox) devtoolsEnabledBox.checked = Boolean(latest.devtoolsEnabled);
   if (growthEnabledBox) growthEnabledBox.checked = latest.growthEnabled !== false;

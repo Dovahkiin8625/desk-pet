@@ -60,7 +60,7 @@ function aim(){
 }
 function toggleLights(){manualLight=!lights;setDayLight()}
 function climate(){
- if(!autoDay)timeOfDay=phase
+ if(!autoDay)timeOfDay=dayPositions[lightSlot]
  setDayLight()
 }
 function syncClimateToggle(){
@@ -82,8 +82,8 @@ let southern=false, liveWeather=0, weatherStatus='正在查询天气'
 function currentSeason(date){
  return (Math.floor(((date.getMonth()+10)%12)/3)+(southern?2:0))%4
 }
-function currentPhase(hour){
- return hour<5||hour>=19?3:hour<11?0:hour<17?1:2
+function clockSlot(h){
+ return h<5||h>=19?5:h<8?0:h<11?1:h<14?2:h<17?3:4
 }
 function weatherIndex(code){
  if(!Number.isInteger(code)||code<0||code>99)return null
@@ -95,7 +95,7 @@ function weatherIndex(code){
 }
 season=currentSeason(new Date())
 weather=liveWeather
-phase=currentPhase(new Date().getHours())
+lightSlot=clockSlot(new Date().getHours());phase=slotPhase[lightSlot]
 resize();reset();climate()
 $('climateToggle').onclick=()=>toggleClimate()
 toggleClimate(!!islandPrefs.climateHidden)
@@ -104,7 +104,7 @@ addEventListener('resize',resize)
 
 const names=['海岛全景','庭院','客厅','书房','卧室','厨房','南湾码头','珊瑚浅海','听泉后院','望海山顶','蔬果园','柑橘花房','海风秋千']
 const fields=['season','weather','time']
-const choices=[['春日','盛夏','金秋','冬雪'],['晴朗','多云','细雨','飘雪','薄雾','雷雨'],['清晨','午后','黄昏','夜晚']]
+const choices=[['春日','盛夏','金秋','冬雪'],['晴朗','多云','细雨','飘雪','薄雾','雷雨'],factoryLights.map(([name,h])=>name+' '+String(floor(h)).padStart(2,'0')+':'+String(Math.round(h%1*60)).padStart(2,'0'))]
 const svg=body=>'<svg class="art" viewBox="0 0 28 28">'+body+'</svg>'
 const repeat=(n,str)=>Array.from({length:n},(_,i)=>'<g transform="rotate('+i*360/n+' 14 14)">'+str+'</g>').join('')
 let flake=repeat(6,'<path d="M14 14V3m-3 3 3 3 3-3" stroke="#599ec0" stroke-width="1.9"/>')
@@ -115,11 +115,12 @@ const art=[
  [disc+repeat(8,'<path stroke="#e49528" stroke-width="2" d="M14 2v2.3"/>'),disc+cloud,'<g transform="translate(0,-4)">'+cloud+'</g><path stroke="#488cbb" d="m9 20-2 4m8-4-2 4m8-4-2 4"/>',flake,'<path d="M4 9h14M8 14h16M3 19h16M12 24h11" stroke="#7e9eaa" stroke-width="2.2"/>',cloud+'<path d="M14 11L9 20H14L12 26L21 15H16L19 11Z" fill="#ffc94a" stroke="#ab7922"/>'],
  ['<path d="M6 17a8 8 0 0 1 16 0" stroke="#db8354" fill="#ffcf92"/><path d="M3 18h22M6 22h16" stroke="#64a59a"/>','<circle cx="14" cy="14" r="10.5" stroke="#638787" fill="#edf6ee"/><path d="M14 6v8l5 2" stroke="#366565" stroke-width="2.2"/><circle r="1.7" cx="14" cy="14" fill="#da9146" stroke="none"/>','<circle cx="14" cy="13" r="8" fill="#f08e57" stroke="#cf6b47"/><path d="M2 17h24M5 21h18M9 25h10" stroke="#a0766c"/>','<path d="M16 3A11 11 0 1 0 25 17Q12 19 16 3" stroke="#a67a44" fill="#f6cd77"/>']
 ]
+art[2]=[0,1,1,1,2,3].map(i=>art[2][i])
 function redraw(){
  $('pad').classList.toggle('active',walking)
 
  fields.forEach((f,i)=>{
-  let c=[season,weather,phase][i]
+  let c=[season,weather,lightSlot][i]
   $(f).title=overrides.has(f)?"手动设置":f==="weather"?weatherStatus:"跟随现实"
   $(f).innerHTML=svg(art[i][c])+choices[i][c]+'<svg class="down" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></svg>'
  })
@@ -169,7 +170,7 @@ function menu(anchor,which,items,index,action){
   m.querySelector('.selected')?.scrollIntoView({block:'nearest'})
  }
 }
-fields.forEach((f,i)=>$(f).onclick=()=>menu($(f),'options',[...choices[i].map((n,j)=>svg(art[i][j])+n),'跟随现实'],overrides.has(f)?[season,weather,phase][i]:choices[i].length,j=>{
+fields.forEach((f,i)=>$(f).onclick=()=>menu($(f),'options',[...choices[i].map((n,j)=>svg(art[i][j])+n),'跟随现实'],overrides.has(f)?[season,weather,lightSlot][i]:choices[i].length,j=>{
  if(j===choices[i].length){
    overrides.delete(f)
    if(i===2){autoDay=false;studioSync()}
@@ -180,7 +181,7 @@ fields.forEach((f,i)=>$(f).onclick=()=>menu($(f),'options',[...choices[i].map((n
  overrides.add(f)
  if(i===0)season=j
  if(i===1)weather=j
- if(i===2){phase=j;autoDay=false;studioSync()} manualLight=null
+ if(i===2){lightSlot=j;phase=slotPhase[j];autoDay=false;studioSync()} manualLight=null
  climate();chime([523,659,784,880,1047,988][j])
 }))
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu,#climate,#decorButton,#isleButton,#systemButton,#mTo,#mAct'))closeMenu()})
@@ -202,7 +203,7 @@ function switchPlace(n){
  orbiting=false;focusPick=false;place=n;autoSwim=null
  clearPointer();pristine=true;reset()
  if(n&&n!==7&&!placing){
-  endTrip();miya.jump=0
+  endTrip();cancelJump()
   resident.set(eyes.x,residentY(eyes.x,eyes.z),eyes.z)
   watchResident();miya.angle=walkStarts[n][2];resetMotion()
  }
@@ -293,7 +294,7 @@ addEventListener('keydown',e=>{
  if(keyIs(e,'toon')&&!e.repeat&&!e.ctrlKey)toggleToon()
  if(keyIs(e,'climate')&&!e.repeat&&!e.ctrlKey)toggleClimate()
  if(isMoveCode(e.code)){
-  if(miya.active&&!e.repeat&&!lockedLook&&!miya.station&&!placing&&!focusPick&&!record&&!miya.fitting&&!chatShown&&!open&&!$('studio').classList.contains('active')&&['forward','back','left','right'].some(k=>keyIs(e,k)))startLook()
+  if(miya.active&&!e.repeat&&!lockedLook&&!miya.station&&!busyView()&&!meal&&!placing&&!focusPick&&!record&&!miya.fitting&&!chatShown&&!open&&!$('studio').classList.contains('active')&&['forward','back','left','right'].some(k=>keyIs(e,k)))startLook()
   e.preventDefault()
   keys.add(e.code)
  }
@@ -364,7 +365,7 @@ function drop(o,x,y){
 }
 function zoom(scale){
  if(miya.active){if(miya.photo)miya.photo.distance=clamp(miya.photo.distance*scale,.68,6)
-  else miya.radius=clamp(miya.radius*scale,1.3,12)
+  else miya.radius=clamp(miya.radius*scale,1.3,6)
   return}
  pristine=false
  if(walking){camera.fov=clamp(camera.fov*scale,40,98);camera.updateProjectionMatrix();return}
@@ -452,7 +453,10 @@ canvas.onpointermove=e=>{
   hover=null
   return
  }
- if(lockedLook){lookMove(e);return}
+ if(lockedLook||entryLook){lookMove(e);return}
+ if(miya.active&&e.pointerType==='mouse'&&!placing&&!focusPick&&!miya.station&&!drag&&!$('studio').classList.contains('active')){
+  canvas.style.cursor='';$('tip').style.display='none';return
+ }
  let x=e.clientX,y=e.clientY,prev=pointers.get(e.pointerId)
  if(prev)pointers.set(e.pointerId,{x,y})
  if(pointers.size>=2){let d=pinchDist();if(d>4&&lastPinch>4)zoom(lastPinch/d);lastPinch=d;return}
@@ -693,11 +697,11 @@ function animateAir(dt){
 }
 function syncEnvironment(){
  const date=new Date()
- const before=[season,weather,phase]
+ const before=[season,weather,lightSlot]
  if(!overrides.has('season'))season=currentSeason(date)
  if(!overrides.has('weather'))weather=liveWeather
- if(!overrides.has('time')&&!autoDay)phase=currentPhase(date.getHours())
- if(before[0]!==season||before[1]!==weather||before[2]!==phase)climate()
+ if(!overrides.has('time')&&!autoDay){lightSlot=clockSlot(date.getHours());phase=slotPhase[lightSlot]}
+ if(before[0]!==season||before[1]!==weather||before[2]!==lightSlot)climate()
  redraw()
 }
 async function refreshWeather(){
@@ -711,13 +715,15 @@ async function refreshWeather(){
 prepareLife();seasonProps();installStudio();setupPlay();setupThemes();setupGames();setupMiya();setupStations();installRoutine();setupSystem();redraw()
 const updateMap=setupMiniMap()
 let last=performance.now()/1000
-let theaterPaused=false
 function render(){
- if(theaterPaused)return
+ U.see.value=0
  let stamp=performance.now()/1000,step=stamp-last
  let moveDt=min(.075,step);last=stamp
  let delta=filmPause?0:moveDt*filmRate
  now+=delta;U.clock.value=now
+ sampleFps(stamp)
+ const trace=window.islandBench
+ const t0=trace&&performance.now()
  adaptive(step);tuneGrass(step)
  if(route)updateRoute(moveDt)
  else if(castState)fishFrame(moveDt)
@@ -727,7 +733,9 @@ function render(){
    if(orbiting)yaw+=moveDt*.123
    locomotion(moveDt);aim()
  }
- stepResident(filmPause?0:miya.active?moveDt:delta);updateSwing(delta);updateGrove();updateFood(delta);updateReticle();tickWorld(delta);brightFootprints();updateShortcuts();updateYard(delta);updateMap();
+ stepResident(filmPause?0:miya.active?moveDt:delta)
+ const t1=trace&&performance.now()
+ updateSwing(delta);updateGrove();updateFood(delta);updateReticle();tickWorld(delta);brightFootprints();updateShortcuts();updateYard(delta);updateMap();
  if(parlor.playing)parlor.disc.rotation.y-=delta*3.49;
  doorPosition();animateAir(delta);updateCoast(delta);swayBoat(delta)
  for(let i=ripples.length-1;i>=0;i--){
@@ -743,7 +751,9 @@ function render(){
  }
  updateLagoon(delta);ecology(delta);tidepoolMotion(delta)
  if(audioOn&&surfMix)ambient(delta)
+ const t2=trace&&performance.now()
  drawScene()
+ if(trace)trace.frames.push([stamp*1000,t1-t0,t2-t1,performance.now()-t2,canvas.width,rig.actor3d.action,resident.y,resident.z,camera.position.y])
  record?.capture?.()
  requestAnimationFrame(render)
 }

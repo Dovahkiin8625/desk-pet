@@ -55,7 +55,7 @@ function saveAudioPrefs(){try{localStorage.setItem(AUDIO_KEY,JSON.stringify({vol
 function applySystemVolume(){if(typeof mixBus!=='undefined'&&mixBus)mixBus.gain.value=.78*systemVolume/100}
 function toggleToon(){
  setToon(!toonOn)
- toast(toonOn?'三渲二 · 塞尔达风格':'写实风格')
+ toast(toonOn?'三渲二 · 形象工厂':'写实风格')
  if(typeof studioSync==='function'&&$('studio'))studioSync()
  syncSystem()
 }
@@ -80,16 +80,37 @@ function closeSystem(){
  canvas.focus()
 }
 function toggleSystem(){systemOpen?closeSystem():openSystem()}
+let fpsStart=0,fpsFrames=0
+function sampleFps(stamp){
+ if(!islandPrefs.showFps)return
+ if(!fpsStart){fpsStart=stamp;return}
+ fpsFrames++
+ const seconds=stamp-fpsStart
+ if(seconds<.5)return
+ $('fpsMeter').textContent=Math.round(fpsFrames/seconds)+' FPS'
+ fpsStart=stamp;fpsFrames=0
+}
+function resetFps(){
+ fpsFrames=fpsStart=0
+ $('fpsMeter').textContent='— FPS'
+}
 function syncSystem(){
  const panel=$('systemPanel')
  if(!panel)return
  const toonButtons=panel.querySelectorAll('#sysToon button')
  toonButtons.forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.toon==='1')===toonOn)))
+ $('sysLineRow').hidden=!toonOn
+ $('sysLine').value=studioLine
+ $('sysLineValue').textContent=studioLine+'%'
  const quality=$('sysQuality')
  if(quality){
   quality.selectedIndex=level
   quality.disabled=!!record
  }
+ const fps=$('sysFps'),enabled=!!islandPrefs.showFps
+ fps.setAttribute('aria-pressed',String(enabled))
+ fps.textContent=enabled?'开启':'关闭'
+ $('fpsMeter').hidden=!enabled
  const auto=$('sysAutoRes')
  if(auto){auto.setAttribute('aria-pressed',String(!!autoRes));auto.textContent=autoRes?'开启':'关闭'}
  const full=$('sysFullscreen')
@@ -141,13 +162,18 @@ function switchSystemTab(name){
 function setupSystem(){
  const panel=$('systemPanel')
  if(!panel)return
+ $('sysLine').oninput=e=>{
+  studioLine=e.target.valueAsNumber
+  $('sysLineValue').textContent=studioLine+'%'
+  rememberIsland('studioLine',studioLine)
+ }
  const button=$('systemButton')
  if(button)button.onclick=toggleSystem
  $('systemClose')?.addEventListener('click',closeSystem)
  panel.querySelectorAll('[data-system-tab]').forEach(b=>b.addEventListener('click',()=>switchSystemTab(b.dataset.systemTab)))
  panel.querySelectorAll('#sysToon button').forEach(b=>b.addEventListener('click',()=>{
   setToon(b.dataset.toon==='1')
-  toast(toonOn?'三渲二 · 塞尔达风格':'写实风格')
+  toast(toonOn?'三渲二 · 形象工厂':'写实风格')
   if(typeof studioSync==='function'&&$('studio'))studioSync()
   syncSystem()
  }))
@@ -156,6 +182,12 @@ function setupSystem(){
   if(typeof studioSync==='function'&&$('studio'))studioSync()
   syncSystem()
  })
+ document.addEventListener('visibilitychange',resetFps)
+ $('sysFps').onclick=()=>{
+  rememberIsland('showFps',!islandPrefs.showFps)
+  resetFps()
+  syncSystem()
+ }
  $('sysAutoRes')?.addEventListener('click',()=>{
   autoRes=!autoRes;resScale=1;resize()
   if(typeof studioSync==='function'&&$('studio'))studioSync()

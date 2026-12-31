@@ -31,14 +31,16 @@ function idleMotion(bone){
   }
   return choice
  }
- function sample(dt,active,near){
+ function playNext(){
+  if(sequence%2===0)object=findSubject()
+  const started=play(object?'observe':['brush','turn','reach'][sequence%3])
+  sequence++
+  return started
+ }
+ function sample(dt,active,near,auto=true){
   if(!active){if(name||delay<3)reset();clock=0;return}
   clock+=dt
-  if(!name&&!miya.photo&&(delay-=dt)<=0){
-   if(sequence%2===0)object=findSubject()
-   play(object?'observe':['brush','turn','reach'][sequence%3])
-   sequence++
-  }
+  if(auto&&!name&&!miya.photo&&(delay-=dt)<=0)playNext()
   const sway=.024*sin(clock*1.07)*smooth(0,1,clock)*near
   // Counter-rotate both thighs so the feet stay planted.
   hips.rotation.z+=sway
@@ -98,5 +100,5 @@ function idleMotion(bone){
    object.rotor.kick=9;hitRotor=true
   }
  }
- return {play,sample,hands,get name(){return name},get age(){return age},get subject(){return object?.name||''}}
+ return {play,playNext,sample,hands,get name(){return name},get age(){return age},get subject(){return object?.name||''}}
 }

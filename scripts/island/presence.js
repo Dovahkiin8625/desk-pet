@@ -6,8 +6,12 @@ function residentPresence(model,library){
  const gesture=idleMotion(bone)
  const head=bone('head'),neck=bone('neck'),chest=bone('chest')
  const direction=V(),eye=V(),rotation=new T.Quaternion()
- const upper=['spine','chest','neck','head','leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm']
-  .map(bone).filter(Boolean).map(node=>({node,from:new T.Quaternion(),last:new T.Quaternion()}))
+ // Blend the entire parent chain together. A discontinuity at the pelvis
+ // or upper chest reaches the head even if its own rotation is unchanged.
+ const hips=bone('hips'),lastHip=hips.position.clone(),fromHip=V()
+ const joints=Object.keys(model.clips.idle.tracks).map(bone).filter(Boolean)
+  .map(node=>({node,from:new T.Quaternion()}))
+ let blendDuration=0
  let selectedFace=''
  const names=face.expressions.map(e=>e.expressionName)
  const directions={lookLeft:[18,0],lookRight:[-18,0],lookUp:[0,-14],lookDown:[0,14]}
@@ -28,8 +32,13 @@ function residentPresence(model,library){
   action=key
   near=1-smooth(6,12,distance)
   if(action!==lastAction){
-   transition=['idle','walk','run'].includes(lastAction)&&['idle','walk','run'].includes(action) ? .23 :0
-   if(transition)for(const item of upper)item.from.copy(item.last)
+   const locomotion=['idle','walk','run']
+   blendDuration=action==='idle'?.34:.23
+   transition=locomotion.includes(lastAction)&&locomotion.includes(action)?blendDuration:0
+   if(transition){
+    fromHip.copy(lastHip)
+    for(const {node,from} of joints)from.copy(node.quaternion)
+   }
    lastAction=action
   }
   const breeze=model.strands.breeze
@@ -66,7 +75,7 @@ function residentPresence(model,library){
    focusX=Math.random()<.45?0:(Math.random()-.5)*11
    focusY=(Math.random()-.5)*5
   }
-  gesture.sample(dt,(gesture.name||library.base&&!library.selection)&&action==='idle'&&!quiet&&!st&&!engaged&&!routine.active&&near>.45&&!swingSeat&&!meal&&miya.mode==='stay',near)
+  gesture.sample(dt,(gesture.name||library.base&&!library.selection)&&action==='idle'&&!quiet&&!st&&!engaged&&!routine.active&&near>.45&&!swingSeat&&!meal&&miya.mode==='stay',near,false)
   let pan=0,tilt=0,interest=0
   if((!gesture.name||gesture.name==='turn'&&gesture.age>1.25)&&!quiet&&!moving&&near>0&&!st){
    head.getWorldPosition(eye)
@@ -134,11 +143,16 @@ function residentPresence(model,library){
   }
   response=max(0,response-dt);attention=max(0,attention-dt)
   transition=max(0,transition-dt)
-  for(const item of upper){
-   const q=item.node.quaternion
-   if(transition)q.slerp(item.from,smooth(0,.23,transition))
-   item.last.copy(q)
+  if(transition){
+   const weight=smooth(0,blendDuration,transition)
+   hips.position.lerp(fromHip,weight)
+   for(const {node,from} of joints)node.quaternion.slerp(from,weight)
   }
+  // Save before editor.ground applies body-proportion compensation.
+  lastHip.copy(hips.position)
  }
- return {prepare,pose,event,names,selectFace(id){selectedFace=names.includes(id)?id:''},get gesture(){return gesture.name},get stretch(){return gesture.name==='reach'?smooth(0,.8,min(gesture.age,4.6-gesture.age)):0},get state(){return {idle:library.key,selected:library.selection,face:selectedFace,value:selectedFace?face.getValue(selectedFace):0,gesture:gesture.name,age:gesture.age,subject:gesture.subject,yaw,eyeYaw,eyePitch,smile,blue,blink,wind:model.strands.breeze.length(),talking:response>0}}}
+ function tryGesture(){
+  return !miya.photo&&!chatShown&&!attention&&!response&&!thinking&&near>.45&&!swingSeat&&!meal&&miya.mode==='stay'&&gesture.playNext()
+ }
+ return {prepare,pose,event,tryGesture,names,selectFace(id){selectedFace=names.includes(id)?id:''},get gesture(){return gesture.name},get stretch(){return gesture.name==='reach'?smooth(0,.8,min(gesture.age,4.6-gesture.age)):0},get state(){return {idle:library.key,selected:library.selection,face:selectedFace,value:selectedFace?face.getValue(selectedFace):0,gesture:gesture.name,age:gesture.age,subject:gesture.subject,yaw,eyeYaw,eyePitch,smile,blue,blink,wind:model.strands.breeze.length(),talking:response>0}}}
 }

@@ -6,6 +6,7 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 body{margin:0;overflow:hidden;background:#439dbe;font:14px "Microsoft YaHei UI","PingFang SC",sans-serif;color:var(--dp-text)}
+#fpsMeter{position:fixed;top:12px;left:12px;z-index:30;pointer-events:none;padding:5px 10px;border-radius:8px;background:#101c2dcc;color:#eafff6;font:600 13px/18px Consolas,monospace;font-variant-numeric:tabular-nums}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:0}
 svg{display:block;width:21px;height:21px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 button{color:inherit;cursor:pointer;font:inherit;font-weight:500;border:0;background:none;display:flex;align-items:center;justify-content:center;padding:0;gap:8px;transition:background .17s,transform .17s}
@@ -59,6 +60,7 @@ kbd{border:1px solid var(--dp-border);border-radius:5px;font:500 11px Arial;padd
 </style><link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./map.css">
 </head>
 <body>
+<span id="fpsMeter" hidden>— FPS</span>
 <canvas id="view" tabindex="0" aria-label="栖风岛 3D 互动场景"></canvas>
 <div id="hud">
 <div class="paper" id="climate"><button id="season" aria-label="季节"></button><i class="sep"></i><button id="weather" aria-label="天气"></button><i class="sep"></i><button id="time" aria-label="时间"></button><i class="sep"></i><button id="climateToggle" aria-label="隐藏气候栏" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
@@ -127,8 +129,10 @@ kbd{border:1px solid var(--dp-border);border-radius:5px;font:500 11px Arial;padd
     <section data-system-panel="av" role="tabpanel">
       <h4>图形</h4>
       <div class="sysRow"><span>画风</span><div class="sysSeg" id="sysToon"><button type="button" data-toon="0">写实</button><button type="button" data-toon="1">三渲二</button></div></div>
+      <label class="sysRow" id="sysLineRow" hidden><span>人物描边</span><input id="sysLine" type="range" min="0" max="100" value="50"><output id="sysLineValue">50%</output></label>
       <div class="sysRow"><label for="sysQuality">画质</label><select id="sysQuality"><option value="0">流畅</option><option value="1">高清</option><option value="2">极致</option></select></div>
       <div class="sysRow"><span>动态分辨率</span><button type="button" class="sysToggle" id="sysAutoRes" aria-pressed="true">开启</button></div>
+      <div class="sysRow"><span>显示帧率</span><button type="button" class="sysToggle" id="sysFps" aria-pressed="false">关闭</button></div>
       <div class="sysRow"><span>全屏显示</span><button type="button" class="sysToggle" id="sysFullscreen" aria-pressed="false">切换全屏</button></div>
       <div class="sysRow"><span>视角</span><button type="button" class="sysToggle" id="sysResetView">恢复默认视角</button></div>
       <h4>音频</h4>
@@ -146,7 +150,7 @@ kbd{border:1px solid var(--dp-border);border-radius:5px;font:500 11px Arial;padd
       <div class="helpBody">
         <section>
           <p><strong>去哪里</strong><span>点门、地图地名或室内平面图。</span></p>
-          <p><strong>视角</strong><span>拖动环顾，滚轮缩放。<kbd>R</kbd> 回到初始视角。</span></p>
+          <p><strong>视角</strong><span>鼠标环顾，滚轮缩放。<kbd>R</kbd> 回到初始视角。</span></p>
           <p><strong>全景与第三人称</strong><span><kbd>G</kbd> 切换　<kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 快跑</span></p>
           <p><strong>控制视角</strong><span>移动鼠标环顾，滚轮缩放。<kbd>Esc</kbd> 解锁鼠标，左键点击场景继续控制。</span></p>
           <p><strong>互动</strong><span><kbd>Enter</kbd> 聊天，<kbd>F</kbd> 与附近物品互动。按键可在系统设置中修改。</span></p>

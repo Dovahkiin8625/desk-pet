@@ -2,6 +2,14 @@
 let velocityY=0,jumpTime=0,crouch=0,strideAngle=0,walkBob=0,lockedLook=false,grabbing=null,reticleTick=0,locking=false
 function resetMotion(){velocityY=jumpTime=crouch=walkBob=0}
 // 自己主动放的锁，和浏览器抢走的锁，要分开算。
+let entryLook=false
+function endEntryLook(){
+ if(!entryLook)return
+ entryLook=false;canvas.style.cursor=''
+}
+addEventListener('pointerdown',endEntryLook,true)
+addEventListener('blur',endEntryLook)
+addEventListener('keydown',e=>{if(!keyIs(e,'map'))endEntryLook()},true)
 let lockOut=false,lockAttempt=0,pendingLook=0,lockTimer=0
 const lockHeld=()=>document.pointerLockElement===canvas
 function clearLockTimer(){clearTimeout(lockTimer);lockTimer=0}
@@ -15,10 +23,10 @@ function releaseLock(){
  document.exitPointerLock()
 }
 function aiming(flag){
+ endEntryLook()
  lockedLook=flag;grabbing=null;clearPointer()
  document.body.classList.toggle('fps',flag)
  if(!flag)releaseLock()
-
 }
 // 请求失败（浏览器拒锁、手势过期等）：不能再留着“界面藏了、鼠标还在”的半截状态。
 function failLook(id){
@@ -82,7 +90,7 @@ document.addEventListener('pointerlockerror',()=>{
  if(pendingLook)failLook(pendingLook)
 })
 function lookMove(e){
- if(!lockedLook||route||e.pointerType==='touch')return
+ if((!lockedLook&&!entryLook)||route||e.pointerType==='touch')return
  if(abs(e.movementX)>600||abs(e.movementY)>600)return
  if(miya.active){panMiya(e.movementX, e.movementY);pristine=false}
  else{

@@ -1165,26 +1165,9 @@ el('cal-next')?.addEventListener('click', () => {
 let lastView = null;
 
 
-const openTheater = () => { closeSheet(); void window.pet.openTheater(); };
-el('stagePause').onclick=()=>window.pet.returnToIsland();
-let theaterVisible = false, resumeDeck = false;
-function syncTheater(){
-  islandFrameEl.contentWindow?.island?.pauseTheater(theaterVisible);
-}
-window.pet.onTheater(on=>{
-  if(on===theaterVisible)return;
-  theaterVisible=on;
-  el('stagePause').hidden=!on;
-  const deck=el('deck');
-  if(on){resumeDeck=!deck.paused;deck.pause();}
-  else if(resumeDeck)void deck.play().catch(()=>{});
-  syncTheater();
-});
-window.addEventListener('island-ready',syncTheater);
 window.pet.onIslandMood(value=>islandFrameEl.contentWindow?.island?.setMood(value));
 const islandHome = setupIsland({closeSheet, showToast, recent:()=> (journalDays[dateKey(Date.now())]||[]).slice(-3).join('、')});
 window.addEventListener('island-activity', ({detail}) => {
-  if (detail === 'theater') return openTheater();
   if (detail === 'wardrobe') void islandHome.openCloset();
   else if (detail === 'backpack') { if (currentSheet === 'backpack') closeSheet(); else showShelf('all'); }
   else if (detail === 'calendar' || detail === 'badges') { if (currentSheet === detail) closeSheet(); else openSheet(detail); }

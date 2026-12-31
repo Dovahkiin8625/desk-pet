@@ -304,11 +304,16 @@ function setLensAt(x,y){
  focusPick=false;studioSync();toast('已对焦 · '+optics.focalDepth.value.toFixed(1)+' 米')
 }
 function adaptive(step){
- if(!autoRes||portrait||record||document.hidden||step>.14||route)return
+ if(!autoRes||portrait||record||document.hidden||step>.5||route){
+  frmAvg=frmCount=0
+  return
+ }
  frmAvg+=step;frmCount++
- if(frmCount<98)return
- let avg=frmAvg/frmCount
- let s=clamp(resScale+(avg>1/29?-.102:avg<1/51?.055:0),.69,1)
+ // React to sustained slow frames quickly, recover slowly to avoid resize churn.
+ if(frmAvg<1||frmCount<6)return
+ const fps=frmCount/frmAvg
+ if(fps>54&&frmAvg<3)return
+ const s=clamp(resScale+(fps<30?-.12:fps<42?-.07:fps>54?.05:0),.69,1)
  if(s!==resScale){resScale=s;resize();$('pixels').textContent=canvas.width+' × '+canvas.height}
  frmAvg=frmCount=0
 }

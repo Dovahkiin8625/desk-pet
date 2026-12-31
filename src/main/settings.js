@@ -20,7 +20,6 @@ export const DEFAULT_SETTINGS = Object.freeze({
   modelId: 'haru',
   // 身上穿的那套服装（服装模型的 outfit id）。空串 = 用第一套。
   outfitId: '',
-  desktop3d: false,
   scale: 1.0,
   opacity: 1.0,
   visible: true,
@@ -128,7 +127,6 @@ export function sanitizeSettings(raw) {
   // dock：只认四个合法边名，其余一律 null。
   // 边名清单在 edgeDock.js（DOCK_SIDES）——那是唯一的一份。
   if (DOCK_SIDES.includes(raw.dock)) out.dock = raw.dock;
-  if (typeof raw.desktop3d === 'boolean') out.desktop3d = raw.desktop3d;
   if (typeof raw.debugMode === 'boolean') out.debugMode = raw.debugMode;
   if (typeof raw.devtoolsEnabled === 'boolean') out.devtoolsEnabled = raw.devtoolsEnabled;
   if (typeof raw.growthEnabled === 'boolean') out.growthEnabled = raw.growthEnabled;

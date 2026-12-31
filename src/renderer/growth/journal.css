@@ -7,7 +7,7 @@
 #console .tab[aria-selected=true]{background:var(--dp-accent-soft);color:var(--dp-accent-ink)}
 .spinning .vinyl{animation:turn 4.6s linear infinite}
 @keyframes turn{to{transform:rotate(1turn)}}
-#page :is(#sheet-body,#avatar-side,#tracks,.note-scroll,#closet-rail){
+#page :is(#sheet-body,#avatar-side,#tracks,.note-scroll){
   scrollbar-width:thin;scrollbar-color:var(--dp-border) transparent;overscroll-behavior:contain
 }
 #sheet{
@@ -210,7 +210,6 @@
 #resident-controls #avatar-wrap:hover{box-shadow:0 0 0 4px var(--dp-surface-hover)}
 #resident-controls #title-row{display:flex;align-items:baseline;min-width:0;gap:4px;max-width:14em}
 #resident-controls #name{max-width:10em}
-#stagePause:not([hidden]){position:fixed;inset:52px 0 0;width:100%;z-index:1000;background:#201d2a80;color:white;font-size:16px;cursor:pointer;backdrop-filter:blur(4px)}
 @media(max-width:1190px){#resident-controls #name{max-width:6em}#island-head #unlocked-badges{display:none}}
 @media(max-width:900px){.home-suffix{display:none}#resident-controls #name{max-width:4.6em}}
 @media(max-width:780px){#resident-controls{gap:6px}#island-head{padding:7px 8px 7px 12px;gap:4px}#resident-controls #name{max-width:3.5em}}

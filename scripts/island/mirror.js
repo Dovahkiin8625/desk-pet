@@ -35,11 +35,12 @@ function waterMirror(){
  const hidden=[ocean,sky,room,detailGroup,closeGrass,rain,storm,drift,petalsFalling,seasonal,splash,whitewater,smoke,lightsOnGrass,pollen]
  const active=hidden.filter(item=>item.visible)
  for(let o of active)o.visible=false
- let alpha=renderer.getClearAlpha(),need=renderer.shadowMap.needsUpdate
+ let alpha=renderer.getClearAlpha(),need=renderer.shadowMap.needsUpdate,see=U.see.value
  renderer.shadowMap.needsUpdate=false
+ U.see.value=0
  renderer.setClearAlpha(0);renderer.setRenderTarget(reflectionTarget)
  renderer.render(scene,reflectCam)
- renderer.setRenderTarget(null);renderer.setClearAlpha(alpha)
+ renderer.setRenderTarget(null);renderer.setClearAlpha(alpha);U.see.value=see
  for(let o of active)o.visible=true
  renderer.shadowMap.needsUpdate=need
  U.liveMirror.value=hi?1:.85

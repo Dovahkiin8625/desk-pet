@@ -5,19 +5,30 @@ function makeGroundGraph(resident=false){
  const n=186,step=.218,size=n*236
  const X=i=>(i%n)*step-16,Z=i=>floor(i/n)*step-26
  const heights=new Float32Array(size),edges=new Uint8Array(size),visited=new Int32Array(size),queue=new Int32Array(size)
+ const airTop=resident?new Float32Array(size).fill(Infinity):null
  const directions=[-1,1,-n,n,-n-1,-n+1,n-1,n+1]
  for(let i=0;i<size;i++){
   let x=X(i),z=Z(i),y=walkFloor(x,z)
   if(i%n===0||i%n===n-1||i<n||i>=size-n||y<.156||z< -10&&pondRadius(x,z)<1.112||z< -15.1&&z> -18.93&&abs(x+2.33)<1.62)continue
   if(nearTrailRail(x,z,resident?.28:.23))continue
   let clearance=resident?.244:.196
-  if(barriers.some(b=>abs(x-b.x)<b.w*.5+clearance&&abs(z-b.z)<b.d*.5+clearance))continue
   if(resident&&residentObstacle(x,y,z))continue
-  if(z>1.045&&z<1.35&&x> -2.38&&x<5.31||abs(x-5.25)<.214&&z>-5.59&&z<1.2)continue
+  const porch=z>1.045&&z<1.35&&x> -2.38&&x<5.31||abs(x-5.25)<.214&&z>-5.59&&z<1.2
+  const frontRail=resident&&(z>.76&&z<1.28&&x> -2.63&&x<5.6||z>.66&&z<1.23&&x< -5.39&&x> -7.23)
   if(abs(x-8.79)<1.18&&abs(z+3.64)<.853||hypot(x-6.48,z+5.13)<.712||hypot(x+8.21,z-4.53)<.443)continue
   if(abs(x-1.056)<1.388&&abs(z-1.58)<.47||abs(x-6.84)<1.18&&abs(z-1.05)<.428)continue
   if(z< -11.27&&z> -15.22&&[-9.54,-8.09,-6.64].some(v=>abs(x-v)<.619))continue
   if(z>14.7&&abs(x-jetX)<1.02&&abs(x-jetX)>.679)continue
+  let top=porch||frontRail?F+.86:-Infinity
+  for(const b of barriers){
+   if(abs(x-b.x)<b.w*.5+clearance&&abs(z-b.z)<b.d*.5+clearance)
+    top=max(top,b.top>=7?Infinity:b.top)
+  }
+  if(resident&&gardenRailAt(x,z))top=max(top,ground(x,z)+1.08)
+  if(top!==-Infinity){
+   if(resident)airTop[i]=top
+   continue
+  }
   heights[i]=y
  }
  for(let i=n;i<size-n;i++)if(heights[i]){
@@ -40,7 +51,7 @@ function makeGroundGraph(resident=false){
   }
   return best
  }
- if(resident)return residentPaths({n,step,size,X,Z,heights,edges,directions,nearest})
+ if(resident)return residentPaths({n,step,size,X,Z,heights,edges,directions,nearest,airTop})
  return function path(start,x,z){
   let from=nearest(start.x,start.z),to=nearest(x,z)
   if(from<0||to<0)return []

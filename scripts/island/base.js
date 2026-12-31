@@ -47,7 +47,7 @@ for(let key in assets){
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;textures[key]=tex
 }
 const U={timber:{value:textures.wood},brush:{value:textures.wash},stone:{value:textures.bark},grain:{value:texture(pixels,512)},clock:{value:0},winter:{value:0},month:{value:0},lit:{value:0},wet:{value:0},tint:{value:C('#ffffff')},haze:{value:C('#a8dfff')},fogginess:{value:0},sunDir:{value:V()},skyColor:{value:C('#3289cf')},sunColor:{value:C('#fff7d6')},night:{value:0},moonlight:{value:0},indoors:{value:0}}
-U.dive={value:0};U.scheme={value:1};U.roomSchemes={value:new T.Vector4(1,1,1,1)};U.toon={value:0}
+U.dive={value:0};U.see={value:0};U.seeAt={value:V()};U.scheme={value:1};U.roomSchemes={value:new T.Vector4(1,1,1,1)};U.toon={value:0}
 const shared=`
 uniform sampler2D grain,timber,brush,stone;
 uniform vec4 roomSchemes;
@@ -89,9 +89,10 @@ function prepareLambert(s){
  #endif
  #include <opaque_fragment>`)
 }
-let toonOn=false
+let toonOn=islandPrefs.toon??false,studioLine=islandPrefs.studioLine??50
+U.toon.value=+toonOn
 function setToon(on){
- toonOn=!!on;U.toon.value=toonOn?1:0
+ toonOn=!!on;U.toon.value=+toonOn;rememberIsland('toon',toonOn)
  nextReflection=0
 }
 const matte=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
@@ -123,8 +124,15 @@ matte.onBeforeCompile=s=>{
  if(kind==4.)wave+=.056*sin(wp.x*.4+wp.z*.28+windTime*1.7)*smoothstep(3.76,8.1,wp.y)*(gust+.66*flurry);
  transformed.x+=wave*(1.+wet*1.3);
  }`)
- s.fragmentShader=`flat varying float type; flat varying float eave; varying vec3 wp;varying vec3 wn;\n`+s.fragmentShader.replace('#include <color_fragment>',`
+ s.fragmentShader=`flat varying float type; flat varying float eave; varying vec3 wp;varying vec3 wn;uniform float see;uniform vec3 seeAt;\n`+s.fragmentShader.replace('#include <color_fragment>',`
  #include <color_fragment>
+ if(see>.5&&(type==4.||type==5.||type==12.)){
+  vec3 rel=-vViewPosition,axis=(viewMatrix*vec4(seeAt,1.)).xyz;
+  float reach=length(axis),along=dot(rel,axis)/reach;
+  float keep=smoothstep(.68,1.,length((rel-axis*along).xy/vec2(.15,.25))/max(.001,along));
+  keep=min(keep,smoothstep(.9,1.7,length(rel)));
+  if(along<reach&&keep<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;
+ }
  bool interior=wp.y>4.53 && ((wp.x>-7.09 && wp.x<.34 && wp.z>-6.76 && wp.z<-.955 && wp.y<7.51)||
   (wp.x>-.34&&wp.x<3.53&&wp.z>-6.76&&wp.z<-.404&&wp.y<7.18)||
   (wp.x>-10.32&&wp.x< -6.92&&wp.z> -5.08&&wp.z<-.63&&wp.y<7.04));

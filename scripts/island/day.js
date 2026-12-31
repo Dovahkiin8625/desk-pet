@@ -1,3 +1,11 @@
+import {lights as factoryLights} from '../../src/renderer/miya3d/studioLights.js'
+// Keep the four gameplay periods for schedules and weather.
+const dayPositions=[0,.64,1,1.27,2,3],slotPhase=[0,0,1,1,2,3]
+let lightSlot=2
+function studioSun(dir,hour){
+ const angle=(hour-(hour>18?24:12))*PI/12,lat=35*PI/180
+ return dir.set(-sin(angle),cos(angle)*cos(lat),cos(angle)*sin(lat))
+}
 // Four authored light keys remain selectable even when automatic time is off.
 let timeOfDay=1,autoDay=false,skyTimer=0,manualLight=null,wetness=0,drizzle=0,thunderTime=0,nextThunder=9
 const sunlight=[
@@ -15,6 +23,10 @@ function setDayLight(){
  let az=val(0),el=val(1)
  U.realSun.value.set(sin(az)*cos(el),sin(el),cos(az)*cos(el))
  sun.position.set(sin(az),max(.331,Math.tan(el)),cos(az)).normalize().multiplyScalar(48)
+ if(!autoDay){
+  studioSun(U.realSun.value,factoryLights[lightSlot][1])
+  sun.position.copy(U.realSun.value).multiplyScalar(48)
+ }
  U.sunDir.value.copy(sun.position).normalize()
  let night=weight(3)
  U.night.value=night;U.sunrise.value=weight(0);U.evening.value=weight(2)
@@ -52,8 +64,8 @@ function tickWorld(dt){
    timeOfDay=(timeOfDay+dt/53)%4
    if(skyTimer>.146){
      skyTimer=0
-     let state=floor(timeOfDay+.5)%4
-     if(phase!==state){phase=state;redraw()}
+     const slot=timeOfDay<.32||timeOfDay>=3.5?0:timeOfDay<.82?1:timeOfDay<1.135?2:timeOfDay<1.635?3:timeOfDay<2.5?4:5
+     if(slot!==lightSlot){lightSlot=slot;phase=slotPhase[slot];redraw()}
      setDayLight()
    }
  }

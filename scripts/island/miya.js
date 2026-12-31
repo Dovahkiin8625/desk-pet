@@ -26,6 +26,7 @@ function endTrip(mode='stay'){
  miyaMarker.visible=false
 }
 function requestWalk(x,z,id=-1,mode='go'){
+ if(miya.jump)return false
  leaveStation()
  let course=walkingMap().routeTo(resident,x,z,1.19)
  if(!course.length){
@@ -87,12 +88,78 @@ function slideWalk(dx,dz){
  else if(dx&&map.clear(p.x,p.z,p.x+dx,p.z))p.x+=dx
  else if(dz&&map.clear(p.x,p.z,p.x,p.z+dz))p.z+=dz
 }
+// The HKX clip pushes off at 0.34 s and starts absorbing impact at 1.08 s.
+// Use a separate clock for gravity: a drop can outlast the nominal flight.
+const takeoffTime=.34,contactTime=1.08,airTime=contactTime-takeoffTime
+function cancelJump(){
+ const f=miya.flight
+ if(f)resident.set(f.x,residentY(f.x,f.z),f.z)
+ miya.flight=null;miya.jump=0
+}
+function advanceJump(dt,vx,vz){
+ const p=resident,m=miya,map=walkingMap()
+ const steps=max(1,Math.ceil(dt*max(120,hypot(vx,vz)/.04))),step=dt/steps
+ for(let i=0;i<steps;i++){
+  if(!m.flight){
+   if(vx||vz)slideWalk(vx*step,vz*step)
+   if(m.jump>=contactTime)p.y=residentY(p.x,p.z)
+   const before=m.jump
+   m.jump+=step
+   if(before<takeoffTime&&m.jump>=takeoffTime){
+    const y=residentY(p.x,p.z)
+    const height=inside(p.x,p.z)?.46:1.24
+    m.flight={x:p.x,z:p.z,y,time:0,height,carry:null}
+    p.y=y
+   }
+   if(m.jump>=1.6){m.jump=0;break}
+   continue
+  }
+  const f=m.flight
+  f.time+=step
+  const heightAt=t=>f.y+4*f.height*(t/airTime)*(1-t/airTime)
+  const y=heightAt(f.time)
+  // Only enter a non-standable obstacle when the entire crossing is
+  // clear. Preserve momentum until both feet have passed the far edge.
+  function moveAir(dx,dz){
+   const x=p.x+dx,z=p.z+dz,top=map.clearance(x,z)
+   if(top===Infinity||top>y||residentY(x,z)>max(y,p.y)+.015)return false
+   if(top!==-Infinity&&!f.carry){
+    const stride=hypot(dx,dz)
+    if(!stride)return false
+    let j=1
+    for(;j*stride<2.5&&f.time+j*step<airTime;j++){
+     const u=x+j*dx,v=z+j*dz,h=heightAt(f.time+j*step)
+     const limit=map.clearance(u,v)
+     if(limit>h||residentY(u,v)>h)return false
+     if(limit===-Infinity)break
+    }
+    if(j*stride>=2.5||f.time+j*step>=airTime)return false
+    f.carry={vx:dx/step,vz:dz/step}
+   }
+   p.x=x;p.z=z
+   if(top===-Infinity){f.x=x;f.z=z;f.carry=null}
+   return true
+  }
+  if(f.carry)moveAir(f.carry.vx*step,f.carry.vz*step)
+  else if((vx||vz)&&!moveAir(vx*step,vz*step)){
+   if(vx)moveAir(vx*step,0)
+   if(vz&&!f.carry)moveAir(0,vz*step)
+  }
+  const floorY=residentY(p.x,p.z)
+  m.jump=min(contactTime-.045,takeoffTime+f.time)
+  p.y=max(floorY,y)
+  if(f.time>=airTime/2&&y<=floorY){
+   if(f.carry)p.set(f.x,residentY(f.x,f.z),f.z)
+   m.flight=null;m.jump=contactTime
+  }
+ }
+}
 // Smooth grade on either side of the centre, independent of the stair mesh.
 // The same effort must give the same cadence in direct and routed movement.
 function residentPace(p,dx,dz,dt){
  const norm=.279/max(.001,hypot(dx,dz)),x=dx*norm,z=dz*norm
  const slope=(walkFloor(p.x+x,p.z+z)-walkFloor(p.x-x,p.z-z))/.558
- const speed=mix(1,slope>0?.62:.695,smooth(.224,.535,abs(slope)))
+ const speed=mix(1,slope>0?.86:.91,smooth(.224,.535,abs(slope)))
  miya.climb=mix(miya.climb??1,speed,1-exp(-dt*14))
  return miya.climb
 }
@@ -100,17 +167,18 @@ function stepResident(dt){
  if(dailyTick(dt))return
  if(updateStation(dt))return
  if(!miya.active||busyView()||route||meal||placing||swingSeat){
+  if(miya.jump)cancelJump()
   rig.pose(dt,0,0,0);return
  }
  if(miya.fitting){
    watchingCamera(dt,false)
    // Leave the panel's width clear and keep the feet visible at short range.
-   const extra=Math.min(324,innerWidth*.36)+18
+   const extra=parent.document.getElementById("closet").offsetWidth+18
    camera.setViewOffset(innerWidth,innerHeight,extra*.5,0,innerWidth,innerHeight)
    rig.pose(dt,0,0,0)
    return
  }
- let m=miya,p=resident,x=p.x,z=p.z,dx=0,dz=0,direct=false
+ let m=miya,p=resident,x=p.x,z=p.z,dx=0,dz=0,direct=false,vx=0,vz=0
  if(!systemIsOpen()&&!chatShown){
   if(m.active){
    let sx=isDown('right')-isDown('left')+stickX,sz=isDown('back')-isDown('forward')+stickZ
@@ -120,13 +188,18 @@ function stepResident(dt){
   let len=hypot(dx,dz);direct=len>.07
   if(direct){
    if(m.mode!=='keys'){endTrip('keys')}
-   let speed=isDown('run')?2.46:1.24
-   // Give a reversing step time to pivot instead of sliding backwards at
-   // running speed. Input starts immediately, and releasing it never coasts.
-   let aligned=(dx*sin(rig.heading)+dz*cos(rig.heading))/max(.001,len)
-   speed*=mix(.26,1,smooth(-.86,.66,aligned))*residentPace(p,dx,dz,dt)
-   let n=max(1,Math.ceil(dt*speed/.046)),amount=speed*dt/(n*max(1,len))
-   for(let j=0;j<n;j++)slideWalk(dx*amount,dz*amount)
+   let speed=isDown('run')?3.35:1.28
+   if(m.jump){
+    const rate=speed/max(1,len)
+    vx=dx*rate;vz=dz*rate
+   }else{
+    // Give a reversing step time to pivot instead of sliding backwards at
+    // running speed. Input starts immediately, and releasing it never coasts.
+    let aligned=(dx*sin(rig.heading)+dz*cos(rig.heading))/max(.001,len)
+    speed*=mix(.26,1,smooth(-.86,.66,aligned))*residentPace(p,dx,dz,dt)
+    let n=max(1,Math.ceil(dt*speed/.046)),amount=speed*dt/(n*max(1,len))
+    for(let j=0;j<n;j++)slideWalk(dx*amount,dz*amount)
+   }
   }else{
    if(m.mode==='keys')endTrip()
    if(m.mode==='auto'&&m.next===m.points.length){
@@ -139,7 +212,7 @@ function stepResident(dt){
 
    if(m.next<m.points.length){
     let fast=isDown('run')
-    let rate=fast?2.46:m.mode==='auto'?1.09:1.24
+    let rate=fast?3.35:m.mode==='auto'?1.09:1.28
     if(inside(p.x,p.z)||p.z< -14.5)rate*=.84
     m.pace=mix(m.pace,rate,1-exp(-dt*9))
     const corner=m.points[m.next]
@@ -159,24 +232,32 @@ function stepResident(dt){
    }
   }
  }
+ const previousY=p.y
+ if(m.jump)advanceJump(dt,vx,vz)
  const d=hypot(p.x-x,p.z-z)
  if(d<.00001&&dt>0)m.climb=1
- // Average the treads under the body. Each contact still samples its own height.
+ // Feet keep discrete tread contacts. The root follows the continuous
+ // walking surface so a stair edge cannot lift the whole body in one frame.
  let floorY=residentY(p.x,p.z)
  if(d>.00001&&dt>0){
-  const qx=.142*(p.x-x)/d,qz=.142*(p.z-z)/d
-  const a=residentY(p.x+qx,p.z+qz),b=residentY(p.x-qx,p.z-qz)
-  if(abs(a-b)<.409)floorY+=clamp((a+b-2*floorY)*.316,-.072,.072)
+  const qx=.17*(p.x-x)/d,qz=.17*(p.z-z)/d
+  const h=walkFloor(p.x,p.z)
+  const a=walkFloor(p.x+qx,p.z+qz),b=walkFloor(p.x-qx,p.z-qz)
+  if(abs(a-b)<.41){
+   const slope=smooth(.015,.085,abs(a-b))
+   floorY=mix(floorY,h+.037+clamp((a+b-2*h)*.25,-.045,.045),slope)
+  }
  }
- p.y=mix(p.y,floorY,1-exp(-dt*28))
+ if(!m.flight)p.y+=(floorY-p.y)*(1-exp(-dt*24))
+ if(m.active&&!m.flight)miyaFocus.y+=p.y-previousY
  if(m.active)watchingCamera(dt,direct)
  rig.pose(dt,d,p.x-x,p.z-z,m.climb||1)
  miyaTarget.p.copy(p);miyaTarget.p.y+=.79
  if(miyaMarker.visible){miyaMarker.scale.setScalar(.94+.145*sin(now*5));miyaMarker.rotation.y=now}
 }
 
-// A short third-person boom. Test blocking walls, tall scenery, door lintels and
-// terrain along the actual viewing ray. The player can always orbit manually.
+// A short third-person boom. Test blocking walls, door lintels and terrain
+// along the actual viewing ray. The player can always orbit manually.
 const mRay=new T.Ray(),mTmp=V()
 let occluders=[]
 function buildCameraLimits(){
@@ -194,20 +275,12 @@ function buildCameraLimits(){
  boxAt(6.46,-5.13,1.3,1.25,H,H+6)
  boxAt(8.73,-3.65,2.33,1.86,H,H+3.29)
  boxAt(signX,signZ,1.84,.23,signY,signY+2.1)
- for(let [x,z,r] of miyaPillars)if(x>8){
-  boxAt(x,z,r*2,r*2,H,H+2.82)
-  boxAt(x,z,r*4.88,r*4.88,H+.94,H+3.2)
- }
  boxAt(-2.001,-1.645,.89,.89,F,F+1.43)
  boxAt(2.705,-4.47,.65,.65,F,F+1.28)
  boxAt(-2.05,-7.23,2.79,1,H,F+.35)
  for(let x of [-3,-1.1])boxAt(x,-8.48,.21,2.01,H,F+.81)
  for(let x of [-5.54,-2.5])boxAt(x,2.16,.18,2.37,H,F+.79)
  boxAt(swingX,swingZ,1.34,2.74,H,H+2.91)
- for(let [x,z] of [[-5.69,-21.91],[1.37,-23.69],[6.88,-17.38],[7.69,-11.64],[6.66,-14.3]]){
-   let y=ground(x,z);boxAt(x,z,.66,.66,y,y+3.5);boxAt(x,z,2.7,2.7,y+1.48,y+4.27)
- }
- for(let [x,z] of [[-1.04,5.18],[4.15,4.73],[-5.96,1.99],[6.69,-.09],[-5.37,-10.89],[1.8,-11.72],[5.07,-12.43],[-4.86,-20.1],[-9.95,-10.68]])boxAt(x,z,.43,.43,H,H+1.85)
 }
 function boomLength(angle,tilt,len){
  const o=mRay.origin,d=mRay.direction
@@ -230,8 +303,12 @@ function watchingCamera(dt,held){
  if(here!==place){place=here;redraw()}
  miyaFocus.x=p.x;miyaFocus.z=p.z
  if(held||m.next<m.points.length||m.fitting)m.photo=null
- const photo=m.photo
- miyaFocus.y=mix(miyaFocus.y,p.y+(photo?.height??(.82+.16*stretchWeight())),1-exp(-dt*11))
+ const photo=m.fitting?.portrait||m.photo
+ // Match the portrait framing at the short end of the normal orbit.
+ const close=photo||m.fitting?0:1-smooth(1.3,3.95,m.radius)
+ const bust=1.37*(rig.actor3d.studio?.root.scale.y??1)
+ const height=photo?.height??mix(.82+.16*stretchWeight(),bust,close)
+ miyaFocus.y=mix(miyaFocus.y,p.y+height,1-exp(-dt*11))
  // Lift over the grasses on the crest above the sand, then ease down on the pier.
  const shore=m.next<m.points.length&&!held&&!drag&&performance.now()>m.steerUntil
   ?(1-smooth(1.1,3.8,hypot(p.x-signX,p.z-signZ)))*smooth(.08,.86,-cos(m.angle)):0
@@ -248,7 +325,7 @@ function watchingCamera(dt,held){
  const trailTilt=guided?onPath*max(0,.59-m.pitch):0
  m.extraPitch=mix(m.extraPitch||0,trailTilt+.221*shore,1-exp(-dt*6))
  let tilt=min(1.05,m.pitch+m.extraPitch)
- const maxLen=m.fitting?2.95:photo?.distance??(m.radius+.49*stretchWeight())
+ const maxLen=m.fitting?(photo?.distance??2.95):photo?.distance??(m.radius+.49*stretchWeight())
  // Movement direction selects an animation. Only obstacles may redirect the boom.
  if(held||drag){m.turnTo=null;m.passSign=false}
  // The narrow path to the pier runs behind the board. Swing out over the
@@ -285,10 +362,11 @@ function watchingCamera(dt,held){
  }
  m.boom=min(size,mix(m.boom,size,1-exp(-dt*5.4)))
  let dist=max(m.boom,.58)
- const fov=photo?photo.fov:clamp(2*Math.atan((m.fitting?1.04:1.12)*maxLen/max(.58,dist)/(m.fitting?2.95:3.95))*180/PI,camera.aspect<1?42:31,103)
+ const fov=photo?photo.fov:max(camera.aspect<1?42:31,2*Math.atan((m.fitting?1.04:1.12)/(m.fitting?2.95:3.95))*180/PI)
  if(abs(camera.fov-fov)>.02){camera.fov=fov;camera.updateProjectionMatrix()}
  let k=dist*cos(tilt)
  setCam(miyaFocus.x+sin(m.angle)*k,miyaFocus.y+dist*sin(tilt),miyaFocus.z+cos(m.angle)*k,miyaFocus.x,miyaFocus.y,miyaFocus.z)
+ U.see.value=1;U.seeAt.value.copy(miyaFocus)
 }
 function watchResident(){
  if(miya.active||busyView()||meal||route)return
@@ -311,6 +389,7 @@ function resetMiyaCamera(){
 }
 function leaveResident(){
  if(!miya.active)return
+ cancelJump()
  if(lockedLook)aiming(false)
  miya.active=false;miyaMarker.visible=false
  closeMenu();clearPointer();keys.clear()
@@ -335,12 +414,13 @@ function setupMiya(){
  scene.add(miyaMarker);miyaMarker.visible=false
  buildCameraLimits()
  addEventListener('keydown',e=>{
-  if(systemIsOpen()||miya.station||miya.fitting||placing||route||busyView()||meal||record||!miya.active)return
+  if(systemIsOpen()||miya.fitting||placing||route||busyView()||meal||record||!miya.active)return
   if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||e.target.matches('input,select,textarea'))return
   if(keyIs(e,'chat')){
    if(e.target.matches('button:focus-visible'))return
    e.preventDefault();openChat();return
   }
+  if(miya.station)return
   if(keyIs(e,'putAway')&&lockHeld()){
    const item=centerPick()
    if(item?.collectible){if(storeObject(item))toast('已收回收藏')}

@@ -29,7 +29,10 @@ function setupMiniMap(){
    button.style.left=x+'px';button.style.top=y+'px'
    button.innerHTML=(icon?activityIcon(icon):'')+name
    button.onclick=()=>{
-    if(miya.active){if(stop!==null){keys.clear();cancelRoutine();visitStop(stop)}}
+    if(miya.active){
+     if(stop===null||busyView()||meal||route||record||placing||miya.fitting)return
+     keys.clear();cancelRoutine();visitStop(stop)
+    }
     else {
      // Choosing a room while already indoors should restore the floor plan too.
      plan=id>=2&&id<=5
@@ -71,7 +74,7 @@ function setupMiniMap(){
   if(systemIsOpen())return
   if(keyIs(e,'map')&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,select,textarea')&&
      !busyView()&&!meal&&!record&&!route&&!miya.fitting&&!open){
-   if(lockedLook||actionMode()){cleanUI(false);folded=false;draw();canvas.focus()}
+   if(entryLook||lockedLook||actionMode()){endEntryLook();cleanUI(false);folded=false;draw();canvas.focus()}
    else toggle()
   }
  })

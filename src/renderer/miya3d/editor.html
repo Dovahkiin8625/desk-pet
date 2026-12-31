@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><link rel="stylesheet" href="factory.css"><link rel="stylesheet" href="editor.css"><body><div class="caption" hidden><span></span></div><aside>
+<nav aria-label="角色编辑"><button data-icon="face">捏脸</button><button class="on" data-icon="shirt">换装</button></nav>
+<article hidden><h2 class="editTitle">捏脸与体型<button id="restore">全部还原</button></h2><div id="sliders"></div></article>
+<article id="closet"><h2 class="editTitle">换装<button id="undress">脱下外装</button></h2>
+<div class="segments" id="rack"><button data-rack="top">上装</button><button data-rack="bottom">下装</button><button data-rack="full">全身</button><button data-rack="inner">内衣</button></div>
+<div id="wearing"></div>
+<div id="outerwear"><div id="clothes"></div>
+<button id="outfit">穿上针织短裤套装</button><div id="dyes"></div><p>色卡切换同系列配色。展开分部件调色可单独修改。</p></div>
+<div id="underwear" hidden><button id="peek" aria-pressed="false">仅预览内衣</button><div class="parts"></div><div class="adjust"></div></div>
+<div class="editActions"><button id="wearUndo">撤销</button><button id="wearRedo">重做</button><button id="wearClear">还原本组</button></div></article>
+</aside></body></html>

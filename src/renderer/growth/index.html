@@ -14,7 +14,6 @@
 <body>
   <div id="page" class="dp-window">
 
-    <button id="stagePause" hidden>剧场已打开 · 点击返回小岛</button>
     <header class="dp-window-head" id="island-head">
       <div id="resident-controls">
         <button id="avatar-wrap" aria-label="个人资料与形象" aria-haspopup="dialog" aria-controls="avatar-modal" title="个人资料 · 头像和头像框">
@@ -46,15 +45,18 @@
         <div id="island-reply"></div>
       </aside>
       <aside id="closet" hidden aria-label="岛上衣橱">
-        <div class="closet-head"><strong>我的衣橱</strong><span id="fit-count"></span><button id="closet-close" aria-label="收起衣橱">×</button></div>
-        <div id="closet-rail"></div>
-        <div id="fit-controls">
-          <div><button id="fit-prev" aria-label="上一个方向">‹</button><span id="fit-facing">正面</span><button id="fit-next" aria-label="下一个方向">›</button></div>
-          <button id="fit-walk" aria-pressed="false">看走姿</button>
+        <div class="closet-head"><strong>形象工厂</strong><button id="closet-close" aria-label="取消并关闭">×</button></div>
+        <div id="factory-panel">
+          <iframe id="factory" title="捏脸与换装"></iframe>
+          <div id="fit-controls">
+            <button id="fit-prev" aria-label="向左旋转">‹</button><input id="fit-angle" type="range" min="0" max="359" step="1" value="0" aria-label="旋转试穿角色"><button id="fit-next" aria-label="向右旋转">›</button>
+            <button id="fit-walk">看走姿</button>
+          </div>
         </div>
-        <label id="fit-spin" hidden>旋转<input id="fit-angle" type="range" min="0" max="359" step="1" value="0" aria-label="旋转试穿角色"></label>
-        <footer><small id="fit-info"></small><b id="fit-name"></b><span id="fit-detail"></span>
-          <button id="wear" disabled>穿上</button>
+        <footer>
+          <label id="sync-row" hidden><input type="checkbox" id="sync-look"><span></span></label>
+          <small id="fit-info" role="status"></small>
+          <button id="wear">保存小岛形象</button>
         </footer>
       </aside>
       <!-- 浮层面板 -->

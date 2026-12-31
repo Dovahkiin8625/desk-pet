@@ -102,18 +102,26 @@ function updateCoast(dt){
  wave=waveMode?[0,.018,.51,1][waveMode]:mix(wave,1.,weather===5?.92:weather===2?.49:weather===1?.074:0)
  U.surge.value=wave=waveMode?wave:mix(U.surge.value,wave,1-exp(-3.26*dt))
  let active=0
+ // Force cannot exceed wave. Reject inactive droplets before sampling six swells.
  for(let s of spray){
+  if(s.speed*wave<.115)continue
   let q=breakerPhase(s.x,s.z,now)
   let age=(q+TAU*100-.48)%TAU/1.68-s.delay
+  if(age<0||age>=.32+wave*.53)continue
   let force=wave*smooth(.014,.195,seaY(s.x,s.z,now-age+.43)-U.tide.value)
   if(force<.055)continue
   let duration=.32+force*.53
-  if(age<0||age>=duration||s.speed*wave<.115)continue
+  if(age>=duration)continue
   let t=age/duration,spread=.73*t*(.38+.7*s.speed)
   let h=.08+3.99*t*(1-t)*s.speed*force*(.59+s.h*.81)
   sprayBuf.setXYZ(active++,s.x+cos(s.angle)*spread,h+U.tide.value,s.z+sin(s.angle)*spread)
  }
- sparks.setDrawRange(0,active);sprayBuf.needsUpdate=true
+ sparks.setDrawRange(0,active)
+ if(active){
+  sprayBuf.clearUpdateRanges()
+  sprayBuf.addUpdateRange(0,active*3)
+  sprayBuf.needsUpdate=true
+ }
  splash.material.size=.033+.061*wave
  splash.material.opacity=(.58+.28*wave)*(1.-U.night.value*.56)
  gulls.forEach(({body,wings},i)=>{

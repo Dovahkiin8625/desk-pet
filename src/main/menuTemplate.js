@@ -82,8 +82,8 @@ export function menuTemplate(actions) {
   // 成长系统关着时没有进度可看，这一项也就没有意义。
   if (actions.isGrowthEnabled?.()) {
     items.push({ label: `${petName} 的小岛`, click: () => actions.openGrowth?.() });
-    if(actions.openTheater)items.push({label:petName + " 剧场",click:actions.openTheater});
   }
+  if(actions.openPetWardrobe) items.push({ id: 'pet-wardrobe', label: '桌宠换装…', click: actions.openPetWardrobe });
   items.push(buildMotionItem(actions));
   items.push({ type: 'separator' });
   items.push({ label: '显示 / 隐藏', click: () => actions.toggleVisible() });

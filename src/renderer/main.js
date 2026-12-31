@@ -135,7 +135,6 @@ let stage = null;
 // 它按需创建：没人用 Spine 模型时，这块画布根本不存在。
 let spineStage = null;
 // 每块画布各有一个轮廓测量器：量的是**自己那块画布**的渲染结果。
-let desktop3d = false;
 let silhouette = null;
 let spineSilhouette = null;
 let currentModel = null;
@@ -475,7 +474,6 @@ function playMenuMotion(group, index) {
  * 隐藏的那块 getBoundingClientRect() 全是 0，偏移会算错。
  */
 function activeCanvas() {
-  if (currentModel?.__kind === 'miya3d') return currentModel.canvas;
   if (currentManifest?.type === 'spine') return spineStage?.canvas || stage?.app?.view;
   return stage?.app?.view;
 }
@@ -791,32 +789,16 @@ async function doMountModel(modelId, token, outfitId) {
 
   // 注册表每次挂载都重读（loadManifest 内部做的事）：用户可能刚导入了一个新模型。
   let manifest = await loadManifest(modelId, undefined, { outfitId });
-  const look = desktop3d && manifest.type === 'video' ? manifest.runtime3d ?? null : null;
-  const signature = JSON.stringify(look);
-
   // 切换到**当前已挂载的同一个形象**时直接返回。
   // pixi 对已缓存的 URL 会返回同一个 Texture 实例，新旧模型因此共享同一批
   // 纹理对象；紧接着调用 disposeTextures 会把新模型自己的纹理销毁掉——
   // Miya 变成「没有绑定纹理的空壳」，而 switchModel 仍然报告成功。
   //
   // 服装不同就不是同一个形象：clip 是另一批文件，必须重新挂载。
-  if (currentModel && signature === currentManifest?.characterSignature && manifest.id === currentManifest?.id && manifest.outfit === currentManifest?.outfit) {
+  if (currentModel && manifest.id === currentManifest?.id && manifest.outfit === currentManifest?.outfit) {
     return currentModel;
   }
 
-  if (look && currentModel?.__kind === 'miya3d') {
-    try {
-      if (!await currentModel.changeOutfit(look, () => token === switchSeq)) return null;
-      Object.assign(currentManifest, {
-        outfit: manifest.outfit, dir: manifest.dir, clipBase: manifest.clipBase,
-        clips: manifest.clips, runtime3d: look, characterSignature: signature,
-      });
-      scheduleSilhouetteRefresh();
-      return currentModel;
-    } catch (error) {
-      console.warn('[miya] 3D 换装失败，尝试同款视频', error);
-    }
-  }
   const isSpine = manifest.type === 'spine';
   const isVideo = manifest.type === 'video';
   // Spine 的舞台按需创建：只有真的要挂 Spine 模型时才建第二块画布。
@@ -825,18 +807,7 @@ async function doMountModel(modelId, token, outfitId) {
 
   let model;
   try {
-    if (look && currentModel?.__kind !== 'miya3d') {
-      const next = { ...manifest };
-      try {
-        const { createDesktop } = await import('./miya3d/desktop.js');
-        model = await createDesktop(next, target.app, look);
-        manifest = next;
-      } catch (error) {
-        console.error('[miya desktop]', error);
-      }
-    }
-    manifest.characterSignature = model ? signature : 'null';
-    model ??= isSpine
+    model = isSpine
       ? await loadSpineModel(manifest, target)
       : isVideo
         ? await loadVideoModel(manifest, { isUnlocked: isActionUnlocked })
@@ -889,7 +860,6 @@ async function doMountModel(modelId, token, outfitId) {
   target.app.stage.addChild(model);
   // 同一时刻只有一块画布可见：模型所在的画布显示，另一块藏起来。
   showStage(target);
-  if (model.__kind === 'miya3d') model.activate();
   // 口型驱动挂在**新模型**上：模型没有口型参数时 attachLipSync 返回 null，
   // 整个功能静默关闭。
   lipSync = attachLipSync(model);
@@ -1043,12 +1013,6 @@ function registerChannels() {
   // 而只改缩放时并没有换模型，不重新适配的话画面不会变。
   window.pet.onSettingsChanged((s) => {
     if (!s) return;
-    if (typeof s.desktop3d === 'boolean' && desktop3d !== s.desktop3d) {
-      desktop3d = s.desktop3d;
-      if (currentManifest?.id === 'miya') {
-        mountModel('miya', { outfitId: currentManifest.outfit }).catch(error => console.error('[miya desktop]', error));
-      }
-    }
     if (typeof s.scale === 'number' && s.scale !== userScale) {
       // 只有缩放**真的变了**才重新适配：广播带的是完整设置对象，
       // 拖动**透明度**滑块时 scale 也在里面，不比较就会每次都白白 fit 一次。
@@ -1220,7 +1184,6 @@ async function boot() {
   // 定时刷新之后要把新结果报给主进程——轮廓变了，夹紧位置也得跟着变。
   silhouette = createSilhouette({
     app: stage.app,
-    snapshot: () => currentModel?.__kind === 'miya3d' ? currentModel.snapshot() : null,
     onRefresh: (rect) => {
       if (currentSilhouette() !== silhouette) return;
       refreshSilhouette(rect, silhouette);
@@ -1228,16 +1191,12 @@ async function boot() {
   });
   // 轮廓会随待机动画微微变化，定期刷新一次。
   silhouette.startAutoRefresh();
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && currentModel?.__kind === 'miya3d') scheduleSilhouetteRefresh();
-  });
 
   // 监听器先注册、ready 信号先发：启动期间主进程推过来的东西不能丢。
   registerChannels();
   window.pet?.reportRendererReady?.();
 
   const settings = await window.pet.getSettings();
-  desktop3d = settings?.desktop3d === true;
   userScale = settings?.scale ?? 1;
   window.__pet.scale = userScale;
   window.__pet.opacity = typeof settings?.opacity === 'number' ? settings.opacity : 1;
